@@ -49,6 +49,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
+  --z-3000: 3000;
+  --z-5000: 5000;
+
   /* These map Tailwind's shadow scale onto the app's own elevation tokens.
      They used to read `--shadow-sm: var(--shadow-sm)` — a property defined as
      itself. That is a cycle, so CSS marks it invalid at computed-value time
@@ -7532,15 +7535,31 @@ html[data-expanded="true"] .fin-shell {
   border: var(--card-border) !important;
 }
 
-:is([role="menu"], [role="listbox"]) {
+/* Radix Popper Wrapper Stacking Tier
+   Ensures all dropdowns, select menus, comboboxes, entity pickers, and tooltips
+   always render above modal dialogs (z-3000) without being clipped or hidden. */
+div[data-radix-popper-content-wrapper],
+[data-radix-popper-content-wrapper] {
+  z-index: 5000 !important;
+}
+
+/* Ensure inner listbox containers (such as inside entity pickers and select viewports)
+   do not receive redundant duplicate borders from the broad role selector */
+.search-results-panel [role="listbox"],
+.search-results-list,
+[data-radix-select-viewport] {
+  border: none !important;
+  border-width: 0 !important;
+}
+
+:is([role="menu"], [role="listbox"]):not(.search-results-list):not([data-radix-select-viewport]) {
   border-radius: var(--r, 10px) !important;
-  border-width: var(--border-width, 1px) !important;
   max-width: calc(100vw - 24px);
 }
 [data-ui-popup] { border-radius: var(--r, 10px) !important; border-width: var(--border-width, 1px) !important; }
 [role="dialog"]:not([data-ui-popup]) { border-radius: var(--r-lg, 16px) !important; border-width: var(--border-width, 1px) !important; }
 :is([role="menu"], [role="listbox"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], .dd-item) {
-  min-height: max(44px, var(--ctl-h, 44px));
+  min-height: max(36px, var(--ctl-h, 36px));
   border-radius: var(--r-sm, 6px) !important;
   box-sizing: border-box;
   white-space: normal;

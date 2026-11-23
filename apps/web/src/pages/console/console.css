@@ -2,6 +2,10 @@
    type sizes and control heights come from the design tokens, so the
    SuperAdmin theme, density and shape settings reach every console page. */
 .console-content { display: flex; flex-direction: column; }
+/* The page card fills the screen (min-height: 100%) but must still grow with
+   long pages: as a flex item it would otherwise shrink to the viewport and the
+   content (e.g. the Product health grid) would spill out below it. */
+.console-content > .page-layout { flex-shrink: 0; }
 
 /* ── Scope strip (always visible) ── */
 .console-scope {
@@ -33,8 +37,52 @@
 @media (max-width: 1100px) { .console-main-side { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── KPI row ── */
-.console-kpis { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
-@media (max-width: 520px) { .console-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.console-kpis {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  width: 100%;
+}
+.console-kpis[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.console-kpis[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.console-kpis[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.console-kpis[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.console-kpis[data-cols="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (min-width: 900px) {
+  .console-kpis:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .console-kpis:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .console-kpis:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .console-kpis[data-cols="4"],
+  .console-kpis[data-cols="5"],
+  .console-kpis[data-cols="6"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .console-kpis,
+  .console-kpis[data-cols] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .console-kpis,
+  .console-kpis[data-cols] {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+  }
+}
+
 .console-kpi-link { display: flex; color: inherit; text-decoration: none; border-radius: var(--r); }
 .console-kpi-link > .card { transition: box-shadow .15s, border-color .15s; }
 .console-kpi-link:hover > .card { border-color: color-mix(in srgb, var(--teal) 35%, var(--border)); box-shadow: var(--shadow); }
@@ -324,5 +372,170 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* ── Incidents (Cases & incidents ▸ Incidents) ──
+   One row per incident: a severity edge, the status track, impact and the
+   customer notice. Severity colours: S1 red, S2 gold, S3 blue, S4 neutral. */
+.console-inc-list { display: flex; flex-direction: column; }
+.console-inc {
+  --inc-sev: var(--ink3);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 24px;
+  padding: 18px 22px 18px 26px;
+  border-top: 1px solid var(--border);
+}
+.console-inc:first-child { border-top: 0; }
+.console-inc::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 14px; bottom: 14px;
+  width: 4px;
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--inc-sev);
+}
+.console-inc.sev-s1 { --inc-sev: var(--red); }
+.console-inc.sev-s2 { --inc-sev: var(--gold); }
+.console-inc.sev-s3 { --inc-sev: var(--blue); }
+.console-inc.sev-s4 { --inc-sev: var(--border); }
+.console-inc.is-resolved::before { background: var(--border); }
+.console-inc.is-resolved .console-inc-title { color: var(--ink2); }
+.console-inc-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.console-inc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink3); }
+.console-inc-top a { color: var(--ink2); font-weight: 600; text-decoration: none; }
+.console-inc-top a:hover { color: var(--teal); text-decoration: underline; }
+.console-inc-title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.console-inc-meta { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink3); }
+.console-inc-meta > span { display: inline-flex; align-items: center; gap: 6px; }
+.console-inc-meta strong { color: var(--ink2); font-weight: 600; }
+
+/* Status track: Investigating → Identified → Monitoring → Resolved */
+.console-inc-track { display: flex; align-items: center; gap: 0; margin: 2px 0; padding: 0; list-style: none; max-width: 520px; }
+.console-inc-step { display: flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--ink3); }
+.console-inc-step:last-child { flex: 0 0 auto; }
+.console-inc-step-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: var(--r-full, 999px); border: 2px solid var(--border); background: var(--white); }
+.console-inc-step-line { flex: 1 1 auto; height: 2px; min-width: 8px; margin-right: 6px; background: var(--border); border-radius: 2px; }
+.console-inc-step.is-done .console-inc-step-dot { background: var(--inc-sev); border-color: var(--inc-sev); }
+.console-inc-step.is-done .console-inc-step-line { background: var(--inc-sev); }
+.console-inc-step.is-current { color: var(--ink); }
+.console-inc-step.is-current .console-inc-step-dot { background: var(--inc-sev); border-color: var(--inc-sev); box-shadow: 0 0 0 3px color-mix(in srgb, var(--inc-sev) 22%, transparent); }
+.console-inc.is-resolved .console-inc-step .console-inc-step-dot,
+.console-inc.is-resolved .console-inc-step .console-inc-step-line { background: var(--green); border-color: var(--green); }
+.console-inc.is-resolved .console-inc-step.is-current .console-inc-step-dot { box-shadow: 0 0 0 3px var(--green-l); }
+
+/* Customer notice line */
+.console-inc-notice { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ink2); }
+.console-inc-notice-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.console-inc-notice.none { color: var(--ink3); }
+
+/* Impact and actions */
+.console-inc-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.console-inc-impact { display: flex; gap: 8px; }
+.console-inc-stat { display: flex; flex-direction: column; align-items: flex-end; min-width: 72px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-hover, var(--bg)); color: var(--ink3); font-size: 11px; font-weight: 600; text-decoration: none; }
+.console-inc-stat strong { font-size: 18px; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.console-inc-stat.is-hot strong { color: var(--red); }
+a.console-inc-stat:hover { border-color: var(--teal); }
+a.console-inc-stat:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+@container (max-width: 640px) {
+  .console-inc { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 16px 20px; }
+  .console-inc-side { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .console-inc-stat { align-items: flex-start; }
+  .console-inc-step-label { display: none; }
+  .console-inc-step.is-current .console-inc-step-label { display: inline; }
+}
+@media (max-width: 640px) {
+  .console-inc { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 16px 20px; }
+  .console-inc-side { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .console-inc-stat { align-items: flex-start; }
+  .console-inc-step-label { display: none; }
+  .console-inc-step.is-current .console-inc-step-label { display: inline; }
+}
+
+
+.console-my-work { container-type: inline-size; }
+.my-work-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); align-items: start; gap: var(--space-lg); }
+.my-work-queues { display: grid; gap: var(--space-xs); padding: var(--space-sm); }
+.my-work-queues h2 { color: var(--ink2); font-size: var(--text-sm); font-weight: 650; margin: var(--space-sm); }
+.my-work-queues .my-work-choice { justify-content: space-between; text-align: start; gap: var(--space-sm); padding-inline: var(--space-sm); }
+.my-work-choice strong { font-variant-numeric: tabular-nums; }
+.my-work-choice[aria-pressed="true"] { background: var(--teal-l); color: var(--teal); box-shadow: inset 3px 0 var(--teal); }
+.my-work-layout .console-stack { min-width: 0; }
+@container (max-width: 860px) {
+  .my-work-layout { grid-template-columns: minmax(0,1fr); }
+  .my-work-queues { grid-template-columns: repeat(auto-fit,minmax(min(100%, 10rem),1fr)); }
+  .my-work-queues h2 { grid-column: 1 / -1; }
+  .my-work-queues .my-work-choice { white-space: normal; }
+}
+
+/* ── Security Operations Dashboard ── */
+.console-sec-posture-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-full, 999px);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.console-sec-posture-pill.is-good {
+  background: var(--green-l);
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 25%, transparent);
+}
+.console-sec-posture-pill.is-warning {
+  background: var(--gold-l);
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 35%, transparent);
+}
+.console-sec-posture-pill.is-danger {
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 30%, transparent);
+}
+.console-sec-meter {
+  width: 100%;
+  height: 6px;
+  background: var(--border);
+  border-radius: var(--r-full, 999px);
+  overflow: hidden;
+  margin: 6px 0 10px;
+}
+.console-sec-meter-fill {
+  height: 100%;
+  border-radius: var(--r-full, 999px);
+  transition: width 0.3s ease;
+}
+.console-sec-scroll-list {
+  max-height: 420px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.console-sec-scroll-list > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-base, 13px);
+}
+.console-sec-scroll-list > li:last-child {
+  border-bottom: 0;
+}
+.console-sec-search-header {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-hover, var(--bg));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 

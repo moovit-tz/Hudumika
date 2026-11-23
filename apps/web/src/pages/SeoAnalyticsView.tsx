@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { SwitchRow } from '../components/ui/list-item-row.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { readSeoSettings, pushSeoSettings, type SeoSettings } from '../hooks/useSeoAnalytics.js';
 
@@ -45,7 +45,7 @@ export function SeoAnalyticsView() {
        the page gutter, and re-centring inside them put this page's content at
        a different left edge from every other Admin screen. */
     <div className="flex flex-col w-full gap-6">
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'SEO & Analytics']}
         titlePlain="SEO &"
         titleEm="analytics"

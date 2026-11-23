@@ -454,6 +454,11 @@ html[data-expanded="true"] .app-sidebar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Cross-app marker: this link leaves the current app. */
+.app-sb-item-xapp {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
 
 /* ── Parent items with children: toggle only ── */
 .app-sb-item--parent-hdr {

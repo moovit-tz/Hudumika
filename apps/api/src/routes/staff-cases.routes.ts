@@ -378,7 +378,7 @@ export async function staffCaseRoutes(fastify: FastifyInstance) {
     const products = productsInScope(ctx);
     if (!products.length) return { items: [] };
     const rows = await dbPlatform.selectFrom('platform_incidents as i').leftJoin('users as o', 'o.id', 'i.owner_user_id')
-      .select(['i.id', 'i.ref', 'i.app_id', 'i.title', 'i.severity', 'i.status', 'i.started_at', 'i.resolved_at', 'i.lens_item_id', 'i.public_summary', 'i.public_summary_approved_at', 'o.name as owner_name',
+      .select(['i.id', 'i.ref', 'i.app_id', 'i.title', 'i.severity', 'i.status', 'i.started_at', 'i.resolved_at', 'i.lens_item_id', 'i.public_summary', 'i.public_summary_approved_at', 'i.owner_user_id', 'o.name as owner_name', 'o.avatar_url as owner_avatar_url',
         sql<number>`(SELECT count(*)::int FROM platform_incident_customers c WHERE c.incident_id = i.id)`.as('customers'),
         sql<number>`(SELECT count(*)::int FROM platform_support_tickets x WHERE x.incident_id = i.id AND x.status IN ('OPEN','IN_PROGRESS'))`.as('open_cases')])
       .where('i.app_id', 'in', products).orderBy('i.started_at', 'desc').limit(100).execute();
@@ -405,8 +405,8 @@ export async function staffCaseRoutes(fastify: FastifyInstance) {
     const b = z.object({ status: z.enum(['investigating', 'identified', 'monitoring', 'resolved']).optional(), severity: z.enum(['S1', 'S2', 'S3', 'S4']).optional(), title: z.string().trim().min(3).max(300).optional(),
       public_summary: z.string().max(2000).nullable().optional(), lens_item_id: uuid.nullable().optional() }).parse(req.body);
     const set: Record<string, unknown> = { ...b, updated_at: new Date() };
-    // Editing the customer-facing summary withdraws its approval.
-    if (b.public_summary !== undefined) { set.public_summary_approved_by = null; set.public_summary_approved_at = null; }
+    // Editing the customer-facing summary withdraws its approval; resending the same text does not.
+    if (b.public_summary !== undefined && (b.public_summary ?? '') !== (inc.public_summary ?? '')) { set.public_summary_approved_by = null; set.public_summary_approved_at = null; }
     if (b.status === 'resolved' && !inc.resolved_at) set.resolved_at = new Date();
     if (b.status && b.status !== 'resolved') set.resolved_at = null;
     const row = await dbPlatform.updateTable('platform_incidents').set(set as any).where('id', '=', id).returningAll().executeTakeFirstOrThrow();

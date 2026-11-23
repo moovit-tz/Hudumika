@@ -1,6 +1,9 @@
+import { WorkspaceCustomers } from '../superadmin/DashboardCompanies.js';
+import { useAuth } from '../../hooks/useAuth.js';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
+import { splitHeading } from './ToolPageHeader.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Switch } from '../../components/ui/switch.js';
@@ -11,66 +14,10 @@ import { apiFetch, apiDownload } from '../../lib/api.js';
 import { LoadState, fmtDate, fmtRel, hasPerm, useStaff, useStaffData } from './console-shared.js';
 import { DataTable, Empty, Facts, KpiGrid, KpiLink, Notice, Panel, Pill, TD, TR, appName } from './console-ui.js';
 
-const PAGE = 50;
-
-export function ConsoleCustomers() {
-  const { me } = useStaff();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const search = params.get('q') ?? '';
-  const [q, setQ] = useState(search);
-  const mine = params.get('mine') === '1';
-  const offset = Number(params.get('offset') ?? 0);
-  const qs = new URLSearchParams({ ...(search ? { q: search } : {}), ...(mine ? { mine: '1' } : {}), offset: String(offset), limit: String(PAGE) });
-  const { data, loading, error, reload } = useStaffData<any>(`/v1/staff/customers?${qs}`);
-  const set = (k: string, v: string | null) => setParams(p => { const n = new URLSearchParams(p); if (v === null) n.delete(k); else n.set(k, v); if (k !== 'offset') n.delete('offset'); return n; }, { replace: true });
-  useEffect(() => { const t = setTimeout(() => { if (q.trim() !== search) set('q', q.trim() || null); }, 350); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const items: any[] = data?.items ?? [];
-  return (
-    <div className="console-page">
-      <PageHeader crumbs={['Console', 'Customers']} titlePlain={mine ? 'My' : 'Customer'} titleEm={mine ? 'customers' : 'profiles'}
-        subtitle={mine ? 'Customers you own or back up.' : 'Every customer in your scope, with its owner and open work.'}
-        actions={hasPerm(me, 'customers.export') ? <Button variant="outline" onClick={() => apiDownload(`/v1/staff/customers/export?${qs}`, 'customers.csv')}>Export CSV</Button> : undefined} />
-      <SearchToolbar search={q} onSearch={setQ} placeholder="Search customers…"
-        quickFilter={{ label: 'Show', allLabel: 'All in my scope', value: mine ? 'mine' : null, options: [{ value: 'mine', label: 'Only customers I own' }], onChange: v => set('mine', v ? '1' : null) }} />
-      <Panel title={mine ? 'Customers I own' : 'Customers'} sub={loading ? undefined : `Showing ${items.length ? `${offset + 1}–${offset + items.length}` : 0}${search ? ` matching “${search}”` : ''}`} icon="building" flush
-        action={(offset > 0 || data?.hasMore) ? <div className="console-row">
-          <Button size="sm" variant="outline" disabled={offset === 0} onClick={() => set('offset', String(Math.max(0, offset - PAGE)))}>Previous</Button>
-          <Button size="sm" variant="outline" disabled={!data?.hasMore} onClick={() => set('offset', String(offset + PAGE))}>Next</Button>
-        </div> : undefined}>
-        <LoadState loading={loading} error={error} onRetry={reload}>
-          {items.length ? (
-            <DataTable headers={['Customer', 'Plan', 'Owner', 'Open cases', 'Customer since']}>
-              {items.map((c: any) => (
-                <TR key={c.id} onClick={() => navigate(`/console/customers/${c.id}`)}>
-                  <TD style={{ minWidth: 220 }}>
-                    <div className="console-cell-main">
-                      <CompanyAvatar name={c.name} logoUrl={c.logo_url} size={32} />
-                      <div style={{ minWidth: 0 }}>
-                        <Link to={`/console/customers/${c.id}`} onClick={e => e.stopPropagation()}><div className="console-cell-title">{c.name}</div></Link>
-                        <div className="console-cell-sub">{c.active ? 'Active' : <span style={{ color: 'var(--red)' }}>Suspended</span>}</div>
-                      </div>
-                    </div>
-                  </TD>
-                  <TD nowrap><span style={{ textTransform: 'capitalize' }}>{c.plan ?? '—'}</span></TD>
-                  <TD nowrap>{c.owner_user_id ? <span className="console-cell-main"><PersonAvatar userId={c.owner_user_id} name={c.owner_name} src={c.owner_avatar_url} size={24} />{c.owner_name}</span> : <span style={{ color: 'var(--ink3)' }}>No owner</span>}</TD>
-                  <TD>{c.open_cases ? <strong>{c.open_cases}</strong> : <span style={{ color: 'var(--ink3)' }}>0</span>}</TD>
-                  <TD nowrap>{fmtDate(c.created_at).split(',')[0]}</TD>
-                </TR>
-              ))}
-            </DataTable>
-          ) : <Empty icon="building" title={mine ? 'You do not own any customers yet' : search ? 'No matching customers' : 'No customers in your scope'}>
-            {mine ? 'Ownership is set on each customer’s profile.' : search ? 'Try a different name.' : 'Your teams and assignments do not cover any customer yet.'}
-          </Empty>}
-        </LoadState>
-      </Panel>
-    </div>
-  );
-}
-
 export function ConsoleCustomerProfile() {
   const { id } = useParams();
   const { me } = useStaff();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { data, loading, error, reload } = useStaffData<any>(`/v1/staff/customers/${id}`);
   const staff = useStaffData<any>(hasPerm(me, 'customers.manage') && hasPerm(me, 'staff.view') ? '/v1/staff/staff' : null);
@@ -89,14 +36,15 @@ export function ConsoleCustomerProfile() {
   return (
     <LoadState loading={loading} error={error} onRetry={reload}>
       {data && <div className="console-page">
-        <PageHeader crumbs={['Console', 'Customers', data.customer.name]} titlePlain={data.customer.name}
+        <PageHeader crumbs={['Console', 'Customers', data.customer.name]} {...splitHeading(data.customer.name)}
           subtitle={<span className="console-row">
             <CompanyAvatar name={data.customer.name} logoUrl={data.customer.logo_url} size={22} />
             <span style={{ textTransform: 'capitalize' }}>{data.customer.plan} plan</span><span aria-hidden>·</span>
             <span style={{ color: data.customer.active ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>{data.customer.active ? 'Active' : 'Suspended'}</span><span aria-hidden>·</span>
             <span>Business verification {String(data.customer.kyb_status ?? 'unknown').replace(/_/g, ' ')}</span>
           </span>}
-          actions={hasPerm(me, 'access.request') ? <Button variant="outline" asChild><Link to={`/console/access/new?tenant=${data.customer.id}`}>Request customer access</Link></Button> : undefined} />
+          actions={<div className="console-row">{(me?.isSuperAdmin || user?.role === 'SUPER_ADMIN') && <WorkspaceCustomers customer={data.customer} />}
+            {hasPerm(me, 'access.request') ? <Button variant="outline" asChild><Link to={`/console/access/new?tenant=${data.customer.id}`}>Request access</Link></Button> : null}</div>} />
         <Notice msg={msg} />
 
         <KpiGrid>

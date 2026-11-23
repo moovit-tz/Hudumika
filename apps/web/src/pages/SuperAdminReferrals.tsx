@@ -1,5 +1,5 @@
 ﻿import React, { useCallback, useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';
 import { SectionLoading } from '../components/ui/spinner.js';
@@ -77,7 +77,7 @@ export const SuperAdminReferrals: React.FC = () => {
 
   return (
     <div>
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'Referrals']}
         titlePlain="Referral"
         titleEm="commissions"

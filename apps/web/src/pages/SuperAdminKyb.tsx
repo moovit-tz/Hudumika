@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { SectionLoading } from '../components/ui/spinner.js';
@@ -76,7 +76,7 @@ export const SuperAdminKyb: React.FC = () => {
 
   return (
     <div>
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'Business Verification']}
         titlePlain="Business"
         titleEm="verification"

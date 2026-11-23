@@ -123,20 +123,32 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
   }));
 
   // ── Customers ───────────────────────────────────────────────────────────
-  const customerList = async (ctx: StaffContext, q: { q?: string; mine?: string; limit?: string; offset?: string; plan?: string }) => {
+  const customerList = async (ctx: StaffContext, q: { q?: string; mine?: string; limit?: string; offset?: string; plan?: string; type?: string; status?: string }) => {
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
     const offset = Math.min(Math.max(Number(q.offset) || 0, 0), 100000);
     let sel = dbPlatform.selectFrom('tenants as t')
       .leftJoin('staff_customer_accounts as a', 'a.tenant_id', 't.id')
       .leftJoin('users as o', 'o.id', 'a.owner_user_id')
+      .leftJoinLateral(eb => eb.selectFrom('staff_customer_contacts as c')
+        .select(['c.name', 'c.email', 'c.phone']).whereRef('c.tenant_id', '=', 't.id').where('c.contact_role', '=', 'primary')
+        .orderBy('c.escalation_order').orderBy('c.created_at').orderBy('c.id').limit(1).as('contact'), join => join.onTrue())
       .select(['t.id', 't.name', 't.slug', 't.plan', 't.active', 't.logo_url', 't.created_at', 'a.owner_user_id', 'o.name as owner_name', 'o.avatar_url as owner_avatar_url',
+        't.account_type', 't.subdomain', 't.country', 'contact.name as contact_name', 'contact.email as contact_email',
+        sql<number>`(SELECT count(*)::int FROM users u WHERE u.tenant_id = t.id)`.as('users'),
         sql<number>`(SELECT count(*)::int FROM platform_support_tickets x WHERE x.tenant_id = t.id AND x.status IN ('OPEN','IN_PROGRESS'))`.as('open_cases')])
       .where(customerScopeSql(ctx, 't.id'));
-    if (q.q?.trim()) { const like = `%${q.q.trim().replace(/[\\%_]/g, '\\$&')}%`; sel = sel.where(eb => eb.or([eb('t.name', 'ilike', like), eb('t.slug', 'ilike', like)])); }
+    if (q.q?.trim()) { const like = `%${q.q.trim().replace(/[\\%_]/g, '\\$&')}%`; sel = sel.where(eb => eb.or([eb('t.name', 'ilike', like), eb('t.slug', 'ilike', like), eb('contact.name', 'ilike', like), eb('contact.email', 'ilike', like)])); }
     if (q.mine === '1') sel = sel.where(eb => eb.or([eb('a.owner_user_id', '=', ctx.userId), eb('a.backup_owner_user_id', '=', ctx.userId)]));
     if (q.plan) sel = sel.where('t.plan', '=', q.plan as any);
-    const rows = await sel.orderBy('t.name').limit(limit + 1).offset(offset).execute();
-    return { items: rows.slice(0, limit), hasMore: rows.length > limit };
+    if (q.type === 'unclassified') sel = sel.where('t.account_type', 'is', null);
+    if (q.type === 'individual' || q.type === 'company') sel = sel.where('t.account_type', '=', q.type);
+    if (q.status === 'active' || q.status === 'suspended') sel = sel.where('t.active', '=', q.status === 'active');
+    const [items, count] = await Promise.all([
+      sel.orderBy('t.name').orderBy('t.id').limit(limit).offset(offset).execute(),
+      sel.clearSelect().select(eb => eb.fn.countAll().as('total')).executeTakeFirstOrThrow(),
+    ]);
+    const total = Number(count.total);
+    return { items, total, hasMore: offset + items.length < total };
   };
 
   fastify.get('/customers', h(async req => {
@@ -153,7 +165,7 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
     }
     await staffAudit(ctx, { action: 'customers.export', targetType: 'customer_list', detail: { rows: all.length, filters: req.query as any } });
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = ['id,name,slug,plan,active,owner,open_cases', ...all.map(r => [r.id, r.name, r.slug, r.plan, r.active, r.owner_name, r.open_cases].map(esc).join(','))].join('\n');
+    const csv = ['id,name,slug,plan,active,owner,open_cases,account_type,primary_contact,contact_email,users,subdomain,customer_since', ...all.map(r => [r.id, r.name, r.slug, r.plan, r.active, r.owner_name, r.open_cases, r.account_type ?? 'unclassified', r.contact_name, r.contact_email, r.users, r.subdomain, new Date(r.created_at).toISOString()].map(esc).join(','))].join('\n');
     reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', 'attachment; filename="customers.csv"');
     return csv;
   }));

@@ -11,6 +11,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { apiFetch } from '../lib/api.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog.js';
+import { Sheet, SheetContent } from '../components/ui/sheet.js';
+import { PersonAvatar } from '../components/PersonAvatar.js';
 import { KanbanBoard, type KanbanCardData } from '../components/ui/kanban-board.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
@@ -63,26 +65,32 @@ const CONFIDENCE_HINT: Record<Confidence, string> = {
   UNVERIFIED: 'Reported, not yet looked at.',
 };
 
+const STATUS_DOT_COLORS: Record<string, string> = {
+  OPEN: 'var(--ink3)',
+  IN_PROGRESS: 'var(--teal)',
+  BLOCKED: 'var(--red)',
+  DONE: 'var(--green)',
+  WONTFIX: 'var(--ink3)',
+};
+
 function renderPriorityBadge(severity: string) {
   if (severity === 'CRITICAL') {
     return (
       <span className="lens-prio-wrap lens-prio-critical" title="Critical Priority">
-        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 2.5a.75.75 0 01.75.75v5a.75.75 0 01-1.5 0v-5A.75.75 0 018 3.5zm0 8.5a1 1 0 110-2 1 1 0 010 2z"/>
-        </svg>
-        <span>CRITICAL</span>
+        <Icon name="alertTriangle" size={10} />
+        <span>Critical</span>
       </span>
     );
   }
   if (severity === 'HIGH') {
     return (
       <span className="lens-prio-wrap lens-prio-high" title="High Priority">
-        <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <rect x="1" y="7" width="2.2" height="4" rx="0.5" fill="currentColor"/>
           <rect x="5" y="4" width="2.2" height="7" rx="0.5" fill="currentColor"/>
           <rect x="9" y="1" width="2.2" height="10" rx="0.5" fill="currentColor"/>
         </svg>
-        <span>HIGH</span>
+        <span>High</span>
       </span>
     );
   }
@@ -91,10 +99,11 @@ function renderPriorityBadge(severity: string) {
 
 function renderKindTag(kind: Kind) {
   const k = (kind || 'FEATURE').toLowerCase();
+  const title = (kind || 'FEATURE').charAt(0) + (kind || 'FEATURE').slice(1).toLowerCase();
   return (
     <span className={`lens-kind-badge kind-${k}`}>
       <span className="lens-kind-dot" />
-      {kind}
+      {title}
     </span>
   );
 }
@@ -107,7 +116,7 @@ function renderConfidenceTag(confidence: Confidence) {
       className={`lens-conf-badge ${isUnverified ? 'conf-unverified' : ''}`}
       title={CONFIDENCE_HINT[confidence]}
     >
-      <span style={{ fontSize: 9 }}>{isUnverified ? '⚠️' : '👁️'}</span>
+      <Icon name={isUnverified ? 'alertTriangle' : 'eye'} size={10} />
       {isUnverified ? 'Unverified' : 'Suspected'}
     </span>
   );
@@ -282,8 +291,10 @@ export function Lens() {
   // no longer exist (or silently skipping matches on pages 1..n-1).
   useEffect(() => { setPage(1); }, [fProject, fKind, fArea, fConfidence, q, showClosed]);
 
+  const [drawerRef, setDrawerRef] = useState<string | null>(null);
+
   function open(ref: string) {
-    navigate(`/lens/items/${ref}`);
+    setDrawerRef(ref);
   }
 
   async function move(card: Card, status: string) {
@@ -488,40 +499,37 @@ export function Lens() {
 
           return (
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, width: '100%', minWidth: 0 }}>
+              <div className="lens-col-tabs" role="tablist" aria-label="Kanban columns">
+                <button
+                  type="button"
+                  className={`lens-col-tab-btn${activeCol === 'all' ? ' active' : ''}`}
+                  onClick={() => setActiveCol('all')}
+                >
+                  All <span className="lens-tab-count">{totalBoardItems}</span>
+                </button>
+                {columns.map(c => {
+                  const dotColor = STATUS_DOT_COLORS[c.status] || 'var(--ink3)';
+                  return (
+                    <button
+                      key={c.status}
+                      type="button"
+                      className={`lens-col-tab-btn${activeCol === c.status ? ' active' : ''}`}
+                      onClick={() => setActiveCol(c.status)}
+                    >
+                      <span className="lens-tab-dot" style={{ background: dotColor }} />
+                      {c.name}
+                      <span className={`lens-tab-count${c.over_wip ? ' over-wip' : ''}`}>{c.items.length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className={`lens-board-scroll-wrap${activeCol !== 'all' ? ' lens-board-single-col' : isMobile ? ' lens-board-mobile-swipe' : ''}`}>
                 <KanbanBoard
                   columns={displayedColumns.map(c => ({ id: c.status, label: c.name, color: c.over_wip ? 'var(--red)' : 'var(--ink2)' }))}
                   items={allCards}
                   emptyMessage="No items in this column"
-                  defaultPageSize={8}
-                  pageSizeOptions={[8, 16, 32]}
                   renderColumnHeader={renderLensColumnHeader}
-                  toolbarLeft={
-                    <div className="lens-col-tabs" role="tablist" aria-label="Kanban columns">
-                      <button
-                        type="button"
-                        className={`lens-col-tab-btn${activeCol === 'all' ? ' active' : ''}`}
-                        onClick={() => setActiveCol('all')}
-                      >
-                        All <span className="lens-tab-count">{totalBoardItems}</span>
-                      </button>
-                      {columns.map(c => {
-                        const dotColor = c.status === 'BLOCKED' || c.over_wip ? 'var(--red)' : c.status === 'IN_PROGRESS' ? 'var(--teal)' : c.status === 'DONE' ? 'var(--green)' : 'var(--ink3)';
-                        return (
-                          <button
-                            key={c.status}
-                            type="button"
-                            className={`lens-col-tab-btn${activeCol === c.status ? ' active' : ''}`}
-                            onClick={() => setActiveCol(c.status)}
-                          >
-                            <span className="lens-tab-dot" style={{ background: dotColor }} />
-                            {c.name}
-                            <span className="lens-tab-count">{c.items.length}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  }
                   onDrop={(itemId, _from, toCol) => {
                     const card = allCards.find(c => c.id === itemId);
                     if (card) move(card, toCol);
@@ -536,7 +544,7 @@ export function Lens() {
                           gridTemplateColumns: `repeat(${displayedColumns.length}, minmax(280px, 1fr))`,
                           minWidth: 'fit-content',
                           width: '100%',
-                          gap: 14,
+                          gap: 12,
                         }
                   }
                   renderCard={(item) => (
@@ -545,7 +553,6 @@ export function Lens() {
                         <div className="lens-card-id-wrap">
                           <span className="lens-card-ref">{item.ref}</span>
                           {renderKindTag(item.kind)}
-                          {renderConfidenceTag(item.confidence)}
                         </div>
                         {renderPriorityBadge(item.severity)}
                       </div>
@@ -554,16 +561,17 @@ export function Lens() {
 
                       {item.waiting_on && (
                         <div className="lens-card-waiting">
-                          <span style={{ fontSize: 10, flexShrink: 0, marginTop: 1 }}>⏳</span>
+                          <Icon name="clock" size={11} style={{ flexShrink: 0, marginTop: 1, color: 'var(--gold-d, #b45309)' }} />
                           <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.waiting_on}</span>
                         </div>
                       )}
 
-                      {(item.area_name || (item.links && item.links.length > 0)) && (
-                        <div className="lens-card-footer">
-                          {item.area_name && (
-                            <span className="lens-area-tag">#{item.area_name}</span>
-                          )}
+                      <div className="lens-card-footer">
+                        {item.area_name ? (
+                          <span className="lens-area-tag">#{item.area_name}</span>
+                        ) : <span />}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
+                          {renderConfidenceTag(item.confidence)}
                           {item.links && item.links.length > 0 && (
                             <div className="lens-card-links">
                               {item.links.map((l: any) => (
@@ -574,7 +582,7 @@ export function Lens() {
                                   rel="noreferrer"
                                   onClick={e => e.stopPropagation()}
                                   title={`${l.provider}: ${l.external_id}${l.external_status ? ` (${l.external_status})` : ''}`}
-                                  style={{ color: 'var(--ink3)', textDecoration: 'none', display: 'flex' }}
+                                  className="lens-card-link-item"
                                 >
                                   <Icon name={(PROVIDER_ICON[l.provider] ?? 'link') as any} size={11} />
                                 </a>
@@ -582,7 +590,7 @@ export function Lens() {
                             </div>
                           )}
                         </div>
-                      )}
+                      </div>
                     </div>
                   )}
                 />
@@ -617,7 +625,7 @@ export function Lens() {
                     <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.4 }}>{it.title}</div>
                     {it.waiting_on && (
                       <div className="lens-card-waiting" style={{ marginTop: 6, display: 'inline-flex' }}>
-                        <span>⏳</span>
+                        <Icon name="clock" size={11} style={{ flexShrink: 0 }} />
                         <span>Waiting on: {it.waiting_on}</span>
                       </div>
                     )}
@@ -675,7 +683,301 @@ export function Lens() {
           )}
         </DialogContent>
       </Dialog>
+
+      <LensItemDrawer
+        refId={drawerRef}
+        onClose={() => setDrawerRef(null)}
+        areas={areas}
+        onItemUpdated={load}
+        onRequireClose={(card, st) => {
+          setClosing({ card, status: st });
+          setResolution('');
+        }}
+      />
     </div>
+  );
+}
+
+function LensItemDrawer({
+  refId,
+  onClose,
+  areas,
+  onItemUpdated,
+  onRequireClose,
+}: {
+  refId: string | null;
+  onClose: () => void;
+  areas: Area[];
+  onItemUpdated: () => void;
+  onRequireClose: (card: Card, status: string) => void;
+}) {
+  const navigate = useNavigate();
+  const [item, setItem] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const [submittingNote, setSubmittingNote] = useState(false);
+  const [savingProperty, setSavingProperty] = useState(false);
+
+  const fetchDetail = useCallback(async (r: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiFetch(`/v1/lens/items/${r.toUpperCase()}`);
+      setItem(data);
+    } catch (err: any) {
+      setError(err?.message || 'Could not load item details');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (refId) {
+      fetchDetail(refId);
+    } else {
+      setItem(null);
+      setError(null);
+    }
+  }, [refId, fetchDetail]);
+
+  const patchProperty = async (patch: Record<string, any>) => {
+    if (!item?.ref) return;
+    setSavingProperty(true);
+    try {
+      await apiFetch(`/v1/lens/items/${item.ref}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+      setItem((prev: any) => ({ ...prev, ...patch }));
+      onItemUpdated();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to update property');
+    } finally {
+      setSavingProperty(false);
+    }
+  };
+
+  const handleStatusChange = (newStatus: string) => {
+    if (!item || newStatus === item.status) return;
+    if (newStatus === 'DONE' || newStatus === 'WONTFIX') {
+      onRequireClose(item, newStatus);
+      return;
+    }
+    patchProperty({ status: newStatus });
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!item?.ref || !noteText.trim() || submittingNote) return;
+    setSubmittingNote(true);
+    try {
+      const res: any = await apiFetch(`/v1/lens/items/${item.ref}/notes`, {
+        method: 'POST',
+        body: JSON.stringify({ note: noteText.trim() }),
+      });
+      setNoteText('');
+      setItem((prev: any) => ({
+        ...prev,
+        events: [res, ...(prev?.events ?? [])],
+      }));
+      onItemUpdated();
+    } catch (err: any) {
+      alert(err?.message || 'Could not add note');
+    } finally {
+      setSubmittingNote(false);
+    }
+  };
+
+  if (!refId) return null;
+
+  return (
+    <Sheet open={!!refId} onOpenChange={o => { if (!o) onClose(); }}>
+      <SheetContent
+        side="right"
+        overlayClassName="bg-black/35 backdrop-blur-[1px]"
+        className="lens-item-drawer sm:max-w-xl w-full p-0 flex flex-col gap-0 border-l border-(--border)"
+      >
+        <div className="lens-drawer-header">
+          <div className="lens-drawer-header-left">
+            <span className="lens-card-ref">{item?.ref || refId}</span>
+            {item && renderKindTag(item.kind)}
+            {item && renderPriorityBadge(item.severity)}
+          </div>
+          <div className="lens-drawer-header-actions">
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => { onClose(); navigate(`/lens/items/${item?.ref || refId}`); }}
+              title="Open full page record"
+            >
+              <Icon name="externalLink" size={12} />
+              Full Page
+            </Button>
+          </div>
+        </div>
+
+        <div className="lens-drawer-scrollable">
+          {loading ? (
+            <div style={{ padding: '40px 20px' }}><SectionLoading /></div>
+          ) : error ? (
+            <div style={{ padding: 20 }}><Banner variant="error">{error}</Banner></div>
+          ) : item ? (
+            <div className="lens-drawer-content">
+              <h2 className="lens-drawer-title">{item.title}</h2>
+
+              <div className="lens-drawer-props-card">
+                <div className="lens-drawer-prop-item">
+                  <label htmlFor="drawer-status-select" className="lens-drawer-prop-label">Status</label>
+                  <Select value={item.status} onValueChange={handleStatusChange} disabled={savingProperty}>
+                    <SelectTrigger id="drawer-status-select" className="lens-drawer-prop-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="OPEN">Open</SelectItem>
+                      <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                      <SelectItem value="BLOCKED">Blocked</SelectItem>
+                      <SelectItem value="DONE">Done</SelectItem>
+                      <SelectItem value="WONTFIX">Won't Fix</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="lens-drawer-prop-item">
+                  <label htmlFor="drawer-severity-select" className="lens-drawer-prop-label">Severity</label>
+                  <Select value={item.severity} onValueChange={v => patchProperty({ severity: v })} disabled={savingProperty}>
+                    <SelectTrigger id="drawer-severity-select" className="lens-drawer-prop-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="CRITICAL">Critical</SelectItem>
+                      <SelectItem value="HIGH">High</SelectItem>
+                      <SelectItem value="NORMAL">Normal</SelectItem>
+                      <SelectItem value="LOW">Low</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="lens-drawer-prop-item">
+                  <label htmlFor="drawer-confidence-select" className="lens-drawer-prop-label">Confidence</label>
+                  <Select value={item.confidence} onValueChange={v => patchProperty({ confidence: v })} disabled={savingProperty}>
+                    <SelectTrigger id="drawer-confidence-select" className="lens-drawer-prop-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                      <SelectItem value="SUSPECTED">Suspected</SelectItem>
+                      <SelectItem value="UNVERIFIED">Unverified</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="lens-drawer-prop-item">
+                  <label htmlFor="drawer-area-select" className="lens-drawer-prop-label">Area</label>
+                  <Select value={item.area_id || '__none__'} onValueChange={v => patchProperty({ area_id: v === '__none__' ? null : v })} disabled={savingProperty}>
+                    <SelectTrigger id="drawer-area-select" className="lens-drawer-prop-select">
+                      <SelectValue placeholder="Unassigned" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Unassigned</SelectItem>
+                      {areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {item.waiting_on && (
+                <div className="lens-drawer-callout-warning">
+                  <Icon name="clock" size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 11.5, marginBottom: 2 }}>Waiting On</div>
+                    <div style={{ fontSize: 12.5 }}>{item.waiting_on}</div>
+                  </div>
+                </div>
+              )}
+
+              {item.body && (
+                <div className="lens-drawer-section">
+                  <span className="lens-drawer-prop-label">Description & Scope</span>
+                  <div className="lens-drawer-body-box">
+                    {item.body}
+                  </div>
+                </div>
+              )}
+
+              {item.evidence && (
+                <div className="lens-drawer-section">
+                  <span className="lens-drawer-prop-label">Evidence & Verification</span>
+                  <div className="lens-drawer-evidence-box">
+                    <Icon name="checkCircle" size={14} style={{ color: 'var(--teal)', flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ fontSize: 12.5, color: 'var(--ink2)', lineHeight: 1.5 }}>
+                      {item.evidence}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {item.resolution && (
+                <div className="lens-drawer-section">
+                  <span className="lens-drawer-prop-label">Resolution</span>
+                  <div className="lens-drawer-resolution-box">
+                    <Icon name="checkCircle" size={14} style={{ color: 'var(--green)', flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ fontSize: 12.5, color: 'var(--ink2)', lineHeight: 1.5 }}>
+                      {item.resolution}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="lens-drawer-section" style={{ marginTop: 16 }}>
+                <span className="lens-drawer-prop-label">Activity & Observations</span>
+
+                <form onSubmit={handleAddNote} className="lens-drawer-note-form">
+                  <Textarea
+                    aria-label="Add observation or note"
+                    value={noteText}
+                    onChange={e => setNoteText(e.target.value)}
+                    placeholder="Add an observation or note (kept in permanent timeline)..."
+                    rows={2}
+                    style={{ fontSize: 12.5 }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                    <Button size="xs" type="submit" disabled={!noteText.trim() || submittingNote}>
+                      {submittingNote ? 'Saving...' : 'Add Note'}
+                    </Button>
+                  </div>
+                </form>
+
+                <div className="lens-drawer-events-list">
+                  {(item.events ?? []).length === 0 ? (
+                    <div style={{ fontSize: 12, color: 'var(--ink3)', padding: '12px 0', textAlign: 'center' }}>
+                      No activity recorded yet.
+                    </div>
+                  ) : (
+                    (item.events ?? []).map((e: any) => (
+                      <div key={e.id} className="lens-drawer-event-item">
+                        <div className="lens-drawer-event-header">
+                          <PersonAvatar name={e.actor_name || 'System'} size={18} />
+                          <span style={{ fontWeight: 600, color: 'var(--ink2)' }}>{e.actor_name || 'System'}</span>
+                          <span style={{ color: 'var(--ink3)' }}>·</span>
+                          <span style={{ color: 'var(--ink3)', fontSize: 11 }}>
+                            {new Date(e.created_at).toLocaleString()}
+                          </span>
+                          <span className="lens-drawer-event-kind">{e.kind}</span>
+                        </div>
+                        <div className="lens-drawer-event-detail">
+                          {e.detail}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

@@ -21,19 +21,10 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      // z-3000, not a bespoke higher value — every Radix floating-content
-      // primitive (Select, Popover/EntityPicker, Combobox, DropdownMenu,
-      // DatePicker, Tooltip, Menubar, ContextMenu, HoverCard, Sheet, Drawer)
-      // shares that one tier. A Select opened from inside an open Dialog
-      // portals its content to document.body *after* the Dialog's own portal,
-      // so equal z-index + later DOM order correctly paints it on top; this
-      // used to be a bespoke z-[9999], which instead put every one of those
-      // controls' dropdowns underneath the dialog's own opaque content the
-      // moment they were opened from inside a dialog — invisible, and a click
-      // on the (actually-on-top) DialogOverlay closed the whole dialog instead
-      // of picking anything. Live-reproduced via elementFromPoint() before
-      // this fix; every Select/EntityPicker inside every Dialog was affected.
-      "ds-dialog-overlay fixed inset-0 z-3000",
+      // z-[3000] dialog tier. Every Radix floating-content primitive
+      // (Select, Popover/EntityPicker, Combobox, DropdownMenu, Tooltip)
+      // renders at z-[5000] so it cleanly stacks above dialogs and overlays.
+      "ds-dialog-overlay fixed inset-0 z-[3000]",
       className
     )}
     {...props}
@@ -103,7 +94,7 @@ const DialogContent = React.forwardRef<
         ref={ref}
         className={cn(
           // shared frame
-          "ds-dialog-content fixed left-[50%] top-[50%] z-3000 border bg-card text-foreground shadow-[var(--elev-lg)] sm:rounded-(--r-lg) opacity-100",
+          "ds-dialog-content fixed left-[50%] top-[50%] z-[3000] border bg-card text-foreground shadow-[var(--elev-lg)] sm:rounded-(--r-lg) opacity-100",
           sized
             // steady-size: fixed box (via inline style below), only the body scrolls
             ? "flex flex-col overflow-hidden p-0"

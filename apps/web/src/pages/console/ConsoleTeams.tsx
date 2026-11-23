@@ -46,7 +46,7 @@ export function ConsoleTeams() {
   const tab = params.get('tab') === 'staff' && canStaff ? 'staff' : params.get('tab') === 'roles' && canStaff ? 'roles' : canTeams ? 'teams' : 'staff';
   return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Teams & Assignments']} titlePlain="Teams &" titleEm="assignments" />
+      <PageHeader crumbs={['Console', 'Staff & teams']} titlePlain="Staff &" titleEm="teams" />
       <Tabs value={tab} onValueChange={v => setParams({ tab: v }, { replace: true })}>
         <TabsList>
           {canTeams && <TabsTrigger value="teams"><span className="ds-tabs-trigger-label">Teams</span></TabsTrigger>}

@@ -53,8 +53,18 @@ const APP_NAMES = new Map(APP_REGISTRY.map(a => [a.id as string, a.name]));
 export const appName = (id: string | null | undefined) => (id ? APP_NAMES.get(id) ?? humanise(id) : 'Any product');
 
 /** KPI row that wraps to two columns on phones and one at the narrowest. */
-export function KpiGrid({ children }: { children: React.ReactNode }) {
-  return <div className="console-kpis">{children}</div>;
+export function KpiGrid({ children, columns }: { children: React.ReactNode; columns?: number }) {
+  const count = React.Children.toArray(children).filter(Boolean).length;
+  const cols = columns || (count >= 2 && count <= 6 ? count : undefined);
+  return (
+    <div
+      className="console-kpis"
+      style={cols ? ({ '--kpi-cols': cols } as React.CSSProperties) : undefined}
+      data-cols={cols}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** A KPI card that is also a link into the list behind the number. */

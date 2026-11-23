@@ -31,7 +31,7 @@ export function ConsoleAccessNew() {
   if (!hasPerm(me, 'access.request')) return <AccessDenied what="customer access sessions" />;
   if (!tenant) return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Request access']} titlePlain="Request customer" titleEm="access" />
+      <PageHeader crumbs={['Console', 'Request customer access']} titlePlain="Request customer" titleEm="access" />
       <Panel title="Choose a customer first" icon="building"><Empty icon="building" title="No customer selected">Start from a customer or a case.</Empty>
         <div><Button asChild variant="outline"><Link to="/console/customers">Go to customers</Link></Button></div></Panel>
     </div>
@@ -50,7 +50,8 @@ export function ConsoleAccessNew() {
   };
   return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Customers', c?.name ?? 'Customer', 'Request access']} titlePlain="Request customer" titleEm="access"
+      <PageHeader crumbs={['Console', 'Customers', c?.name ?? 'Customer', 'Request access']}
+        titlePlain={c ? 'Request' : 'Request customer'} titleEm="access"
         subtitle={c ? <span className="console-row"><CompanyAvatar name={c.name} logoUrl={c.logo_url} size={20} /><strong style={{ color: 'var(--ink2)' }}>{c.name}</strong>{caseId ? <span>· for a linked case</span> : null}</span> : undefined} />
       <div className="console-main-side">
         <Panel title="What you need" sub="Logged with your name and purpose" icon="key">

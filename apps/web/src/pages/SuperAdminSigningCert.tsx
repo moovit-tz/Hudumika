@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Button } from '../components/ui/button.js';
@@ -114,7 +114,7 @@ export function SuperAdminSigningCert() {
 
   return (
     <div>
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Platform', 'Signing Certificate']}
         titlePlain="Signing"
         titleEm="Certificate"

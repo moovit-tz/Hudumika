@@ -13,7 +13,7 @@ import { Tip } from '../../components/ui/tooltip.js';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { showAlert } from '../../lib/alert.js';
 import { PaginationBar } from '../../components/PaginationBar.js';
-import { PageHeader } from '../../components/PageHeader.js';
+import { ToolPageHeader } from '../console/ToolPageHeader.js';
 import { Badge as DsBadge } from '../../components/ui/badge.js';
 import { SectionLoading } from '../../components/ui/spinner.js';
 import '../OndiPages.css';
@@ -114,7 +114,7 @@ export function DomainsView() {
 
   return (
     <div>
-      <PageHeader
+      <ToolPageHeader
         crumbs={[
           { label: 'Console', to: '/console' },
           { label: 'Products', to: '/console/products' },
@@ -1261,7 +1261,7 @@ export function ActivityView() {
 
   return (
     <div className="console-page">
-      <PageHeader
+      <ToolPageHeader
         crumbs={[
           { label: 'Console', to: '/console' },
           { label: 'Audit', to: '/console/audit' },

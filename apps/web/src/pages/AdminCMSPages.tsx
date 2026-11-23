@@ -5,22 +5,10 @@ import { Banner } from '../components/ui/alert.js';
 import { RichTextEditor } from '../components/RichTextEditor.js';
 import type { CmsPage } from '@hudumika/types';
 import { showAlert } from '../lib/alert.js';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Button } from '../components/ui/button.js';
-
-function PageHdr({ title, sub, action }: { title: string; sub: string; action?: React.ReactNode }) {
-  return (
-    <div className="sa-page-hdr" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 20, marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
-      <div style={{ minWidth: 0 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)', margin: 0, letterSpacing: '-0.02em' }}>{title}</h1>
-        <p style={{ fontSize: 13, color: 'var(--ink3)', margin: '4px 0 0' }}>{sub}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
 
 const PUBLIC_ROUTES = new Set(['privacy', 'terms']); // slugs Hudumika's own routed pages actually read
 
@@ -94,16 +82,12 @@ export function AdminCMSPages() {
 
   return (
     <div>
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'CMS Pages']}
         titlePlain="Content"
         titleEm="pages"
         subtitle="Public pages, their slugs and publish state."
-      />
-      <PageHdr
-        title="CMS Pages"
-        sub="Manage legal terms, privacy policies, and public content pages across the platform."
-        action={
+        actions={
           <Button size="sm" className="sa-btn-gap-md" type="button" onClick={() => setCreating(true)}>
             <Icon name="plus" size={13} /> Add Page
           </Button>

@@ -16,13 +16,14 @@ import { PageLayout } from '../components/PageLayout.js';
 import { PageLoading } from '../components/ui/spinner.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { AccessDenied, AccessSessionBanner, ScopeBanner, SectionGuard, StaffProvider, ToolGuard, useStaff } from '../pages/console/console-shared.js';
+import { ConsoleToolContext } from '../pages/console/ToolPageHeader.js';
 import '../pages/console/console.css';
 
 const Overview = React.lazy(() => import('../pages/console/ConsoleOverview.js').then(m => ({ default: m.ConsoleOverview })));
 const MyWork = React.lazy(() => import('../pages/console/ConsoleCases.js').then(m => ({ default: m.ConsoleMyWork })));
 const Cases = React.lazy(() => import('../pages/console/ConsoleCases.js').then(m => ({ default: m.ConsoleCases })));
 const CaseDetail = React.lazy(() => import('../pages/console/ConsoleCaseDetail.js').then(m => ({ default: m.ConsoleCaseDetail })));
-const Customers = React.lazy(() => import('../pages/console/ConsoleCustomers.js').then(m => ({ default: m.ConsoleCustomers })));
+const Customers = React.lazy(() => import('../pages/superadmin/DashboardCompanies.js').then(m => ({ default: m.CompaniesView })));
 const CustomerProfile = React.lazy(() => import('../pages/console/ConsoleCustomers.js').then(m => ({ default: m.ConsoleCustomerProfile })));
 const Products = React.lazy(() => import('../pages/console/ConsoleProducts.js').then(m => ({ default: m.ConsoleProducts })));
 const ProductDetail = React.lazy(() => import('../pages/console/ConsoleProducts.js').then(m => ({ default: m.ConsoleProductDetail })));
@@ -48,7 +49,7 @@ function DesignSystemRedirect() {
 
 const TOOL_ELEMENTS: Record<string, React.ComponentType<any>> = {
   'platform-dashboard': lazyNamed(loadSA, 'DashboardView'),
-  companies: lazyNamed(loadSA, 'CompaniesView'),
+
   subscriptions: lazyNamed(loadSA, 'SubscriptionsView'),
   packages: lazyNamed(loadSA, 'PackagesView'),
   transactions: lazyNamed(loadSA, 'TransactionsView'),
@@ -111,6 +112,7 @@ function ConsoleBody() {
             <Route path="overview" element={g('overview', <Overview />)} />
             <Route path="my-work" element={g('my-work', <MyWork />)} />
             <Route path="customers" element={g('customers', <Customers />)} />
+            <Route path="customers/companies" element={<CustomerDirectoryRedirect />} />
             <Route path="customers/:id" element={g('customers', <CustomerProfile />)} />
             <Route path="products" element={g('products', <Products />)} />
             <Route path="products/:app" element={g('products', <ProductDetail />)} />
@@ -121,9 +123,12 @@ function ConsoleBody() {
             <Route path="billing" element={g('billing', <Billing />)} />
             <Route path="audit" element={g('audit', <Audit />)} />
             <Route path="settings" element={g('settings', <Settings />)} />
-            {STAFF_TOOLS.map(t => {
+            {STAFF_TOOLS.filter(t => t.id !== 'companies').map(t => {
               const El = TOOL_ELEMENTS[t.id];
-              return <Route key={t.id} path={`${t.path.replace('/console/', '')}/*`} element={g(t.section, <ToolGuard id={t.id}><El /></ToolGuard>)} />;
+              const section = STAFF_SECTIONS.find(s => s.id === t.section)!;
+              // Tells the embedded page where it sits, for its breadcrumb and title.
+              const info = { section: { label: section.label, path: section.path }, tool: { label: t.label, path: t.path } };
+              return <Route key={t.id} path={`${t.path.replace('/console/', '')}/*`} element={g(t.section, <ToolGuard id={t.id}><ConsoleToolContext.Provider value={info}><El /></ConsoleToolContext.Provider></ToolGuard>)} />;
             })}
             <Route path="access/new" element={<AccessNew />} />
             <Route path="access/:id" element={<AccessRecords />} />
@@ -135,25 +140,30 @@ function ConsoleBody() {
   );
 }
 
-/** Label of a section's own page when the section also lists tools. */
+/** Label of a section's own page when the section also lists tools (it matches that page's heading). */
 const SECTION_HOME_LABEL: Record<string, string> = {
-  overview: 'Operations overview', customers: 'Customer profiles', products: 'Product health',
-  billing: 'Billing overview', audit: 'Audit history', settings: 'Console settings',
+  overview: 'Work summary', customers: 'Directory', products: 'Product health',
+  billing: 'Billing summary', audit: 'Staff activity', settings: 'Support rules',
 };
+
+function CustomerDirectoryRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={`/console/customers${search}${hash}`} />;
+}
 
 function ConsoleNav() {
   const { me } = useStaff();
   // Sections and their tools come from the same tables the route guards use.
   const sections: SidebarSection[] = [{
     items: STAFF_SECTIONS.filter(s => me?.sections.includes(s.id)).map(s => {
-      const tools = STAFF_TOOLS.filter(t => t.section === s.id && me?.tools.includes(t.id));
+      const tools = STAFF_TOOLS.filter(t => t.id !== 'companies' && t.section === s.id && me?.tools.includes(t.id));
       const item = { label: s.label, icon: s.icon as IconName, path: s.path };
       return tools.length
-        ? { ...item, children: [{ ...item, label: SECTION_HOME_LABEL[s.id] ?? s.label, exact: true }, ...tools.map(t => ({ label: t.label, icon: t.icon as IconName, path: t.path }))] }
+        ? { ...item, children: [{ ...item, label: SECTION_HOME_LABEL[s.id] ?? s.label, exact: true }, ...tools.map(t => ({ label: t.label, icon: t.icon as IconName, path: t.path, opensApp: t.opensApp }))] }
         : item;
     }),
   }];
-  if (me?.isSuperAdmin) sections.push({ title: 'ENGINEERING', items: [{ label: 'Lens', icon: 'activity', path: '/lens' }] });
+  if (me?.isSuperAdmin) sections.push({ title: 'ENGINEERING', items: [{ label: 'Lens', icon: 'activity', path: '/lens', opensApp: 'Lens' }] });
   return <AppSidebar appId="admin" sections={sections} loading={!me} />;
 }
 

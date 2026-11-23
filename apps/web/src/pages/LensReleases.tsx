@@ -5,7 +5,7 @@ import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { Textarea } from '../components/ui/textarea.js';
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
+import { Banner } from '../components/ui/alert.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog.js';
@@ -21,9 +21,9 @@ const STATUS_VARIANT: Record<LensReleaseStatus, 'success' | 'brand' | 'warning' 
 };
 
 const STATUS_OPTIONS: Array<{ key: 'ALL' | LensReleaseStatus; label: string; dotColor?: string }> = [
-  { key: 'ALL', label: 'All Releases' },
+  { key: 'ALL', label: 'All releases' },
   { key: 'PLANNED', label: 'Planned', dotColor: 'var(--ink3)' },
-  { key: 'IN_PROGRESS', label: 'In Progress', dotColor: 'var(--gold)' },
+  { key: 'IN_PROGRESS', label: 'In progress', dotColor: 'var(--gold)' },
   { key: 'STAGED', label: 'Staged', dotColor: 'var(--teal)' },
   { key: 'RELEASED', label: 'Released', dotColor: 'var(--green)' },
   { key: 'CANCELLED', label: 'Cancelled', dotColor: 'var(--red)' },
@@ -32,6 +32,8 @@ const STATUS_OPTIONS: Array<{ key: 'ALL' | LensReleaseStatus; label: string; dot
 export function LensReleases() {
   const [releases, setReleases] = useState<LensRelease[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [updating, setUpdating] = useState<string | null>(null);
   const [openModal, setOpenModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'ALL' | LensReleaseStatus>('ALL');
@@ -52,10 +54,11 @@ export function LensReleases() {
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError('');
     setActionError(null);
     apiFetch('/v1/lens/releases')
       .then((res: any) => setReleases(Array.isArray(res) ? res : []))
-      .catch(() => setReleases([]))
+      .catch(err => setLoadError(err.message || 'Could not load releases'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -95,6 +98,7 @@ export function LensReleases() {
   }
 
   async function updateStatus(id: string, status: LensReleaseStatus) {
+    setUpdating(id);
     setActionError(null);
     try {
       await apiFetch(`/v1/lens/releases/${id}`, {
@@ -104,449 +108,83 @@ export function LensReleases() {
       load();
     } catch (err: any) {
       setActionError(err?.message || 'Failed to update release status');
-    }
+    } finally { setUpdating(null); }
   }
 
-  function handleCopy(text: string, id: string) {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(text);
-    setCopiedSha(id);
-    setTimeout(() => setCopiedSha(null), 2000);
+  async function handleCopy(text: string, id: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSha(id);
+      setTimeout(() => setCopiedSha(current => current === id ? null : current), 2000);
+    } catch { setActionError('Could not copy the commit SHA.'); }
   }
 
-  // Filtered releases
-  const filtered = useMemo(() => {
-    return releases.filter(r => {
-      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
-      if (!search.trim()) return true;
-      const q = search.toLowerCase();
-      return (
-        r.version.toLowerCase().includes(q) ||
-        r.title.toLowerCase().includes(q) ||
-        (r.description && r.description.toLowerCase().includes(q)) ||
-        (r.git_tag && r.git_tag.toLowerCase().includes(q)) ||
-        (r.commit_sha && r.commit_sha.toLowerCase().includes(q))
-      );
-    });
-  }, [releases, statusFilter, search]);
-
-  // Counts
-  const counts = useMemo(() => {
-    const map: Record<string, number> = { ALL: releases.length };
-    for (const r of releases) {
-      map[r.status] = (map[r.status] || 0) + 1;
-    }
-    return map;
-  }, [releases]);
-
-  const stats = useMemo(() => {
-    const total = releases.length;
-    const active = releases.filter(r => r.status === 'IN_PROGRESS' || r.status === 'STAGED').length;
-    const published = releases.filter(r => r.status === 'RELEASED').length;
-    return { total, active, published };
-  }, [releases]);
+  const groups = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const matches = releases.filter(r => [r.title, r.version, r.description, r.git_tag, r.commit_sha]
+      .some(value => value?.toLowerCase().includes(term)));
+    return STATUS_OPTIONS.filter(stage => stage.key !== 'ALL').map(stage => ({
+      ...stage, releases: matches.filter(r => r.status === stage.key),
+    }));
+  }, [releases, search]);
+  const total = groups.reduce((sum, group) => sum + group.releases.length, 0);
+  const visible = groups.filter(group => group.releases.length && (statusFilter === 'ALL' || group.key === statusFilter));
+  const filtered = !!search.trim() || statusFilter !== 'ALL';
 
   return (
-    <div className="lens-workspace">
-      <PageHeader
-        titlePlain="Releases &"
-        titleEm="deployments"
-        subtitle="Verified software versions, changelogs, and release integrity gates."
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Releases' }]}
-        actions={
-          <Button size="sm" onClick={() => setOpenModal(true)}>
-            <Icon name="plus" size={16} />
-            Plan Release
-          </Button>
-        }
-      />
-
-      {/* Summary Metrics Ribbon */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: 12,
-          width: '100%',
-        }}
-      >
-        <div className="card" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 'var(--r-sm)',
-              background: 'var(--surface-hover)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--ink2)',
-            }}
-          >
-            <Icon name="box2" size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Total Releases
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)' }}>{stats.total}</div>
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 'var(--r-sm)',
-              background: 'var(--teal-l)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--teal)',
-            }}
-          >
-            <Icon name="refresh" size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Staged / In Progress
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--teal)' }}>{stats.active}</div>
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 'var(--r-sm)',
-              background: 'var(--green-l)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--green)',
-            }}
-          >
-            <Icon name="check" size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Published Releases
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--green)' }}>{stats.published}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Action Error Banner */}
-      {actionError && (
-        <div
-          style={{
-            padding: '10px 14px',
-            background: 'var(--red-l)',
-            color: 'var(--red)',
-            borderRadius: 'var(--r-sm)',
-            fontSize: 13,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <span>{actionError}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Dismiss error"
-            onClick={() => setActionError(null)}
-            style={{ color: 'var(--red)', height: 'auto', padding: 4 }}
-          >
-            <Icon name="x" size={14} />
-          </Button>
-        </div>
-      )}
-
-      {/* Controls & Filter Toolbar */}
-      <div className="lens-filters-wrap">
-        <Tabs value={statusFilter} onValueChange={v => setStatusFilter(v as 'ALL' | LensReleaseStatus)} className="w-full md:w-auto">
-          <TabsList>
-            {STATUS_OPTIONS.map(opt => (
-              <TabsTrigger key={opt.key} value={opt.key} className="gap-2">
-                {opt.dotColor && (
-                  <span
-                    className="inline-block w-2 h-2 rounded-full"
-                    style={{ background: opt.dotColor }}
-                  />
-                )}
-                <span>{opt.label}</span>
-                <Badge variant="gray">{counts[opt.key] || 0}</Badge>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-
-        <div className="lens-search-wrap">
-          <div style={{ position: 'relative', width: '100%' }}>
-            <span
-              style={{
-                position: 'absolute',
-                left: 10,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--ink3)',
-                pointerEvents: 'none',
-                display: 'flex',
-                zIndex: 1,
-              }}
-            >
-              <Icon name="search" size={14} />
-            </span>
-            <Input
-              type="search"
-              aria-label="Search releases"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search version, tag, SHA..."
-              style={{ paddingLeft: 30, paddingRight: search ? 30 : 12 }}
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearch('')}
-                style={{
-                  position: 'absolute',
-                  right: 8,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--ink3)',
-                  cursor: 'pointer',
-                  padding: 2,
-                  display: 'flex',
-                }}
-              >
-                <Icon name="x" size={13} />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Main Release List / States */}
-      {loading ? (
-        <SectionLoading />
-      ) : releases.length === 0 ? (
-        <SectionCard>
-          <div className="lens-empty">
-            <span className="lens-empty-icon">
-              <Icon name="box2" size={24} />
-            </span>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0' }}>No releases planned</h3>
-            <p style={{ color: 'var(--ink3)', fontSize: 13, margin: '0 0 16px 0', maxWidth: 460 }}>
-              Plan a version tag to group fixes, record verified test evidence, and generate audit-grade release notes.
-            </p>
-            <Button size="sm" onClick={() => setOpenModal(true)}>
-              <Icon name="plus" size={14} />
-              Plan First Release
+    <div className="lens-workspace roadmap lens-releases">
+      <PageHeader titleEm="Releases" crumbs={[{ label: 'Lens', to: '/lens' }, 'Releases']}
+        actions={<Button size="sm" onClick={() => setOpenModal(true)}><Icon name="plus" size={15} />Plan release</Button>} />
+      <Input type="search" className="release-search" aria-label="Search releases" placeholder="Search version, title, tag or commit…"
+        value={search} onChange={event => setSearch(event.target.value)} />
+      {actionError && <Banner variant="error" title="Release action failed">{actionError}</Banner>}
+      {loading ? <SectionLoading /> : loadError ? (
+        <Banner variant="error" title="Releases unavailable">{loadError} <Button size="xs" variant="outline" onClick={load}>Retry</Button></Banner>
+      ) : <>
+        <div className="roadmap-summary" role="group" aria-label="Filter releases by stage">
+          {STATUS_OPTIONS.map(stage => (
+            <Button key={stage.key} data-stage={stage.key} className="roadmap-stat" variant="ghost"
+              aria-pressed={statusFilter === stage.key} onClick={() => setStatusFilter(stage.key)}>
+              <span>{stage.label}</span><strong>{stage.key === 'ALL' ? total : groups.find(g => g.key === stage.key)?.releases.length}</strong>
             </Button>
-          </div>
-        </SectionCard>
-      ) : filtered.length === 0 ? (
-        <SectionCard>
-          <div className="lens-empty">
-            <span className="lens-empty-icon">
-              <Icon name="search" size={24} />
-            </span>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0' }}>No matching releases</h3>
-            <p style={{ color: 'var(--ink3)', fontSize: 13, margin: '0 0 16px 0' }}>
-              No releases match your search or active status filters.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setStatusFilter('ALL');
-                setSearch('');
-              }}
-            >
-              Reset Filters
-            </Button>
-          </div>
-        </SectionCard>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {filtered.map(r => (
-            <div
-              key={r.id}
-              className="card lens-record"
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                border: r.status === 'RELEASED' ? '1px solid rgba(16, 185, 129, 0.3)' : undefined,
-              }}
-            >
-              {/* Header Row */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  flexWrap: 'wrap',
-                  gap: 10,
-                  marginBottom: 6,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <code
-                    style={{
-                      fontSize: 16,
-                      fontWeight: 700,
-                      color: 'var(--ink)',
-                      background: 'var(--surface-hover)',
-                      padding: '3px 8px',
-                      borderRadius: 'var(--r-sm)',
-                    }}
-                  >
-                    {r.version}
-                  </code>
-                  <Badge variant={STATUS_VARIANT[r.status] || 'gray'}>{r.status}</Badge>
-
-                  {r.git_tag && (
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: 'var(--ink2)',
-                        background: 'var(--bg)',
-                        padding: '2px 8px',
-                        borderRadius: 'var(--r-sm)',
-                        border: '1px solid var(--border)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <Icon name="gitBranch" size={12} />
-                      {r.git_tag}
-                    </span>
-                  )}
-
-                  {r.commit_sha && (
-                    <button
-                      type="button"
-                      aria-label="Copy commit SHA"
-                      onClick={() => handleCopy(r.commit_sha!, r.id)}
-                      title="Click to copy commit SHA"
-                      style={{
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: copiedSha === r.id ? 'var(--teal)' : 'var(--ink3)',
-                        background: 'var(--surface-hover)',
-                        border: '1px solid var(--border)',
-                        padding: '2px 8px',
-                        borderRadius: 'var(--r-sm)',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <Icon name={copiedSha === r.id ? 'check' : 'copy'} size={11} />
-                      {r.commit_sha.slice(0, 8)}
-                    </button>
-                  )}
-                </div>
-
-                {/* Workflow Actions */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {r.status === 'PLANNED' && (
-                    <Button size="sm" variant="outline" onClick={() => updateStatus(r.id, 'IN_PROGRESS')}>
-                      <Icon name="refresh" size={14} />
-                      Start Staging
-                    </Button>
-                  )}
-                  {r.status === 'IN_PROGRESS' && (
-                    <Button size="sm" variant="outline" onClick={() => updateStatus(r.id, 'STAGED')}>
-                      <Icon name="check" size={14} />
-                      Mark Staged
-                    </Button>
-                  )}
-                  {r.status === 'STAGED' && (
-                    <Button size="sm" variant="default" onClick={() => updateStatus(r.id, 'RELEASED')}>
-                      <Icon name="upload" size={14} />
-                      Publish Release
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Title & Description */}
-              <h4 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 4px 0', color: 'var(--ink)' }}>
-                {r.title}
-              </h4>
-              {r.description && (
-                <p style={{ fontSize: 13, color: 'var(--ink2)', margin: '0 0 10px 0', lineHeight: 1.5 }}>
-                  {r.description}
-                </p>
-              )}
-
-              {/* Release Notes / Changelog */}
-              {r.release_notes && (
-                <div
-                  style={{
-                    width: '100%',
-                    background: 'var(--surface-hover)',
-                    borderRadius: 'var(--r-sm)',
-                    padding: '10px 14px',
-                    fontSize: 12,
-                    fontFamily: 'monospace',
-                    whiteSpace: 'pre-wrap',
-                    color: 'var(--ink2)',
-                    lineHeight: 1.5,
-                    border: '1px solid var(--border)',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink3)', textTransform: 'uppercase', marginBottom: 4 }}>
-                    Changelog & Notes
-                  </div>
-                  {r.release_notes}
-                </div>
-              )}
-
-              {/* Metadata Footer */}
-              <div
-                style={{
-                  marginTop: 8,
-                  fontSize: 11,
-                  color: 'var(--ink3)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                }}
-              >
-                <span>Created {new Date(r.created_at).toLocaleDateString()}</span>
-                {r.released_at && (
-                  <span style={{ color: 'var(--green)', fontWeight: 600 }}>
-                    ✓ Released on {new Date(r.released_at).toLocaleDateString()}
-                  </span>
-                )}
-              </div>
-            </div>
           ))}
         </div>
-      )}
-
-      {/* Plan Release Dialog */}
+        {visible.length ? visible.map(group => (
+          <section key={group.key} className="release-section">
+            <h2><span aria-hidden="true" style={{ background: group.dotColor }} />{group.label}<small>{group.releases.length}</small></h2>
+            <div className="release-ledger">{group.releases.map(r => (
+              <article className="release-entry" key={r.id}>
+                <div className="release-version"><Badge variant={STATUS_VARIANT[r.status]}>{r.version}</Badge></div>
+                <div className="release-content">
+                  <h3>{r.title}</h3>
+                  {r.description && <p>{r.description}</p>}
+                  <div className="release-meta">
+                    <time dateTime={r.created_at}>Created {new Date(r.created_at).toLocaleDateString()}</time>
+                    {r.released_at && <time dateTime={r.released_at}>Released {new Date(r.released_at).toLocaleDateString()}</time>}
+                    {r.git_tag && <code>{r.git_tag}</code>}
+                    {r.commit_sha && <Button size="xs" variant="ghost" aria-label={`Copy commit SHA for ${r.version}`} onClick={() => handleCopy(r.commit_sha!, r.id)}>
+                      <Icon name={copiedSha === r.id ? 'check' : 'copy'} size={13} />{copiedSha === r.id ? 'Copied' : r.commit_sha.slice(0, 8)}
+                    </Button>}
+                  </div>
+                  {r.release_notes && <details><summary>Release notes</summary><p>{r.release_notes}</p></details>}
+                </div>
+                <div className="release-action">
+                  {r.status === 'PLANNED' && <Button size="sm" variant="outline" disabled={!!updating} onClick={() => updateStatus(r.id, 'IN_PROGRESS')}>Start staging</Button>}
+                  {r.status === 'IN_PROGRESS' && <Button size="sm" variant="outline" disabled={!!updating} onClick={() => updateStatus(r.id, 'STAGED')}>Mark staged</Button>}
+                  {r.status === 'STAGED' && <Button size="sm" disabled={!!updating} onClick={() => updateStatus(r.id, 'RELEASED')}>Publish release</Button>}
+                </div>
+              </article>
+            ))}</div>
+          </section>
+        )) : <SectionCard><div className="lens-empty"><Icon name="box2" size={24} />
+          <h2>{filtered ? 'No matching releases' : 'No releases yet'}</h2>
+          {filtered ? <Button size="sm" variant="outline" onClick={() => { setStatusFilter('ALL'); setSearch(''); }}>Clear filters</Button> :
+            <Button size="sm" onClick={() => setOpenModal(true)}>Plan first release</Button>}
+        </div></SectionCard>}
+      </>}
       <Dialog open={openModal} onOpenChange={setOpenModal}>
         <DialogContent>
-          <DialogTitle>Plan Version Release</DialogTitle>
+          <DialogTitle>Plan release</DialogTitle>
           <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
             {formError && (
               <div

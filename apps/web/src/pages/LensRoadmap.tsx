@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import type { LensItem } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
 import { Badge } from '../components/ui/badge.js';
@@ -12,16 +12,36 @@ import { SectionCard } from '../components/SectionCard.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/table.js';
 import { apiFetch } from '../lib/api.js';
 
+import './Lens.css';
+
+interface Project {
+  id: string;
+  name: string;
+  key: string;
+}
+
+const stages = [
+  { value: 'OPEN', label: 'Planned' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
+  { value: 'BLOCKED', label: 'Blocked' },
+  { value: 'DONE', label: 'Completed' },
+  { value: 'WONTFIX', label: 'Closed without delivery' },
+] as const;
+
 export function LensRoadmap() {
-  const navigate = useNavigate();
+
   const [items, setItems] = useState<LensItem[]>([]);
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [projectFilter, setProjectFilter] = useState('ALL');
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   // New Epic modal
   const [openModal, setOpenModal] = useState(false);
@@ -85,158 +105,96 @@ export function LensRoadmap() {
     }
   }
 
-  const filtered = items.filter(it => {
-    if (statusFilter !== 'ALL' && it.status !== statusFilter) return false;
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      return it.title.toLowerCase().includes(q) || it.ref.toLowerCase().includes(q) || (it.body || '').toLowerCase().includes(q);
-    }
-    return true;
-  });
+  const projectMap = useMemo(() => {
+    const map = new Map<string, Project>();
+    projects.forEach(p => map.set(p.id, p));
+    return map;
+  }, [projects]);
 
-  const activeEpics = items.filter(i => i.status !== 'DONE' && i.status !== 'WONTFIX').length;
-  const completedEpics = items.filter(i => i.status === 'DONE').length;
+  const search = query.trim().toLowerCase();
+  const scoped = items.filter(epic =>
+    (projectFilter === 'ALL' || epic.project_id === projectFilter) &&
+    [epic.title, epic.ref, epic.body].some(value => value?.toLowerCase().includes(search))
+  );
+  const groups = stages.map(stage => ({ ...stage, items: scoped.filter(epic => epic.status === stage.value) }));
+  const visible = groups.filter(group => statusFilter === 'ALL' || group.value === statusFilter);
+  const count = visible.reduce((total, group) => total + group.items.length, 0);
+  const isFiltered = !!search || projectFilter !== 'ALL' || statusFilter !== 'ALL';
+  const epicPath = (epic: LensItem) => `/lens/items/${encodeURIComponent(epic.ref)}`;
+  const opened = (epic: LensItem) => new Date(epic.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const projectName = (epic: LensItem) => projectMap.get(epic.project_id ?? '')?.name ?? 'Unassigned';
 
   return (
-    <div className="lens-workspace">
-      <PageHeader
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Roadmap' }]}
-        titlePlain="Product"
-        titleEm="roadmap"
-        subtitle="Track strategic engineering epics from planning through verification and release."
-        actions={
-          <Button size="sm" onClick={() => setOpenModal(true)}>
-            <Icon name="plus" size={16} />
-            New Epic
-          </Button>
-        }
-      />
-
-      {/* Summary & Toolbar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Badge variant="brand">
-            {items.length} Total Epics
-          </Badge>
-          <Badge variant="info">
-            {activeEpics} In Flight
-          </Badge>
-          <Badge variant="success">
-            {completedEpics} Completed
-          </Badge>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger style={{ minWidth: 140 }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              <SelectItem value="OPEN">Open</SelectItem>
-              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-              <SelectItem value="BLOCKED">Blocked</SelectItem>
-              <SelectItem value="DONE">Completed</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <div style={{ position: 'relative', width: 220 }}>
-            <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink3)', pointerEvents: 'none', display: 'flex', zIndex: 1 }}>
-              <Icon name="search" size={14} />
-            </span>
-            <Input
-              type="search"
-              aria-label="Search epics"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Search epics..."
-              style={{ paddingLeft: 30 }}
-            />
-          </div>
-        </div>
+    <div className="lens-workspace roadmap">
+      <PageHeader crumbs={[{ label: 'Lens', to: '/lens' }, 'Roadmap']} titlePlain="Product" titleEm="roadmap"
+        actions={<Button size="sm" onClick={() => setOpenModal(true)}><Icon name="plus" size={15} />New epic</Button>} />
+      <div className="roadmap-controls">
+        <Input type="search" aria-label="Search epics" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search epics by title or reference…" />
+        <Select value={projectFilter} onValueChange={setProjectFilter}>
+          <SelectTrigger aria-label="Filter by project"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="ALL">All projects</SelectItem>
+            {projects.map(p => <SelectItem key={p.id} value={p.id}>{p.name} ({p.key})</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Tabs value={viewMode} onValueChange={v => setViewMode(v as typeof viewMode)}>
+          <TabsList aria-label="Roadmap view">
+            <TabsTrigger value="grid"><Icon name="columns" size={14} />Board</TabsTrigger>
+            <TabsTrigger value="table"><Icon name="list" size={14} />Table</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
-      {loading ? (
-        <SectionLoading />
-      ) : error ? (
-        <Banner variant="error" title="Roadmap unavailable">{error}</Banner>
-      ) : filtered.length === 0 ? (
-        <SectionCard>
-          <div className="lens-empty">
-            <span className="lens-empty-icon"><Icon name="map" size={24} /></span>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0' }}>
-              {query || statusFilter !== 'ALL' ? 'No matching epics found' : 'No epics planned yet'}
-            </h3>
-            <p style={{ color: 'var(--ink3)', fontSize: 13, margin: '0 0 16px 0' }}>
-              {query || statusFilter !== 'ALL' ? 'Adjust your status filter or search query.' : 'Create an epic to organize major feature initiatives and cross-cutting milestones.'}
-            </p>
-            {query || statusFilter !== 'ALL' ? (
-              <Button size="sm" variant="outline" onClick={() => { setQuery(''); setStatusFilter('ALL'); }}>Clear Filters</Button>
-            ) : (
-              <Button size="sm" onClick={() => setOpenModal(true)}>Create First Epic</Button>
-            )}
-          </div>
-        </SectionCard>
-      ) : (
-        <div className="lens-record-grid">
-          {filtered.map(epic => (
-            <article
-              key={epic.id}
-              className="card lens-record"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                padding: '18px 20px',
-                borderRadius: 'var(--r-lg)',
-                border: '1px solid var(--border)',
-                background: 'var(--white)',
-                boxShadow: 'var(--elev-sm)',
-                transition: 'border-color 0.15s, transform 0.15s',
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <span style={{ fontFamily: 'monospace', fontSize: 11, fontWeight: 700, color: 'var(--ink3)' }}>{epic.ref}</span>
-                    <Badge variant="brand">EPIC</Badge>
-                  </div>
-                  <Badge variant={epic.status === 'DONE' ? 'success' : epic.status === 'IN_PROGRESS' ? 'brand' : epic.status === 'BLOCKED' ? 'error' : 'gray'}>
-                    {epic.status.replace(/_/g, ' ')}
-                  </Badge>
-                </div>
-
-                <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0', color: 'var(--ink)', lineHeight: 1.35 }}>
-                  <Link to={`/lens/items/${encodeURIComponent(epic.ref)}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                    {epic.title}
-                  </Link>
-                </h3>
-
-                {epic.body && (
-                  <p style={{ fontSize: 13, color: 'var(--ink2)', margin: '0 0 16px 0', lineHeight: 1.5, minHeight: 38 }}>
-                    {epic.body}
-                  </p>
-                )}
-              </div>
-
-              <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span style={{ fontSize: 11.5, color: 'var(--ink3)' }}>
-                  Opened {new Date(epic.created_at).toLocaleDateString()}
-                </span>
-                <Button variant="outline" size="sm" onClick={() => navigate(`/lens/items/${encodeURIComponent(epic.ref)}`)}>
-                  View Epic
-                  <Icon name="arrowRight" size={14} />
-                </Button>
-              </div>
-            </article>
+      {loading ? <SectionLoading /> : error ? <Banner variant="error" title="Roadmap unavailable">
+        {error} <Button variant="outline" size="xs" onClick={load}>Retry</Button>
+      </Banner> : <>
+        <div className="roadmap-summary" role="group" aria-label="Filter epics by stage">
+          {[{ value: 'ALL', label: 'All epics', items: scoped }, ...groups].map(group => (
+            <Button key={group.value} variant="ghost" className="roadmap-stat" data-stage={group.value}
+              aria-pressed={group.value === statusFilter} onClick={() => setStatusFilter(group.value)}>
+              <span>{group.label}</span><strong>{group.items.length}</strong>
+            </Button>
           ))}
         </div>
-      )}
+        {!count ? <SectionCard><div className="lens-empty">
+          <Icon name="map" size={24} /><h2>{isFiltered ? 'No matching epics' : 'No epics yet'}</h2>
+          {isFiltered ? <Button variant="outline" size="sm" onClick={() => { setQuery(''); setProjectFilter('ALL'); setStatusFilter('ALL'); }}>Clear filters</Button> :
+            <Button size="sm" onClick={() => setOpenModal(true)}>Create first epic</Button>}
+        </div></SectionCard> : viewMode === 'grid' ? (
+          <div className="roadmap-lanes">
+            {visible.filter(group => group.items.length).map(group => (
+              <section className="roadmap-lane" key={group.value} data-stage={group.value}>
+                <h2><span className="roadmap-dot" />{group.label}<span>{group.items.length}</span></h2>
+                {group.items.map(epic => (
+                  <Link key={epic.id} className="roadmap-epic" to={epicPath(epic)}>
+                    <span className="roadmap-ref">{epic.ref}</span>
+                    <h3>{epic.title}</h3>
+                    {epic.body && <p className="lens-record-preview">{epic.body}</p>}
+                    <div className="roadmap-context"><Icon name="folder" size={14} />{projectName(epic)}</div>
+                    <footer><time dateTime={epic.created_at}>{opened(epic)}</time>
+                      {['HIGH','CRITICAL'].includes(epic.severity) && <Badge variant="warning">{epic.severity.toLowerCase()}</Badge>}
+                    </footer>
+                  </Link>
+                ))}
+              </section>
+            ))}
+          </div>
+        ) : <SectionCard padded={false}><Table aria-label="Roadmap epics">
+          <TableHeader><TableRow>{['Epic', 'Project', 'Stage', 'Severity', 'Opened'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{visible.flatMap(group => group.items.map(epic => (
+            <TableRow key={epic.id}>
+              <TableCell><Link className="roadmap-table-title" to={epicPath(epic)}><span className="roadmap-ref">{epic.ref}</span>{epic.title}</Link>
+                {epic.body && <p className="roadmap-table-preview">{epic.body}</p>}</TableCell>
+              <TableCell>{projectName(epic)}</TableCell><TableCell>{group.label}</TableCell>
+              <TableCell className="capitalize">{epic.severity.toLowerCase()}</TableCell><TableCell>{opened(epic)}</TableCell>
+            </TableRow>
+          )))}</TableBody>
+        </Table></SectionCard>}
+      </>}
 
       {/* New Epic Dialog */}
       <Dialog open={openModal} onOpenChange={setOpenModal}>
         <DialogContent>
-          <DialogTitle>Create Strategic Epic</DialogTitle>
+          <DialogTitle>New epic</DialogTitle>
           <form onSubmit={handleCreateEpic} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
             {saveError && (
               <div style={{ padding: '8px 12px', background: 'var(--red-l, #fee2e2)', color: 'var(--red, #b91c1c)', borderRadius: 6, fontSize: 13 }}>
@@ -245,7 +203,7 @@ export function LensRoadmap() {
             )}
 
             <div>
-              <label htmlFor="epic-title" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', color: 'var(--ink2)' }}>
+              <label htmlFor="epic-title" style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink3)' }}>
                 Epic Title *
               </label>
               <Input
@@ -261,7 +219,7 @@ export function LensRoadmap() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
-                <label htmlFor="epic-project" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', color: 'var(--ink2)' }}>
+                <label htmlFor="epic-project" style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink3)' }}>
                   Project
                 </label>
                 <Select value={form.project_id || '__none__'} onValueChange={v => setForm(f => ({ ...f, project_id: v === '__none__' ? '' : v }))}>
@@ -274,7 +232,7 @@ export function LensRoadmap() {
               </div>
 
               <div>
-                <label htmlFor="epic-status" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', color: 'var(--ink2)' }}>
+                <label htmlFor="epic-status" style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink3)' }}>
                   Status
                 </label>
                 <Select value={form.status} onValueChange={v => setForm(f => ({ ...f, status: v }))}>
@@ -289,8 +247,8 @@ export function LensRoadmap() {
             </div>
 
             <div>
-              <label htmlFor="epic-desc" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', color: 'var(--ink2)' }}>
-                Epic Description & Scope
+              <label htmlFor="epic-desc" style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink3)' }}>
+                Description
               </label>
               <Textarea
                 id="epic-desc"
@@ -301,10 +259,10 @@ export function LensRoadmap() {
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
               <Button type="button" variant="ghost" onClick={() => setOpenModal(false)}>Cancel</Button>
-              <Button type="submit" variant="default" disabled={saving || !form.title.trim()}>
-                {saving ? 'Creating...' : 'Create Epic'}
+              <Button type="submit" disabled={saving || !form.title.trim()}>
+                {saving ? 'Creating...' : 'Create epic'}
               </Button>
             </div>
           </form>

@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
+import { Textarea } from '../../components/ui/textarea.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { SearchToolbar } from '../../components/ui/filter-dropdown.js';
+import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog.js';
+import { Icon } from '../../components/Icon.js';
 import { PersonAvatar, CompanyAvatar } from '../../components/PersonAvatar.js';
 import { apiFetch, apiDownload } from '../../lib/api.js';
 import { LoadState, fmtRel, hasPerm, useStaff, useStaffData } from './console-shared.js';
-import { DataTable, Empty, KpiGrid, KpiLink, Notice, Panel, Pill, TD, TR, appName } from './console-ui.js';
+import { DataTable, Empty, KpiGrid, KpiLink, KPICard, Notice, Panel, Pill, TD, TR, appName } from './console-ui.js';
 
 const isOpen = (s: string) => s === 'OPEN' || s === 'IN_PROGRESS';
 
@@ -104,7 +107,7 @@ export function ConsoleCases() {
   const queueLabel = QUEUES.find(x => x.value === queue)?.label ?? 'Cases';
   return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Cases & Incidents']} titlePlain="Cases &" titleEm="incidents"
+      <PageHeader crumbs={['Console', 'Cases & incidents']} titlePlain="Cases &" titleEm="incidents"
         actions={tab === 'cases' && hasPerm(me, 'cases.export') ? <Button variant="outline" onClick={() => apiDownload(`/v1/staff/cases/export?${new URLSearchParams(filters)}`, 'cases.csv')}>Export CSV</Button> : undefined} />
       {hasPerm(me, 'cases.view') && hasPerm(me, 'incidents.view') && (
         <Tabs value={tab} onValueChange={v => set('tab', v)}>
@@ -151,114 +154,385 @@ export function ConsoleMyWork() {
   const team = useStaffData<any>(me?.teams.length ? '/v1/staff/cases?queue=team' : null);
   const reassign = useStaffData<any>(hasPerm(me, 'cases.assign') ? '/v1/staff/work/needs-reassignment' : null);
   const mineItems: any[] = mine.data?.items ?? [];
-  const teamUnassigned = (team.data?.items ?? []).filter((c: any) => !c.owner_user_id);
+  const teamItems: any[] = team.data?.items ?? [];
+  const hasTeam = !!me?.teams.length;
+  const canAssign = hasPerm(me, 'cases.assign');
+  const [selected, setSelected] = useState('mine');
+  const queues = [
+    { id: 'mine', label: 'Assigned to me', items: mineItems, source: mine, empty: 'Nothing assigned to you' },
+    { id: 'overdue', label: 'Overdue', items: mineItems.filter(c => c.sla?.overdue), source: mine, empty: 'No overdue cases' },
+    { id: 'waiting', label: 'Waiting on customer', items: mineItems.filter(c => c.sla?.paused), source: mine, empty: 'No cases waiting on a customer' },
+    ...(hasTeam ? [
+      { id: 'team', label: 'My teams’ cases', items: teamItems, source: team, empty: 'Your teams’ queues are clear' },
+      { id: 'unclaimed', label: 'Unclaimed', items: teamItems.filter(c => !c.owner_user_id && isOpen(c.status)), source: team, empty: 'No cases to claim' },
+    ] : []),
+    ...(canAssign ? [{ id: 'reassign', label: 'Needs reassignment', items: reassign.data?.items ?? [], source: reassign, empty: 'No cases need reassignment' }] : []),
+  ];
+  const active = queues.find(q => q.id === selected) ?? queues[0];
+  const isTeamQueue = active.id === 'team' || active.id === 'unclaimed';
   return (
-    <div className="console-page">
-      <PageHeader crumbs={['Console', 'My Work']} titlePlain="My" titleEm="work"
-        subtitle={me?.teams.length ? `Your teams: ${me.teams.map(t => t.name).join(', ')}` : 'Not on a team yet.'} />
-      <KpiGrid>
-        <KpiLink title="Assigned to me" value={mine.loading ? '…' : String(mineItems.length)} icon="userCheck" color="var(--teal)" hint="Open cases you own" />
-        <KpiLink title="Overdue" value={mine.loading ? '…' : String(mineItems.filter(c => c.sla?.overdue).length)} icon="clock" color="var(--red)" hint="Of the cases you own" />
-        <KpiLink title="Waiting on customer" value={mine.loading ? '…' : String(mineItems.filter(c => c.sla?.paused).length)} icon="messageSquare" color="var(--gold)" hint="SLA paused until they reply" />
-        {me?.teams.length ? <KpiLink to="/console/cases?queue=team" title="Unclaimed in my teams" value={team.loading ? '…' : String(teamUnassigned.length)} icon="inbox" color="var(--blue)" hint="Ready to claim" /> : null}
-      </KpiGrid>
-      <Panel title="Assigned to me" sub="Most urgent first" icon="userCheck" flush>
-        <LoadState loading={mine.loading} error={mine.error} onRetry={mine.reload}>
-          <CaseTable items={mineItems} onClaimed={mine.reload} emptyTitle="Nothing assigned to you" emptyText="Claim a case from your teams’ queue below." />
-        </LoadState>
-      </Panel>
-      {me?.teams.length ? (
-        <Panel title="My teams’ queue" icon="users" flush>
-          <LoadState loading={team.loading} error={team.error} onRetry={team.reload}>
-            <CaseTable items={team.data?.items ?? []} onClaimed={() => { team.reload(); mine.reload(); }} emptyTitle="Your teams’ queues are clear" />
-          </LoadState>
-        </Panel>
-      ) : null}
-      {hasPerm(me, 'cases.assign') && (
-        <Panel title="Needs reassignment" sub="Owner no longer available" icon="alertTriangle" flush>
-          <LoadState loading={reassign.loading} error={reassign.error} onRetry={reassign.reload}>
+    <div className="console-page console-my-work">
+      <PageHeader crumbs={['Console', 'My work']} titlePlain="My" titleEm="work"
+        subtitle={hasTeam ? me?.teams.map(t => t.name).join(' · ') : undefined} />
+      <div className="my-work-layout">
+        <nav className="card my-work-queues" aria-label="Work queues">
+          <h2>Queues</h2>
+          {queues.map(q => (
+            <Button key={q.id} variant="ghost" size="sm" className="my-work-choice"
+              aria-pressed={active.id === q.id} onClick={() => setSelected(q.id)}>
+              <span>{q.label}</span><strong>{q.source.loading ? '…' : q.source.error ? '—' : q.items.length}</strong>
+            </Button>
+          ))}
+        </nav>
+        <Panel title={active.label} icon={isTeamQueue ? 'users' : active.id === 'reassign' ? 'alertTriangle' : 'inbox'}
+          action={isTeamQueue && hasPerm(me, 'cases.view') ? <Button asChild variant="ghost" size="xs"><Link to="/console/cases?queue=team">Open team queue</Link></Button> : undefined} flush>
+          <LoadState loading={active.source.loading} error={active.source.error} onRetry={active.source.reload}>
+            {active.id === 'reassign' ? (<>
             {(reassign.data?.items ?? []).length ? (
               <ul className="console-list">
                 {reassign.data.items.map((c: any) => (
                   <li key={c.id}>
                     <div className="console-list-main">
                       <Link to={`/console/cases/${c.id}`}><div className="console-list-title">{c.subject}</div></Link>
-                      <div className="console-list-meta"><span className="console-mono">{c.ref_number}</span> · {c.owner_name} — {c.reason}</div>
+                      <div className="console-list-meta"><span className="console-mono">{c.ref_number}</span> · {c.owner_name && <><PersonAvatar userId={c.owner_user_id} name={c.owner_name} size={20} /> {c.owner_name} · </>}{c.reason}</div>
                     </div>
                     <Button asChild size="sm" variant="outline"><Link to={`/console/cases/${c.id}`}>Reassign</Link></Button>
                   </li>
                 ))}
               </ul>
             ) : <Empty icon="checkCircle" title="No stranded work">Every open case has an available owner.</Empty>}
+            </>) : <CaseTable items={active.items} emptyTitle={active.empty} onClaimed={() => {
+              void mine.reload();
+              if (hasTeam) void team.reload();
+            }} />}
           </LoadState>
         </Panel>
-      )}
+      </div>
     </div>
+  );
+}
+
+const INC_STEPS = [
+  { value: 'investigating', label: 'Investigating' },
+  { value: 'identified', label: 'Identified' },
+  { value: 'monitoring', label: 'Monitoring' },
+  { value: 'resolved', label: 'Resolved' },
+];
+const SEVERITIES = [
+  { value: 'S1', label: 'S1 · Critical' }, { value: 'S2', label: 'S2 · Major' },
+  { value: 'S3', label: 'S3 · Minor' }, { value: 'S4', label: 'S4 · Low' },
+];
+const SEV_RANK: Record<string, number> = { S1: 0, S2: 1, S3: 2, S4: 3 };
+
+/** "2 h 10 min", "3 d 4 h": how long an incident has run, or ran. */
+function incidentDuration(from: string, to?: string | null): string {
+  const mins = Math.max(0, Math.round(((to ? new Date(to) : new Date()).getTime() - new Date(from).getTime()) / 60000));
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return mins % 60 ? `${h} h ${mins % 60} min` : `${h} h`;
+  return h % 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${Math.floor(h / 24)} d`;
+}
+
+function StatusTrack({ status }: { status: string }) {
+  const at = Math.max(0, INC_STEPS.findIndex(s => s.value === status));
+  return (
+    <ol className="console-inc-track" aria-label={`Status: ${INC_STEPS[at].label}`}>
+      {INC_STEPS.map((s, i) => (
+        <li key={s.value} className={`console-inc-step${i < at ? ' is-done' : ''}${i === at ? ' is-current' : ''}`} aria-current={i === at ? 'step' : undefined}>
+          <span className="console-inc-step-dot" aria-hidden />
+          <span className="console-inc-step-label">{s.label}</span>
+          {i < INC_STEPS.length - 1 && <span className="console-inc-step-line" aria-hidden />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function IncidentRow({ i, canManage, onManage }: { i: any; canManage: boolean; onManage: (i: any) => void }) {
+  const resolved = i.status === 'resolved';
+  const notice = i.public_summary ? (i.public_summary_approved_at ? 'live' : 'draft') : 'none';
+  return (
+    <article className={`console-inc sev-${String(i.severity || 'S2').toLowerCase()}${resolved ? ' is-resolved' : ''}`} aria-labelledby={`inc-${i.id}`}>
+      <div className="console-inc-main">
+        <div className="console-inc-top">
+          <Pill kind="severity" value={i.severity} />
+          <span className="console-mono">{i.ref}</span>
+          <span aria-hidden>·</span>
+          <Link to={`/console/products/${i.app_id}`}>{appName(i.app_id)}</Link>
+        </div>
+        <h3 className="console-inc-title" id={`inc-${i.id}`}>{i.title}</h3>
+        <StatusTrack status={i.status} />
+        <div className="console-inc-meta">
+          {i.owner_name && (
+            <span>
+              <PersonAvatar userId={i.owner_user_id} name={i.owner_name} src={i.owner_avatar_url} size={20} />
+              <strong>{i.owner_name}</strong> leads
+            </span>
+          )}
+          <span>
+            <Icon name="clock" size={13} />
+            {resolved
+              ? <>Resolved {fmtRel(i.resolved_at)} · lasted {incidentDuration(i.started_at, i.resolved_at)}</>
+              : <>Started {fmtRel(i.started_at)} · <strong>{incidentDuration(i.started_at)}</strong> so far</>}
+          </span>
+        </div>
+        <div className={`console-inc-notice ${notice}`}>
+          <Icon name={notice === 'live' ? 'checkCircle' : notice === 'draft' ? 'edit' : 'info'} size={14}
+            color={notice === 'live' ? 'var(--green)' : notice === 'draft' ? 'var(--gold)' : 'var(--ink3)'} style={{ flexShrink: 0, marginTop: 2 }} />
+          {notice === 'none'
+            ? <span>No customer notice</span>
+            : <span className="console-inc-notice-text"><strong>{notice === 'live' ? 'Notice live: ' : 'Draft notice: '}</strong>{i.public_summary}</span>}
+        </div>
+      </div>
+      <div className="console-inc-side">
+        <div className="console-inc-impact">
+          <span className={`console-inc-stat${!resolved && Number(i.customers) > 0 ? ' is-hot' : ''}`}>
+            <strong>{i.customers}</strong>{Number(i.customers) === 1 ? 'customer' : 'customers'}
+          </span>
+          <Link to={`/console/cases?app=${i.app_id}`} className="console-inc-stat" aria-label={`${i.open_cases} open cases for ${appName(i.app_id)}`}>
+            <strong>{i.open_cases}</strong>open cases
+          </Link>
+        </div>
+        {canManage && <Button size="sm" variant="outline" onClick={() => onManage(i)}>Update</Button>}
+      </div>
+    </article>
   );
 }
 
 function Incidents() {
   const { me } = useStaff();
-  const navigate = useNavigate();
+  const canManage = hasPerm(me, 'incidents.manage');
   const inc = useStaffData<any>('/v1/staff/incidents');
-  const products = useStaffData<any>(hasPerm(me, 'incidents.manage') ? '/v1/staff/products' : null);
-  const [form, setForm] = useState({ app_id: '', title: '', severity: 'S2' });
+  const products = useStaffData<any>(canManage ? '/v1/staff/products' : null);
+
+  const [show, setShow] = useState<string | null>('active');
+  const [productFilter, setProductFilter] = useState<string | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Declare
+  const [form, setForm] = useState({ app_id: '', title: '', severity: 'S2' });
   const [open, setOpen] = useState(false);
+  const [declaring, setDeclaring] = useState(false);
+  const [declareError, setDeclareError] = useState<string | null>(null);
+
+  // Update
+  const [editing, setEditing] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState({ status: 'investigating', severity: 'S2', title: '', public_summary: '' });
+  const [updating, setUpdating] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
   const declare = async (e: React.FormEvent) => {
-    e.preventDefault(); setMsg(null);
-    try { await apiFetch('/v1/staff/incidents', { method: 'POST', body: JSON.stringify(form) }); setForm({ app_id: '', title: '', severity: 'S2' }); setOpen(false); setMsg({ ok: true, text: 'Incident declared.' }); inc.reload(); }
-    catch (x: any) { setMsg({ ok: false, text: x?.message ?? 'Could not declare the incident.' }); }
+    e.preventDefault();
+    if (!form.app_id || !form.title.trim() || declaring) return;
+    setDeclaring(true); setDeclareError(null);
+    try {
+      const row = await apiFetch('/v1/staff/incidents', { method: 'POST', body: JSON.stringify(form) });
+      setForm({ app_id: '', title: '', severity: 'S2' });
+      setOpen(false);
+      setMsg({ ok: true, text: `${row?.ref ?? 'Incident'} declared.` });
+      inc.reload();
+    } catch (x: any) {
+      setDeclareError(x?.message ?? 'Could not declare the incident.');
+    } finally {
+      setDeclaring(false);
+    }
   };
+
+  const openEdit = (i: any) => {
+    setEditing(i); setEditError(null);
+    setEditForm({ status: i.status || 'investigating', severity: i.severity || 'S2', title: i.title || '', public_summary: i.public_summary || '' });
+  };
+
+  const saveEdit = async () => {
+    if (!editing?.id || updating) return;
+    setUpdating(true); setEditError(null);
+    try {
+      // Send only what changed, so a status update never touches the notice.
+      const changed = Object.fromEntries(Object.entries(editForm).filter(([k, v]) => (v ?? '') !== (editing[k] ?? '')));
+      if (Object.keys(changed).length === 0) { setEditing(null); return; }
+      await apiFetch(`/v1/staff/incidents/${editing.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
+      setMsg({ ok: true, text: `${editing.ref} updated.` });
+      setEditing(null);
+      inc.reload();
+    } catch (err: any) {
+      setEditError(err?.message || 'Could not update the incident.');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const publishNotice = async () => {
+    if (!editing?.id || updating) return;
+    setUpdating(true); setEditError(null);
+    try {
+      await apiFetch(`/v1/staff/incidents/${editing.id}/approve-summary`, { method: 'POST' });
+      setMsg({ ok: true, text: `Customer notice published for ${editing.ref}.` });
+      setEditing(null);
+      inc.reload();
+    } catch (err: any) {
+      setEditError(err?.message || 'Could not publish the notice.');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const items: any[] = inc.data?.items ?? [];
   const productList: string[] = (products.data?.items ?? []).map((p: any) => p.app);
+  const productOptions = useMemo(() => {
+    const ids = new Set<string>([...productList, ...items.map(i => i.app_id)]);
+    return [...ids].map(a => ({ value: a, label: appName(a) })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [productList.join(','), items]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const stats = useMemo(() => {
+    const active = items.filter(i => i.status !== 'resolved');
+    return {
+      total: items.length,
+      active: active.length,
+      resolved: items.length - active.length,
+      urgent: active.filter(i => i.severity === 'S1' || i.severity === 'S2').length,
+      customers: active.reduce((n, i) => n + (Number(i.customers) || 0), 0),
+      openCases: active.reduce((n, i) => n + (Number(i.open_cases) || 0), 0),
+    };
+  }, [items]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items
+      .filter(i => {
+        if (show === 'active' && i.status === 'resolved') return false;
+        if (show === 'resolved' && i.status !== 'resolved') return false;
+        if (productFilter && i.app_id !== productFilter) return false;
+        if (severityFilter && i.severity !== severityFilter) return false;
+        if (q) return [i.title, i.ref, appName(i.app_id), i.owner_name].some(v => String(v ?? '').toLowerCase().includes(q));
+        return true;
+      })
+      // Open work first, most severe first, newest first.
+      .sort((a, b) => (Number(a.status === 'resolved') - Number(b.status === 'resolved'))
+        || ((SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9))
+        || (new Date(b.started_at).getTime() - new Date(a.started_at).getTime()));
+  }, [items, show, productFilter, severityFilter, query]);
+
+  const narrowed = Boolean(query.trim() || productFilter || severityFilter);
+  const panelTitle = show === 'active' ? 'Active incidents' : show === 'resolved' ? 'Resolved incidents' : 'All incidents';
+  const editingNoticeChanged = editing && (editForm.public_summary || '') !== (editing.public_summary || '');
+
   return (
     <div className="console-stack">
       <Notice msg={msg} />
-      {hasPerm(me, 'incidents.manage') && open && (
-        <Panel title="Declare an incident" icon="alertTriangle"
-          action={<Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>}>
-          <form className="console-form" onSubmit={declare}>
+
+      <KpiGrid>
+        <KPICard title="Active" value={String(stats.active)} icon="alertTriangle" color="var(--red)" hint={`${stats.total} recorded`} />
+        <KPICard title="S1 or S2" value={String(stats.urgent)} icon="zap" color="var(--gold)" hint="Need an urgent response" />
+        <KPICard title="Customers affected" value={String(stats.customers)} icon="users" color="var(--blue)" hint="In active incidents" />
+        <KPICard title="Linked cases" value={String(stats.openCases)} icon="inbox" color="var(--teal)" hint="Open, in active incidents" />
+      </KpiGrid>
+
+      <SearchToolbar
+        search={query} onSearch={setQuery} placeholder="Search incidents…"
+        quickFilters={[
+          { label: 'Show', allLabel: 'All incidents', value: show, onChange: setShow,
+            options: [{ value: 'active', label: `Active (${stats.active})` }, { value: 'resolved', label: `Resolved (${stats.resolved})` }] },
+          { label: 'Severity', allLabel: 'Any severity', value: severityFilter, onChange: setSeverityFilter, options: SEVERITIES },
+          ...(productOptions.length > 1 ? [{ label: 'Product', allLabel: 'All products', value: productFilter, onChange: setProductFilter, options: productOptions, columns: 2 }] : []),
+        ]}
+        actions={canManage ? (
+          <Button size="sm" onClick={() => { setDeclareError(null); setOpen(true); }}>
+            <Icon name="alertTriangle" size={14} /> Declare incident
+          </Button>
+        ) : undefined}
+      />
+
+      <Panel title={panelTitle} sub={inc.data ? `${filtered.length} shown` : undefined} icon="alertTriangle" flush>
+        <LoadState loading={inc.loading} error={inc.error} onRetry={inc.reload}>
+          {filtered.length === 0 ? (
+            <Empty icon="checkCircle" title={narrowed ? 'No matching incidents' : show === 'active' ? 'No active incidents' : 'No incidents'}>
+              {narrowed ? 'Try another search or filter.' : show === 'active' ? 'Every product in your scope is running normally.' : 'Nothing has been declared in your products.'}
+            </Empty>
+          ) : (
+            <div className="console-inc-list">
+              {filtered.map(i => <IncidentRow key={i.id} i={i} canManage={canManage} onManage={openEdit} />)}
+            </div>
+          )}
+        </LoadState>
+      </Panel>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Declare incident</DialogTitle>
+          <form className="console-form console-stack" onSubmit={declare} style={{ marginTop: 12 }}>
+            {declareError && <Notice msg={{ ok: false, text: declareError }} />}
             <div className="console-fields">
-              <label>Product
+              <label className="console-field" htmlFor="declare-product">Product
                 <Select value={form.app_id} onValueChange={v => setForm({ ...form, app_id: v })}>
-                  <SelectTrigger aria-label="Product"><SelectValue placeholder="Choose a product" /></SelectTrigger>
+                  <SelectTrigger id="declare-product"><SelectValue placeholder="Choose a product" /></SelectTrigger>
                   <SelectContent>{productList.map(a => <SelectItem key={a} value={a}>{appName(a)}</SelectItem>)}</SelectContent>
                 </Select>
               </label>
-              <label>Severity
+              <label className="console-field" htmlFor="declare-severity">Severity
                 <Select value={form.severity} onValueChange={v => setForm({ ...form, severity: v })}>
-                  <SelectTrigger aria-label="Severity"><SelectValue /></SelectTrigger>
-                  <SelectContent>{['S1', 'S2', 'S3', 'S4'].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                  <SelectTrigger id="declare-severity"><SelectValue /></SelectTrigger>
+                  <SelectContent>{SEVERITIES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
                 </Select>
               </label>
             </div>
-            <label>What is happening<Input required minLength={3} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Incident title" /></label>
-            <div><Button type="submit" disabled={!form.app_id}>Declare incident</Button></div>
+            <label className="console-field" htmlFor="declare-title">What is happening
+              <Input id="declare-title" required minLength={3} maxLength={300} value={form.title}
+                onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Payment webhooks delayed" />
+            </label>
+            <div className="console-row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" loading={declaring} loadingText="Declaring…" disabled={!form.app_id || !form.title.trim()}>Declare</Button>
+            </div>
           </form>
-        </Panel>
+        </DialogContent>
+      </Dialog>
+
+      {editing && (
+        <Dialog open onOpenChange={o => { if (!o) setEditing(null); }}>
+          <DialogContent>
+            <DialogTitle>Update {editing.ref}</DialogTitle>
+            <div className="console-form console-stack" style={{ marginTop: 12 }}>
+              {editError && <Notice msg={{ ok: false, text: editError }} />}
+              <div className="console-fields">
+                <label className="console-field" htmlFor="edit-status">Status
+                  <Select value={editForm.status} onValueChange={v => setEditForm({ ...editForm, status: v })}>
+                    <SelectTrigger id="edit-status"><SelectValue /></SelectTrigger>
+                    <SelectContent>{INC_STEPS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </label>
+                <label className="console-field" htmlFor="edit-severity">Severity
+                  <Select value={editForm.severity} onValueChange={v => setEditForm({ ...editForm, severity: v })}>
+                    <SelectTrigger id="edit-severity"><SelectValue /></SelectTrigger>
+                    <SelectContent>{SEVERITIES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </label>
+              </div>
+              <label className="console-field" htmlFor="edit-title">Title
+                <Input id="edit-title" value={editForm.title} onChange={e => setEditForm({ ...editForm, title: e.target.value })} />
+              </label>
+              <label className="console-field" htmlFor="edit-notice">Customer notice
+                <Textarea id="edit-notice" rows={3} value={editForm.public_summary}
+                  onChange={e => setEditForm({ ...editForm, public_summary: e.target.value })}
+                  placeholder="What customers notice, and what we are doing" />
+                <span className="console-muted" style={{ fontWeight: 400 }}>
+                  {editing.public_summary_approved_at
+                    ? (editingNoticeChanged ? 'Saving a change takes the notice back to draft.' : 'Published to customers.')
+                    : 'Draft. Customers see it once published.'}
+                </span>
+              </label>
+              <div className="console-row" style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                <Button type="button" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                {editing.public_summary && !editing.public_summary_approved_at && !editingNoticeChanged && (
+                  <Button type="button" variant="outline" onClick={publishNotice} disabled={updating}>Publish notice</Button>
+                )}
+                <Button type="button" onClick={saveEdit} loading={updating} loadingText="Saving…">Save</Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
-      <Panel title="Incidents" sub={`${items.length} in your products`} icon="alertTriangle" flush
-        action={hasPerm(me, 'incidents.manage') && !open ? <Button size="sm" onClick={() => setOpen(true)}>Declare incident</Button> : undefined}>
-        <LoadState loading={inc.loading} error={inc.error} onRetry={inc.reload}>
-          {items.length ? (
-            <DataTable headers={['Incident', 'Product', 'Status', 'Customers', 'Open cases', 'Customer summary']}>
-              {items.map((i: any) => (
-                <TR key={i.id} onClick={() => navigate(`/console/products/${i.app_id}`)}>
-                  <TD style={{ minWidth: 240 }}>
-                    <div className="console-cell-title">{i.title}</div>
-                    <div className="console-cell-sub"><span className="console-mono">{i.ref}</span> · started {fmtRel(i.started_at)}{i.owner_name ? ` · ${i.owner_name}` : ''}</div>
-                  </TD>
-                  <TD nowrap>{appName(i.app_id)}</TD>
-                  <TD nowrap><div className="console-row" style={{ gap: 6 }}><Pill kind="severity" value={i.severity} /><Pill kind="incident" value={i.status} /></div></TD>
-                  <TD>{i.customers}</TD><TD>{i.open_cases}</TD>
-                  <TD nowrap>{i.public_summary ? (i.public_summary_approved_at ? <span style={{ color: 'var(--green)', fontWeight: 600 }}>Approved</span> : <span className="console-muted">Draft, not approved</span>) : <span className="console-muted">None</span>}</TD>
-                </TR>
-              ))}
-            </DataTable>
-          ) : <Empty icon="checkCircle" title="No incidents">Nothing is declared for your products.</Empty>}
-        </LoadState>
-      </Panel>
     </div>
   );
 }

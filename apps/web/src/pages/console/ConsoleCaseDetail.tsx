@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
+import { splitHeading } from './ToolPageHeader.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Textarea } from '../../components/ui/textarea.js';
@@ -68,7 +69,7 @@ export function ConsoleCaseDetail() {
   return (
     <LoadState loading={loading} error={error} onRetry={reload}>
       {c && <div className="console-page">
-        <PageHeader crumbs={['Console', 'Cases', c.ref_number]} titlePlain={c.subject}
+        <PageHeader crumbs={['Console', 'Cases & incidents', c.ref_number]} {...splitHeading(c.subject)}
           subtitle={<span className="console-row">
             <CompanyAvatar name={data.customer?.name ?? 'Customer'} logoUrl={data.customer?.logo_url} size={20} />
             <Link to={`/console/customers/${c.tenant_id}`} style={{ color: 'var(--ink2)', fontWeight: 600 }}>{data.customer?.name}</Link>
@@ -77,7 +78,7 @@ export function ConsoleCaseDetail() {
           </span>}
           actions={<div className="console-row">
             {data.allowed.claim && <Button loading={busy === 'claim'} onClick={() => act('claim', 'You own this case now.', () => apiFetch(`/v1/staff/cases/${id}/claim`, { method: 'POST', body: JSON.stringify({ version: c.version }) }))}>Claim case</Button>}
-            {hasPerm(me, 'access.request') && <Button asChild variant="outline"><Link to={`/console/access/new?tenant=${c.tenant_id}&case=${c.id}${c.app ? `&app=${c.app}` : ''}`}>Request customer access</Link></Button>}
+            {hasPerm(me, 'access.request') && <Button asChild variant="outline"><Link to={`/console/access/new?tenant=${c.tenant_id}&case=${c.id}${c.app ? `&app=${c.app}` : ''}`}>Request access</Link></Button>}
           </div>} />
 
         <div className="console-row" style={{ gap: 8 }}>

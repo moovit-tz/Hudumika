@@ -119,15 +119,15 @@ export interface StaffSection {
 
 export const STAFF_SECTIONS: StaffSection[] = [
   { id: 'overview', label: 'Overview', path: '/console/overview', icon: 'monitor', anyOf: ['overview.platform', 'overview.operations', 'monitoring.view', 'security.view', 'billing.view'] },
-  { id: 'my-work', label: 'My Work', path: '/console/my-work', icon: 'inbox', anyOf: ['work.own'] },
+  { id: 'my-work', label: 'My work', path: '/console/my-work', icon: 'inbox', anyOf: ['work.own'] },
   { id: 'customers', label: 'Customers', path: '/console/customers', icon: 'building', anyOf: ['customers.view'] },
   { id: 'products', label: 'Products', path: '/console/products', icon: 'package', anyOf: ['products.view'] },
-  { id: 'teams', label: 'Teams & Assignments', path: '/console/teams', icon: 'users', anyOf: ['teams.view', 'staff.view'] },
-  { id: 'cases', label: 'Cases & Incidents', path: '/console/cases', icon: 'alertCircle', anyOf: ['cases.view', 'incidents.view'] },
-  { id: 'security', label: 'Identity & Security', path: '/console/security', icon: 'shield', anyOf: ['security.view', 'access.oversee'] },
-  { id: 'billing', label: 'Billing & Subscriptions', path: '/console/billing', icon: 'creditCard', anyOf: ['billing.view'] },
-  { id: 'audit', label: 'Reports & Audit', path: '/console/audit', icon: 'fileText', anyOf: ['audit.view'] },
-  { id: 'settings', label: 'Platform Settings', path: '/console/settings', icon: 'settings', anyOf: ['settings.view'] },
+  { id: 'teams', label: 'Staff & teams', path: '/console/teams', icon: 'users', anyOf: ['teams.view', 'staff.view'] },
+  { id: 'cases', label: 'Cases & incidents', path: '/console/cases', icon: 'alertCircle', anyOf: ['cases.view', 'incidents.view'] },
+  { id: 'security', label: 'Security', path: '/console/security', icon: 'shield', anyOf: ['security.view', 'access.oversee'] },
+  { id: 'billing', label: 'Billing', path: '/console/billing', icon: 'creditCard', anyOf: ['billing.view'] },
+  { id: 'audit', label: 'Audit & reports', path: '/console/audit', icon: 'fileText', anyOf: ['audit.view'] },
+  { id: 'settings', label: 'Settings', path: '/console/settings', icon: 'settings', anyOf: ['settings.view'] },
 ];
 
 // ── Platform tools (the former /admin pages, now inside the console) ─────
@@ -142,30 +142,32 @@ export interface StaffTool {
   label: string;
   path: string;
   icon: string;
+  /** Set when the tool opens another Hudumika app (its name), for the cross-app marker. */
+  opensApp?: string;
   /** Former /admin path, redirected here. */
   legacyPath: string;
   requires: { perm: StaffPermission } | 'superadmin';
 }
 
 export const STAFF_TOOLS: StaffTool[] = [
-  { id: 'platform-dashboard', section: 'overview', label: 'Platform dashboard', path: '/console/overview/platform', icon: 'monitor', legacyPath: '/admin/dashboard', requires: { perm: 'overview.platform' } },
-  { id: 'companies', section: 'customers', label: 'Companies', path: '/console/customers/companies', icon: 'building', legacyPath: '/admin/companies', requires: { perm: 'customers.view' } },
+  { id: 'platform-dashboard', section: 'overview', label: 'Revenue & growth', path: '/console/overview/platform', icon: 'monitor', legacyPath: '/admin/dashboard', requires: { perm: 'overview.platform' } },
+  { id: 'companies', section: 'customers', label: 'Company accounts', path: '/console/customers/companies', icon: 'building', legacyPath: '/admin/companies', requires: { perm: 'customers.view' } },
   { id: 'kyb', section: 'customers', label: 'Business verification', path: '/console/customers/verification', icon: 'fingerprint', legacyPath: '/admin/kyb', requires: { perm: 'customers.view' } },
   { id: 'announcements', section: 'customers', label: 'Announcements', path: '/console/customers/announcements', icon: 'bell', legacyPath: '/admin/announcements', requires: { perm: 'customers.view' } },
   { id: 'domains', section: 'products', label: 'Domains', path: '/console/products/domains', icon: 'globe', legacyPath: '/admin/domains', requires: { perm: 'products.view' } },
-  { id: 'app-status', section: 'products', label: 'App status', path: '/console/products/app-status', icon: 'shield', legacyPath: '/admin/app-status', requires: { perm: 'monitoring.view' } },
+  { id: 'app-status', section: 'products', label: 'App availability', path: '/console/products/app-status', icon: 'shield', legacyPath: '/admin/app-status', requires: { perm: 'monitoring.view' } },
   { id: 'subscriptions', section: 'billing', label: 'Subscriptions', path: '/console/billing/subscriptions', icon: 'creditCard', legacyPath: '/admin/subscriptions', requires: { perm: 'billing.view' } },
-  { id: 'packages', section: 'billing', label: 'Packages', path: '/console/billing/packages', icon: 'package', legacyPath: '/admin/packages', requires: { perm: 'billing.view' } },
+  { id: 'packages', section: 'billing', label: 'Plans & add-ons', path: '/console/billing/packages', icon: 'package', legacyPath: '/admin/packages', requires: { perm: 'billing.view' } },
   { id: 'transactions', section: 'billing', label: 'Transactions', path: '/console/billing/transactions', icon: 'receipt', legacyPath: '/admin/transactions', requires: { perm: 'billing.view' } },
-  { id: 'finance', section: 'billing', label: 'Finance', path: '/console/billing/finance', icon: 'dollarSign', legacyPath: '/admin/finance', requires: { perm: 'billing.view' } },
+  { id: 'finance', section: 'billing', label: 'Revenue', path: '/console/billing/finance', icon: 'dollarSign', legacyPath: '/admin/finance', requires: { perm: 'billing.view' } },
   { id: 'referrals', section: 'billing', label: 'Referral commissions', path: '/console/billing/referrals', icon: 'link', legacyPath: '/admin/referrals', requires: { perm: 'billing.view' } },
-  { id: 'activity', section: 'audit', label: 'Activity log', path: '/console/audit/activity', icon: 'clock', legacyPath: '/admin/activity', requires: { perm: 'audit.view' } },
-  { id: 'analytics', section: 'audit', label: 'Analytics', path: '/console/audit/analytics', icon: 'trendingUp', legacyPath: '/admin/analytics', requires: { perm: 'overview.platform' } },
-  { id: 'platform-settings', section: 'settings', label: 'Platform configuration', path: '/console/settings/platform', icon: 'settings', legacyPath: '/admin/settings', requires: 'superadmin' },
-  { id: 'design-system', section: 'settings', label: 'Design system', path: '/console/settings/design-system', icon: 'sliders', legacyPath: '/admin/design-system', requires: 'superadmin' },
-  { id: 'seo', section: 'settings', label: 'SEO & analytics', path: '/console/settings/seo', icon: 'trendingUp', legacyPath: '/admin/seo', requires: 'superadmin' },
-  { id: 'cms-pages', section: 'settings', label: 'CMS pages', path: '/console/settings/cms-pages', icon: 'fileText', legacyPath: '/admin/cms-pages', requires: 'superadmin' },
-  { id: 'sms-gateways', section: 'settings', label: 'SMS gateways', path: '/console/settings/sms-gateways', icon: 'messageSquare', legacyPath: '/admin/sms-gateways', requires: 'superadmin' },
+  { id: 'activity', section: 'audit', label: 'Platform activity', path: '/console/audit/activity', icon: 'clock', legacyPath: '/admin/activity', requires: { perm: 'audit.view' } },
+  { id: 'analytics', section: 'audit', label: 'Business metrics', path: '/console/audit/analytics', icon: 'trendingUp', legacyPath: '/admin/analytics', requires: { perm: 'overview.platform' } },
+  { id: 'platform-settings', section: 'settings', label: 'Platform settings', path: '/console/settings/platform', icon: 'settings', legacyPath: '/admin/settings', requires: 'superadmin' },
+  { id: 'design-system', section: 'settings', label: 'Design system', path: '/console/settings/design-system', icon: 'sliders', legacyPath: '/admin/design-system', requires: 'superadmin', opensApp: 'Design System' },
+  { id: 'seo', section: 'settings', label: 'Search & tracking', path: '/console/settings/seo', icon: 'trendingUp', legacyPath: '/admin/seo', requires: 'superadmin' },
+  { id: 'cms-pages', section: 'settings', label: 'Website pages', path: '/console/settings/cms-pages', icon: 'fileText', legacyPath: '/admin/cms-pages', requires: 'superadmin' },
+  { id: 'sms-gateways', section: 'settings', label: 'SMS providers', path: '/console/settings/sms-gateways', icon: 'messageSquare', legacyPath: '/admin/sms-gateways', requires: 'superadmin' },
   { id: 'signing-cert', section: 'settings', label: 'Signing certificate', path: '/console/settings/signing-cert', icon: 'lock', legacyPath: '/admin/signing-cert', requires: 'superadmin' },
 ];
 
@@ -199,15 +201,15 @@ export function consolePathForLegacyAdmin(pathname: string, search = ''): string
 export type StaffHomeId = 'platform' | 'operations' | 'product' | 'my_work' | 'my_customers' | 'security' | 'billing' | 'service_health' | 'audit';
 
 export const STAFF_HOMES: Record<StaffHomeId, { label: string; path: string; anyOf: StaffPermission[] }> = {
-  platform: { label: 'Platform overview', path: '/console/overview', anyOf: ['overview.platform'] },
-  operations: { label: 'Operations overview', path: '/console/overview?view=operations', anyOf: ['overview.operations'] },
-  product: { label: 'Assigned product overview', path: '/console/products', anyOf: ['products.view'] },
+  platform: { label: 'Platform work summary', path: '/console/overview', anyOf: ['overview.platform'] },
+  operations: { label: 'Operations work summary', path: '/console/overview?view=operations', anyOf: ['overview.operations'] },
+  product: { label: 'Product health', path: '/console/products', anyOf: ['products.view'] },
   my_work: { label: 'My work', path: '/console/my-work', anyOf: ['work.own'] },
   my_customers: { label: 'My customers', path: '/console/customers?mine=1', anyOf: ['customers.view'] },
-  security: { label: 'Security overview', path: '/console/security', anyOf: ['security.view'] },
-  billing: { label: 'Billing overview', path: '/console/billing', anyOf: ['billing.view'] },
+  security: { label: 'Security', path: '/console/security', anyOf: ['security.view'] },
+  billing: { label: 'Billing summary', path: '/console/billing', anyOf: ['billing.view'] },
   service_health: { label: 'Service health', path: '/console/overview?view=health', anyOf: ['monitoring.view'] },
-  audit: { label: 'Audit and reports', path: '/console/audit', anyOf: ['audit.view'] },
+  audit: { label: 'Staff activity', path: '/console/audit', anyOf: ['audit.view'] },
 };
 
 /** Deterministic fallback order when the configured home is unavailable. */
@@ -295,4 +297,11 @@ export interface StaffAccessSessionView {
   status: 'pending_approval' | 'active' | 'ended' | 'revoked' | 'expired' | 'denied';
   startsAt: string | null;
   expiresAt: string;
+}
+
+export interface StaffCustomerRow {
+  id: string; name: string; slug: string; plan: string; active: boolean; logo_url: string | null; created_at: string;
+  account_type: import('./user.js').CustomerAccountType | null; subdomain: string | null; country: string | null;
+  contact_name: string | null; contact_email: string | null; owner_user_id: string | null;
+  owner_name: string | null; owner_avatar_url: string | null; users: number; open_cases: number;
 }

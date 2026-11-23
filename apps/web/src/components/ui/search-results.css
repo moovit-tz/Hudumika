@@ -9,6 +9,7 @@ div[data-radix-popper-content-wrapper]:has(> .search-results-panel) {
   min-width: var(--radix-popover-trigger-width, var(--radix-popper-anchor-width, 100%)) !important;
   max-width: var(--radix-popover-trigger-width, var(--radix-popper-anchor-width, 100%)) !important;
   box-sizing: border-box !important;
+  z-index: 5000 !important;
 }
 
 /* 2. Main Search Results Dropdown Panel */
@@ -23,11 +24,11 @@ div[data-radix-popper-content-wrapper]:has(> .search-results-panel) {
   border: 1px solid var(--border) !important;
   background: var(--card-bg, #ffffff) !important;
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.05) !important;
+  outline: none !important;
   display: flex !important;
   flex-direction: column !important;
   max-height: min(26rem, var(--radix-popover-content-available-height, 26rem)) !important;
   font-family: var(--font) !important;
-  outline: none !important;
 }
 
 /* 3. Dropdown Header with live result counter and shortcut cues */
@@ -55,8 +56,13 @@ div[data-radix-popper-content-wrapper]:has(> .search-results-panel) {
   color: var(--ink2);
 }
 
-/* 4. Scrollable Results List */
-.search-results-list {
+/* 4. Scrollable Results List (clean without nested borders) */
+.search-results-list,
+.search-results-panel [role="listbox"] {
+  border: none !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   overflow-y: auto;
   max-height: min(22rem, var(--radix-popover-content-available-height, 22rem));
   padding: 4px;

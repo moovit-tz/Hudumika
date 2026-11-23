@@ -30,6 +30,7 @@ import type {
 } from '@hudumika/types';
 
 export interface TenantsTable {
+  account_type: import('@hudumika/types').CustomerAccountType | null;
   id: Generated<string>;
   slug: string;
   name: string;

@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/badge.js';
 import { Icon } from '../../components/Icon.js';
 import { useTour } from '../../components/WalkthroughTour.js';
 import type { HelpCategory, HelpArticle } from '@hudumika/types';
+import { SectionLoading } from '../../components/ui/spinner.js';
 import './HelpCentre.css';
 
 export function HelpCategoryView() {
@@ -16,23 +17,28 @@ export function HelpCategoryView() {
   const [category, setCategory] = useState<HelpCategory | null>(null);
   const [articles, setArticles] = useState<HelpArticle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const { startTour } = useTour();
 
   useEffect(() => {
     if (!categoryKey) return;
+    const controller = new AbortController();
     setLoading(true);
+    setError(false);
 
     Promise.all([
-      apiFetch('/v1/help/categories'),
-      apiFetch(`/v1/help/articles?category=${encodeURIComponent(categoryKey)}`),
+      apiFetch('/v1/help/categories', { signal: controller.signal }),
+      apiFetch(`/v1/help/articles?category=${encodeURIComponent(categoryKey)}`, { signal: controller.signal }),
     ])
       .then(([catRes, artRes]) => {
+        if (controller.signal.aborted) return;
         const found = (catRes.categories || []).find((c: HelpCategory) => c.key === categoryKey);
         setCategory(found || null);
         setArticles(artRes.articles || []);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => { if (!controller.signal.aborted) { setError(true); setCategory(null); setArticles([]); } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [categoryKey]);
 
   if (loading) {
@@ -42,9 +48,8 @@ export function HelpCategoryView() {
           <AppHeader />
           <div className="help-scroll-body">
             <main className="help-page-layout">
-              <div className="help-loading" style={{ padding: 48, textAlign: 'center' }}>
-                Loading category guides…
-              </div>
+              <SectionLoading label="Loading category guides…" />
+              <PageFooter />
             </main>
           </div>
         </div>
@@ -61,13 +66,13 @@ export function HelpCategoryView() {
         <div className="help-scroll-body">
           <main className="help-page-layout">
             <PageHeader
-              crumbs={['Help Centre', title]}
+              crumbs={[{ label: 'Help centre', to: '/help' }, title]}
               titlePlain={title}
               subtitle={category?.shortDescription}
               actions={
                 <Button asChild variant="outline">
                   <Link to="/help">
-                    <Icon name="arrowLeft" size={14} /> All Categories
+                    <Icon name="arrowLeft" size={14} /> All topics
                   </Link>
                 </Button>
               }
@@ -77,10 +82,10 @@ export function HelpCategoryView() {
               {articles.length === 0 ? (
                 <div className="help-empty-search">
                   <Icon name="folder" size={36} />
-                  <h3>No articles in this category yet</h3>
-                  <p>Check back shortly or explore our workspace quickstart guide.</p>
+                  <h3>{error ? 'We couldn’t load these guides' : 'No guides in this category yet'}</h3>
+                  
                   <Button asChild variant="default">
-                    <Link to="/help">Browse All Help Topics</Link>
+                    <Link to="/help">Browse topics</Link>
                   </Button>
                 </div>
               ) : (
@@ -89,13 +94,7 @@ export function HelpCategoryView() {
                     <div className="help-article-main">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                         {art.appId && <Badge variant="outline">{art.appId.toUpperCase()}</Badge>}
-                        {art.tourId && (
-                          <Badge variant="brand" className="cursor-pointer" onClick={() => {
-                            if (art.tourId) startTour(art.tourId);
-                          }}>
-                            <Icon name="zap" size={10} /> Has Tour
-                          </Badge>
-                        )}
+                        
                       </div>
                       <h3 className="help-article-title">
                         <Link to={`/help/article/${art.slug}`}>{art.title}</Link>
@@ -105,17 +104,17 @@ export function HelpCategoryView() {
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       {art.tourId && (
-                        <button
+                        <Button size="sm" variant="outline"
                           type="button"
                           onClick={() => {
                             if (art.tourId) startTour(art.tourId);
                           }}
-                          className="help-tour-btn"
+                          
                         >
                           Tour
-                        </button>
+                        </Button>
                       )}
-                      <Link to={`/help/article/${art.slug}`} className="help-article-arrow">
+                      <Link to={`/help/article/${art.slug}`} aria-label={`Read ${art.title}`} className="help-article-arrow">
                         <Icon name="arrowRight" size={16} />
                       </Link>
                     </div>

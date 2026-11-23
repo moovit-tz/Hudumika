@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { apiFetch } from '../../lib/api.js';
 import { AppHeader } from '../../components/AppHeader.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { PageFooter } from '../../components/PageLayout.js';
 import { Card } from '../../components/ui/card.js';
-import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import { Icon } from '../../components/Icon.js';
 import { useTour } from '../../components/WalkthroughTour.js';
 import type { HelpArticle } from '@hudumika/types';
+import { SectionLoading } from '../../components/ui/spinner.js';
 import './HelpCentre.css';
 
 export function HelpArticleView() {
@@ -17,22 +17,25 @@ export function HelpArticleView() {
   const [article, setArticle] = useState<HelpArticle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const navigate = useNavigate();
   const { startTour } = useTour();
 
   useEffect(() => {
     if (!slug) return;
+    const controller = new AbortController();
     setLoading(true);
-    apiFetch(`/v1/help/articles/${slug}`)
+    apiFetch(`/v1/help/articles/${slug}`, { signal: controller.signal })
       .then(res => {
+        if (controller.signal.aborted) return;
         setArticle(res.article || null);
         setError('');
       })
       .catch(err => {
+        if (controller.signal.aborted) return;
         setError(err.message || 'Article could not be loaded.');
         setArticle(null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [slug]);
 
   if (loading) {
@@ -42,9 +45,8 @@ export function HelpArticleView() {
           <AppHeader />
           <div className="help-scroll-body">
             <main className="help-page-layout">
-              <div className="help-loading" style={{ padding: 48, textAlign: 'center' }}>
-                Loading article guide…
-              </div>
+              <SectionLoading label="Loading article guide…" />
+              <PageFooter />
             </main>
           </div>
         </div>
@@ -61,12 +63,13 @@ export function HelpArticleView() {
             <main className="help-page-layout">
               <div className="help-empty-search">
                 <Icon name="alertCircle" size={36} />
-                <h2>Article Not Found</h2>
+                <h2>Guide unavailable</h2>
                 <p>{error || 'The requested guide does not exist or has been relocated.'}</p>
                 <Button asChild variant="outline">
                   <Link to="/help">Back to Help Centre</Link>
                 </Button>
               </div>
+              <PageFooter />
             </main>
           </div>
         </div>
@@ -81,7 +84,7 @@ export function HelpArticleView() {
         <div className="help-scroll-body">
           <main className="help-page-layout">
             <PageHeader
-              crumbs={['Help Centre', article.category.replace(/-/g, ' '), article.title]}
+              crumbs={[{ label: 'Help centre', to: '/help' }, { label: article.category.replace(/-/g, ' '), to: `/help/category/${article.category}` }, article.title]}
               titlePlain={article.title}
               actions={
                 article.tourId ? (
@@ -89,9 +92,8 @@ export function HelpArticleView() {
                     onClick={() => {
                       if (article.tourId) startTour(article.tourId);
                     }}
-                    style={{ background: 'var(--teal)', color: '#fff' }}
                   >
-                    <Icon name="zap" size={14} /> Start Interactive Tour
+                    <Icon name="zap" size={14} /> Start tour
                   </Button>
                 ) : undefined
               }
@@ -122,7 +124,7 @@ export function HelpArticleView() {
                 {article.prerequisites && article.prerequisites.length > 0 && (
                   <div className="help-prerequisites-card">
                     <h4>
-                      <Icon name="checkCircle" size={16} /> Prerequisites & Access Requirements
+                      <Icon name="checkCircle" size={16} /> Before you start
                     </h4>
                     <ul>
                       {article.prerequisites.map((prereq, i) => (
@@ -167,7 +169,7 @@ export function HelpArticleView() {
                 {article.expectedResult && (
                   <div className="help-expected-result">
                     <h4>
-                      <Icon name="award" size={18} /> Expected Outcome
+                      <Icon name="award" size={18} /> Expected result
                     </h4>
                     <p>{article.expectedResult}</p>
                   </div>
@@ -176,7 +178,7 @@ export function HelpArticleView() {
                 {/* Troubleshooting / Common Failures */}
                 {article.troubleshooting && article.troubleshooting.length > 0 && (
                   <div className="help-troubleshoot-block">
-                    <h3>Common issues & resolutions</h3>
+                    <h3>Troubleshooting</h3>
                     <div className="help-troubleshoot-list">
                       {article.troubleshooting.map((item, i) => (
                         <div key={i} className="help-troubleshoot-item">
@@ -194,27 +196,10 @@ export function HelpArticleView() {
 
               {/* Sidebar: Navigation, Tour Launch & Support */}
               <aside className="help-article-sidebar">
-                {article.tourId && (
-                  <Card className="help-tour-card">
-                    <Icon name="compass" size={24} color="var(--teal)" />
-                    <h4>Follow this in real time</h4>
-                    <p>Launch an interactive spotlight overlay that guides your clicks directly on the screen.</p>
-                    <Button
-                      onClick={() => {
-                        if (article.tourId) startTour(article.tourId);
-                      }}
-                      className="w-full"
-                      style={{ background: 'var(--teal)', color: '#fff' }}
-                    >
-                      <Icon name="zap" size={14} /> Launch Tour
-                    </Button>
-                  </Card>
-                )}
-
                 <Card className="help-side-nav-card">
-                  <h4>Category Guides</h4>
+                  <h4>Explore guides</h4>
                   <Link to="/help" className="help-side-link">
-                    <Icon name="arrowLeft" size={14} /> All Help Topics
+                    <Icon name="arrowLeft" size={14} /> Help centre
                   </Link>
                   <Link to={`/help/category/${article.category}`} className="help-side-link">
                     More in {article.category.replace(/-/g, ' ')}

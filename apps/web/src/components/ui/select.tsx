@@ -77,9 +77,9 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-3000 max-h-80 w-(--radix-select-trigger-width) min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-[var(--r)] border border-[var(--border)] bg-[var(--card-bg,var(--white))] p-1 text-[var(--ink)] shadow-xl ring-1 ring-black/5 dark:ring-white/10 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-select-content-transform-origin)",
+        "relative z-[5000] max-h-80 min-w-[8rem] overflow-hidden rounded-xl border border-[var(--border)] bg-popover text-popover-foreground shadow-[var(--elev-lg)] ring-1 ring-black/5 dark:ring-white/10 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-select-content-transform-origin)",
         position === "popper" &&
-          "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 w-full min-w-(--radix-select-trigger-width)",
         className
       )}
       position={position}
@@ -88,9 +88,9 @@ const SelectContent = React.forwardRef<
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
-          "p-1",
+          "p-1 box-border w-full",
           position === "popper" &&
-            "w-full min-w-(--radix-select-trigger-width)"
+            "min-w-(--radix-select-trigger-width)"
         )}
       >
         {children}
@@ -120,12 +120,12 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-3 pr-8 text-sm font-medium outline-none transition-colors hover:bg-[var(--hover-bg,rgba(15,23,42,0.04))] focus:bg-[var(--hover-bg,rgba(15,23,42,0.04))] data-[state=checked]:bg-[var(--teal-l)] data-[state=checked]:text-[var(--teal)] data-[state=checked]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full box-border cursor-pointer select-none items-center rounded-(--r-sm,6px) py-2 pl-3 pr-8 text-sm font-medium outline-none transition-colors hover:bg-[var(--hover-bg,rgba(15,23,42,0.04))] focus:bg-[var(--hover-bg,rgba(15,23,42,0.04))] data-[state=checked]:bg-[var(--teal-l)] data-[state=checked]:text-[var(--teal)] data-[state=checked]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
   >
-    <span className="absolute right-2.5 flex h-4 w-4 items-center justify-center text-[var(--teal)]">
+    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-4 w-4 items-center justify-center text-[var(--teal)]">
       <SelectPrimitive.ItemIndicator>
         <Check className="h-4 w-4" />
       </SelectPrimitive.ItemIndicator>

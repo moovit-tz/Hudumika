@@ -1,4 +1,4 @@
-﻿/* Bliss brand color — set dynamically by WorkspaceApp via useBranding() */
+/* Bliss brand color — set dynamically by WorkspaceApp via useBranding() */
 .app-shell[data-bliss] {}
 
 /* ── Support Center Body Card ──
@@ -2282,9 +2282,10 @@
 }
 
 .spt-modal {
-  background: var(--white);
-  border-radius: var(--r);
-  padding: 28px;
+  background: var(--card-bg, #ffffff);
+  border-radius: var(--r-lg, 16px);
+  border: 1px solid var(--border);
+  padding: 24px 28px;
   width: 90%;
   max-width: 520px;
   box-shadow: var(--elev-lg);
@@ -2327,20 +2328,22 @@
 .spt-modal-textarea {
   width: 100%;
   padding: 8px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--r);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 6px);
   font-size: 13px;
   font-family: var(--font);
   color: var(--ink);
   background: var(--white);
   box-sizing: border-box;
   outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .spt-modal-input:focus,
 .spt-modal-select:focus,
 .spt-modal-textarea:focus {
   border-color: var(--teal);
+  box-shadow: 0 0 0 1px var(--teal);
 }
 
 .spt-modal-select {

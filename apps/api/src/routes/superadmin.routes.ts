@@ -30,6 +30,7 @@ const GLOBAL_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 // Phase 1 (mig 635): added TZS plan codes alongside legacy USD ones.
 const TENANT_PLANS = ['starter', 'growth', 'scale', 'enterprise', 'starter-tzs', 'business-tzs', 'scale-tzs'] as const;
 const tenantCreateSchema = z.object({
+  account_type: z.enum(['company', 'individual']).nullable().optional(),
   name: z.string().trim().min(1).max(300),
   slug: z.string().trim().max(100).optional(),
   plan: z.enum(TENANT_PLANS).optional(),
@@ -38,6 +39,7 @@ const tenantCreateSchema = z.object({
   primary_color: z.string().max(30).optional(),
 });
 const tenantPatchSchema = z.object({
+  account_type: z.enum(['company', 'individual']).nullable().optional(),
   name: z.string().trim().min(1).max(300).optional(),
   slug: z.string().trim().max(100).optional(),
   plan: z.enum(TENANT_PLANS).optional(),
@@ -387,6 +389,7 @@ export async function superAdminRoutes(fastify: FastifyInstance) {
     const result = await dbPlatform.insertInto('tenants')
       .values({
         name: body.name,
+        account_type: body.account_type ?? null,
         slug: body.slug || body.name.split(' ')[0].toLowerCase(),
         plan: body.plan || 'starter',
         active: body.active !== undefined ? body.active : true,
@@ -426,6 +429,7 @@ export async function superAdminRoutes(fastify: FastifyInstance) {
       .where('id', '=', id).executeTakeFirst();
     if (!before) return reply.status(404).send({ error: 'Tenant not found' });
     const updates: any = { updated_at: new Date() };
+    if (body.account_type !== undefined) updates.account_type = body.account_type;
     if (body.name !== undefined) updates.name = body.name;
     if (body.slug !== undefined) updates.slug = body.slug;
     if (body.plan !== undefined) updates.plan = body.plan;

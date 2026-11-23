@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog.js';
+import { Banner } from '../components/ui/alert.js';
 import { apiFetch } from '../lib/api.js';
 import type { LensRepository } from '@hudumika/types';
 
@@ -35,6 +36,43 @@ export function LensRepositories() {
     clone_url: '',
   });
   const [error, setError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  // null = connecting a new one; an id = editing that repository.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+
+  function openCreate() {
+    setEditingId(null); setError(null);
+    setForm({ provider: 'github', full_name: '', default_branch: 'master', clone_url: '' });
+    setOpenModal(true);
+  }
+
+  function openEdit(r: LensRepository) {
+    setEditingId(r.id); setError(null);
+    setForm({ provider: r.provider, full_name: r.full_name, default_branch: r.default_branch ?? 'master', clone_url: r.clone_url ?? '' });
+    setOpenModal(true);
+  }
+
+  async function setActive(r: LensRepository, is_active: boolean) {
+    setPageError(null);
+    try {
+      await apiFetch(`/v1/lens/repositories/${r.id}`, { method: 'PATCH', body: JSON.stringify({ is_active }) });
+      load();
+    } catch (err: any) {
+      setPageError(err?.message || 'Could not update the repository');
+    }
+  }
+
+  async function remove(r: LensRepository) {
+    setPageError(null);
+    try {
+      await apiFetch(`/v1/lens/repositories/${r.id}`, { method: 'DELETE' });
+      setConfirmRemove(null);
+      load();
+    } catch (err: any) {
+      setPageError(err?.message || 'Could not remove the repository');
+    }
+  }
 
   const load = useCallback(() => {
     setLoading(true);
@@ -57,15 +95,22 @@ export function LensRepositories() {
     setSubmitting(true);
     setError(null);
     try {
-      await apiFetch('/v1/lens/repositories', {
-        method: 'POST',
-        body: JSON.stringify(form),
-      });
+      if (editingId) {
+        await apiFetch(`/v1/lens/repositories/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ full_name: form.full_name, default_branch: form.default_branch, clone_url: form.clone_url.trim() || null }),
+        });
+      } else {
+        await apiFetch('/v1/lens/repositories', {
+          method: 'POST',
+          body: JSON.stringify(form),
+        });
+      }
       setOpenModal(false);
       setForm({ provider: 'github', full_name: '', default_branch: 'master', clone_url: '' });
       load();
     } catch (err: any) {
-      setError(err?.message || 'Failed to add repository');
+      setError(err?.message || 'Could not save the repository');
     } finally {
       setSubmitting(false);
     }
@@ -118,12 +163,14 @@ export function LensRepositories() {
         subtitle="Connected version control repositories for commit references, pull requests, and snapshots."
         crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Repositories' }]}
         actions={
-          <Button size="sm" onClick={() => setOpenModal(true)}>
+          <Button size="sm" onClick={openCreate}>
             <Icon name="plus" size={16} />
             Connect Repository
           </Button>
         }
       />
+
+      {pageError && <Banner variant="error" onDismiss={() => setPageError(null)}>{pageError}</Banner>}
 
       {/* Summary Metrics Ribbon */}
       <div
@@ -279,7 +326,7 @@ export function LensRepositories() {
             <p style={{ color: 'var(--ink3)', fontSize: 13, margin: '0 0 16px 0', maxWidth: 460 }}>
               Connect your GitHub or GitLab repositories to bind commit SHAs, snapshots, and pull request events to Lens items.
             </p>
-            <Button size="sm" onClick={() => setOpenModal(true)}>
+            <Button size="sm" onClick={openCreate}>
               <Icon name="plus" size={14} />
               Connect Repository
             </Button>
@@ -396,7 +443,19 @@ export function LensRepositories() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {confirmRemove === r.id ? (
+                  <>
+                    <Button size="sm" variant="destructive" onClick={() => remove(r)}>Remove {r.full_name}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(null)}>Keep</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => openEdit(r)}>Edit</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setActive(r, !r.is_active)}>{r.is_active ? 'Disable' : 'Enable'}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(r.id)}>Remove</Button>
+                  </>
+                )}
                 <Button size="sm" variant="outline" onClick={() => handleCopy(r.full_name, `name-${r.id}`)}>
                   <Icon name={copiedId === `name-${r.id}` ? 'check' : 'copy'} size={13} />
                   {copiedId === `name-${r.id}` ? 'Copied' : 'Copy Ref'}
@@ -410,21 +469,9 @@ export function LensRepositories() {
       {/* Connect Repository Dialog */}
       <Dialog open={openModal} onOpenChange={setOpenModal}>
         <DialogContent>
-          <DialogTitle>Connect Source Repository</DialogTitle>
+          <DialogTitle>{editingId ? 'Edit repository' : 'Connect repository'}</DialogTitle>
           <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
-            {error && (
-              <div
-                style={{
-                  padding: '8px 12px',
-                  background: 'var(--red-l)',
-                  color: 'var(--red)',
-                  borderRadius: 'var(--r-sm)',
-                  fontSize: 13,
-                }}
-              >
-                {error}
-              </div>
-            )}
+            {error && <Banner variant="error">{error}</Banner>}
             <div>
               <label
                 htmlFor="repo-provider"
@@ -432,7 +479,7 @@ export function LensRepositories() {
               >
                 Provider
               </label>
-              <Select value={form.provider} onValueChange={v => setForm(f => ({ ...f, provider: v }))}>
+              <Select value={form.provider} onValueChange={v => setForm(f => ({ ...f, provider: v }))} disabled={!!editingId}>
                 <SelectTrigger id="repo-provider">
                   <SelectValue />
                 </SelectTrigger>
@@ -493,8 +540,8 @@ export function LensRepositories() {
               <Button type="button" variant="ghost" onClick={() => setOpenModal(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="default" disabled={submitting}>
-                {submitting ? 'Connecting...' : 'Connect Repository'}
+              <Button type="submit" variant="default" loading={submitting} loadingText="Saving…">
+                {editingId ? 'Save' : 'Connect'}
               </Button>
             </div>
           </form>

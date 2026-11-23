@@ -4,7 +4,7 @@ import type { IconName } from '../../components/Icon.js';
 import { CompanyAvatar } from '../../components/PersonAvatar.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { Tip } from '../../components/ui/tooltip.js';
-import { PageHeader } from '../../components/PageHeader.js';
+import { ToolPageHeader } from '../console/ToolPageHeader.js';
 import '../SuperAdmin.css';
 
 /* ════════════════════════════════════════════════════════════
@@ -243,8 +243,9 @@ export function KPICard({ title, value, change, icon, color, spark, hint, emptyH
 export function PageHdr({ title, sub, action }: { title:string; sub:string; action?:React.ReactNode }) {
   const words = title.trim().split(/\s+/);
   const em = words.pop() ?? title;
+  // Inside the Console the tool's own name and section replace these.
   return (
-    <PageHeader
+    <ToolPageHeader
       crumbs={['Admin', title]}
       titlePlain={words.join(' ')}
       titleEm={em.toLowerCase()}

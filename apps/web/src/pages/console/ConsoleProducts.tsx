@@ -1,14 +1,15 @@
 import { useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
+import { splitHeading } from './ToolPageHeader.js';
 import { Button } from '../../components/ui/button.js';
 import { Textarea } from '../../components/ui/textarea.js';
 import { Input } from '../../components/ui/input.js';
-import { Switch } from '../../components/ui/switch.js';
+import { SwitchRow } from '../../components/ui/list-item-row.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
-import { CompanyAvatar } from '../../components/PersonAvatar.js';
+import { CompanyAvatar, PersonAvatar } from '../../components/PersonAvatar.js';
 import { Icon, type IconName } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { APP_REGISTRY } from '../../lib/appRegistry.js';
@@ -484,7 +485,6 @@ const INCIDENT_STEPS: [string, string][] = [
 export function ConsoleProductDetail() {
   const { app } = useParams();
   const { me } = useStaff();
-  const navigate = useNavigate();
   const { data, loading, error, reload } = useStaffData<any>(`/v1/staff/products/${app}`);
   const [summary, setSummary] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -503,9 +503,6 @@ export function ConsoleProductDetail() {
 
   const meta = app ? APP_META_MAP.get(app) : undefined;
   const name = meta?.name ?? appName(app);
-  const color = (app && DEFAULT_APP_COLORS[app as ShellAppId]) ? DEFAULT_APP_COLORS[app as ShellAppId] : 'var(--teal)';
-  const iconName = (app && PRODUCT_ICONS[app]) ? PRODUCT_ICONS[app] : 'package';
-
   return (
     <LoadState loading={loading} error={error} onRetry={reload}>
       {data && (
@@ -516,19 +513,10 @@ export function ConsoleProductDetail() {
               { label: 'Products', to: '/console/products' },
               { label: name },
             ]}
-            titlePlain={name}
-            titleEm="operations"
+            {...splitHeading(name)}
+            subtitle={meta?.slogan}
             actions={
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate('/console/products')}
-                  aria-label="Back to all products"
-                >
-                  <Icon name="arrowLeft" size={14} />
-                  <span>All Products</span>
-                </Button>
                 {data.status === 'maintenance' ? (
                   <Pill kind="health" value="maintenance" />
                 ) : (
@@ -540,53 +528,12 @@ export function ConsoleProductDetail() {
 
           <Notice msg={msg} />
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              padding: '14px 18px',
-              borderRadius: 'var(--r)',
-              border: '1px solid var(--border)',
-              background: 'var(--white)',
-              marginBottom: 16,
-              boxShadow: 'var(--elev-sm)',
-            }}
-          >
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 'var(--r-sm)',
-                background: `color-mix(in srgb, ${color} 14%, var(--white))`,
-                color: color,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                border: `1px solid color-mix(in srgb, ${color} 25%, transparent)`,
-              }}
-            >
-              <Icon name={iconName} size={22} />
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--ink)' }}>{name}</h3>
-                <span className="console-mono" style={{ fontSize: 12, color: 'var(--ink3)' }}>{app}</span>
-              </div>
-              <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--ink2)' }}>
-                {meta?.slogan || 'Hudumika modular platform service'}
-              </p>
-            </div>
-          </div>
-
           <KpiGrid>
             <KpiLink
               title="Affected customers"
               value={String(data.affectedCustomers?.length ?? 0)}
               icon="building"
               color="var(--teal)"
-              hint="Tenants with open cases/incidents"
             />
             <KpiLink
               to={`/console/cases?app=${app}`}
@@ -594,236 +541,219 @@ export function ConsoleProductDetail() {
               value={String(data.cases?.filter((c: any) => c.status === 'OPEN' || c.status === 'IN_PROGRESS').length ?? 0)}
               icon="inbox"
               color="var(--blue)"
-              hint="Support inquiries in scope"
             />
             <KpiLink
               title="Active incidents"
               value={String(data.incidents?.filter((i: any) => i.status !== 'resolved').length ?? 0)}
               icon="alertTriangle"
               color={(data.incidents?.filter((i: any) => i.status !== 'resolved').length ?? 0) > 0 ? 'var(--red)' : 'var(--ink3)'}
-              hint="Live platform disruptions"
             />
           </KpiGrid>
 
-          {hasPerm(me, 'maintenance.manage') && (
-            <Panel title="Maintenance & Health Controls" icon="tool">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderRadius: 'var(--r-sm)', background: 'var(--bg)', border: '1px solid var(--border)' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>Maintenance Mode</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--ink3)', marginTop: 2 }}>
-                      When enabled, tenant users visiting this application will be presented with a maintenance holding notice.
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontWeight: 600, fontSize: 13, color: data.status === 'maintenance' ? 'var(--gold-d)' : 'var(--ink2)' }}>
-                      {data.status === 'maintenance' ? 'Maintenance Active' : 'Operational'}
-                    </span>
-                    <Switch
-                      aria-label={`Toggle maintenance mode for ${name}`}
-                      checked={data.status === 'maintenance'}
-                      onCheckedChange={v =>
-                        act(
-                          v ? `${name} placed in maintenance.` : `${name} returned to operational mode.`,
-                          () =>
-                            apiFetch(`/v1/staff/settings/maintenance/${app}`, {
-                              method: 'PUT',
-                              body: JSON.stringify({
-                                maintenance: v,
-                                ...(notice !== null ? { message: notice } : {}),
-                                reason: v ? 'Maintenance started from console' : 'Maintenance ended from console',
-                              }),
-                            }).then(() => setNotice(null))
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-
-                <form
-                  style={{ display: 'flex', gap: 10, alignItems: 'center' }}
-                  onSubmit={e => {
-                    e.preventDefault();
-                    act('Maintenance notice updated.', () =>
-                      apiFetch(`/v1/staff/settings/maintenance/${app}`, {
-                        method: 'PUT',
-                        body: JSON.stringify({
-                          maintenance: data.status === 'maintenance',
-                          message: notice ?? '',
-                          reason: 'Notice updated from console',
-                        }),
-                      }).then(() => setNotice(null))
-                    );
-                  }}
-                >
-                  <Input
-                    aria-label="Maintenance notice message for customers"
-                    placeholder="Enter customer-facing maintenance notice (e.g., Scheduled infrastructure upgrade in progress)..."
-                    value={notice ?? data.statusMessage ?? ''}
-                    onChange={e => setNotice(e.target.value)}
-                    style={{ flex: 1, minWidth: 0 }}
-                    maxLength={500}
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    type="submit"
-                    disabled={notice === null || notice === (data.statusMessage ?? '')}
-                    aria-label="Save maintenance notice"
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Panel
+              title="Incidents"
+              icon="alertTriangle"
+            >
+              {data.incidents?.length ? (
+                data.incidents.map((i: any) => (
+                  <article
+                    key={i.id}
+                    className="console-stack"
+                    style={{ paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid var(--border)' }}
                   >
-                    Save Notice
-                  </Button>
-                </form>
-              </div>
-            </Panel>
-          )}
-
-          <Panel
-            title="Incidents & Outages"
-            sub="Disruptions linked to this application. Customer visibility requires staff summary approval."
-            icon="alertTriangle"
-          >
-            {data.incidents?.length ? (
-              data.incidents.map((i: any) => (
-                <article
-                  key={i.id}
-                  className="console-stack"
-                  style={{ paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid var(--border)' }}
-                >
-                  <div className="console-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-                    <Pill kind="severity" value={i.severity} />
-                    <Pill kind="incident" value={i.status} />
-                    <span className="console-cell-title grow" style={{ fontWeight: 600 }}>{i.title}</span>
-                    <span className="console-muted">
-                      <span className="console-mono">{i.ref}</span> · started {fmtRel(i.started_at)}
-                    </span>
-                  </div>
-                  <div className="console-muted" style={{ fontSize: 12.5 }}>
-                    Customers: {i.customers?.length ? i.customers.map((c: any) => c.name).join(', ') : 'none linked'}
-                  </div>
-
-                  {hasPerm(me, 'incidents.manage') && (
-                    <div className="console-stack" style={{ gap: 8, marginTop: 8 }}>
-                      <Textarea
-                        rows={2}
-                        aria-label={`Customer-facing summary for incident ${i.ref}`}
-                        placeholder="Public customer status update summary..."
-                        value={summary[i.id] ?? i.public_summary ?? ''}
-                        onChange={e => setSummary({ ...summary, [i.id]: e.target.value })}
-                      />
-                      <div className="console-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            act('Summary saved.', () =>
-                              apiFetch(`/v1/staff/incidents/${i.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ public_summary: summary[i.id] ?? i.public_summary ?? null }),
-                              })
-                            )
-                          }
-                          aria-label={`Save summary for ${i.ref}`}
-                        >
-                          Save summary
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!i.public_summary || !!i.public_summary_approved_at}
-                          onClick={() =>
-                            act('Summary approved.', () =>
-                              apiFetch(`/v1/staff/incidents/${i.id}/approve-summary`, { method: 'POST', body: '{}' })
-                            )
-                          }
-                          aria-label={`Approve customer summary for ${i.ref}`}
-                        >
-                          {i.public_summary_approved_at ? 'Summary approved' : 'Approve summary'}
-                        </Button>
-                        <span className="grow" />
-                        <Select
-                          value={i.status}
-                          onValueChange={s =>
-                            act('Incident updated.', () =>
-                              apiFetch(`/v1/staff/incidents/${i.id}`, { method: 'PATCH', body: JSON.stringify({ status: s }) })
-                            )
-                          }
-                        >
-                          <SelectTrigger aria-label={`Status of incident ${i.ref}`} style={{ width: 170 }}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {INCIDENT_STEPS.map(([v, l]) => (
-                              <SelectItem key={v} value={v}>
-                                {l}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                    <div className="console-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                      <Pill kind="severity" value={i.severity} />
+                      <Pill kind="incident" value={i.status} />
+                      <span className="console-cell-title grow" style={{ fontWeight: 600 }}>{i.title}</span>
+                      <span className="console-muted">
+                        <span className="console-mono">{i.ref}</span> · started {fmtRel(i.started_at)}
+                      </span>
                     </div>
-                  )}
-                </article>
-              ))
-            ) : (
-              <Empty icon="checkCircle" title="No incidents registered">
-                This product has no active or reported incidents on record.
-              </Empty>
-            )}
-          </Panel>
+                    <div className="console-muted" style={{ fontSize: 12.5 }}>
+                      {i.customers?.length ? <div className="flex flex-wrap gap-2">{i.customers.map((c: any) => (
+                        <span key={c.tenant_id} className="console-cell-main"><CompanyAvatar name={c.name} size={22} />{c.name}</span>
+                      ))}</div> : 'No customers linked'}
+                    </div>
 
-          <div className="console-two">
-            <Panel title="Affected Customers" icon="building" flush>
-              {data.affectedCustomers?.length ? (
-                <ul className="console-list">
-                  {data.affectedCustomers.map((c: any) => (
-                    <li key={c.tenant_id}>
-                      <CompanyAvatar name={c.name} logoUrl={c.logo_url} size={28} />
-                      <div className="console-list-main">
-                        <Link to={`/console/customers/${c.tenant_id}`}>
-                          <div className="console-list-title">{c.name}</div>
-                        </Link>
-                        <div className="console-list-meta">
-                          {c.openCases} open case{c.openCases === 1 ? '' : 's'}
-                          {c.incidents ? ` · ${c.incidents} incident(s)` : ''}
+                    {hasPerm(me, 'incidents.manage') && (
+                      <div className="console-stack" style={{ gap: 8, marginTop: 8 }}>
+                        <Textarea
+                          rows={2}
+                          aria-label={`Customer-facing summary for incident ${i.ref}`}
+                          placeholder="Public customer status update summary..."
+                          value={summary[i.id] ?? i.public_summary ?? ''}
+                          onChange={e => setSummary({ ...summary, [i.id]: e.target.value })}
+                        />
+                        <div className="console-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              act('Summary saved.', () =>
+                                apiFetch(`/v1/staff/incidents/${i.id}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ public_summary: summary[i.id] ?? i.public_summary ?? null }),
+                                })
+                              )
+                            }
+                            aria-label={`Save summary for ${i.ref}`}
+                          >
+                            Save summary
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!i.public_summary || !!i.public_summary_approved_at}
+                            onClick={() =>
+                              act('Summary approved.', () =>
+                                apiFetch(`/v1/staff/incidents/${i.id}/approve-summary`, { method: 'POST', body: '{}' })
+                              )
+                            }
+                            aria-label={`Approve customer summary for ${i.ref}`}
+                          >
+                            {i.public_summary_approved_at ? 'Summary approved' : 'Approve summary'}
+                          </Button>
+                          <span className="grow" />
+                          <Select
+                            value={i.status}
+                            onValueChange={s =>
+                              act('Incident updated.', () =>
+                                apiFetch(`/v1/staff/incidents/${i.id}`, { method: 'PATCH', body: JSON.stringify({ status: s }) })
+                              )
+                            }
+                          >
+                            <SelectTrigger aria-label={`Status of incident ${i.ref}`} style={{ width: 170 }}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {INCIDENT_STEPS.map(([v, l]) => (
+                                <SelectItem key={v} value={v}>
+                                  {l}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    )}
+                  </article>
+                ))
               ) : (
-                <Empty icon="building" title="No affected customers">
-                  No customers are currently impacted by issues in this product.
-                </Empty>
+                <Empty icon="checkCircle" title="No incidents reported" />
               )}
             </Panel>
 
-            <Panel title="Recent & Open Cases" icon="inbox" flush>
+            <div className="grid min-w-0 gap-4">
+              {hasPerm(me, 'maintenance.manage') && (
+                <Panel title="Maintenance" icon="tool">
+                  <div className="grid gap-4">
+                    <SwitchRow title="Maintenance mode" description="Show a maintenance notice when customers open this product."
+                          checked={data.status === 'maintenance'}
+                          onCheckedChange={v =>
+                            act(
+                              v ? `${name} placed in maintenance.` : `${name} returned to operational mode.`,
+                              () =>
+                                apiFetch(`/v1/staff/settings/maintenance/${app}`, {
+                                  method: 'PUT',
+                                  body: JSON.stringify({
+                                    maintenance: v,
+                                    ...(notice !== null ? { message: notice } : {}),
+                                    reason: v ? 'Maintenance started from console' : 'Maintenance ended from console',
+                                  }),
+                                }).then(() => setNotice(null))
+                            )
+                          }
+                        />
+
+                    <form
+                      className="grid gap-2"
+                      onSubmit={e => {
+                        e.preventDefault();
+                        act('Maintenance notice updated.', () =>
+                          apiFetch(`/v1/staff/settings/maintenance/${app}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({
+                              maintenance: data.status === 'maintenance',
+                              message: notice ?? '',
+                              reason: 'Notice updated from console',
+                            }),
+                          }).then(() => setNotice(null))
+                        );
+                      }}
+                    >
+                      <label htmlFor="product-notice" className="text-sm font-medium">Customer notice</label>
+                      <Input id="product-notice"
+                        aria-label="Maintenance notice message for customers"
+                        placeholder="e.g. Service resumes at 14:00 EAT"
+                        value={notice ?? data.statusMessage ?? ''}
+                        onChange={e => setNotice(e.target.value)}
+                        style={{ flex: 1, minWidth: 0 }}
+                        maxLength={500}
+                      />
+                      <Button
+                        className="justify-self-start" size="sm"
+                        variant="outline"
+                        type="submit"
+                        disabled={notice === null || notice === (data.statusMessage ?? '')}
+                        aria-label="Save maintenance notice"
+                      >
+                        Save notice
+                      </Button>
+                    </form>
+                  </div>
+                </Panel>
+              )}
+
+
+              <Panel title="Affected customers" icon="building" flush>
+                {data.affectedCustomers?.length ? (
+                  <ul className="console-list">
+                    {data.affectedCustomers.map((c: any) => (
+                      <li key={c.tenant_id}>
+                        <CompanyAvatar name={c.name} logoUrl={c.logo_url} size={28} />
+                        <div className="console-list-main">
+                          <Link to={`/console/customers/${c.tenant_id}`}>
+                            <div className="console-list-title">{c.name}</div>
+                          </Link>
+                          <div className="console-list-meta">
+                            {c.openCases} open case{c.openCases === 1 ? '' : 's'}
+                            {c.incidents ? ` · ${c.incidents} incident(s)` : ''}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Empty icon="building" title="No affected customers" />
+                )}
+              </Panel>
+
+            </div>
+          </div>
+            <Panel title="Recent cases" icon="inbox" flush>
               {data.cases?.length ? (
                 <DataTable headers={['Case', 'Customer', 'Status', 'Owner']}>
                   {data.cases.map((c: any) => (
-                    <TR key={c.id} onClick={() => navigate(`/console/cases/${c.id}`)}>
+                    <TR key={c.id}>
                       <TD style={{ minWidth: 180 }}>
-                        <div className="console-cell-title">{c.subject}</div>
+                        <Link className="console-cell-title hover:underline" to={`/console/cases/${c.id}`}>{c.subject}</Link>
                         <div className="console-cell-sub console-mono">{c.ref_number}</div>
                       </TD>
-                      <TD>{c.customer_name}</TD>
+                      <TD><span className="console-cell-main"><CompanyAvatar name={c.customer_name} size={24} />{c.customer_name}</span></TD>
                       <TD nowrap>
                         <Pill kind="status" value={c.status} />
                       </TD>
                       <TD nowrap>
-                        {c.owner_name ?? <span style={{ color: 'var(--ink3)' }}>Unassigned</span>}
+                        {c.owner_name ? <span className="console-cell-main"><PersonAvatar userId={c.owner_user_id} name={c.owner_name} size={24} />{c.owner_name}</span> : <span style={{ color: 'var(--ink3)' }}>Unassigned</span>}
                       </TD>
                     </TR>
                   ))}
                 </DataTable>
               ) : (
-                <Empty icon="inbox" title="No cases recorded">
-                  No customer support cases are currently assigned or logged for this product.
-                </Empty>
+                <Empty icon="inbox" title="No cases recorded" />
               )}
             </Panel>
-          </div>
         </div>
       )}
     </LoadState>

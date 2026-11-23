@@ -222,7 +222,7 @@ export function EntityPicker({
               aria-autocomplete="list"
               onChange={(e) => handleInput(e.target.value)}
               placeholder={placeholder || 'Search or type to create…'}
-              className="input-field"
+              className="bg-[var(--white)]"
               style={{
                 width: '100%',
                 paddingLeft: showAvatarInTrigger ? 38 : 12,

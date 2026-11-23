@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../../lib/api.js';
 import { AppHeader } from '../../components/AppHeader.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { PageFooter } from '../../components/PageLayout.js';
+import { useAuth } from '../../hooks/useAuth.js';
+import { Input } from '../../components/ui/input.js';
 import { Card } from '../../components/ui/card.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import { Icon } from '../../components/Icon.js';
 import { useTour } from '../../components/WalkthroughTour.js';
 import type { HelpCategory, HelpArticle } from '@hudumika/types';
+import { SectionLoading } from '../../components/ui/spinner.js';
 import './HelpCentre.css';
 
 export function HelpCentreHome() {
@@ -18,35 +21,50 @@ export function HelpCentreHome() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<HelpArticle[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const { startTour } = useTour();
 
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let mounted = true;
-    apiFetch('/v1/help/categories')
-      .then(res => { if (mounted) setCategories(res.categories || []); })
-      .catch(() => {});
+    const controller = new AbortController();
+    setCatalogLoading(true);
+    setCatalogError(false);
+    Promise.all(['/v1/help/categories', '/v1/help/articles'].map(path => apiFetch(path, { signal: controller.signal })))
+      .then(([topics, guides]) => {
+        if (controller.signal.aborted) return;
+        setCategories(topics.categories || []);
+        setPopularArticles((guides.articles || []).slice(0, 5));
+      })
+      .catch(() => { if (!controller.signal.aborted) setCatalogError(true); })
+      .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
+    return () => controller.abort();
+  }, [attempt]);
 
-    apiFetch('/v1/help/articles')
-      .then(res => { if (mounted) setPopularArticles((res.articles || []).slice(0, 5)); })
-      .catch(() => {});
+  const [searchError, setSearchError] = useState(false);
+  useEffect(() => {
+    if (!searchQuery.trim()) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await apiFetch(`/v1/help/articles?query=${encodeURIComponent(searchQuery.trim())}`, { signal: controller.signal });
+        if (!controller.signal.aborted) setSearchResults(result.articles || []);
+      } catch {
+        if (!controller.signal.aborted) setSearchError(true);
+      } finally {
+        if (!controller.signal.aborted) setIsSearching(false);
+      }
+    }, 180);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [searchQuery]);
 
-    return () => { mounted = false; };
-  }, []);
-
-  const handleSearch = (q: string) => {
-    setSearchQuery(q);
-    if (!q.trim()) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-    setIsSearching(true);
-    apiFetch(`/v1/help/articles?query=${encodeURIComponent(q)}`)
-      .then(res => { setSearchResults(res.articles || []); })
-      .catch(() => setSearchResults([]))
-      .finally(() => setIsSearching(false));
-  };
+  function handleSearch(value: string) {
+    setSearchQuery(value);
+    setSearchError(false);
+    setSearchResults([]);
+    setIsSearching(!!value.trim());
+  }
 
   return (
     <div className="app-shell">
@@ -54,38 +72,27 @@ export function HelpCentreHome() {
         <AppHeader />
         <div className="help-scroll-body">
           <main className="help-page-layout">
-            {/* Uber Help-style Hero Section */}
             <section className="help-hero">
-              <div className="help-hero-content">
-                <Badge variant="outline" className="help-hero-badge">
-                  <Icon name="compass" size={13} /> Hudumika Help Centre & Guides
-                </Badge>
-                <h1 className="help-hero-title">How can we help you today?</h1>
-                <p className="help-hero-sub">
-                  Explore personalized onboarding paths, deep-dive application workflows, interactive in-app tours, and troubleshooting.
-                </p>
-
-                {/* Hero Search Box */}
+              <PageHeader crumbs={['Help centre']} titlePlain="Help" titleEm="centre" subtitle="Find a guide, solve a problem, or follow a walkthrough." />
                 <div className="help-search-container">
                   <Icon name="search" size={18} className="help-search-icon" />
-                  <input
+                  <Input aria-label="Search help articles"
                     type="search"
-                    placeholder="Search by topic, app (ClearOS, FinOps, Ondi), or issue ('TRA fiscalization', 'customs filing')..."
+                    placeholder="Search by topic, app, or issue"
                     value={searchQuery}
                     onChange={e => handleSearch(e.target.value)}
-                    className="help-search-input"
+                    className="ps-10 pe-12"
                   />
                   {searchQuery && (
-                    <button
+                    <Button size="sm" variant="outline"
                       type="button"
                       onClick={() => handleSearch('')}
-                      className="help-search-clear"
+                      className="help-search-clear" aria-label="Clear search"
                     >
-                      ✕
-                    </button>
+                      <Icon name="x" size={14} />
+                    </Button>
                   )}
                 </div>
-              </div>
             </section>
 
             {/* If Search Active: Show Search Results */}
@@ -93,18 +100,18 @@ export function HelpCentreHome() {
               <section className="help-results-section">
                 <div className="help-section-header">
                   <h2>Search results for &ldquo;{searchQuery}&rdquo;</h2>
-                  <span className="help-results-count">{searchResults.length} articles found</span>
+                  {!isSearching && !searchError && <Badge variant="secondary">{searchResults.length}</Badge>}
                 </div>
 
                 {isSearching ? (
-                  <div className="help-loading">Searching articles and guides…</div>
-                ) : searchResults.length === 0 ? (
+                  <SectionLoading label="Searching guides…" />
+                ) : searchError ? (<p role="alert">Search is unavailable. Try again in a moment.</p>) : searchResults.length === 0 ? (
                   <div className="help-empty-search">
                     <Icon name="alertCircle" size={32} />
                     <h3>No articles matching &ldquo;{searchQuery}&rdquo;</h3>
                     <p>Try searching by app name, feature, or create a ticket with our support specialists.</p>
                     <Button asChild variant="outline">
-                      <Link to="/support/tickets">Contact Support Team</Link>
+                      <Link to="/support/tickets">Contact support</Link>
                     </Button>
                   </div>
                 ) : (
@@ -124,6 +131,12 @@ export function HelpCentreHome() {
                   </div>
                 )}
               </section>
+            ) : catalogLoading ? <SectionLoading label="Loading guides…" /> : catalogError ? (
+              <div className="help-empty-search">
+                <h2>{user ? 'Guides could not be loaded' : 'Sign in to browse guides'}</h2>
+                {user ? <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Try again</Button>
+                  : <Button asChild><Link to="/?returnTo=%2Fhelp">Sign in</Link></Button>}
+              </div>
             ) : (
               <>
                 {/* Getting Started Callout Banner */}
@@ -132,12 +145,12 @@ export function HelpCentreHome() {
                     <Icon name="compass" size={28} />
                   </div>
                   <div className="help-banner-text">
-                    <h3>Setting up a new workspace or joining a team?</h3>
-                    <p>Follow our personalized checklist to configure branding, invite colleagues, and launch your first real shipment or invoice.</p>
+                    <h3>Set up your workspace</h3>
+                    <p>Invite your team and set up your first workflow.</p>
                   </div>
                   <div className="help-banner-actions">
                     <Button asChild variant="default">
-                      <Link to="/welcome">View Getting Started Checklist</Link>
+                      <Link to="/welcome">Open checklist</Link>
                     </Button>
                   </div>
                 </section>
@@ -146,7 +159,6 @@ export function HelpCentreHome() {
                 <section className="help-categories-section">
                   <div className="help-section-header">
                     <h2>Browse help by category</h2>
-                    <p>Guidance organized by role, department, and product line.</p>
                   </div>
 
                   <div className="help-categories-grid">
@@ -174,8 +186,7 @@ export function HelpCentreHome() {
                 {/* Popular Guides & In-App Tours */}
                 <section className="help-popular-section">
                   <div className="help-section-header">
-                    <h2>Essential Guides & Walkthroughs</h2>
-                    <p>Our most frequently referenced instructions across live tenant workflows.</p>
+                    <h2>Featured guides</h2>
                   </div>
 
                   <div className="help-popular-grid">
@@ -183,14 +194,7 @@ export function HelpCentreHome() {
                       <Card key={art.slug} className="help-popular-card">
                         <div className="help-popular-head">
                           <Badge variant="outline">{art.appId ? art.appId.toUpperCase() : art.category}</Badge>
-                          {art.tourId && (
-                            <Badge variant="brand" className="cursor-pointer" onClick={(e) => {
-                              e.preventDefault();
-                              if (art.tourId) startTour(art.tourId);
-                            }}>
-                              <Icon name="zap" size={11} /> Interactive Tour
-                            </Badge>
-                          )}
+                          
                         </div>
                         <h3 className="help-popular-title">
                           <Link to={`/help/article/${art.slug}`}>{art.title}</Link>
@@ -201,15 +205,15 @@ export function HelpCentreHome() {
                             Read guide <Icon name="arrowRight" size={13} />
                           </Link>
                           {art.tourId && (
-                            <button
+                            <Button size="sm" variant="outline"
                               type="button"
                               onClick={() => {
                                 if (art.tourId) startTour(art.tourId);
                               }}
-                              className="help-tour-btn"
+                              
                             >
-                              Launch Tour
-                            </button>
+                              Start tour
+                            </Button>
                           )}
                         </div>
                       </Card>
@@ -227,7 +231,7 @@ export function HelpCentreHome() {
                     </div>
                   </div>
                   <Button asChild variant="outline">
-                    <Link to="/support/tickets">Open a Support Ticket</Link>
+                    <Link to="/support/tickets">Open a ticket</Link>
                   </Button>
                 </section>
               </>

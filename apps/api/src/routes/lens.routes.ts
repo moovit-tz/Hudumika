@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { loadStaffContext } from '../services/staff-access.service.js';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -241,6 +242,31 @@ export async function lensRoutes(fastify: FastifyInstance) {
       clone_url: b.clone_url ?? null,
     }).returningAll().executeTakeFirstOrThrow();
     return reply.status(201).send(row);
+  });
+
+  fastify.patch('/repositories/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const b = (request.body ?? {}) as any;
+    const updates: any = { updated_at: new Date() };
+    if (b.full_name !== undefined) {
+      if (!String(b.full_name).trim()) return reply.status(400).send({ error: 'full_name is required' });
+      updates.full_name = String(b.full_name).trim();
+    }
+    if (b.default_branch !== undefined) updates.default_branch = String(b.default_branch).trim() || 'master';
+    if (b.clone_url !== undefined) updates.clone_url = b.clone_url || null;
+    if (b.is_active !== undefined) updates.is_active = Boolean(b.is_active);
+    const updated = await dbPlatform.updateTable('lens_repositories').set(updates)
+      .where('id', '=', id).returningAll().executeTakeFirst();
+    if (!updated) return reply.status(404).send({ error: 'Repository not found' });
+    return updated;
+  });
+
+  fastify.delete('/repositories/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const gone = await dbPlatform.deleteFrom('lens_repositories').where('id', '=', id)
+      .returning('id').executeTakeFirst();
+    if (!gone) return reply.status(404).send({ error: 'Repository not found' });
+    return reply.status(204).send();
   });
 
   // =========================================================================
@@ -630,7 +656,13 @@ export async function lensRoutes(fastify: FastifyInstance) {
       .leftJoin('lens_areas as a', 'a.id', 'i.area_id')
       .leftJoin('lens_projects as p', 'p.id', 'i.project_id')
       .leftJoin('lens_releases as r', 'r.id', 'i.release_id')
+      .leftJoin('lens_cycles as cy', 'cy.id', 'i.cycle_id')
+      .leftJoin('lens_items as par', 'par.id', 'i.parent_id')
+      // assignee_id is TEXT (it predates users being the only assignees).
+      .leftJoin('users as au', join => join.on(sql`au.id::text`, '=', sql.ref('i.assignee_id')))
       .select([
+        'cy.name as cycle_name', 'par.ref as parent_ref', 'par.title as parent_title',
+        'au.avatar_url as assignee_avatar_url',
         'i.id', 'i.ref', 'i.kind', 'i.title', 'i.body', 'i.area_id', 'i.project_id',
         'i.release_id', 'i.environment', 'i.status', 'i.severity', 'i.priority',
         'i.confidence', 'i.evidence', 'i.waiting_on', 'i.assignee_id', 'i.assignee_name',
@@ -657,7 +689,11 @@ export async function lensRoutes(fastify: FastifyInstance) {
     const snapshots = await dbPlatform.selectFrom('lens_snapshots').selectAll()
       .where('item_id', '=', item.id).orderBy('created_at', 'desc').execute();
 
-    return { ...item, events, comments, links, snapshots };
+    const children = await dbPlatform.selectFrom('lens_items')
+      .select(['id', 'ref', 'kind', 'title', 'status', 'severity'])
+      .where('parent_id', '=', item.id).orderBy('created_at', 'asc').execute();
+
+    return { ...item, events, comments, links, snapshots, children };
   });
 
   fastify.post('/items', async (request, reply) => {
@@ -728,9 +764,23 @@ export async function lensRoutes(fastify: FastifyInstance) {
       .where('ref', '=', ref.toUpperCase()).executeTakeFirst();
     if (!existing) return reply.status(404).send({ error: 'Item not found' });
 
+    if (body.title !== undefined) body.title = String(body.title ?? '').trim();
     const merged = { ...existing, ...body };
     const err = validate(merged, false);
     if (err) return reply.status(400).send({ error: err });
+    if (body.parent_id && body.parent_id === existing.id) {
+      return reply.status(400).send({ error: 'An item cannot be its own parent' });
+    }
+    // An unknown id would fail its foreign key as a 500; answer 400 instead.
+    for (const [field, table] of [
+      ['area_id', 'lens_areas'], ['project_id', 'lens_projects'], ['release_id', 'lens_releases'],
+      ['cycle_id', 'lens_cycles'], ['parent_id', 'lens_items'], ['assignee_id', 'users'],
+    ] as const) {
+      if (!body[field]) continue;
+      const found = await (dbPlatform.selectFrom(table as any) as any).select('id')
+        .where('id', '=', body[field]).executeTakeFirst().catch(() => undefined);
+      if (!found) return reply.status(400).send({ error: `${field} does not exist` });
+    }
 
     const updates: any = { updated_at: new Date() };
     for (const f of [
@@ -758,6 +808,9 @@ export async function lensRoutes(fastify: FastifyInstance) {
     if (body.verification_status === 'VERIFIED') {
       updates.verified_by = user.sub;
       updates.verified_at = new Date();
+    } else if (body.verification_status !== undefined) {
+      updates.verified_by = null;
+      updates.verified_at = null;
     }
 
     const item = await dbPlatform.updateTable('lens_items').set(updates)
@@ -776,6 +829,23 @@ export async function lensRoutes(fastify: FastifyInstance) {
     if (body.verification_status !== undefined && body.verification_status !== existing.verification_status) {
       changes.push(`verification ${existing.verification_status} → ${body.verification_status}`);
     }
+    const prev = existing as Record<string, any>;
+    for (const f of ['kind', 'confidence', 'environment']) {
+      if (body[f] !== undefined && body[f] !== prev[f]) changes.push(`${f} ${prev[f]} → ${body[f]}`);
+    }
+    if (body.title !== undefined && body.title !== existing.title) changes.push('title edited');
+    if (body.assignee_id !== undefined && (body.assignee_id || null) !== (existing.assignee_id || null)) {
+      changes.push(body.assignee_id ? `assigned to ${body.assignee_name || 'someone'}` : 'unassigned');
+    }
+    for (const [f, label] of [
+      ['area_id', 'area'], ['project_id', 'project'], ['release_id', 'release'],
+      ['cycle_id', 'cycle'], ['parent_id', 'parent'],
+    ]) {
+      if (body[f] !== undefined && (body[f] || null) !== (prev[f] || null)) changes.push(`${label} changed`);
+    }
+    const textEdits = ['body', 'evidence', 'waiting_on', 'reproduction_steps', 'root_cause', 'fix_summary']
+      .filter(f => body[f] !== undefined && (body[f] || null) !== (prev[f] || null));
+    if (textEdits.length) changes.push(`edited ${textEdits.map(f => f.replace(/_/g, ' ')).join(', ')}`);
 
     if (changes.length > 0) {
       await dbPlatform.insertInto('lens_events').values({
@@ -913,6 +983,26 @@ export async function lensRoutes(fastify: FastifyInstance) {
     }).execute();
 
     return reply.status(201).send(link ?? { note: 'Link attached' });
+  });
+
+  fastify.delete('/items/:ref/links/:linkId', async (request, reply) => {
+    const user = request.user;
+    const { ref, linkId } = request.params as { ref: string; linkId: string };
+    const item = await dbPlatform.selectFrom('lens_items').select('id')
+      .where('ref', '=', ref.toUpperCase()).executeTakeFirst();
+    if (!item) return reply.status(404).send({ error: 'Item not found' });
+    // Support-case links are owned by the staff console's case linking.
+    const gone = await dbPlatform.deleteFrom('lens_links')
+      .where('id', '=', linkId).where('item_id', '=', item.id)
+      .where('provider', '!=', 'hudumika_issue' as any)
+      .returning(['provider', 'kind', 'external_id']).executeTakeFirst();
+    if (!gone) return reply.status(404).send({ error: 'Link not found' });
+    await dbPlatform.insertInto('lens_events').values({
+      item_id: item.id, kind: 'unlinked',
+      detail: `${gone.provider} ${gone.kind} ${gone.external_id}`,
+      actor_id: user.sub ?? null, actor_name: user.name ?? user.email ?? null,
+    }).execute();
+    return reply.status(204).send();
   });
 
   fastify.post('/items/:ref/push', async (request, reply) => {

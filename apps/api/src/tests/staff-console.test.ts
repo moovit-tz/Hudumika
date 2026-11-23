@@ -267,6 +267,14 @@ describe('staff console', () => {
     expect(ok(await get('agent', '/v1/staff/customers')).items).toHaveLength(0);
     expect((await get('agent', `/v1/staff/customers/${C1.tenantId}`)).statusCode).toBe(404);
     // CSM owns C1 → C1 and both its cases; not C2.
+    expect(ok(await get('csm', '/v1/staff/customers?type=unclassified')).total).toBe(1);
+    const update = await send('sa', 'PATCH', `/v1/superadmin/tenants/${C1.tenantId}`, { account_type: 'individual' });
+    expect(update.statusCode).toBe(200);
+    const individuals = ok(await get('csm', '/v1/staff/customers?type=individual&status=active'));
+    expect(individuals.total).toBe(1);
+    expect(individuals.items[0]).toMatchObject({ id: C1.tenantId, account_type: 'individual' });
+    expect(ok(await get('agent', '/v1/staff/customers?type=individual')).total).toBe(0);
+    expect(ok(await get('csm', '/v1/staff/customers?type=company')).total).toBe(0);
     const csmCustomers = ok(await get('csm', '/v1/staff/customers?limit=200')).items.map((c: any) => c.id);
     expect(csmCustomers).toEqual([C1.tenantId]);
     expect((await get('csm', `/v1/staff/customers/${C2.tenantId}`)).statusCode).toBe(404);

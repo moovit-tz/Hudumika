@@ -17,7 +17,7 @@ export function ConsoleOverview() {
   const platform = hasPerm(me, 'overview.platform');
   return (
     <div className="console-page console-overview">
-      <PageHeader crumbs={['Console', 'Overview']} titlePlain={view === 'health' ? 'Service' : platform ? 'Platform' : 'Operations'} titleEm={view === 'health' ? 'health' : 'overview'}
+      <PageHeader crumbs={['Console', 'Overview']} titlePlain={view === 'health' ? 'Service' : 'Work'} titleEm={view === 'health' ? 'health' : 'summary'}
         actions={platform && me?.tools.includes('platform-dashboard') && view !== 'health' ? (
           <Button asChild variant="ghost" size="xs">
             <Link to="/console/overview/platform">Revenue &amp; growth <Icon name="arrowRight" size={14} /></Link>

@@ -19,6 +19,9 @@ export interface SidebarNavItem {
   badge?: string;
   badgeVariant?: 'free' | 'soon' | 'count';
   exact?: boolean;
+  /** Name of another Hudumika app this link opens. Adds the cross-app marker
+   *  (a trailing external-link icon) and says so to assistive tech. */
+  opensApp?: string;
   /** Child items rendered indented beneath this one when expanded. The
    *  parent auto-expands whenever it or one of its children is the active
    *  route; the chevron also toggles it manually. */
@@ -395,7 +398,8 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
                             to={item.path}
                             className={`app-sb-item${active ? ' app-sb-item--active' : ''}${isPending ? ' app-sb-item--pending' : ''}`}
                             onClick={() => handleItemClick(item.path)}
-                            title={railCollapsed ? item.label : undefined}
+                            title={item.opensApp ? `${item.label}: opens ${item.opensApp}` : railCollapsed ? item.label : undefined}
+                            aria-label={item.opensApp ? `${item.label}, opens ${item.opensApp}` : undefined}
                           >
                             <span className="app-sb-item-icon">
                               {isPending ? (
@@ -412,6 +416,7 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
                                     {item.badge}
                                   </span>
                                 )}
+                                {item.opensApp && <Icon name="externalLink" size={12} className="app-sb-item-xapp" />}
                               </>
                             )}
                           </Link>
@@ -474,6 +479,8 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
                                     to={child.path}
                                     className={`app-sb-item app-sb-item--child${childActive ? ' app-sb-item--active' : ''}${isChildPending ? ' app-sb-item--pending' : ''}`}
                                     onClick={() => handleItemClick(child.path)}
+                                    title={child.opensApp ? `${child.label}: opens ${child.opensApp}` : undefined}
+                                    aria-label={child.opensApp ? `${child.label}, opens ${child.opensApp}` : undefined}
                                   >
                                     {isChildPending && <span className="app-sb-item-spinner app-sb-item-spinner--sm" />}
                                     <span className="app-sb-item-label">{child.label}</span>
@@ -482,6 +489,7 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
                                         {child.badge}
                                       </span>
                                     )}
+                                    {child.opensApp && <Icon name="externalLink" size={12} className="app-sb-item-xapp" />}
                                   </Link>
                                 );
                               })}

@@ -20,87 +20,8 @@ function useAct(reload: () => unknown) {
   return { msg, act };
 }
 
-// ── Identity & Security ───────────────────────────────────────────────────
-export function ConsoleSecurity() {
-  const { me } = useStaff();
-  const { data, loading, error, reload } = useStaffData<any>('/v1/staff/security');
-  const { msg, act } = useAct(reload);
-  const mfaOn = data?.staffMfa?.filter((s: any) => s.mfa).length ?? 0;
-  const activeSessions = (data?.accessSessions ?? []).filter((s: any) => s.status === 'active' || s.status === 'pending_approval');
-  return (
-    <div className="console-page">
-      <PageHeader crumbs={['Console', 'Identity & Security']} titlePlain="Identity &" titleEm="security" />
-      <Notice msg={msg} />
-      <LoadState loading={loading} error={error} onRetry={reload}>
-        {data && <>
-          <KpiGrid>
-            {data.staffMfa && <KpiLink title="Staff with 2FA" value={`${mfaOn} / ${data.staffMfa.length}`} icon="shield" color={mfaOn === data.staffMfa.length ? 'var(--green)' : 'var(--gold)'} hint="Active staff" />}
-            {data.staffSessions && <KpiLink title="Staff sessions" value={String(data.staffSessions.length)} icon="key" color="var(--teal)" hint="Signed-in devices" />}
-            {data.accessSessions && <KpiLink title="Customer access open" value={String(activeSessions.length)} icon="eye" color={activeSessions.length ? 'var(--gold)' : 'var(--ink3)'} hint="Active or awaiting approval" />}
-            {data.authEvents && <KpiLink title="Sign-in events" value={String(data.authEvents.length)} icon="activity" color="var(--blue)" hint="Last 7 days, your customers" />}
-          </KpiGrid>
-
-          {data.accessSessions && (
-            <Panel title="Customer access sessions" sub="Every action is logged" icon="eye" flush>
-              {data.accessSessions.length ? (
-                <DataTable headers={['Staff', 'Customer', 'Scope', 'Purpose', 'Status', '']}>
-                  {data.accessSessions.map((s: any) => (
-                    <TR key={s.id}>
-                      <TD nowrap><span className="console-cell-main"><PersonAvatar name={s.staff_name} src={s.staff_avatar_url} size={26} />{s.staff_name}</span></TD>
-                      <TD><Link to={`/console/customers/${s.tenant_id}`} style={{ color: 'var(--ink)', fontWeight: 600 }}>{s.customer_name}</Link></TD>
-                      <TD nowrap>{s.app_id ? appName(s.app_id) : 'All products'}<div className="console-cell-sub" style={{ textTransform: 'capitalize' }}>{s.actions.join(' + ')}</div></TD>
-                      <TD style={{ minWidth: 180 }}>{s.purpose}<div className="console-cell-sub">{s.basis === 'standing_authorization' ? 'Standing authorization' : 'Customer approval'}</div></TD>
-                      <TD nowrap><Pill kind="session" value={s.status} /><div className="console-cell-sub">{s.ended_at ? `ended ${fmtRel(s.ended_at)}` : `expires ${fmtRel(s.expires_at)}`}</div></TD>
-                      <TD right nowrap>{['active', 'pending_approval'].includes(s.status) && hasPerm(me, 'access.oversee') && <Button size="sm" variant="outline" onClick={() => act(() => apiFetch(`/v1/staff/access-sessions/${s.id}/revoke`, { method: 'POST', body: JSON.stringify({ reason: 'Revoked by security' }) }), 'Access session revoked.')}>Revoke</Button>}</TD>
-                    </TR>
-                  ))}
-                </DataTable>
-              ) : <Empty icon="eye" title="No access sessions" />}
-            </Panel>
-          )}
-
-          {data.staffMfa && (
-            <div className="console-two">
-              <Panel title="Two-factor coverage" sub={`${mfaOn} of ${data.staffMfa.length} active staff`} icon="shield" flush>
-                <ul className="console-list">
-                  {data.staffMfa.map((s: any) => (
-                    <li key={s.user_id}><PersonAvatar userId={s.user_id} name={s.name} size={28} /><div className="console-list-main"><div className="console-list-title">{s.name}</div></div>
-                      <span style={{ fontWeight: 700, fontSize: 'var(--text-xs, 11px)', color: s.mfa ? 'var(--green)' : 'var(--gold)' }}>{s.mfa ? '2FA on' : 'No 2FA'}</span></li>
-                  ))}
-                </ul>
-              </Panel>
-              <Panel title="Staff sign-in sessions" icon="key" flush>
-                {data.staffSessions.length ? (
-                  <ul className="console-list">
-                    {data.staffSessions.map((d: any) => (
-                      <li key={d.id}>
-                        <PersonAvatar userId={d.user_id} name={d.name} size={28} />
-                        <div className="console-list-main"><div className="console-list-title">{d.name}</div><div className="console-list-meta">{d.device_label} · used {fmtRel(d.last_used_at)}</div></div>
-                        {hasPerm(me, 'security.revoke') && <Button size="sm" variant="outline" aria-label={`Revoke session of ${d.name}`} onClick={() => act(() => apiFetch(`/v1/staff/security/sessions/${d.id}/revoke`, { method: 'POST', body: JSON.stringify({ reason: 'Revoked from the staff console' }) }), 'Session revoked.')}>Revoke</Button>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : <Empty icon="key" title="No active sessions" />}
-              </Panel>
-            </div>
-          )}
-
-          {data.authEvents && (
-            <Panel title="Sign-in events" sub="Last 7 days" icon="activity" flush>
-              {data.authEvents.length ? (
-                <DataTable headers={['Event', 'User', 'When']}>
-                  {data.authEvents.map((e: any) => (
-                    <TR key={e.id}><TD><span style={{ textTransform: 'capitalize' }}>{e.event_type.replace(/_/g, ' ')}</span></TD><TD>{e.user_name ?? <span style={{ color: 'var(--ink3)' }}>Unknown user</span>}</TD><TD nowrap>{fmtDate(e.created_at)}</TD></TR>
-                  ))}
-                </DataTable>
-              ) : <Empty icon="activity" title="No sign-in events" />}
-            </Panel>
-          )}
-        </>}
-      </LoadState>
-    </div>
-  );
-}
+// ── Security ──────────────────────────────────────────────────────────────
+export { ConsoleSecurity } from './ConsoleSecurity.js';
 
 // ── Billing ───────────────────────────────────────────────────────────────
 export function ConsoleBilling() {
@@ -110,7 +31,7 @@ export function ConsoleBilling() {
   const invoices: any[] = data?.invoices ?? [];
   return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Billing & Subscriptions']} titlePlain="Billing" titleEm="overview"
+      <PageHeader crumbs={['Console', 'Billing']} titlePlain="Billing" titleEm="summary"
         actions={<div className="console-row">
           {hasPerm(me, 'billing.export') && <Button variant="outline" onClick={() => apiDownload('/v1/staff/billing/export', 'subscription-invoices.csv')}>Export CSV</Button>}
           {me?.tools.includes('subscriptions') && <Button asChild><Link to="/console/billing/subscriptions">Manage subscriptions</Link></Button>}
@@ -141,7 +62,7 @@ export function ConsoleBilling() {
   );
 }
 
-// ── Reports & Audit ───────────────────────────────────────────────────────
+// ── Audit & reports ───────────────────────────────────────────────────────
 export function ConsoleAudit() {
   const { me } = useStaff();
   const [action, setAction] = useState('');
@@ -160,7 +81,7 @@ export function ConsoleAudit() {
     offset: String((staffPage - 1) * pageSize), operatorOffset: String((operatorPage - 1) * pageSize) });
   return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Reports & Audit']} titlePlain="Audit" titleEm="history"
+      <PageHeader crumbs={['Console', 'Audit & reports']} titlePlain="Staff" titleEm="activity"
         actions={hasPerm(me, 'audit.export') ? <Button variant="outline" onClick={() => apiDownload(`/v1/staff/audit/export${qs}`, 'staff-audit.csv')}>Export CSV</Button> : undefined} />
       <SearchToolbar search={action} onSearch={setAction} placeholder="Filter by action…"
         quickFilter={{ label: 'Area', allLabel: 'All actions', value: ['staff.', 'access.', 'case.', 'platform_admin.'].includes(applied) ? applied : null,
@@ -226,7 +147,7 @@ export function ConsoleSettings() {
   const manage = hasPerm(me, 'settings.manage');
   return (
     <div className="console-page">
-      <PageHeader crumbs={['Console', 'Platform Settings']} titlePlain="Console" titleEm="settings" />
+      <PageHeader crumbs={['Console', 'Settings']} titlePlain="Support" titleEm="rules" />
       <Notice msg={msg} />
       <LoadState loading={loading} error={error} onRetry={reload}>
         {data && <>

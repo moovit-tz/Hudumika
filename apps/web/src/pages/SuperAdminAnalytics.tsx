@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { apiFetch } from '../lib/api.js';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Tip } from '../components/ui/tooltip.js';
@@ -90,7 +90,7 @@ export function SuperAdminAnalytics() {
 
   return (
     <div className="sa-analytics">
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'Analytics']}
         titlePlain="Commercial"
         titleEm="analytics"

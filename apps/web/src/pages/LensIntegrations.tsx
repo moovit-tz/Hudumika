@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';
@@ -182,14 +181,8 @@ export function LensIntegrations() {
         titlePlain="Connected"
         titleEm="tools"
         subtitle="Where the work actually happens — GitHub, Slack, Jira, Linear, CircleCI."
-        actions={
-          <Button asChild variant="outline" size="sm">
-            <Link to="/lens">
-              <Icon name="chevronLeft" size={14} />
-              Back to Board
-            </Link>
-          </Button>
-        }
+        backTo="/lens"
+        backLabel="Board"
       />
 
       {/* Summary Metrics Ribbon */}
@@ -475,7 +468,9 @@ export function LensIntegrations() {
                     </div>
 
                     <div style={{ fontSize: 12, color: 'var(--ink3)' }}>
-                      {p.has_credential ? '✓ Credential verified & stored' : 'Not configured'}
+                      {p.has_credential
+                        ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--green)' }}><Icon name="checkCircle" size={12} /> Credential stored</span>
+                        : 'Not configured'}
                       {p.last_sync_at && ` · Last synced ${new Date(p.last_sync_at).toLocaleDateString()}`}
                     </div>
                   </div>
@@ -665,7 +660,7 @@ export function LensIntegrations() {
                                 fontWeight: 700,
                               }}
                             >
-                              {c.skipped ? '–' : c.ok ? '✓' : '✗'}
+                              <Icon name={c.skipped ? 'minus' : c.ok ? 'checkCircle' : 'xCircle'} size={15} />
                             </span>
                             <div style={{ minWidth: 0 }}>
                               <div
@@ -730,7 +725,8 @@ export function LensIntegrations() {
                               fontWeight: 600,
                             }}
                           >
-                            ✓ Ready — this connection has passed all capability and write permission checks.
+                            <Icon name="checkCircle" size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                            Ready: all capability and write checks passed.
                           </div>
                         )}
                       </div>

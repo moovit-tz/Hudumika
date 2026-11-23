@@ -99,9 +99,9 @@ Status (2026-11-18): built and verified locally. Not committed or deployed.
 | staff.view / staff.manage | ● / ● | view | | | | view | | | view |
 | settings.view / manage | ● / ● | | | | | | | | |
 | Broad scope | yes | no | no | no | no | yes | yes | yes | yes |
-| Default home | Platform overview | Operations overview | Assigned products | My work | My customers | Security overview | Billing overview | Service health | Audit and reports |
+| Default home | Platform work summary | Operations work summary | Product health | My work | My customers | Security | Billing summary | Service health | Staff activity |
 
-The live matrix is under Teams & Assignments ▸ Role matrix.
+The live matrix is under Staff & teams ▸ Role matrix.
 
 ## Landing and navigation
 
@@ -201,7 +201,7 @@ A Lens item marked done never resolves or closes a case. The case page shows the
 | Deployments | last Lens releases | `lens_releases` | last 10 | on load | server container deploys are not reported back |
 | Config changes | system-category activity | `platform_activity_log` | last 20 | on load | only changes made through endpoints that log |
 
-Maintenance is shown as a declared state and is never read as a health measurement. Operational telemetry (Service health), audit history (Reports & Audit) and business analytics (the existing `/admin/analytics`) stay separate.
+Maintenance is shown as a declared state and is never read as a health measurement. Operational telemetry (Service health), staff activity (Audit & reports) and business metrics (Audit & reports ▸ Business metrics) stay separate.
 
 **Missing instrumentation:**
 - scheduled-job run history;
@@ -221,12 +221,12 @@ redirects and the `tools` list in `GET /v1/staff/me`.
 
 | Section | Tools (former /admin page) | Permission |
 |---|---|---|
-| Overview | Platform dashboard (`/admin/dashboard`) | overview.platform |
-| Customers | Companies, Business verification (KYB), Announcements | customers.view (changes: customers.manage) |
-| Products | Domains, App status | products.view / monitoring.view (changes: products.manage / maintenance.manage) |
-| Billing & Subscriptions | Subscriptions, Packages, Transactions, Finance, Referral commissions | billing.view (changes: billing.change) |
-| Reports & Audit | Activity log, Analytics | audit.view / overview.platform |
-| Platform Settings | Platform configuration, Design system, SEO, CMS pages, SMS gateways, Signing certificate | SuperAdmin role only |
+| Overview | Revenue & growth (`/admin/dashboard`) | overview.platform |
+| Customers | Company accounts, Business verification (KYB), Announcements | customers.view (changes: customers.manage) |
+| Products | Domains, App availability | products.view / monitoring.view (changes: products.manage / maintenance.manage) |
+| Billing | Subscriptions, Plans & add-ons, Transactions, Revenue, Referral commissions | billing.view (changes: billing.change) |
+| Audit & reports | Platform activity, Business metrics | audit.view / overview.platform |
+| Settings | Platform settings, Design system (opens the Design System app), Search & tracking, Website pages, SMS providers, Signing certificate | SuperAdmin role only |
 | Cases & Incidents | Reported Issues → redirected to Cases; "Send to Lens" ported as `POST /v1/staff/cases/:id/lens/new` | lens.link |
 
 **API rule** (`apps/api/src/services/platform-admin-access.ts`). The

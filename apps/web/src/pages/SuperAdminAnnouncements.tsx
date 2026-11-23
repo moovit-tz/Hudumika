@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader.js';
+import { ToolPageHeader } from './console/ToolPageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { showConfirm } from '../lib/confirm.js';
@@ -110,7 +110,7 @@ export const SuperAdminAnnouncements: React.FC = () => {
 
   return (
     <div>
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'Announcements']}
         titlePlain="Header"
         titleEm="announcements"

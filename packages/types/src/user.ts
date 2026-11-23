@@ -256,7 +256,10 @@ export const PLAN_ROLES: Record<TenantPlan, UserRole[]> = {
   'workspace-free': ['ADMIN', 'CUSTOMER'],
 };
 
+export type CustomerAccountType = 'individual' | 'company';
+
 export interface Tenant {
+  account_type?: CustomerAccountType | null;
   id: string;
   slug: string;               // e.g. 'msomi-freight'
   name: string;

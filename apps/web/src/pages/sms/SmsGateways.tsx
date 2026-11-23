@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { PageHeader } from '../../components/PageHeader.js';
+import { ToolPageHeader } from '../console/ToolPageHeader.js';
 import { SectionCard } from '../../components/SectionCard.js';
 import { Icon } from '../../components/Icon.js';
 import { SectionLoading } from '../../components/ui/spinner.js';
@@ -179,7 +179,7 @@ export function SmsGateways() {
 
   return (
     <div style={{ flex: 1, overflowY: 'auto' }}>
-      <PageHeader
+      <ToolPageHeader
         crumbs={['Admin', 'Communications', 'SMS Gateways']}
         titlePlain="SMS Gateways &"
         titleEm="Carrier Routing"
