@@ -1,0 +1,1533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Huduforms Build Workflow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: handbook. Sticky contents rail on wide screens, one reading column, wide tables and diagrams scroll in their own boxes. */
+:root {
+  --paper: #f6f7f4;
+  --sheet: #ffffff;
+  --ink: #1b2422;
+  --ink-2: #44514d;
+  --ink-3: #6c7975;
+  --rule: #dde3df;
+  --rule-2: #eef2ef;
+  --accent: #3d4fb5;
+  --accent-soft: #e7e9f8;
+  --amber: #b26a00;
+  --amber-soft: #fbefd9;
+  --red: #b4372b;
+  --red-soft: #f9e4e1;
+  --blue: #2f5fa8;
+  --blue-soft: #e3ebf7;
+  --plum: #6d3f8e;
+  --plum-soft: #efe6f5;
+  --green: #2e7d4f;
+  --green-soft: #e2f2e8;
+  --code-bg: #f1f4f2;
+  --f-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px;
+  --r-sm: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121816; --sheet: #182120; --ink: #e8eeeb; --ink-2: #c0cbc7; --ink-3: #8d9a96;
+    --rule: #2c3836; --rule-2: #1f2927; --accent: #9aa6ff; --accent-soft: #232a52;
+    --amber: #e6a646; --amber-soft: #3a2c14; --red: #ef7d70; --red-soft: #3d1f1b;
+    --blue: #86aef0; --blue-soft: #1b2a42; --plum: #c39ae2; --plum-soft: #2d2139;
+    --green: #6ccf95; --green-soft: #173323; --code-bg: #1d2826; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121816; --sheet: #182120; --ink: #e8eeeb; --ink-2: #c0cbc7; --ink-3: #8d9a96;
+  --rule: #2c3836; --rule-2: #1f2927; --accent: #9aa6ff; --accent-soft: #232a52;
+  --amber: #e6a646; --amber-soft: #3a2c14; --red: #ef7d70; --red-soft: #3d1f1b;
+  --blue: #86aef0; --blue-soft: #1b2a42; --plum: #c39ae2; --plum-soft: #2d2139;
+  --green: #6ccf95; --green-soft: #173323; --code-bg: #1d2826; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 15.5px; line-height: 1.62; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+
+/* Contents rail */
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; font-size: 13.5px; }
+.rail h2 { font: 600 11px/1 var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 10px; }
+.rail ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.rail li a { display: flex; gap: 10px; padding: 5px 8px; border-radius: var(--r-sm); color: var(--ink-2); text-decoration: none; }
+.rail li a::before { counter-increment: s; content: counter(s, decimal-leading-zero); font: 500 11.5px/1.9 var(--f-mono); color: var(--ink-3); }
+.rail li a:hover, .rail li a:focus-visible { background: var(--accent-soft); color: var(--ink); outline: none; }
+.rail li a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+@media (max-width: 960px) {
+  .rail { position: static; max-height: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px; }
+  .rail ol { columns: 2; column-gap: 12px; }
+}
+@media (max-width: 520px) { .rail ol { columns: 1; } }
+
+main { min-width: 0; }
+section { scroll-margin-top: 24px; padding-top: 8px; margin-bottom: 64px; }
+h1, h2, h3, h4 { text-wrap: balance; }
+h1 { font: 650 clamp(32px, 5vw, 50px)/1.08 var(--f-display); letter-spacing: -.015em; margin: 6px 0 14px; }
+h2 { font: 650 clamp(24px, 3vw, 31px)/1.18 var(--f-display); margin: 0 0 6px; letter-spacing: -.01em; }
+h3 { font: 600 19px/1.3 var(--f-body); margin: 32px 0 8px; }
+h4 { font: 600 15px/1.35 var(--f-body); margin: 22px 0 6px; color: var(--ink); }
+p, li { max-width: 72ch; }
+p { margin: 0 0 12px; }
+a { color: var(--accent); }
+.kicker { font: 600 11.5px/1 var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 17.5px; color: var(--ink-2); max-width: 66ch; }
+.sec-head { border-top: 2px solid var(--ink); padding-top: 14px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sec-head .num { font: 500 13px var(--f-mono); color: var(--ink-3); }
+.sub { color: var(--ink-2); margin-bottom: 18px; }
+code, .mono { font-family: var(--f-mono); font-size: .88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre.code { background: var(--code-bg); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; overflow-x: auto; font: 13px/1.55 var(--f-mono); margin: 12px 0 18px; }
+ul, ol { padding-left: 20px; }
+li { margin: 3px 0; }
+
+/* Cover */
+.cover { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: clamp(20px, 4vw, 40px); margin-bottom: 48px; position: relative; overflow: hidden; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--ink-3); margin-top: 18px; }
+.meta b { color: var(--ink-2); font-weight: 600; }
+.pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 26px; }
+.pillar { border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; background: var(--paper); }
+.pillar h4 { margin: 4px 0 4px; }
+.pillar p { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+.tag { display: inline-flex; align-items: center; gap: 5px; font: 600 11px/1 var(--f-body); letter-spacing: .04em; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.t-new { background: var(--plum-soft); color: var(--plum); }
+.t-ext { background: var(--blue-soft); color: var(--blue); }
+.t-reuse { background: var(--green-soft); color: var(--green); }
+.t-verify { background: var(--amber-soft); color: var(--amber); }
+.t-risk { background: var(--red-soft); color: var(--red); }
+
+/* Panels */
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 18px 20px; margin: 14px 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 var(--r-sm) var(--r-sm) 0; margin: 14px 0; }
+.callout.warn { border-color: var(--amber); background: var(--amber-soft); }
+.callout.risk { border-color: var(--red); background: var(--red-soft); }
+.callout p:last-child { margin-bottom: 0; }
+
+/* Tables */
+.tbl { overflow-x: auto; margin: 12px 0 20px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--sheet); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--rule-2); }
+th { font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); background: var(--paper); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.perm { text-align: center; font-family: var(--f-mono); }
+.yes { color: var(--green); font-weight: 700; }
+.part { color: var(--amber); font-weight: 700; }
+.no { color: var(--ink-3); }
+
+/* Steps */
+.steps { list-style: none; padding: 0; margin: 14px 0; counter-reset: st; }
+.steps > li { position: relative; padding: 0 0 16px 44px; max-width: none; }
+.steps > li::before { counter-increment: st; content: counter(st); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--sheet); display: grid; place-items: center; font: 600 13px var(--f-mono); }
+.steps > li::after { content: ""; position: absolute; left: 13.5px; top: 30px; bottom: 2px; width: 1px; background: var(--rule); }
+.steps > li:last-child::after { display: none; }
+.steps b { color: var(--ink); }
+
+/* Use cases */
+details.uc { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); margin: 10px 0; }
+details.uc > summary { cursor: pointer; padding: 14px 18px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; list-style: none; }
+details.uc > summary::-webkit-details-marker { display: none; }
+details.uc > summary .id { font: 600 12px var(--f-mono); color: var(--accent); }
+details.uc > summary .t { font-weight: 600; flex: 1 1 260px; }
+details.uc > summary::after { content: "+"; font: 500 18px var(--f-mono); color: var(--ink-3); margin-left: auto; }
+details.uc[open] > summary::after { content: "–"; }
+details.uc > div { padding: 0 18px 16px; border-top: 1px solid var(--rule-2); }
+details.uc summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
+
+/* Diagrams */
+.diagram { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; margin: 14px 0 22px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: transparent; font-family: var(--f-body); min-width: 560px; }
+.cap { font-size: 12.5px; color: var(--ink-3); margin-top: 8px; }
+
+/* Charts */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; margin: 14px 0 22px; }
+.chart { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px 16px 12px; min-width: 0; }
+.chart h4 { margin: 0 0 2px; }
+.chart .sm { font-size: 12.5px; color: var(--ink-3); margin: 0 0 10px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart svg text { fill: var(--ink-3); font: 11px var(--f-body); }
+.chart svg .lab { fill: var(--ink-2); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.sample { font: 600 10.5px var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--sheet); font-size: 12px; padding: 6px 9px; border-radius: 6px; z-index: 20; opacity: 0; transition: opacity .12s; max-width: 240px; }
+.grow { transform-box: fill-box; transform-origin: bottom; animation: grow .9s cubic-bezier(.2,.7,.2,1) both; }
+.growx { transform-box: fill-box; transform-origin: left; animation: growx .9s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes grow { from { transform: scaleY(.04); } to { transform: none; } }
+@keyframes growx { from { transform: scaleX(.04); } to { transform: none; } }
+.draw { stroke-dasharray: 1200; animation: draw 1.6s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
+
+/* Flow strip animation (event bus) */
+.bus { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 14px 0 6px; }
+.node { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 10px 12px; font-size: 13px; position: relative; }
+.node b { display: block; font-size: 13.5px; }
+.node span { color: var(--ink-3); font-size: 12px; }
+.node.hub { border-color: var(--accent); background: var(--accent-soft); }
+.pulse { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.node:nth-child(2n) .pulse { animation-delay: .6s; } .node:nth-child(3n) .pulse { animation-delay: 1.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .grow, .growx, .draw, .pulse { animation: none !important; }
+  .draw { stroke-dasharray: none; }
+}
+
+/* Mocks of reference screens (sample layouts) */
+.chip { display: inline-block; font: 600 11px/1 var(--f-body); font-style: normal; padding: 3px 7px; border-radius: 999px; background: var(--rule-2); color: var(--ink-2); }
+.c-red { background: var(--red-soft); color: var(--red); } .c-amber { background: var(--amber-soft); color: var(--amber); }
+.c-green { background: var(--green-soft); color: var(--green); } .c-blue { background: var(--blue-soft); color: var(--blue); }
+.mock-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 260px; }
+.mock-hub { border-right: 1px solid var(--rule); background: var(--paper); padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.mock-hub-h { font: 600 11px var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+.mock-sys { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-sm); background: var(--sheet); border: 1px solid var(--rule-2); }
+.mock-sys span { grid-column: 1; color: var(--ink-3); font-size: 11.5px; }
+.mock-sys em { grid-row: 1 / span 2; grid-column: 2; }
+.mock-sys.sub { margin-left: 14px; background: transparent; border-style: dashed; color: var(--ink-2); }
+.mock-add { margin-top: auto; border: 1px dashed var(--accent); color: var(--accent); border-radius: var(--r-sm); padding: 7px; text-align: center; font-weight: 600; font-size: 12.5px; }
+.mock-main { padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mock-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px; }
+.mock-tiles > div { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 10px 12px; }
+.mock-tiles b { display: block; font: 600 20px/1.1 var(--f-display); }
+.mock-tiles span { font-size: 11.5px; color: var(--ink-3); }
+.mock-table { border: 1px solid var(--rule); border-radius: var(--r-sm); overflow: hidden; font-size: 12.5px; }
+.mock-table .r { display: grid; grid-template-columns: 1.4fr 1fr 1fr .6fr; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--rule-2); }
+.mock-table .r.h { border-top: 0; background: var(--paper); color: var(--ink-3); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+@media (max-width: 640px) {
+  .mock-shell { grid-template-columns: minmax(0, 1fr); }
+  .mock-hub { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .mock-table .r { grid-template-columns: 1.3fr .9fr .6fr; }
+  .mock-table .r span:nth-child(2) { display: none; }
+}
+.mock-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.mock-tabs span { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 6px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); }
+.mock-tabs span.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+.mock-svc { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-bottom: 10px; }
+.mock-svc > div { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 10px 12px; font-size: 13px; }
+.mock-svc b { display: block; }
+.mock-svc span { font-size: 12px; color: var(--ink-3); }
+.mock-svc .off { background: var(--paper); border-style: dashed; color: var(--ink-3); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+hr.soft { border: 0; border-top: 1px solid var(--rule); margin: 28px 0; }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+.kv dt { color: var(--ink-3); }
+.kv dd { margin: 0; }
+@media (max-width: 520px) { .kv { grid-template-columns: minmax(0, 1fr); } .kv dd { margin-bottom: 6px; } }
+footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--rule); padding-top: 16px; }
+</style>
+<style>
+/* Forms mock-ups (sample layouts) */
+.fx-builder { display: grid; grid-template-columns: minmax(0, 1fr) 260px; }
+.fx-canvas { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fx-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; }
+.fx-sec { font: 600 11px var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.fx-field { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--sheet); }
+.fx-field.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fx-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--ink-3); flex-wrap: wrap; }
+.fx-q { font-weight: 600; font-size: 14px; }
+.fx-sw { display: block; font-weight: 400; font-size: 12.5px; color: var(--ink-3); font-style: italic; }
+.fx-opt { font-size: 13px; color: var(--ink-2); padding-left: 4px; }
+.fx-rule { font-size: 12px; }
+.fx-props { border-left: 1px solid var(--rule); background: var(--paper); padding: 14px; font-size: 13px; }
+.fx-props .kv { grid-template-columns: max-content minmax(0, 1fr); font-size: 12.5px; }
+@media (max-width: 700px) { .fx-builder { grid-template-columns: minmax(0, 1fr); } .fx-props { border-left: 0; border-top: 1px solid var(--rule); } }
+.fx-phone-wrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.fx-phone { width: 280px; max-width: 100%; border: 1px solid var(--rule); border-radius: 22px; padding: 18px 16px; background: var(--paper); display: flex; flex-direction: column; gap: 10px; }
+.fx-ph-top { font-size: 12px; color: var(--ink-3); }
+.fx-ph-step { font-weight: 600; font-size: 13px; }
+.fx-progress { height: 6px; border-radius: 999px; background: var(--rule); overflow: hidden; }
+.fx-progress span { display: block; height: 100%; background: var(--accent); }
+.fx-ph-q { font-weight: 600; font-size: 15px; }
+.fx-drop { border: 1.5px dashed var(--accent); border-radius: var(--r-sm); padding: 18px 10px; text-align: center; color: var(--accent); font-size: 13px; background: var(--sheet); }
+.fx-drop small { color: var(--ink-3); }
+.fx-ph-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.fx-btn { flex: 1 1 auto; text-align: center; font-size: 12.5px; font-weight: 600; padding: 8px 10px; border-radius: var(--r-sm); background: var(--accent); color: var(--sheet); }
+.fx-btn.ghost { background: transparent; color: var(--ink-2); border: 1px solid var(--rule); }
+.fx-phone-note { flex: 1 1 260px; min-width: 0; font-size: 14px; }
+.fx-deliv { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--rule-2); font-size: 13.5px; }
+.fx-deliv:first-of-type { border-top: 0; }
+.kpis-fx { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; margin: 12px 0 6px; }
+.kpis-fx > div { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 12px 14px; }
+.kpis-fx b { display: block; font: 600 24px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.kpis-fx span { font-size: 12.5px; color: var(--ink-3); }
+.pillars { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+
+body { margin: 0; } img { max-width: 100%; } [hidden] { display: none !important; }</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="rail" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol id="toc">
+    <li><a href="#summary">Summary and ground rules</a></li>
+    <li><a href="#reuse">What exists, what we build</a></li>
+    <li><a href="#people">People and roles</a></li>
+    <li><a href="#architecture">Architecture and records</a></li>
+    <li><a href="#flow">End-to-end workflow</a></li>
+    <li><a href="#screens">Screens</a></li>
+    <li><a href="#builder">Builder rules</a></li>
+    <li><a href="#modes">Respondent modes</a></li>
+    <li><a href="#states">State machines</a></li>
+    <li><a href="#surveys">Surveys and campaigns</a></li>
+    <li><a href="#integration">Connected apps</a></li>
+    <li><a href="#ai">AI, agents and MCP</a></li>
+    <li><a href="#developers">API, webhooks, embeds, plugins</a></li>
+    <li><a href="#usecases">Use cases</a></li>
+    <li><a href="#api">API contract</a></li>
+    <li><a href="#comms">Communication control</a></li>
+    <li><a href="#security">Security and privacy</a></li>
+    <li><a href="#reports">Reporting</a></li>
+    <li><a href="#commercial">Packaging and billing</a></li>
+    <li><a href="#data">Data model</a></li>
+    <li><a href="#delivery">Delivery plan and tests</a></li>
+    <li><a href="#open">Decisions</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="cover">
+  <span class="kicker">Build workflow · Hudumika development team</span>
+  <h1>Huduforms</h1>
+  <p class="lede">Huduforms is Hudumika's forms and surveys app, a paid workspace add-on for building questionnaires and surveys, collecting answers from customers, staff, suppliers and the public, reviewing them, and handing approved answers to the app that acts on them. It works on its own, and it becomes more useful when connected to CRM, Custodia, HR, Finance, Drive and Sign. This document is the build workflow: what to build, what to reuse, how every screen, rule, API and message behaves, and how each milestone is accepted.</p>
+  <div class="meta">
+    <span><b>Version</b> 1.1 · ready for development</span>
+    <span><b>Date</b> 23 November 2026</span>
+    <span><b>App</b> Huduforms · separate add-on app (<code>forms</code>, <code>/forms</code>)</span>
+    <span><b>API root</b> <code>/v1/forms</code></span>
+  </div>
+  <div class="pillars">
+    <div class="pillar"><span class="tag t-new">Author</span><h4>Build and publish</h4><p>Sections, fields, branching, evidence and attestation in English and Swahili. Every release is an immutable version that a second person can approve.</p></div>
+    <div class="pillar"><span class="tag t-new">Collect</span><h4>Distribute and respond</h4><p>Public link, named invitation, employee audience, anonymous survey or website embed, with save-and-resume and a receipt.</p></div>
+    <div class="pillar"><span class="tag t-new">Decide</span><h4>Review desk</h4><p>Assign, review, request corrections to specific fields, compare revisions and approve or decline with a reason.</p></div>
+    <div class="pillar"><span class="tag t-new">Survey</span><h4>Campaigns and pulses</h4><p>Scheduled assessments by entity and period, anonymous employee pulses with a minimum group size, response tracking and engagement scores.</p></div>
+    <div class="pillar"><span class="tag t-ext">Connect</span><h4>Hand off to apps</h4><p>An approved answer becomes a lead, a permit renewal, a privacy assessment, a fee request or a signed document, delivered once and tracked.</p></div>
+  </div>
+</header>
+
+<!-- 1 -->
+<section id="summary">
+  <div class="sec-head"><h2>Summary and ground rules</h2><span class="num">§1</span></div>
+  <p>A customer can buy Forms, publish a questionnaire and review responses with nothing but a Hudumika workspace. Connecting an entitled business app turns a submission into that app's record: a CRM lead, a Custodia permit application, a privacy assessment, an HR survey result or a Finance draft. Forms owns the questions, the published versions and the answers. The receiving app owns the business decision.</p>
+  <h3>Ground rules</h3>
+  <ol>
+    <li><b>Forms is a separate app.</b> It has its own launcher tile, shell, subscription and data (§1.1). Other apps connect to it; none of them contains it.</li>
+    <li><b>Forms owns questions and answers; apps own decisions.</b> Forms never approves a permit, scores a privacy risk or posts money. It delivers an approved answer and records what the receiving app did with it.</li>
+    <li><b>Every answer belongs to exactly one version.</b> A published version is frozen: schema, translations, rules, notice and mappings. Editing a form creates a new draft; responses already started keep their original version.</li>
+    <li><b>Accepted means stored.</b> When a respondent sees a receipt, the response is committed. Deliveries to other apps are queued in the same transaction and can fail and retry without the respondent ever knowing.</li>
+    <li><b>Exactly once.</b> A submission key makes repeated submits return the original receipt. A delivery key per response revision, action and destination makes retries return the existing downstream record.</li>
+    <li><b>CMS forms become Huduforms.</b> Website forms move out of CMS into Huduforms with their keys, embeds and submissions unchanged (§1.2). Every CMS plan includes the Website forms level of Huduforms, so no site loses a form. Pulse lead capture and NexusHR surveys stay in their current plans.</li>
+    <li><b>Anonymous means anonymous.</b> Anonymous surveys never link identity to answers, never send answer-based reminders, and never report groups smaller than the threshold.</li>
+    <li><b>Server decides.</b> Branching, required fields, evidence, audience and destination tenant are validated and resolved on the server. Public input can never choose a tenant, a destination or a hidden field.</li>
+  </ol>
+  <div class="callout"><p><b>Out of scope for the first release:</b> randomised research surveys (reserved for research templates), payments collected inside a form, offline mobile collection, and connectors to third-party form vendors.</p></div>
+
+  <h3>1.1 Huduforms is its own app</h3>
+  <p>Huduforms is a separate Hudumika app with its own launcher tile, its own shell, its own subscription and its own data. It is not part of Custodia, HR, CRM or any other app. Those apps are <b>destinations</b>: they can receive approved answers and can ask Forms to send an invitation through its API, but the forms, versions, responses, reviews and reports always live in Forms.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Piece</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Product name</td><td>Huduforms on the launcher, pricing pages, receipts and emails. In this document "Forms" is short for Huduforms.</td></tr>
+      <tr><td>App id</td><td><code>forms</code> (new <code>AppId</code> in <code>packages/types/src/user.ts</code>)</td></tr>
+      <tr><td>Entitlement</td><td><code>forms</code> in <code>packages/types/src/entitlements.ts</code>; enterprise options as sub-keys (<code>forms.enterprise</code>)</td></tr>
+      <tr><td>Web shell and routes</td><td><code>apps/web/src/shells/FormsShell.tsx</code>, mounted at <code>/forms/*</code> in <code>App.tsx</code>, pages under <code>apps/web/src/pages/forms/</code>, wrapped in <code>PageLayout</code></td></tr>
+      <tr><td>Public respondent pages</td><td><code>/f/:token</code> (outside the workspace shell, no sign-in for public and invitation modes)</td></tr>
+      <tr><td>API</td><td><code>/v1/forms/*</code>, every route gated with <code>requireEntitlement('forms')</code>; public submit at <code>/v1/forms/public/:token/*</code></td></tr>
+      <tr><td>Hosting</td><td>Public form pages and custom domains are served through Onsite: domain verification, DNS records and TLS certificates use Onsite's domain tools, so a tenant can publish at <code>forms.example.co.tz</code></td></tr>
+      <tr><td>Sign-in</td><td>Ondi for every signed-in person: staff, reviewers, employee audiences and signed-in respondents, including MFA and enterprise single sign-on. Huduforms has no password store of its own</td></tr>
+      <tr><td>Navigation</td><td>Workspace, Forms, Templates, Inbox (review desk), Campaigns, Deliveries, Reports, Administration</td></tr>
+    </tbody>
+  </table></div>
+  <h4>Registration checklist</h4>
+  <p>Adding a new app touches these places; skipping one leaves the app hidden, ungated or footerless:</p>
+  <ol>
+    <li><code>packages/types/src/user.ts</code>: add <code>forms</code> to <code>AppId</code> and the app list.</li>
+    <li><code>packages/types/src/entitlements.ts</code>: add the <code>forms</code> key; a migration grants it to the plans that include the add-on and adds an <code>app_status</code> row.</li>
+    <li><code>apps/web/src/lib/appRegistry.ts</code>, <code>LauncherApps.tsx</code> (with its glyph), <code>WorkspaceHome.tsx</code>, <code>WorkspaceApp.tsx</code>, <code>AppSidebar.tsx</code>, <code>navConfigs.ts</code> and the <code>APP_PREFIXES</code> map in <code>WorkspaceContext.tsx</code>.</li>
+    <li>The platform admin app and package lists in the staff console, so plans and add-ons can include Forms.</li>
+    <li><code>App.tsx</code>: the <code>/forms/*</code> route to <code>FormsShell</code> and the public <code>/f/:token</code> route.</li>
+    <li>Zentra's route-to-app map: <code>/v1/forms</code> → <code>forms</code>, so telemetry and policies attribute Forms activity correctly.</li>
+    <li>Branding: app name, colour and logo through <code>useBranding()</code>, so the platform branding settings reach it.</li>
+  </ol>
+  <h4>How other apps use Forms</h4>
+  <ul>
+    <li><b>From inside another app,</b> a button such as "Request documents with a form" calls the Forms API to create an invitation from a chosen Forms template, then shows its status. The author edits the template in the Forms app, never inside the other app.</li>
+    <li><b>If the tenant has no Huduforms subscription,</b> the other app keeps its own built-in way of collecting the information (for example Custodia's document request or HR's existing surveys) and offers Huduforms as an upgrade. The one exception is CMS: its website forms now live in Huduforms, which is why every CMS plan includes the Website forms level.</li>
+    <li><b>Answers flow one way:</b> from Forms to the destination through the delivery engine (§11). Destinations never write into Forms' tables; they return a status and their own record id.</li>
+  </ul>
+
+  <h3>1.2 CMS forms move into Huduforms</h3>
+  <p>CMS stops having its own form builder. Its website forms become Huduforms forms at the Website forms level, and CMS pages embed them. Nothing a visitor sees changes.</p>
+  <ol>
+    <li><b>Migrate definitions.</b> For each <code>cms_forms</code> row, create a <code>form_definitions</code> row with the same form key, <code>plan_level = 'website'</code> and <code>source_cms_form_id</code> set, plus one published version holding its fields. <code>cms_forms.tenant_id</code> is <code>TEXT</code>; the migration casts it to the <code>UUID</code> tenant key and skips, and reports, any row that does not match a tenant.</li>
+    <li><b>Copy submissions.</b> Each <code>cms_form_submissions</code> row becomes a submitted response on that version, keeping its original timestamp. The CMS tables stay read-only for one release, then are archived.</li>
+    <li><b>Keep the old route.</b> <code>/v1/cms/public/:tenantSlug/forms/:formKey</code> stays as an alias that Huduforms answers, so every existing embed keeps working. New embeds use <code>/f/:token</code> or the Huduforms embed code.</li>
+    <li><b>Keep the event.</b> Submissions to migrated website forms still emit <code>cms.form_submitted</code> with the same payload, so Pulse lead capture, attribution and journeys see no change.</li>
+    <li><b>Repoint the screens.</b> CMS's Forms page lists the tenant's website forms and opens them in Huduforms. A tenant with CMS but no add-on gets the Website forms level: the same four field types, the embed and the submissions inbox. Adding the add-on unlocks every other feature on the same form, with no second migration.</li>
+    <li><b>Run it safely.</b> The migration is idempotent (keyed on <code>source_cms_form_id</code>), runs per tenant inside <code>withTenant</code>, and is rehearsed on a copy of production data before release.</li>
+  </ol>
+</section>
+
+<!-- 2 -->
+<section id="reuse">
+  <div class="sec-head"><h2>What exists, what we build</h2><span class="num">§2</span></div>
+  <p class="sub"><span class="tag t-reuse">Reuse</span> as is. <span class="tag t-ext">Extend</span> with columns, routes or screens. <span class="tag t-new">New</span> table or service.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Capability</th><th>Today in Hudumika</th><th>Plan</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Website forms</td><td><code>cms_forms</code>, <code>cms_form_submissions</code>; <code>cms-forms.routes.ts</code> and <code>cms-forms.service.ts</code>: public read and submit at <code>/v1/cms/public/:tenantSlug/forms/:formKey</code>, authenticated management; field types text, email, textarea, select</td><td>Migrate into Huduforms (§1.2). Every embed, key and public route keeps answering; the CMS form builder is retired and CMS's Forms page opens Huduforms</td><td><span class="tag t-ext">Migrate</span></td></tr>
+      <tr><td>Submission event</td><td><code>cms.form_submitted</code> emitted by the CMS service; consumed by Pulse attribution and Pulse journeys</td><td>Keep its meaning and payload unchanged. After migration Huduforms emits it for website forms, alongside its own events, so Pulse attribution and journeys keep working</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Lead and consent mapping</td><td><code>pulse_form_settings</code>, <code>pulse-forms.routes.ts</code></td><td>Forms uses the same mapping model for lead creation and consent; marketing enrolment stays a separate, explicit mapping</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Employee surveys</td><td>NexusHR <code>hr_survey_templates</code> (anonymous by default), <code>hr_survey_instances</code>, <code>hr_survey_responses</code>; <code>Surveys.tsx</code></td><td>HR keeps its surveys. Forms can author richer templates that HR schedules as instances; legacy anonymous responses keep their access boundaries</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Evidence files</td><td>Drive storage, malware scanning, legal holds, signed links</td><td>Evidence uploads go to a protected Drive area tied to the response revision</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Documents and signatures</td><td>eSign envelopes, signer verification, journal</td><td>Approved answers fill a document template; Sign owns the envelope and its status</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Routing and tasks</td><td>Workflow Studio (<code>/v1/workflow-studio</code>), Tasks, notifications, outbox</td><td>Review assignments, reminders and follow-ups</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Identity</td><td>Ondi SSO, MFA, verified domains</td><td>Employee audiences and identity checks for sensitive forms</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Form definitions, versions, publications</td><td>None beyond the flat CMS field list</td><td>Versioned definitions with sections, branching, translations, sensitivity labels and a publication workflow</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Invitations, responses with revisions, reviews</td><td>None</td><td>Scoped invitations, draft and resume, ordered revisions, field-level correction requests, review decisions</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Deliveries to apps</td><td>Domain events only</td><td>Destination adapters with mapping preview, delivery keys, retry and an operator queue</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Campaigns and reports</td><td>None</td><td>Scheduled assessments and surveys by entity and period, cohorts, defined metrics, exports</td><td><span class="tag t-new">New</span></td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn"><p><b>Compatibility audit first.</b> Before any new destination goes live, audit the three existing paths (CMS forms, Pulse form settings, HR surveys) and check whether Pulse or Studio already handles that publication and action, so nothing creates a lead or task twice. Note that <code>cms_forms.tenant_id</code> is <code>TEXT</code>; every new Forms table uses <code>UUID</code> tenant keys that reference <code>tenants(id)</code>.</p></div>
+</section>
+
+<!-- 3 -->
+<section id="people">
+  <div class="sec-head"><h2>People and roles</h2><span class="num">§3</span></div>
+  <div class="grid3">
+    <div class="card"><h4>Forms administrator</h4><p>Activates the add-on, sets respondent modes, retention, allowed destinations, quotas, verified domains and shared libraries.</p></div>
+    <div class="card"><h4>Author</h4><p>Builds and edits drafts, previews them and submits them for publication.</p></div>
+    <div class="card"><h4>Publisher</h4><p>Reviews a draft's purpose, notice, audience and mappings, then publishes or returns it. Cannot approve their own draft when policy requires a second person.</p></div>
+    <div class="card"><h4>Reviewer</h4><p>Works assigned responses: requests corrections, compares revisions, approves or declines with a reason.</p></div>
+    <div class="card"><h4>Analyst</h4><p>Reads reports and runs exports within their scope. Sees restricted fields only if allowed.</p></div>
+    <div class="card"><h4>Integration operator</h4><p>Watches deliveries, retries eligible failures and resolves blocked handoffs.</p></div>
+    <div class="card"><h4>Named respondent</h4><p>A client, supplier or employee invited by name. Can save, resume and correct within the invitation's scope.</p></div>
+    <div class="card"><h4>Public respondent</h4><p>Anyone with a public link or a website embed. Gets a receipt; no account.</p></div>
+    <div class="card"><h4>Anonymous respondent</h4><p>A member of a survey audience whose identity is never stored with the answers.</p></div>
+  </div>
+  <h3>Permission matrix</h3>
+  <p>✓ allowed · ◐ within assigned forms or scope · · not allowed</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Action</th><th>Admin</th><th>Author</th><th>Publisher</th><th>Reviewer</th><th>Analyst</th><th>Operator</th></tr></thead>
+    <tbody>
+      <tr><td>Activate Forms, set policy</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Create and edit drafts</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Publish or withdraw a version</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Send invitations</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Assign reviews</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Review and decide</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>See restricted fields</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm part">◐</td><td class="perm no">·</td></tr>
+      <tr><td>Run reports and exports</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td></tr>
+      <tr><td>Retry deliveries</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm part">◐</td></tr>
+    </tbody>
+  </table></div>
+  <p>Assigning work and approving it are separate permissions. Exports and revealing restricted fields need step-up MFA within the last 10 minutes. An agency reviewer acts on a client's responses only under an active platform delegation mandate (<code>/v1/delegation</code>) that includes forms review for that client.</p>
+</section>
+
+<!-- 4 -->
+<section id="architecture">
+  <div class="sec-head"><h2>Architecture and records</h2><span class="num">§4</span></div>
+  <p>Forms runs inside the existing Fastify API and React web app under <code>/v1/forms</code> and <code>/forms/*</code>. It follows the platform tenancy rules: an explicit <code>tenant_id</code> filter, <code>withTenant()</code> on every query, and row-level security on every table. Public submissions resolve the tenant and form from the published token on the server.</p>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph People
+    AU["Authors and publishers"]
+    RV["Reviewers"]
+    RS["Respondents<br/>public, invited, employees"]
+  end
+  subgraph Forms["Huduforms"]
+    BLD["Builder and publication"]
+    POR["Respondent portal<br/>link, invitation, embed"]
+    INB["Review desk"]
+    RPT["Reports and exports"]
+    OUT["Delivery outbox"]
+  end
+  subgraph Apps["Receiving apps"]
+    CRM["CRM / Pulse<br/>leads, consent"]
+    CUS["Custodia<br/>renewals, privacy assessments"]
+    HR["NexusHR<br/>survey instances"]
+    FIN["Finance<br/>fee and expense drafts"]
+    SIG["Sign<br/>documents"]
+    STU["Studio, Tasks,<br/>Notifications"]
+    WH["External webhooks"]
+  end
+  DRV["Drive<br/>evidence files"]
+  CMS["CMS website pages<br/>(embed Huduforms)"]
+  AU --> BLD --> POR
+  RS --> POR
+  POR --> DRV
+  POR --> INB
+  RV --> INB
+  INB --> OUT
+  POR --> OUT
+  OUT --> CRM & CUS & HR & FIN & SIG & STU & WH
+  CMS -. "embed" .-> POR
+  INB --> RPT
+</pre>
+    <p class="cap">Figure 1. Forms owns everything inside its box. Each receiving app accepts or rejects a delivery under its own permissions and returns its record id.</p>
+  </div>
+  <h3>4.1 The record chain</h3>
+  <div class="diagram">
+<pre class="mermaid">
+erDiagram
+  FORM_DEFINITIONS ||--o{ FORM_VERSIONS : "has"
+  FORM_VERSIONS ||--o{ FORM_PUBLICATIONS : "released as"
+  FORM_PUBLICATIONS ||--o{ FORM_INVITATIONS : "sent as"
+  FORM_PUBLICATIONS ||--o{ FORM_RESPONSES : "collects"
+  FORM_INVITATIONS ||--o| FORM_RESPONSES : "redeemed by"
+  FORM_RESPONSES ||--o{ FORM_RESPONSE_REVISIONS : "ordered"
+  FORM_RESPONSE_REVISIONS ||--o{ FORM_REVIEWS : "decided on"
+  FORM_RESPONSE_REVISIONS ||--o{ FORM_EVIDENCE : "attaches"
+  FORM_RESPONSE_REVISIONS ||--o{ FORM_DELIVERIES : "handed off"
+  FORM_PUBLICATIONS ||--o{ FORM_DESTINATION_MAPPINGS : "maps to"
+  FORM_CAMPAIGNS ||--o{ FORM_ASSIGNMENTS : "schedules"
+  FORM_ASSIGNMENTS ||--o| FORM_RESPONSES : "answered by"
+</pre>
+    <p class="cap">Figure 2. A definition has stable field ids. A publication pins one immutable version and a distribution policy. A review points at the exact revision it decided on. A delivery stores its destination, mapping version, attempts and the external record id.</p>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="flow">
+  <div class="sec-head"><h2>End-to-end workflow</h2><span class="num">§5</span></div>
+  <ol class="steps">
+    <li><b>Activate.</b> A workspace administrator buys and activates Forms, then chooses the owner, allowed respondent modes, retention defaults, allowed destinations and usage limits. The launcher gains Forms with Templates, Forms, Inbox, Reports and Administration. Other apps (Custodia, HR, CRM) can link to the Forms builder with a suggested template; the form itself is created and kept in Forms.</li>
+    <li><b>Author.</b> The author picks an application, survey or assessment, starting blank or from a tenant template. They add sections and fields with stable ids, English and Swahili labels, choices, validation, required evidence, branching and sensitivity labels, then preview on a phone width, by keyboard, and along every branch. The server checks that every step is reachable and rejects circular rules.</li>
+    <li><b>Publish.</b> The publisher reviews purpose, notice, fields, audience, destination mappings and a test delivery, then publishes an immutable snapshot or returns the draft with comments. High-sensitivity forms need a second person.</li>
+    <li><b>Distribute.</b> Share a public link, send named invitations, assign an employee audience, schedule a campaign, or embed on a CMS page. Each invitation records the version it uses.</li>
+    <li><b>Respond.</b> The respondent sees what the form is for and how answers are used, completes it with a progress indicator, can go back, and for named invitations can save and resume. Sensitive forms verify identity first. A receipt with a reference closes the session.</li>
+    <li><b>Accept.</b> The server validates branching and evidence, scans attachments, commits the response and queues its deliveries in one transaction, and returns the receipt. A repeat submit with the same key returns the same receipt.</li>
+    <li><b>Review.</b> The response appears in the review desk as received. A reviewer can request corrections to named fields; the respondent's correction creates a new revision and the original is kept. The reviewer approves or declines with a reason.</li>
+    <li><b>Deliver.</b> On receipt or on approval (configured per mapping), the outbox sends the mapped fields to each destination. The destination accepts or rejects under its own rules and returns its record id. Failures retry; exhausted retries go to the operator queue.</li>
+    <li><b>Measure and retire.</b> Owners see starts, submissions, step abandonment, review turnaround and unresolved deliveries for a stated version and period. Forms are closed, archived, exported or disposed of by policy and legal holds. Recurring assessments schedule the next run on the approved version.</li>
+  </ol>
+  <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant R as Respondent
+  participant P as Public submit API
+  participant DB as Postgres (RLS)
+  participant O as Outbox worker
+  participant D as Destination app
+  R->>P: POST /v1/forms/public/{token}/responses (Idempotency-Key)
+  P->>DB: resolve tenant + publication from token, check state and audience
+  P->>P: validate branching, required fields and evidence, scan files
+  P->>DB: one transaction: response + revision + deliveries (pending)
+  P-->>R: 201 receipt FRM-2611-0042
+  R->>P: retry after timeout (same key)
+  P-->>R: 200 same receipt, nothing new stored
+  O->>DB: claim pending delivery (FOR UPDATE SKIP LOCKED)
+  O->>D: deliver mapped fields (delivery key)
+  alt accepted
+    D-->>O: 201 record id
+    O->>DB: delivered + external id
+  else destination down
+    D-->>O: timeout
+    O->>DB: retryable failure, next attempt scheduled
+  end
+</pre>
+    <p class="cap">Figure 3. Submission and delivery. The respondent's receipt never depends on a destination being available.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="screens">
+  <div class="sec-head"><h2>Screens</h2><span class="num">§6</span></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Screen</th><th>What the user sees and does</th><th>Release</th></tr></thead>
+    <tbody>
+      <tr><td>Workspace</td><td>Counts for active forms, awaiting publication, overdue reviews, failed deliveries and quota used. Each count opens its filtered list.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Templates</td><td>Tenant-owned templates and approved shared libraries; start blank or from a template.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Builder</td><td>Add, reorder and duplicate sections and fields with mouse or keyboard; field settings panel; branching rules; translations side by side; sensitivity labels.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Preview</td><td>Phone and desktop preview, keyboard walk-through, branch picker, sample answers that never reach the inbox.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Publication review</td><td>Differences from the last version, respondent mode, notice, file access, destination mappings and a test delivery result. Publish or return with comments; urgent withdrawal.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Distribution</td><td>Public link and QR code, named invitations with expiry and reminders, employee audience, CMS embed code.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Respondent portal</td><td>Mobile-first, progress indicator, accessible errors, back navigation, save and resume for named invitations, receipt with reference.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Review desk</td><td>Filters by form, entity or branch, age, assignee and decision; response timeline; field-level correction requests; revision comparison; private reviewer notes; separate delivery status.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Campaigns</td><td>Schedule a version by entity and period; track invited, started, submitted and reviewed by cohort; remind only eligible outstanding recipients.</td><td><span class="tag t-ext">Expansion</span></td></tr>
+      <tr><td>Deliveries</td><td>Every handoff with state, reason, owner and a safe retry; mapping preview showing exactly which fields leave Forms.</td><td><span class="tag t-new">Pilot (one destination)</span></td></tr>
+      <tr><td>Reports</td><td>Funnel, step abandonment, review turnaround, answer breakdowns per version, exports of authorised columns.</td><td><span class="tag t-new">Pilot</span></td></tr>
+      <tr><td>Administration</td><td>Shared libraries, template approvals, audit exports, custom domains (through Onsite), Ondi sign-in settings, retention, usage by workspace, effective permissions.</td><td><span class="tag t-ext">Enterprise</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Sample: the builder</h4>
+  <div class="card" style="padding:0;overflow:hidden" aria-label="Sample builder layout">
+    <div class="fx-builder">
+      <div class="fx-canvas">
+        <div class="fx-bar"><b>Branch permit renewal · draft v3</b><span class="chip c-green">Saved</span><span class="chip">EN · SW</span></div>
+        <div class="fx-sec">Section 1 · Business and licence</div>
+        <div class="fx-field on">
+          <div class="fx-meta"><span>Field 1 · single choice</span><span class="chip c-red">Required</span></div>
+          <div class="fx-q">Licence category <span class="fx-sw">Aina ya leseni</span></div>
+          <div class="fx-opt">○ Class A · commercial contractor</div>
+          <div class="fx-opt">○ Class B · specialised technical services</div>
+          <div class="fx-opt">○ Class C · general trading</div>
+        </div>
+        <div class="fx-field">
+          <div class="fx-meta"><span>Field 2 · evidence upload</span><span class="chip c-amber">Shown for Class A</span></div>
+          <div class="fx-q">Audited financial statements <span class="fx-sw">Taarifa za fedha zilizokaguliwa</span></div>
+          <div class="fx-rule"><code>show and require when licence_category = class_a</code></div>
+        </div>
+        <div class="mock-add">+ Add field</div>
+      </div>
+      <aside class="fx-props">
+        <div class="mock-hub-h">Field settings</div>
+        <dl class="kv">
+          <dt>Stable id</dt><dd><code>licence_category</code></dd>
+          <dt>Maps to</dt><dd>Custodia · application category</dd>
+          <dt>Sensitivity</dt><dd>Business confidential</dd>
+          <dt>English</dt><dd>Licence category</dd>
+          <dt>Swahili</dt><dd>Aina ya leseni</dd>
+          <dt>Rule check</dt><dd><span class="chip c-green">All fields reachable</span></dd>
+        </dl>
+      </aside>
+    </div>
+  </div>
+  <p class="cap">Sample layout with fictional content. On phones the settings panel opens below the selected field.</p>
+
+  <h4>Sample: the respondent portal in Swahili</h4>
+  <div class="card fx-phone-wrap" aria-label="Sample respondent screen in Swahili">
+    <div class="fx-phone">
+      <div class="fx-ph-top">Kampuni ya Mfano · Uhuishaji wa leseni 2027</div>
+      <div class="fx-ph-step">Hatua ya 2 kati ya 3 · Viambatanisho</div>
+      <div class="fx-progress" role="img" aria-label="Asilimia 66 imekamilika"><span style="width:66%"></span></div>
+      <div class="fx-ph-q">Pakia cheti cha ukaguzi wa zimamoto</div>
+      <div class="fx-drop">Bofya kupakia faili<br><small>PDF, PNG au JPG hadi MB 15</small></div>
+      <div class="fx-ph-btns"><span class="fx-btn ghost">← Rudi</span><span class="fx-btn ghost">Hifadhi rasimu</span><span class="fx-btn">Endelea →</span></div>
+    </div>
+    <div class="fx-phone-note">
+      <p><b>What the respondent sees:</b> the organisation and form name, which step they are on, one clear task, and three actions: back, save a draft (named invitations only) and continue.</p>
+      <p>Labels, validation messages and the receipt follow the respondent's language. Errors appear next to the field and are announced to screen readers.</p>
+    </div>
+  </div>
+
+  <h4>Sample: the review desk with a field-level correction</h4>
+  <div class="tbl"><table>
+    <thead><tr><th>Field</th><th>Answer (revision 1)</th><th>Check</th><th>Reviewer note</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>Company registration number</td><td><code>149XXXXXX</code></td><td><span class="chip c-green">Matches BRELA public record</span></td><td>—</td><td><span class="chip c-green">Accepted</span></td></tr>
+      <tr><td>Tax identification number</td><td><code>1XX-XXX-XXX</code></td><td><span class="chip">Format valid</span></td><td>—</td><td><span class="chip c-green">Accepted</span></td></tr>
+      <tr><td>Fire inspection certificate</td><td><code>fire_cert_2025.pdf</code></td><td><span class="chip c-amber">Expired 31 Dec 2025</span></td><td>"This is last year's certificate. Please upload the 2026 inspection certificate."</td><td><span class="chip c-blue">Correction requested</span></td></tr>
+      <tr><td>Authorised signatory</td><td>A. Director</td><td><span class="chip">Matches invitation</span></td><td>—</td><td><span class="chip c-green">Accepted</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="cap">Only the fire certificate is unlocked for the respondent. Registry checks use sources Hudumika actually has: the BRELA public search already in Custodia. TIN checks are format-only until a TRA interface exists.</p>
+</section>
+
+<!-- 7 -->
+<section id="builder">
+  <div class="sec-head"><h2>Builder rules</h2><span class="num">§7</span></div>
+  <h3>7.1 Field types</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Type</th><th>Settings</th><th>Server validation</th></tr></thead>
+    <tbody>
+      <tr><td>Short text, long text</td><td>Placeholder, min and max length, pattern</td><td>Length and pattern; trimmed; no HTML</td></tr>
+      <tr><td>Email, phone</td><td>Phone country default (TZ, KE, UG, RW, BI, SS)</td><td>Format; phone normalised to E.164</td></tr>
+      <tr><td>Number, currency</td><td>Min, max, decimals, currency</td><td>Range; currency from an allowed list</td></tr>
+      <tr><td>Date</td><td>Earliest, latest, relative rules</td><td>Range in the tenant's time zone</td></tr>
+      <tr><td>Single choice, multiple choice, drop-down</td><td>Choices with stable ids and translations; "other" option</td><td>Choice ids must exist in the pinned version</td></tr>
+      <tr><td>Scale and rating</td><td>Range, labels at ends</td><td>Within range</td></tr>
+      <tr><td>Evidence</td><td>Allowed file types, size limit, count, expiry date capture</td><td>Type by content not name; size; malware scan before acceptance</td></tr>
+      <tr><td>Attestation</td><td>Statement text, signer name, optional Sign envelope</td><td>Must be checked; name recorded with time</td></tr>
+      <tr><td>Hidden and prefilled</td><td>Value set by the server from invitation or host app</td><td>Never accepted from the client</td></tr>
+      <tr><td>Section and content</td><td>Headings, help text, notice</td><td>Not answerable</td></tr>
+    </tbody>
+  </table></div>
+  <h3>7.2 Rules</h3>
+  <ul>
+    <li><b>Stable ids.</b> Every field and choice has an id that never changes across versions. Reports compare versions only for questions with the same id, wording, scale and population.</li>
+    <li><b>Branching.</b> Show or skip sections and fields based on earlier answers, written as readable rules such as <code>show and require when licence_category = class_a</code> or <code>skip section 4 when employees &lt; 10</code>. Rules reference stable ids, are stored as structured JSON, are evaluated on the server at submit, and are shown in plain words in the builder. The builder rejects circular rules and warns about unreachable fields.</li>
+    <li><b>Registry checks.</b> A field can be checked against a source Hudumika already has, for example the BRELA public search used by Custodia. A check is advice for the reviewer, never an automatic rejection, and is shown with its source and time. Fields with no available source (such as a TIN until a TRA interface exists) get format checks only.</li>
+    <li><b>Required and conditional required.</b> A field can be required only when shown.</li>
+    <li><b>Languages.</b> English and Swahili labels, help text, choices and validation messages. Publishing requires every visible string in each enabled language.</li>
+    <li><b>Sensitivity labels.</b> Normal, personal, sensitive (health, ID numbers, financial). Sensitive fields are masked in lists, excluded from notifications and webhooks unless mapped explicitly, and need permission to reveal.</li>
+    <li><b>Layouts.</b> One schema supports a conventional long form and a short guided, one-question-at-a-time layout.</li>
+    <li><b>Question libraries.</b> Reusable blocks (company details, director details, DPIA sections) are versioned; a form pins the library version it used.</li>
+  </ul>
+</section>
+
+<!-- 8 -->
+<section id="modes">
+  <div class="sec-head"><h2>Respondent modes</h2><span class="num">§8</span></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Mode</th><th>Who</th><th>Identity</th><th>Save and resume</th><th>Receipt</th><th>Reminders</th><th>Reporting</th></tr></thead>
+    <tbody>
+      <tr><td>Public link</td><td>Anyone with the link or QR code</td><td>None, or email for a receipt</td><td>No</td><td>On screen; by email if given</td><td>No</td><td>Individual</td></tr>
+      <tr><td>CMS embed</td><td>Website visitors</td><td>None</td><td>No</td><td>On screen</td><td>No</td><td>Individual; Pulse attribution if mapped</td></tr>
+      <tr><td>Named invitation</td><td>Clients, suppliers, partners</td><td>Bound to the invited person and scope; optional OTP</td><td>Yes: the link plus a one-time code sent to the invited email or phone; default expiry 14 days</td><td>Email and on screen</td><td>Yes, by policy</td><td>Individual</td></tr>
+      <tr><td>Employee audience</td><td>Staff in a group</td><td>Ondi sign-in</td><td>Yes</td><td>In-app</td><td>Yes</td><td>Individual</td></tr>
+      <tr><td>Anonymous survey</td><td>Staff or invited group</td><td>Used only to admit and count; never stored with answers</td><td>Device only</td><td>Generic "thank you", no reference to answers</td><td>Only to people who have not started, never based on answers</td><td>Aggregates above the threshold only</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>The respondent is told the mode before answering:</b> who will see the answers, whether they are anonymous, how long they are kept and which app will receive them.</p></div>
+</section>
+
+<!-- 9 -->
+<section id="states">
+  <div class="sec-head"><h2>State machines</h2><span class="num">§9</span></div>
+  <div class="grid2">
+    <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> AwaitingApproval: submit for publication
+  AwaitingApproval --> Draft: returned with comments
+  AwaitingApproval --> Published: publisher approves
+  Published --> Closed: no new starts
+  Published --> Withdrawn: urgent withdrawal\nopen sessions invalidated
+  Closed --> [*]
+  Withdrawn --> [*]
+</pre>
+      <p class="cap">Form version. Editing a published form starts a new draft.</p>
+    </div>
+    <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Draft: named respondent saves
+  Draft --> Received: submit
+  [*] --> Received: public submit
+  Received --> InReview: assigned
+  InReview --> ChangesRequested: fields named
+  ChangesRequested --> Resubmitted: respondent corrects
+  Resubmitted --> InReview
+  InReview --> Approved
+  InReview --> Declined: reason recorded
+  Approved --> [*]
+  Declined --> [*]
+</pre>
+      <p class="cap">Named response. Every decision stores actor, time, reason and the revision reviewed.</p>
+    </div>
+    <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Issued
+  Issued --> Opened
+  Opened --> Redeemed: response submitted
+  Issued --> Expired
+  Opened --> Expired
+  Issued --> Revoked: reissued or cancelled
+  Opened --> Revoked
+  Redeemed --> [*]
+  Expired --> [*]
+  Revoked --> [*]
+</pre>
+      <p class="cap">Invitation. Reissuing revokes the earlier token. Delivery and completion are counted separately.</p>
+    </div>
+    <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Pending
+  Pending --> Processing: worker claims
+  Processing --> Delivered: record id returned
+  Processing --> RetryableFailure
+  RetryableFailure --> Processing: backoff
+  RetryableFailure --> OperatorQueue: retries exhausted
+  Processing --> Blocked: entitlement, mandate or mapping invalid
+  OperatorQueue --> Processing: safe retry
+  Blocked --> Processing: fixed and retried
+  Delivered --> [*]
+</pre>
+      <p class="cap">Delivery. Before a retry, an uncertain earlier write is reconciled with the destination first.</p>
+    </div>
+  </div>
+  <h3>Enforcement</h3>
+  <ul>
+    <li>Authors edit drafts; publishers approve. High-sensitivity forms need a second person; self-approval is refused when policy requires separation.</li>
+    <li>Closing stops new starts; existing drafts can still submit until their invitation expires. Withdrawal invalidates open sessions and blocks further submissions against that version.</li>
+    <li>Respondents edit only the fields a reviewer named in a correction request.</li>
+    <li>A review needs a current assignment. A stale decision (the response changed since it was opened) returns 409.</li>
+    <li>An anonymous survey can never enter an individual correction workflow.</li>
+    <li>Every transition is one conditional update with an audit entry.</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section id="surveys">
+  <div class="sec-head"><h2>Surveys and campaigns</h2><span class="num">§10</span></div>
+  <ul>
+    <li><b>Campaigns</b> schedule a published version for a set of entities, branches or groups and a period (for example "Q1 2027 fire safety self-assessment, all branches"). Each campaign creates exactly one assignment per scope and period; rerunning the scheduler never duplicates assignments.</li>
+    <li><b>Cohorts</b> are defined when the campaign starts (who was eligible), so response rates have a fixed denominator.</li>
+    <li><b>Tracking:</b> invited, delivered, opened, started, submitted, reviewed, by cohort and scope.</li>
+    <li><b>Reminders</b> go only to eligible recipients who have not submitted, at the campaign's cadence, through their preferred channel.</li>
+    <li><b>Template changes mid-campaign</b> apply to assignments not yet started; started ones keep their version.</li>
+    <li><b>How anonymity is built.</b> Eligibility and answers live in separate tables. <code>form_participation</code> records that an eligible person was admitted and whether they finished, so reminders can go to non-finishers. The answer row is written with no user id, no invitation id and a coarse timestamp (the day), through a one-time token that is discarded after submit. Nothing joins the two.</li>
+    <li><b>Anonymity threshold.</b> Anonymous reports show a group only when it has at least 5 responses. Five is the platform minimum: a tenant can raise it for a survey but can never lower it. The threshold is enforced in the reporting query layer, not in the screen: any group, filter or export cell below it returns a suppression notice. Filters that would let someone subtract one group from another to reveal an individual are blocked. Identifying prefill, attachments, answer-based reminders and small-cell exports are disabled for anonymous surveys.</li>
+  </ul>
+  <h3>10.1 Survey scores</h3>
+  <ul>
+    <li><b>Employee NPS (eNPS)</b> from a 0–10 "would you recommend working here" question: % scoring 9–10 minus % scoring 0–6, shown with the number of responses.</li>
+    <li><b>Engagement index:</b> the average of the agreement questions tagged "engagement", on a 0–100 scale, only for groups above the threshold.</li>
+    <li><b>Trend</b> compares the same question ids across campaign periods and shows a break when the wording changed.</li>
+  </ul>
+  <div class="kpis-fx">
+    <div><b>84%</b><span>Response rate · 312 of 370 eligible</span></div>
+    <div><b>+32</b><span>eNPS · 297 answers</span></div>
+    <div><b>71</b><span>Engagement index</span></div>
+    <div><b>2 groups</b><span>Hidden · below 5 responses</span></div>
+  </div>
+  <p class="cap">Sample figures.</p>
+  <div class="charts">
+    <figure class="chart">
+      <h4>Campaign progress</h4>
+      <p class="sm">Branch fire-safety assessment, 40 branches <span class="sample">· sample</span></p>
+      <svg id="ch-funnel" viewBox="0 0 360 220" role="img" aria-label="Funnel from invited to reviewed"></svg>
+    </figure>
+    <figure class="chart">
+      <h4>Responses over the campaign</h4>
+      <p class="sm">Cumulative submissions by day, reminders marked <span class="sample">· sample</span></p>
+      <svg id="ch-wave" viewBox="0 0 360 220" role="img" aria-label="Cumulative submissions by day with reminder markers"></svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Submitted</span><span><i style="background:var(--amber)"></i>Reminder sent</span></div>
+    </figure>
+  </div>
+</section>
+
+<!-- 11 -->
+<section id="integration">
+  <div class="sec-head"><h2>Connected apps</h2><span class="num">§11</span></div>
+  <p>A destination is enabled only when the tenant's Forms subscription and the destination app's entitlement both allow the action. Each mapping shows exactly which fields leave Forms before it can be published.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>App</th><th>What Forms hands over</th><th>Who owns what</th><th>Failure behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>CMS, Pulse, CRM</td><td>Website embed of an approved version; mapped lead fields; consent where the form has a consent question</td><td>CMS hosts the page; Pulse applies attribution and consent mappings; CRM owns the lead</td><td>A private application can collect an email for a receipt without enrolling anyone in marketing. A duplicate delivery returns the existing lead.</td></tr>
+      <tr><td>Custodia compliance and marketplace</td><td>Answers and evidence for a permit renewal or application; a provider enquiry</td><td>Custodia owns the application and cycle; the marketplace owns jobs and mandates</td><td>The invitation binds company, site and cycle on the server. A submitted enquiry never grants a mandate; publishing a job and granting a mandate each need the customer's decision.</td></tr>
+      <tr><td>Custodia privacy</td><td>Answers and evidence for a DPIA, LIA, vendor review or data subject request intake</td><td>Custodia owns risk scoring, deadlines, legal review and DPO sign-off</td><td>Repeat runs link to the activity, jurisdiction, period and template version.</td></tr>
+      <tr><td>NexusHR</td><td>Survey instances and audience assignments for engagement, onboarding or exit</td><td>HR owns employment relationships</td><td>Small cohorts suppressed in anonymous reports; legacy HR anonymous responses keep their access boundaries.</td></tr>
+      <tr><td>Drive and Sign</td><td>Evidence references; an approved document built from answers</td><td>Drive stores files; Sign owns the envelope, signer verification and status</td><td>Replacing a document after signing review needs fresh approval. Expiring an invitation revokes its evidence access.</td></tr>
+      <tr><td>Studio, Tasks, Notifications</td><td>A minimal submission event (ids, version, correlation id)</td><td>Studio routes review and follow-up; Tasks tracks work</td><td>Audiences resolved at send time; consent and channel preferences honoured; queued, delivered, failed and acknowledged tracked separately.</td></tr>
+      <tr><td>Finance</td><td>A draft fee request or expense from an approved answer</td><td>Finance approves, posts, reverses and settles</td><td>If Finance is unavailable the caseworker sees "fee request pending"; a retry creates the same draft once.</td></tr>
+      <tr><td>External webhooks</td><td>Approved fields only</td><td>The customer's system</td><td>Verified destinations, signed messages with a timestamp, replay window, retry limits and a delivery log.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>11.1 Delivery engine</h3>
+  <ul>
+    <li><b>Atomic.</b> The response, its revision and one pending delivery per mapped destination are written in one transaction. If the transaction fails, the respondent gets an error and nothing is stored; if it succeeds, they get a receipt whatever happens downstream.</li>
+    <li><b>Delivery key</b> = SHA-256 of tenant id, response id, revision number, destination and action, unique per tenant. A destination that sees the same key returns the record it already created.</li>
+    <li><b>Retry schedule:</b> 15 seconds, 1 minute, 5 minutes, 15 minutes, 1 hour. After the fifth failure the delivery goes to the operator queue with the last error and an owner.</li>
+    <li><b>Uncertain writes.</b> After a timeout the worker calls the adapter's <code>status(deliveryKey)</code> before trying again, so a slow success is never repeated.</li>
+    <li><b>Minimal payloads.</b> The outbox row stores references and the mapping version, not the answers. The payload is built at send time from the mapping, so a field removed from a mapping never leaves, and evidence and sensitive fields never reach marketing destinations or webhooks unless mapped explicitly.</li>
+    <li><b>Rechecked on every attempt:</b> entitlement, mandate, destination credentials and mapping. A failed check moves the delivery to blocked with a reason, not to retry.</li>
+  </ul>
+  <div class="card">
+    <div class="mock-hub-h">Sample: delivery monitor for response FRM-2611-0042</div>
+    <div class="fx-deliv"><span><b>Custodia</b> · permit renewal</span><span class="chip c-green">Delivered · record APP-0193</span></div>
+    <div class="fx-deliv"><span><b>Finance</b> · fee draft</span><span class="chip c-green">Delivered · draft FD-0071</span></div>
+    <div class="fx-deliv"><span><b>CRM</b> · contact update</span><span class="chip c-amber">Retrying · attempt 2 of 5 · next in 5 min</span></div>
+    <div class="fx-deliv"><span><b>Customer webhook</b></span><span class="chip c-red">Blocked · destination not verified</span></div>
+  </div>
+
+  <h3>11.2 Destination adapter contract</h3>
+  <p>Each receiving app implements one adapter with four functions: <code>describe()</code> (accepted actions and fields), <code>preview(mapping, sample)</code> (exact payload, no side effects), <code>deliver(deliveryKey, payload)</code> (create or return the existing record) and <code>status(deliveryKey)</code> (to reconcile an uncertain earlier attempt). Payloads carry opaque references, tenant, version and correlation id; the receiving service resolves the fields it is allowed to read.</p>
+
+  <h3>11.2 Connections to every other Hudumika app</h3>
+  <p>Huduforms connects to other apps in four ways, and only these four. No app reads Huduforms' tables, and Huduforms never writes into another app's tables.</p>
+  <div class="grid3">
+    <div class="card"><span class="tag t-reuse">Out</span><h4>Deliveries</h4><p>Approved answers leave through the delivery engine (§11.1) to an adapter for the destination app's own API. The destination's entitlement is checked at send time.</p></div>
+    <div class="card"><span class="tag t-reuse">In</span><h4>Invitations by API</h4><p>Another app calls <code>POST /v1/forms/invitations</code> with a template, a respondent and its own context (record type and id). The server binds that context; the respondent cannot change it.</p></div>
+    <div class="card"><span class="tag t-reuse">Events</span><h4>Domain events</h4><p><code>forms.*</code> events go out through <code>emitDomainEvent</code> with ids only. Apps, Studio and Pulse subscribe with <code>registerSubscriber</code> and read details through the API.</p></div>
+    <div class="card"><span class="tag t-ext">UI</span><h4>Form picker</h4><p>A shared <code>FormPicker</code> component lets any app choose a Huduforms template and show its invitation status on its own record, linking to Huduforms to edit.</p></div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>App</th><th>What the connection does</th><th>Direction</th></tr></thead>
+    <tbody>
+      <tr><td>Ondi</td><td>Sign-in, MFA and single sign-on; employee audiences from Ondi groups and departments</td><td>Platform</td></tr>
+      <tr><td>Onsite</td><td>Hosting of public pages and custom domains (§1.1)</td><td>Platform</td></tr>
+      <tr><td>Contacts and CRM customers</td><td>Respondent picker; server-side prefill of name, company and TIN from the party record; a new external respondent is saved to Contacts only when the response is approved</td><td>In and out</td></tr>
+      <tr><td>Email, SMS and WhatsApp</td><td>Invitations, reminders and receipts through <code>MailService.enqueue</code> and <code>SmsService</code>; SMS opt-outs and Pulse consent are honoured</td><td>Out</td></tr>
+      <tr><td>Notifications</td><td>Reviewer assignments, overdue reviews and failed deliveries</td><td>Out</td></tr>
+      <tr><td>Calendar</td><td>A "choose a time" question that books from a Calendar booking page; the booking id is stored with the answer</td><td>Out</td></tr>
+      <tr><td>Bliss support</td><td>A complaint or request form opens a ticket; closing a ticket can send a satisfaction survey</td><td>In and out</td></tr>
+      <tr><td>Tasks and Projects</td><td>Follow-up task on approval; site inspection and equipment checklists attached to a project or asset</td><td>In and out</td></tr>
+      <tr><td>ClearOS, HuduFreight and CargoTracker</td><td>Customer onboarding (KYC), shipment pre-alert questionnaires and delivery feedback, attached to the customer or shipment</td><td>In and out</td></tr>
+      <tr><td>Petti</td><td>An expense or petty cash request form creates a Petti request for its own approval flow</td><td>Out</td></tr>
+      <tr><td>Gereji</td><td>Vehicle intake and inspection checklist feeding a job card</td><td>Out</td></tr>
+      <tr><td>HuduBI</td><td>Aggregated datasets per form and version; anonymous surveys only above the threshold, never individual rows</td><td>Out</td></tr>
+      <tr><td>Zentra</td><td><code>/v1/forms</code> mapped to <code>forms</code> for telemetry; export and bulk-send policies apply to Huduforms like any app</td><td>Platform</td></tr>
+      <tr><td>Hudu AI, agents and MCP</td><td>See §12</td><td>Both</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+
+<!-- 12 -->
+<section id="ai">
+  <div class="sec-head"><h2>AI, agents and MCP</h2><span class="num">§12</span></div>
+  <p>Huduforms plugs into the three AI paths Hudumika already has, rather than building its own: Hudu AI inside the app, the agent runtime that acts across apps, and the MCP gateway that lets outside AI clients use Hudumika. All three reach Huduforms through the same <code>/v1/forms</code> routes, so tenant isolation, entitlements, roles, field restrictions and the anonymity threshold apply exactly as they do for a person.</p>
+  <ul>
+    <li><b>AI suggests, people decide.</b> AI never submits answers for a respondent, never approves a response, and never publishes a form.</li>
+    <li><b>Same limits as a person.</b> An AI call sees only what its user could see. Restricted fields and evidence are excluded unless that user may see them.</li>
+    <li><b>Anonymous stays anonymous.</b> No AI path reads individual anonymous answers. Surveys are summarised only for groups of at least 5.</li>
+    <li><b>Off means off.</b> If the tenant has not configured AI (<code>int-ai</code>), AI buttons are hidden and the API returns "AI is not set up for this workspace".</li>
+  </ul>
+
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Callers
+    HA["Hudu AI<br/>buttons in Huduforms"]
+    AG["Agent runtime<br/>Hudu chat, Studio"]
+    MC["MCP clients<br/>Claude, ChatGPT, IDEs"]
+  end
+  HA --> AI["callAI with the tenant's int-ai settings"]
+  AG --> REG["agent-registry.ts<br/>risk, approval, grants"]
+  MC --> GW["MCP gateway<br/>connection, scope, policy"]
+  AI --> API["/v1/forms routes<br/>entitlement, role, field rules"]
+  REG --> API
+  GW --> API
+  API --> DB["Postgres with RLS"]
+  REG -. "approval needed" .-> APR["agent_approvals<br/>a person decides"]
+</pre>
+  </div>
+
+  <h3>12.1 Hudu AI inside Huduforms</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Who</th><th>Feature</th><th>Guardrail</th></tr></thead>
+    <tbody>
+      <tr><td>Author</td><td>Draft a form from a description, or from an uploaded paper form or PDF (read through the existing OCR route)</td><td>Creates a draft version only; the author edits and publishes</td></tr>
+      <tr><td>Author</td><td>Translate between English and Swahili; suggest branching, validation and plainer wording</td><td>Machine translations are marked until a person approves them</td></tr>
+      <tr><td>Reviewer</td><td>Summarise a response, list missing or expired evidence, compare with last cycle's answers</td><td>Shown as a side note; the reviewer's decision is separate and recorded as the reviewer's own</td></tr>
+      <tr><td>Analyst</td><td>Group open-text answers into themes with counts</td><td>Anonymous surveys: themes and counts only, no quotes, only for groups of at least 5</td></tr>
+      <tr><td>Respondent</td><td>"Explain this question" in the respondent's language</td><td>Sees only the question and help text; cannot read or fill answers</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every suggestion is stored in <code>form_ai_suggestions</code> (who asked, what was suggested, whether it was accepted), so an audit can show what came from AI.</p>
+
+  <h3>12.2 Agent tools</h3>
+  <p>Huduforms adds tools to <code>apps/api/src/services/agent-registry.ts</code>, with risk and approval policy following the registry's existing rules. Each tool records its evidence (form, version and response ids) to <code>agent_evidence</code>. Tenant admins can restrict an agent to some tools through the existing agent grants, and a new <code>maxRecipients</code> limit works like <code>maxAmountTzs</code>.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Tool</th><th>Does</th><th>Risk / approval</th></tr></thead>
+    <tbody>
+      <tr><td><code>forms.list_forms</code></td><td>Forms and their status, response counts and overdue reviews</td><td>low / never</td></tr>
+      <tr><td><code>forms.review_queue</code></td><td>Responses waiting for the user's review, with age</td><td>low / never</td></tr>
+      <tr><td><code>forms.response_summary</code></td><td>One response's answers the user may see, with evidence status</td><td>low / never</td></tr>
+      <tr><td><code>forms.survey_report</code></td><td>Aggregates for a survey; groups under 5 come back suppressed</td><td>low / never</td></tr>
+      <tr><td><code>forms.create_draft</code></td><td>A new form or a new draft version from a description</td><td>medium / policy</td></tr>
+      <tr><td><code>forms.request_changes</code></td><td>Sends a response back to the respondent with field notes</td><td>medium / policy</td></tr>
+      <tr><td><code>forms.send_invitations</code></td><td>Invites named people or a segment; reaches people outside Hudumika</td><td>high / always</td></tr>
+    </tbody>
+  </table></div>
+  <p>Not offered to agents: approving or declining a response, publishing a version, exporting, and reading anonymous answers. Those stay with people in the Huduforms screens.</p>
+  <p>Studio gets the same pieces: <code>forms.response.*</code> events as triggers in <code>studio/triggers.ts</code>, and a <code>forms.send_invitation</code> action in <code>studio/actions.ts</code>.</p>
+
+  <h3>12.3 MCP tools</h3>
+  <p>Tools are added to <code>apps/api/src/lib/mcp/tools.ts</code> under app <code>forms</code> with entitlement <code>forms</code>. Each runs through an existing <code>/v1/forms</code> route as the verified caller (<code>ctx.get</code> and <code>ctx.send</code>), so the gateway adds its connection, scope and workspace policy checks on top of the route's own rules.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Tool id</th><th>Access</th><th>Actors</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>forms.list_forms</code></td><td>read</td><td>staff</td><td>Built with <code>listTool</code></td></tr>
+      <tr><td><code>forms.get_form</code></td><td>read</td><td>staff</td><td>Questions, version and status, built with <code>detailTool</code></td></tr>
+      <tr><td><code>forms.list_responses</code></td><td>read</td><td>staff</td><td>Named forms only; anonymous surveys are never listed per response</td></tr>
+      <tr><td><code>forms.get_response</code></td><td>read</td><td>staff</td><td>Restricted fields removed unless the user may see them</td></tr>
+      <tr><td><code>forms.survey_report</code></td><td>read</td><td>staff</td><td>Aggregates only, threshold enforced by the route</td></tr>
+      <tr><td><code>forms.my_requests</code></td><td>read</td><td>customer</td><td>A portal customer's open invitations and submitted responses</td></tr>
+      <tr><td><code>forms.create_draft</code></td><td>write</td><td>staff</td><td>Off by default; <code>preview</code> shows the questions before confirmation</td></tr>
+      <tr><td><code>forms.send_invitations</code></td><td>write</td><td>staff</td><td>Off by default; <code>openWorld: true</code>; <code>preview</code> names the recipients and the form</td></tr>
+    </tbody>
+  </table></div>
+  <p>The existing <code>onesite.list_forms</code> keeps its id, because MCP tool ids are never renamed. After the CMS migration it lists website forms through the compatibility route. A prompt "Summarise my review queue" is added to <code>lib/mcp/prompts.ts</code>.</p>
+</section>
+
+
+<!-- 13 -->
+<section id="developers">
+  <div class="sec-head"><h2>Developer platform: API, webhooks, embeds and plugins</h2><span class="num">§13</span></div>
+  <p>Huduforms is sold two ways: as an app people use, and as a service other software connects to. Two kinds of buyer use the second way. A <b>Hudumika customer</b> connects its own website, ERP or claims system to its own forms. A <b>software vendor</b> builds Huduforms into its product and pays by usage. Both use the same public API, which is the API the Huduforms screens use, so nothing exists only for the app.</p>
+  <p>Most of the base already exists and is reused: tenant API keys (<code>x-api-key</code>, hashed, scoped by entitlement, read-only option, expiry, usage), Ondi's OAuth 2.0 provider (<code>/v1/ondi/oauth/authorize</code> and <code>/token</code>), the Developer app (developer accounts, projects, sandbox and live environments, credentials, the <code>api_products</code> catalog and <code>api_entitlements</code>), and the signed-webhook header <code>X-Hudumika-Signature</code>.</p>
+
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  WEB["Websites and apps<br/>embed script, iframe"] --> PUB["Public respondent API<br/>publication token"]
+  VEN["Vendor screens<br/>headless"] --> PUB
+  SRV["Customer servers<br/>ERP, CRM, claims"] --> KEY["Tenant API key<br/>scope forms"]
+  PLG["Plugins<br/>WordPress, Zapier, Make, n8n"] --> OAU["Ondi OAuth or<br/>Developer credentials"]
+  PUB --> API["/v1/forms API<br/>same routes as the app"]
+  KEY --> API
+  OAU --> API
+  API --> OUT["Outbox<br/>retries, delivery log"]
+  OUT -- "signed webhooks" --> RCV["Receivers<br/>customer servers, plugins"]
+</pre>
+  </div>
+
+  <h3>13.1 Ways to connect</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Channel</th><th>Who uses it</th><th>How it works</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>REST API</td><td>Customer servers, vendors, plugins</td><td><code>/v1/forms/*</code> described in an OpenAPI 3.1 file generated from the route schemas and published in the Developer app. Same conventions as §15: idempotency keys on writes, cursor pages, one error shape</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Webhooks</td><td>Anyone who wants to be told when something happens</td><td>Subscriptions to <code>forms.*</code> events, delivered by the Huduforms outbox (§11.1) with signatures, retries and a delivery log (§13.3)</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Embed</td><td>Any website or web app</td><td>A script tag or iframe for one publication, with inline, pop-up and full-page modes (§13.4)</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Headless</td><td>Vendors with their own screens</td><td>Read a published definition and submit answers through the public respondent API; Huduforms still validates, stores, reviews and delivers</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>SDKs</td><td>Developers</td><td>TypeScript (<code>@hudumika/forms</code>, with a React <code>&lt;HuduForm/&gt;</code> component) and Python, generated from the OpenAPI file, each with a webhook signature checker</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Plugins and connectors</td><td>Non-developers</td><td>WordPress block, Zapier and Make apps, an n8n node, Google Sheets and Excel sync (§13.5)</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Import</td><td>Customers moving from other tools</td><td>Upload form definitions and past responses as JSON or CSV (Google Forms, KoboToolbox and spreadsheet exports), checked in a preview before anything is saved</td><td><span class="tag t-new">New</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>13.2 Access and scopes</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Credential</th><th>For</th><th>Rules</th></tr></thead>
+    <tbody>
+      <tr><td>Tenant API key</td><td>The customer's own server-to-server calls</td><td>Created by a tenant admin, scope <code>forms</code>, optional read-only, expiry date, shown once, stored hashed. Acts with the role chosen when it was created. Enterprise adds an IP allow-list</td></tr>
+      <tr><td>Ondi OAuth</td><td>Plugins and vendor apps acting for a person</td><td>Authorization code with PKCE. Scopes <code>forms:read</code>, <code>forms:write</code>, <code>forms:responses:read</code>, <code>forms:invite</code> and <code>forms:webhooks</code>. The person sees and approves the scopes; a tenant admin can revoke any connected app</td></tr>
+      <tr><td>Developer credentials</td><td>Vendors selling to many tenants</td><td>Issued per Developer project and environment. Sandbox keys work only on sandbox data and never send real email, SMS or WhatsApp (messages go to a log)</td></tr>
+      <tr><td>Publication token</td><td>Respondents through embeds and headless screens</td><td>Opens one publication only, can submit but never read other responses, expires with the publication</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every call is rate limited per credential and plan, and a refused call returns <code>429</code> with <code>Retry-After</code>. Every call is attributed in Zentra to its key or connected app.</p>
+
+  <h3>13.3 Webhooks</h3>
+  <ul>
+    <li><b>Subscribe</b> in Huduforms Administration or through <code>POST /v1/forms/webhooks</code>, with a URL, events and an optional form filter. Only HTTPS, and addresses that resolve to private or internal networks are refused.</li>
+    <li><b>Signed:</b> each delivery carries <code>X-Hudumika-Event</code>, <code>X-Hudumika-Delivery</code> (unique id), <code>X-Hudumika-Timestamp</code> and <code>X-Hudumika-Signature</code>, an HMAC-SHA256 of the timestamp and body with the subscription secret. Receivers reject anything older than 5 minutes and any delivery id they have already processed.</li>
+    <li><b>Thin by default:</b> the body holds ids, form, version and event. A subscription can include the approved answers, but only fields marked shareable; evidence and restricted fields are never sent.</li>
+    <li><b>Reliable:</b> deliveries use the Huduforms outbox, not the best-effort CMS webhooks, so they have the same retry schedule as other deliveries, a delivery log with response codes and a "redeliver" button. After 3 days of failures the subscription is paused and the admin is told.</li>
+    <li><b>Secrets</b> can be rotated with an overlap period, during which both secrets sign.</li>
+  </ul>
+
+  <h3>13.4 Embeds</h3>
+  <pre class="code">&lt;script src="https://forms.example.co.tz/embed.js" async&gt;&lt;/script&gt;
+&lt;div data-huduform="pub_7Kd2" data-mode="inline" data-lang="sw"&gt;&lt;/div&gt;</pre>
+  <ul>
+    <li><b>Modes:</b> inline, pop-up on a button, slide-in and full page. The iframe resizes itself through <code>postMessage</code>, and both sides check the message origin.</li>
+    <li><b>Allowed sites:</b> each publication lists the domains allowed to embed it, enforced with <code>frame-ancestors</code>. Other sites see a "this form cannot be shown here" notice.</li>
+    <li><b>Prefill:</b> values passed in the page are treated as suggestions the respondent can change. A value that must be trusted, such as a customer id, has to be signed with the tenant's key, otherwise it is ignored.</li>
+    <li><b>Events to the host page:</b> <code>huduforms:ready</code>, <code>huduforms:page</code> and <code>huduforms:submitted</code> with the receipt number only, never the answers.</li>
+    <li><b>Look:</b> the tenant's branding and theme tokens, light and dark; no third-party cookies; drafts are saved on the Huduforms side.</li>
+  </ul>
+
+  <h3>13.5 Plugins and connectors</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Plugin</th><th>What it does</th><th>Connects with</th></tr></thead>
+    <tbody>
+      <tr><td>WordPress</td><td>A block and shortcode to pick and embed a publication; submissions stay in Huduforms</td><td>Ondi OAuth, read scope</td></tr>
+      <tr><td>Zapier and Make</td><td>Triggers: new response, response approved, delivery failed. Actions: send invitation, create a response from data, find a response</td><td>Ondi OAuth plus webhooks</td></tr>
+      <tr><td>n8n</td><td>The same triggers and actions as a community node, for self-hosted automation</td><td>API key or OAuth</td></tr>
+      <tr><td>Google Sheets and Excel</td><td>Append each approved response as a row, keeping the column order stable by field key</td><td>The existing Google and OneDrive connectors</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every plugin is an Ondi OAuth client listed in the Developer app, so a tenant admin sees and can revoke each one. No plugin stores a respondent's answers itself.</p>
+
+  <h3>13.6 Selling it</h3>
+  <div class="grid3">
+    <div class="card"><span class="tag t-reuse">Included</span><h4>With the add-on</h4><p>API, webhooks, embeds and plugins for the tenant's own forms, within the plan's monthly API calls and submissions.</p></div>
+    <div class="card"><span class="tag t-new">API product</span><h4>Huduforms API</h4><p>Listed in the Developer app's <code>api_products</code> catalog with sandbox, growth and enterprise tiers. Vendors pay by submissions and API calls through their Developer billing account.</p></div>
+    <div class="card"><span class="tag t-ext">Partners</span><h4>Marketplace and agencies</h4><p>Plugins listed in the Hudumika marketplace. Agencies manage clients' forms through AgencyHost delegation, each client staying a separate tenant.</p></div>
+  </div>
+  <p>Usage (API calls, webhook deliveries, submissions) shows on the billing page with alerts at 80% and 100%. Prices are part of the open pricing decision (§22).</p>
+</section>
+
+<!-- 12 -->
+<section id="usecases">
+  <div class="sec-head"><h2>Use cases</h2><span class="num">§14</span></div>
+  <p class="sub">Each use case is also a test script.</p>
+  <details class="uc" open><summary><span class="id">UC-01</span><span class="t">A branch permit renewal for a named client</span><span class="tag t-ext">Custodia</span></summary><div>
+    <ol class="steps">
+      <li>An agency manager opens a client branch's renewal cycle in Custodia. Custodia checks the delegation mandate and asks Forms for an invitation bound to the company, site and cycle.</li>
+      <li>The client opens the invitation, uploads evidence and submits; the receipt shows a reference.</li>
+      <li>The agency reviewer finds an unreadable attachment and requests a correction to that field only.</li>
+      <li>The client uploads a clear copy; Forms keeps both revisions.</li>
+      <li>The reviewer approves. Custodia receives the corrected package and updates that one cycle; Finance receives a draft fee request; Sign receives the approved document if required.</li>
+    </ol>
+    <p><b>Exceptions:</b> if the client's workspace has no Forms subscription, Custodia uses its own document request instead and nothing here applies. A revoked mandate removes the agency's access at once. Without a Finance entitlement, the caseworker gets a manual fee task. Approval never marks payment as settled; payment, signature and the authority's issuance each have their own record.</p>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-02</span><span class="t">A recurring DPIA across several entities</span><span class="tag t-ext">Custodia privacy</span></summary><div>
+    <ol class="steps">
+      <li>The DPO schedules a DPIA campaign: one assignment per entity, processing activity and period.</li>
+      <li>Each activity owner answers conditional questions and attaches evidence.</li>
+      <li>The DPO reviews residual risk; Custodia stores the decision and the next review date.</li>
+    </ol>
+    <p><b>Exceptions:</b> an overdue owner gets a scoped reminder. A template edit affects only future assignments. Reopening a decision keeps the earlier sign-off.</p>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-03</span><span class="t">An anonymous employee pulse survey</span><span class="tag t-ext">HR</span></summary><div>
+    <ol class="steps">
+      <li>HR picks an eligible group; employees answer a short survey.</li>
+      <li>Reporting opens only once the group reaches the threshold.</li>
+      <li>HR assigns follow-up actions to a group manager.</li>
+    </ol>
+    <p><b>Exceptions:</b> no identity-to-answer link anywhere. Identifying prefill, attachments, answer-based reminders and small-cell exports are disabled. Response rate is shown only with a known denominator.</p>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-04</span><span class="t">A public "find an agency" enquiry</span><span class="tag t-ext">CRM, marketplace</span></summary><div>
+    <ol class="steps">
+      <li>A visitor chooses permit or legal help; follow-up questions collect country, service and timing.</li>
+      <li>On submit, Pulse and CRM record the enquiry; authorised staff can invite a provider through the marketplace.</li>
+    </ol>
+    <p><b>Exceptions:</b> marketing enrolment needs its own consent mapping. A provider sees only the shared brief. A submitted enquiry grants no access.</p>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-05</span><span class="t">Supplier onboarding with Forms alone</span><span class="tag t-new">Standalone</span></summary><div>
+    <ol class="steps">
+      <li>Procurement publishes an invitation; suppliers upload credentials and certificates.</li>
+      <li>A reviewer asks one supplier for clarification, then approves.</li>
+      <li>The approved register lives in Forms; an authorised buyer exports selected columns.</li>
+    </ol>
+    <p><b>Exceptions:</b> works with no destination app. Expired evidence flags the supplier for review. A rejected application keeps its reason and an appeal contact.</p>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-06</span><span class="t">The question changes while a client is answering</span><span class="tag t-new">Versioning</span></summary><div>
+    <ol class="steps">
+      <li>A client starts v2 of a renewal form with a conditional upload.</li>
+      <li>The author publishes v3 with a changed question.</li>
+      <li>The client finishes and submits on v2; the receipt, evidence and notice are v2's.</li>
+    </ol>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-07</span><span class="t">Double submit during a timeout, destination down</span><span class="tag t-new">Reliability</span></summary><div>
+    <ol class="steps">
+      <li>The respondent submits twice during a simulated timeout: one response, one usage charge, one destination record.</li>
+      <li>The destination is disconnected: the respondent still gets a receipt; the operator sees a retryable failure, then a successful retry that creates the record once.</li>
+    </ol>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-08</span><span class="t">An agency reviewer is revoked during an export</span><span class="tag t-new">Security</span></summary><div>
+    <ol class="steps">
+      <li>Two unrelated tenants; the agency reviewer starts an export for one client.</li>
+      <li>The client revokes the mandate. The export fails at its next check; the old invitation and download link stop working.</li>
+      <li>Lists, counts, documents, jobs and downloads are all checked on the server.</li>
+    </ol>
+  </div></details>
+  <details class="uc"><summary><span class="id">UC-09</span><span class="t">A customer cancels the add-on</span><span class="tag t-new">Billing</span></summary><div>
+    <ol class="steps">
+      <li>Website forms drop back to the Website forms level included with CMS; HR surveys keep working under their own plan.</li>
+      <li>Forms publications close to new respondents; scheduled invitations stop; old links show a stable closure message.</li>
+      <li>The customer keeps read and export access for the contractual window, subject to holds.</li>
+    </ol>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-10</span><span class="t">An approved response becomes a signed document</span><span class="tag t-ext">Drive and Sign</span></summary><div>
+    <ol class="steps">
+      <li>A board-resolution form is approved. Its mapping fills a Sign document template with the approved answers and freezes that document version.</li>
+      <li>Sign creates the envelope and sends it to the named signatories; Forms shows "awaiting signatures" next to the response.</li>
+      <li>When Sign reports completion, the signed PDF is stored in Drive against the response revision, and the signature receipt is linked to it.</li>
+      <li>If the document needs notarising, Sign's notarisation flow is used where it is enabled for that document type; otherwise the response shows "notarise in person" with an evidence upload.</li>
+    </ol>
+    <p><b>Exceptions:</b> editing the answers after the envelope is sent cancels the envelope and needs fresh approval. A declined signature returns the response to review with the signer's reason.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-11</span><span class="t">A form event drives a Studio automation</span><span class="tag t-ext">Workflow Studio</span></summary><div>
+    <ol class="steps">
+      <li>An admin builds a Studio flow triggered by <code>forms.response.received</code> for the "Customer complaint" form.</li>
+      <li>The flow reads the response through the API (the event carries only ids), assigns a reviewer by region and creates a task due in two days.</li>
+      <li>When the review is approved, <code>forms.response.approved</code> triggers a second flow that notifies the account manager.</li>
+    </ol>
+    <p><b>Exceptions:</b> a replayed event is ignored by event id. A flow can read only the fields its owner is allowed to see.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-12</span><span class="t">An agent prepares the supplier declaration round</span><span class="tag t-ext">Agent</span></summary><div>
+    <ol class="steps">
+      <li>A procurement manager asks Hudu: "Send this year's supplier declaration to every supplier whose certificate expires this quarter."</li>
+      <li>The agent finds the suppliers through the Finance tools and the template with <code>forms.list_forms</code>, then calls <code>forms.send_invitations</code> for 23 suppliers.</li>
+      <li>That tool always needs approval, so the run stops at "awaiting approval" and shows the manager the form, version and 23 recipients.</li>
+      <li>The manager approves; the invitations go out through Email with the supplier record bound to each one.</li>
+      <li>A week later the manager asks "where are we?"; the agent answers from <code>forms.review_queue</code> with counts and the oldest waiting response. Approving each response stays in the review desk.</li>
+    </ol>
+    <p><b>Exceptions:</b> if the agent's grant has <code>maxRecipients</code> of 20, the call is refused before approval with that reason. A supplier who opted out of email gets SMS only if SMS consent exists.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-13</span><span class="t">A manager asks about a survey from an outside AI client</span><span class="tag t-ext">MCP</span></summary><div>
+    <ol class="steps">
+      <li>An HR manager has connected Claude to Hudumika through the MCP gateway with read scope.</li>
+      <li>They ask how the engagement survey went in Operations. The client calls <code>forms.survey_report</code>.</li>
+      <li>The route returns the engagement index and themes for Operations (41 responses) and a suppression notice for the Legal team (3 responses).</li>
+      <li>The client explains the result. It cannot list individual answers, because <code>forms.list_responses</code> refuses anonymous surveys.</li>
+    </ol>
+    <p><b>Exceptions:</b> if the workspace has disabled MCP for Huduforms, the tools are not offered at all. A revoked connection fails on the next call.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-14</span><span class="t">An insurance broker connects its website and claims system</span><span class="tag t-ext">API and webhooks</span></summary><div>
+    <ol class="steps">
+      <li>The broker embeds the "Motor claim" form on its WordPress site with the Huduforms block; only its domain is allowed to embed it.</li>
+      <li>A policy number arrives signed in the page link, so it is trusted and locked; the claimant adds photos and the police report.</li>
+      <li>On approval a webhook with the shareable fields goes to the broker's claims system, which checks the signature and timestamp and returns its own claim id.</li>
+      <li>A Zapier connection appends the same approved claim to the broker's Google Sheet.</li>
+    </ol>
+    <p><b>Exceptions:</b> while the claims system is down, deliveries retry and show in the delivery log; after 3 days the subscription pauses and the admin is emailed. A copy of the form on another site does not load.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-15</span><span class="t">A software vendor builds on Huduforms</span><span class="tag t-ext">Developer platform</span></summary><div>
+    <ol class="steps">
+      <li>An HR software vendor opens a Developer project, subscribes to the Huduforms API product and gets sandbox credentials.</li>
+      <li>It builds its own screens on the headless API; in the sandbox, invitations go to a message log instead of real phones.</li>
+      <li>Its customers connect through Ondi OAuth and approve <code>forms:read</code> and <code>forms:invite</code>. Each customer's data stays in that customer's tenant.</li>
+      <li>The vendor moves to live credentials and is billed monthly by submissions and API calls.</li>
+    </ol>
+    <p><b>Exceptions:</b> a customer who revokes the vendor's access stops all its calls at once. A burst over the plan's rate returns <code>429</code> with <code>Retry-After</code>.</p>
+  </div></details>
+</section>
+
+<!-- 13 -->
+<section id="api">
+  <div class="sec-head"><h2>API contract</h2><span class="num">§15</span></div>
+  <h3>15.1 Conventions</h3>
+  <ul>
+    <li>JSON under <code>/v1/forms</code>, validated with zod, documented in the Developer app. Session cookie with CSRF for the web app; scoped API keys or OAuth tokens for integrations and the MCP gateway.</li>
+    <li>Every command publishes its schema, required entitlement and permission, actor, allowed state transitions, failure codes and the audit event it writes.</li>
+    <li>Writes take an <code>Idempotency-Key</code>; updates take the expected <code>version</code> and return 409 <code>stale_version</code> if it changed.</li>
+    <li>State changes are POST actions, never PATCHes of a status field.</li>
+    <li>Cursor pagination, maximum 200 per page. Errors return <code>{ error, code, details }</code>; domain permission failures use 403, never 401.</li>
+    <li>The public submit endpoint resolves tenant and form from the token. It accepts no tenant, destination or hidden-field input.</li>
+    <li>Raw invitation tokens and raw answers never appear in logs or notification payloads.</li>
+  </ul>
+  <h3>15.2 Resources</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Command</th><th>Contract</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /v1/forms/definitions</code></td><td>Title, mode (application, survey, assessment), languages, owner scope. Returns draft id and version. Validates field definitions and allowed source references.</td></tr>
+      <tr><td><code>PATCH /v1/forms/definitions/:id/draft</code></td><td>Edits the draft with the expected version; returns rule-check results (unreachable fields, cycles, missing translations).</td></tr>
+      <tr><td><code>POST /v1/forms/definitions/:id/publications</code></td><td>Expected draft version, approved audience, notice and mappings. Returns an immutable publication id. 409 on a stale review; 403 on self-approval when separation is required.</td></tr>
+      <tr><td><code>POST /v1/forms/publications/:id/withdraw</code>, <code>/close</code></td><td>Reason required. Withdrawal invalidates open sessions.</td></tr>
+      <tr><td><code>POST /v1/forms/publications/:id/invitations</code></td><td>Entity and audience resolved on the server; scoped invitations with expiry. Returns batch status and counts.</td></tr>
+      <tr><td><code>POST /v1/forms/invitations/:id/revoke</code>, <code>/reissue</code></td><td>Reissue revokes the earlier token.</td></tr>
+      <tr><td><code>GET /v1/forms/public/:token</code></td><td>Returns the pinned version's schema, notice and the respondent's saved draft (named invitations only).</td></tr>
+      <tr><td><code>POST /v1/forms/public/:token/responses</code></td><td>Validates publication state, branching, required evidence and mode. Commits receipt and pending deliveries together. Same key and payload returns the original receipt.</td></tr>
+      <tr><td><code>POST /v1/forms/responses/:id/assign</code></td><td>Assigns a reviewer; separate permission from deciding.</td></tr>
+      <tr><td><code>POST /v1/forms/responses/:id/reviews</code></td><td>Action (approve, decline, request changes), expected revision, reasons, correction fields. 409 if stale. Refused for anonymous surveys' correction workflow.</td></tr>
+      <tr><td><code>GET /v1/forms/deliveries</code>, <code>POST /v1/forms/deliveries/:id/retry</code></td><td>Retry revalidates credentials, mandate, entitlement and mapping; returns the existing downstream reference if already delivered.</td></tr>
+      <tr><td><code>POST /v1/forms/campaigns</code>, <code>/campaigns/:id/start</code>, <code>/pause</code>, <code>/remind</code></td><td>One assignment per scope and period; reminders only to eligible outstanding recipients.</td></tr>
+      <tr><td><code>POST /v1/forms/exports</code></td><td>Filters, version set and columns. Queued; scope rechecked when generated and when downloaded; restricted cells suppressed; link expires; access audited.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>15.3 Example: submit a response</h3>
+<pre class="code">POST /v1/forms/public/pub_7Hq…/responses
+Idempotency-Key: 6f1c0f0e-…
+{ "answers": { "f_has_changed": "yes", "f_inspection_date": "2026-11-12" },
+  "evidence": { "f_fire_cert": ["upl_93a…"] }, "attest": { "f_declaration": true, "name": "A. Client" } }
+→ 201 { "receipt": "FRM-2611-0042", "response_id": "resp_…", "version": 3 }
+→ 200 { "receipt": "FRM-2611-0042", "response_id": "resp_…", "version": 3 }   (same key, repeated)
+→ 422 { "error": "Upload the new fire certificate.", "code": "required_evidence", "details": { "field": "f_fire_cert" } }
+→ 410 { "error": "This form is no longer accepting responses.", "code": "publication_closed" }</pre>
+  <h3>15.4 Events</h3>
+  <p>Written to the outbox in the same transaction as the change. Payloads carry ids, tenant, version and correlation id only. <code>cms.form_submitted</code> keeps its existing meaning and consumers.</p>
+<pre class="code">forms.version.published        forms.version.withdrawn         forms.invitation.issued
+forms.response.received        forms.response.changes_requested forms.response.approved
+forms.response.declined        forms.delivery.failed           forms.delivery.delivered
+forms.campaign.started         forms.campaign.closed           forms.export.ready</pre>
+</section>
+
+<!-- 14 -->
+<section id="comms">
+  <div class="sec-head"><h2>Communication control</h2><span class="num">§16</span></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Message</th><th>To</th><th>Channels</th><th>Rules</th></tr></thead>
+    <tbody>
+      <tr><td>Invitation</td><td>Named respondent</td><td>Email, SMS</td><td>Branded per workspace; link expires by policy; delivery and opening tracked separately</td></tr>
+      <tr><td>Reminder</td><td>Eligible people who have not submitted</td><td>Email, SMS, in-app</td><td>Campaign cadence; never based on answers; quiet hours 20:00–08:00 for SMS</td></tr>
+      <tr><td>Receipt</td><td>Respondent</td><td>On screen; email if given</td><td>Reference only; no answers in the email; anonymous surveys get a generic thank-you</td></tr>
+      <tr><td>Correction request</td><td>Respondent</td><td>Email, in-app</td><td>Names the fields and the reason; authenticated link</td></tr>
+      <tr><td>Review assignment</td><td>Reviewer</td><td>In-app, email</td><td>Response reference and form name only</td></tr>
+      <tr><td>Delivery failure</td><td>Integration operator</td><td>In-app, email digest</td><td>Reason, destination, owner, retry link</td></tr>
+      <tr><td>Marketing follow-up</td><td>Leads</td><td>Pulse</td><td>Only with a separate consent mapping; never from a private application</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>All messages leave through the existing outbox; English and Swahili templates; recipients resolved at send time.</li>
+    <li>Sensitive details stay behind authenticated links; message bodies never contain answers.</li>
+    <li>Sent, delivered, opened and acknowledged are separate facts; bounces raise a task.</li>
+  </ul>
+</section>
+
+<!-- 15 -->
+<section id="security">
+  <div class="sec-head"><h2>Security and privacy</h2><span class="num">§17</span></div>
+  <div class="grid2">
+    <div class="card"><h4>Tenancy</h4><ul>
+      <li>Every table has a UUID <code>tenant_id</code> referencing <code>tenants(id)</code>, RLS enabled and forced, and the tenant isolation policy.</li>
+      <li>Every query has a tenant filter and runs in <code>withTenant()</code>; cross-tenant tests run as <code>hudumika_app</code>.</li>
+      <li>Unique keys per tenant: submission keys, assignment periods, delivery keys, receipt numbers.</li>
+      <li>Referenced objects (entity, site, cycle, mandate) are checked to belong to the same tenant.</li></ul></div>
+    <div class="card"><h4>Public endpoints</h4><ul>
+      <li>Rate limits per token and IP; bot protection on public links.</li>
+      <li>Uploads go to quarantine until scanned; content-type checked by content.</li>
+      <li>Hidden and unauthorised fields are dropped on the server.</li>
+      <li>Error responses never reveal whether a person or record exists.</li></ul></div>
+    <div class="card"><h4>Data protection</h4><ul>
+      <li>Sensitive fields encrypted at rest with per-tenant keys and masked by default; reveals are logged.</li>
+      <li>Raw answers never in logs, events, notifications or webhooks unless explicitly mapped.</li>
+      <li>Retention covers drafts, responses, attachments and exports; legal holds pause disposal.</li></ul></div>
+    <div class="card"><h4>Audit</h4><ul>
+      <li>Publish, withdraw, invite, reveal, review, retry and export are recorded in the audit chain with actor and purpose.</li>
+      <li>Entitlements are enforced on API routes and on workers, so a cancelled add-on stops background jobs too.</li></ul></div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section id="reports">
+  <div class="sec-head"><h2>Reporting</h2><span class="num">§18</span></div>
+  <ul>
+    <li><b>Completion rate</b> = submitted ÷ started, for the same publication and period.</li>
+    <li><b>Invitation response rate</b> = submitted ÷ eligible delivered invitations.</li>
+    <li><b>Review turnaround</b> = time from receipt to decision; the report says whether correction time is included.</li>
+    <li><b>Step abandonment</b> = share of starts that stop at each section.</li>
+    <li>When a denominator is unknown, the metric shows as unavailable, never as zero.</li>
+    <li>Versions are compared only for questions with equivalent wording, scale and population.</li>
+  </ul>
+  <div class="charts">
+    <figure class="chart">
+      <h4>Where respondents stop</h4>
+      <p class="sm">Share still answering at each section <span class="sample">· sample</span></p>
+      <svg id="ch-drop" viewBox="0 0 360 220" role="img" aria-label="Bars of respondents remaining at each section"></svg>
+    </figure>
+    <figure class="chart">
+      <h4>Review turnaround</h4>
+      <p class="sm">Responses by days from receipt to decision <span class="sample">· sample</span></p>
+      <svg id="ch-turn" viewBox="0 0 360 220" role="img" aria-label="Bars of responses by review turnaround days"></svg>
+    </figure>
+  </div>
+</section>
+
+<!-- 17 -->
+<section id="commercial">
+  <div class="sec-head"><h2>Packaging and billing</h2><span class="num">§19</span></div>
+  <div class="grid3">
+    <div class="card"><span class="tag t-reuse">Included with CMS</span><h4>Huduforms Website forms</h4><p>Every CMS plan includes website forms in Huduforms: the field types CMS has today (text, email, long text, select), the embed, the submissions inbox and Pulse lead capture. It is not metered and never triggers an upgrade. The full add-on is suggested when an author needs branching, evidence, review with corrections, scheduling across entities, or connections to other apps.</p></div>
+    <div class="card"><span class="tag t-new">Add-on</span><h4>Forms workspace</h4><p>Builder, standalone hosting, templates, invitations, review desk and reports. External respondents never need a paid seat. Forms alone can run supplier onboarding and export an approved register.</p></div>
+    <div class="card"><span class="tag t-ext">Enterprise</span><h4>Enterprise options</h4><p>Delegated administration, approval to publish, audit export, higher capacity and support. Custom domains are hosted through Onsite; enterprise single sign-on and user provisioning come from Ondi. Service levels are agreed in the contract.</p></div>
+  </div>
+  <h3>Billing rules</h3>
+  <ul>
+    <li>A workspace subscription includes an author allowance and a number of accepted submissions per month.</li>
+    <li>Only accepted submissions are metered, once. Previews, drafts, validation rejections and transport retries are not.</li>
+    <li>Evidence storage is tracked separately.</li>
+    <li>Usage, quota alerts at 80% and 100%, and a stated grace policy are visible to administrators.</li>
+    <li>On cancellation: no new collection, scheduled invitations stop, old links show a stable closure message, and read and export stay available for the contractual window, subject to holds.</li>
+    <li>Ordinary access control, tenant isolation, encryption and consent controls are part of every plan.</li>
+  </ul>
+</section>
+
+<!-- 18 -->
+<section id="data">
+  <div class="sec-head"><h2>Data model</h2><span class="num">§20</span></div>
+  <p>Migration numbers are assigned at build time. Every table: UUID <code>tenant_id</code> referencing <code>tenants(id)</code>, RLS enabled and forced with the isolation policy, <code>created_at</code>, <code>updated_at</code>, and no <code>ON DELETE SET NULL</code> on links that record who acted.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Table</th><th>Key columns</th></tr></thead>
+    <tbody>
+      <tr><td><code>form_webhook_subscriptions</code></td><td>url, events, form filter, include-answers flag, secret and previous secret (encrypted), status, paused reason</td></tr>
+      <tr><td><code>form_embed_domains</code></td><td>publication, allowed domain, added by</td></tr>
+      <tr><td><code>form_ai_suggestions</code></td><td>form, version or response, user, feature, suggestion, accepted or rejected, model, created at</td></tr>
+      <tr><td><code>form_definitions</code></td><td>owner scope, mode (application, survey, assessment), languages, sensitivity, current draft version, <code>source_cms_form_id</code> for migrated CMS forms, <code>plan_level</code> (<code>website</code> or <code>full</code>)</td></tr>
+      <tr><td><code>form_versions</code></td><td>tenant_id (RLS like every table), definition_id, version number (unique per definition), schema JSONB (sections, fields with stable ids, rules, translations), library versions pinned, frozen_at</td></tr>
+      <tr><td><code>form_publications</code></td><td>version_id, respondent mode, notice, audience policy, status (published, closed, withdrawn), approved_by, published_at, public token hash</td></tr>
+      <tr><td><code>form_destination_mappings</code></td><td>publication_id, destination app, action, trigger (on receipt, on approval), field map, mapping version</td></tr>
+      <tr><td><code>form_invitations</code></td><td>publication_id, recipient (user, party or contact), scope (entity, site, cycle, mandate), token hash, expires_at, status, reissued_from</td></tr>
+      <tr><td><code>form_responses</code></td><td>publication_id, invitation_id, submission key (unique per tenant), receipt number (unique per tenant), status, current revision, anonymous flag</td></tr>
+      <tr><td><code>form_response_revisions</code></td><td>response_id, revision number, answers JSONB (encrypted sensitive fields), submitted_at, correction request id</td></tr>
+      <tr><td><code>form_evidence</code></td><td>revision_id, field id, Drive file id, scan result, expiry date</td></tr>
+      <tr><td><code>form_reviews</code></td><td>revision_id, reviewer, action, reasons, correction fields, decided_at</td></tr>
+      <tr><td><code>form_deliveries</code></td><td>revision_id, mapping_id, destination, action, delivery key (unique per tenant), status, attempts, next_attempt_at, external record id, last error. No answer payload stored.</td></tr>
+      <tr><td><code>form_participation</code></td><td>campaign or publication, eligible person, admitted_at, finished flag. Never linked to anonymous answers.</td></tr>
+      <tr><td><code>form_campaigns</code>, <code>form_assignments</code></td><td>publication, scope set, period, cohort snapshot; one assignment per scope and period (unique)</td></tr>
+      <tr><td><code>form_libraries</code></td><td>reusable blocks with versions and approval state</td></tr>
+      <tr><td><code>form_exports</code></td><td>requested_by, filters, columns, status, file id, expires_at</td></tr>
+      <tr><td><code>form_usage</code></td><td>period, accepted submissions, storage bytes, authors</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 19 -->
+<section id="delivery">
+  <div class="sec-head"><h2>Delivery plan and tests</h2><span class="num">§21</span></div>
+  <div class="charts">
+    <figure class="chart" style="grid-column: 1 / -1">
+      <h4>Milestone timeline</h4>
+      <p class="sm">Weeks from kick-off</p>
+      <div style="overflow-x:auto"><svg id="ch-gantt" viewBox="0 0 700 330" style="min-width:600px" role="img" aria-label="Timeline of ten milestones"></svg></div>
+    </figure>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Milestone</th><th>Done when</th></tr></thead>
+    <tbody>
+      <tr><td>M1</td><td>App registration, compatibility audit and data model</td><td>Forms appears as its own launcher tile only for entitled tenants; <code>/forms</code> and <code>/v1/forms</code> are gated; CMS, Pulse and HR paths documented; tables with RLS; cross-tenant tests pass as <code>hudumika_app</code></td></tr>
+      <tr><td>M2</td><td>Builder, preview, versions and publication</td><td>Rule check rejects cycles; publish needs approval; v2 and v3 coexist (UC-06)</td></tr>
+      <tr><td>M3</td><td>Respondent portal and public submit</td><td>Keyboard-only and 390 px checks in English and Swahili; double submit gives one response and one charge (UC-07)</td></tr>
+      <tr><td>M4</td><td>Review desk and corrections</td><td>Field-level correction keeps both revisions; stale decision returns 409</td></tr>
+      <tr><td>M5</td><td>Outbox, adapters and CMS migration</td><td>Every CMS form migrated with its key; existing embeds and the old public route answer unchanged; submission counts match before and after; one lead per delivery; destination outage recovered without duplicates</td></tr>
+      <tr><td>M6</td><td>Custodia renewal and privacy assessment destinations</td><td>UC-01 and UC-02 through real entry points; revoked mandate blocks access (UC-08)</td></tr>
+      <tr><td>M7</td><td>Campaigns, anonymous surveys and reports</td><td>One assignment per scope and period; small groups suppressed; report totals reconcile by entity and version (UC-03)</td></tr>
+      <tr><td>M8</td><td>Billing, administration and enterprise release</td><td>Metering counts once; cancellation follows the closure policy (UC-09); ten-entity assessment with a mid-way template change reconciles</td></tr>
+      <tr><td>M9</td><td>AI, agents, MCP and app connections</td><td>Hudu AI features behind <code>int-ai</code>; agent tools with approval and grants; MCP tools pass the gateway coverage test; FormPicker used in CRM, Bliss and Projects; no AI path returns anonymous answers or groups under 5</td></tr>
+      <tr><td>M10</td><td>Developer platform</td><td>OpenAPI file published; webhooks signed, retried and logged; embed script with allowed domains; TypeScript and Python SDKs; WordPress and Zapier plugins; sandbox keys never send real messages; Huduforms API listed in the Developer catalog</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Five tests that must pass before any release</h3>
+  <ol>
+    <li><b>Version pinning:</b> a respondent who started on v2 submits on v2 after v3 is published; receipt, evidence and notice are v2's.</li>
+    <li><b>Exactly once:</b> two submits with the same key during a dropped connection produce one response, one usage charge and one delivery per destination.</li>
+    <li><b>Revocation:</b> revoking an agency reviewer's mandate during an export stops the export and the download link returns 403.</li>
+    <li><b>Downstream outage:</b> with Finance unreachable, the response stays accepted and visible; the delivery goes to retrying and then delivers once.</li>
+    <li><b>Small groups:</b> asking for answers from a team with 3 anonymous responses returns a suppression notice, in the screen, the API and exports.</li>
+  </ol>
+  <h3>Release evidence</h3>
+  <ul>
+    <li><b>Pilot:</b> standalone authoring, public and named collection, versioning, review desk and exports, tested by keyboard and on a phone in English and Swahili; the same submission twice reconciles to one response and one charge.</li>
+    <li><b>Connect:</b> CMS migration and Pulse compatibility, one Custodia renewal and one recurring privacy assessment through real entry points; an unavailable destination, a withdrawn mandate and an expired entitlement each recover queued work without disclosing data or duplicating actions.</li>
+    <li><b>Enterprise:</b> one assessment to ten entities, template revised midway, reviewer revoked during export; totals reconcile by entity and version; restricted fields, anonymous suppression, isolation, audit, restore and downgrade verified.</li>
+    <li><b>Separate app:</b> with the Huduforms add-on switched off for a tenant, Custodia, HR and CRM keep working with their own built-in collection, CMS website forms keep working at the included Website forms level, and full Huduforms pages and APIs return the upgrade message.</li>
+    <li><b>Developer platform:</b> a webhook with a bad signature, an old timestamp or a repeated delivery id is rejected by the SDK checker; a webhook URL that resolves to a private address is refused; an embed on a domain not on the list does not load; a read-only key cannot write; an OAuth app without <code>forms:invite</code> cannot invite; sandbox keys send nothing real; over-limit calls get <code>429</code> with <code>Retry-After</code>.</li>
+    <li><b>AI, agents and MCP:</b> as a user without access to a restricted field, the agent and MCP tools omit it; on an anonymous survey every AI path returns aggregates only and suppresses groups under 5; <code>forms.send_invitations</code> stops at awaiting approval; an MCP call with another tenant's ids returns not found; with AI not configured the buttons are hidden.</li>
+    <li><b>CMS migration:</b> on a copy of production data, every CMS form is migrated; each old embed and <code>/v1/cms/public/:tenantSlug/forms/:formKey</code> call returns the same form and accepts a submission; submission counts per form match; running the migration twice changes nothing.</li>
+    <li>Every milestone runs <code>npm run typecheck</code>, the real-database API suite and Playwright checks at 390 px and 1440 px.</li>
+  </ul>
+</section>
+
+<!-- 20 -->
+<section id="open">
+  <div class="sec-head"><h2>Decisions</h2><span class="num">§22</span></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Product name</td><td>Huduforms</td></tr>
+      <tr><td>CMS forms</td><td>Move into Huduforms (§1.2); every CMS plan includes the Website forms level</td></tr>
+      <tr><td>Anonymity threshold</td><td>5 responses, the platform minimum; tenants can raise it, never lower it</td></tr>
+      <tr><td>Hosting and identity</td><td>Public pages and custom domains through Onsite; sign-in, MFA and enterprise single sign-on through Ondi</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Still open</h3>
+  <ul>
+    <li><b>Price and quotas.</b> Subscription price, included authors and submissions, storage allowance, grace period, and the Huduforms API product's tiers and per-call and per-submission prices need commercial approval.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Hudumika development team · Huduforms build workflow, version 1.1. Example names, references and figures are fictional. Code references: <code>apps/api/src/routes/cms-forms.routes.ts</code>, <code>apps/api/src/services/cms-forms.service.ts</code>, <code>apps/api/src/routes/pulse-forms.routes.ts</code>, <code>apps/web/src/pages/Surveys.tsx</code>, migrations 027, 478 and 780.</p>
+</footer>
+</main>
+</div>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const css = n => 'var(' + n + ')';
+  const tip = document.getElementById('tip');
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) {
+      const v = attrs[k];
+      if ((k === 'fill' || k === 'stroke') && String(v).startsWith('var(')) e.style[k] = v; else e.setAttribute(k, v);
+    }
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, s, extra) { const t = el('text', Object.assign({ x, y }, extra || {}), parent); t.textContent = s; return t; }
+  function hover(node, label) {
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('aria-label', label);
+    const show = () => { tip.textContent = label; tip.style.opacity = 1; const r = node.getBoundingClientRect(); tip.style.left = Math.min(window.innerWidth - 250, r.left + r.width / 2) + 'px'; tip.style.top = Math.max(8, r.top - 34) + 'px'; };
+    const hide = () => { tip.style.opacity = 0; };
+    node.addEventListener('mouseenter', show); node.addEventListener('focus', show);
+    node.addEventListener('mouseleave', hide); node.addEventListener('blur', hide);
+  }
+  function grid(svg, x0, x1, y0, y1, max, steps, fmt) {
+    for (let i = 0; i <= steps; i++) {
+      const v = max * i / steps, y = y1 - (y1 - y0) * i / steps;
+      el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: css('--rule'), 'stroke-width': 1 }, svg);
+      text(svg, x0 - 6, y + 3.5, fmt ? fmt(v) : String(Math.round(v)), { 'text-anchor': 'end' });
+    }
+  }
+
+  // Campaign funnel: horizontal bars, each a share of invited.
+  (function () {
+    const svg = document.getElementById('ch-funnel'); if (!svg) return;
+    const data = [['Invited', 40], ['Delivered', 39], ['Opened', 36], ['Started', 33], ['Submitted', 28], ['Reviewed', 21]];
+    const x0 = 78, x1 = 330, max = 40;
+    data.forEach((d, i) => {
+      const y = 10 + i * 34, w = (x1 - x0) * d[1] / max;
+      text(svg, x0 - 8, y + 15, d[0], { 'text-anchor': 'end', class: 'lab' });
+      const r = el('rect', { x: x0, y, width: w, height: 22, rx: 4, fill: css(i === data.length - 1 ? '--green' : '--accent'), 'fill-opacity': 1 - i * 0.09, class: 'growx', style: 'animation-delay:' + i * 80 + 'ms' }, svg);
+      hover(r, d[0] + ': ' + d[1] + ' of 40 branches (' + Math.round(d[1] / 40 * 100) + '%)');
+      text(svg, x0 + w + 6, y + 15, d[1] + ' · ' + Math.round(d[1] / 40 * 100) + '%', { class: 'lab' });
+    });
+  })();
+
+  // Cumulative submissions with reminder markers.
+  (function () {
+    const svg = document.getElementById('ch-wave'); if (!svg) return;
+    const daily = [3, 4, 2, 1, 1, 0, 0, 5, 3, 1, 1, 0, 4, 2, 1];
+    const reminders = [7, 12];
+    let acc = 0; const cum = daily.map(v => (acc += v));
+    const x0 = 32, x1 = 350, y0 = 12, y1 = 180, max = 30;
+    grid(svg, x0, x1, y0, y1, max, 3);
+    const X = i => x0 + (x1 - x0) * i / (daily.length - 1), Y = v => y1 - (y1 - y0) * v / max;
+    reminders.forEach(d => { el('line', { x1: X(d), x2: X(d), y1: y0, y2: y1, stroke: css('--amber'), 'stroke-dasharray': '4 3', 'stroke-width': 1.5 }, svg); text(svg, X(d) + 3, y0 + 10, 'reminder', { style: 'fill:var(--amber)' }); });
+    el('path', { d: 'M' + X(0) + ' ' + y1 + ' ' + cum.map((v, i) => 'L' + X(i) + ' ' + Y(v)).join(' ') + ' L' + X(cum.length - 1) + ' ' + y1 + ' Z', fill: css('--accent'), 'fill-opacity': 0.12 }, svg);
+    el('path', { d: cum.map((v, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(v)).join(' '), fill: 'none', stroke: css('--accent'), 'stroke-width': 2, class: 'draw' }, svg);
+    cum.forEach((v, i) => { const c = el('circle', { cx: X(i), cy: Y(v), r: i === cum.length - 1 ? 4.5 : 2.5, fill: css('--accent') }, svg); hover(c, 'Day ' + (i + 1) + ': ' + v + ' submitted (' + daily[i] + ' that day)'); });
+    [0, 4, 9, 14].forEach(i => text(svg, X(i), y1 + 14, 'Day ' + (i + 1), { 'text-anchor': 'middle' }));
+  })();
+
+  // Drop-off by section.
+  (function () {
+    const svg = document.getElementById('ch-drop'); if (!svg) return;
+    const data = [['Company', 100], ['Branch', 94], ['Evidence', 71], ['Declaration', 68], ['Submitted', 66]];
+    const x0 = 34, x1 = 352, y0 = 14, y1 = 184, max = 100;
+    grid(svg, x0, x1, y0, y1, max, 4, v => v + '%');
+    const bw = (x1 - x0) / data.length;
+    data.forEach((d, i) => {
+      const h = (y1 - y0) * d[1] / max, x = x0 + bw * i + bw * 0.2, w = bw * 0.6;
+      const drop = i ? data[i - 1][1] - d[1] : 0;
+      const r = el('rect', { x, y: y1 - h, width: w, height: h, rx: 4, fill: css(drop >= 15 ? '--red' : '--accent'), class: 'grow', style: 'animation-delay:' + i * 80 + 'ms' }, svg);
+      hover(r, d[0] + ': ' + d[1] + '% still answering' + (drop ? ' (' + drop + ' points lost here)' : ''));
+      text(svg, x + w / 2, y1 - h - 6, d[1] + '%', { 'text-anchor': 'middle', class: 'lab' });
+      text(svg, x + w / 2, y1 + 15, d[0], { 'text-anchor': 'middle' });
+    });
+  })();
+
+  // Review turnaround distribution.
+  (function () {
+    const svg = document.getElementById('ch-turn'); if (!svg) return;
+    const data = [['Same day', 14], ['1 day', 22], ['2–3 days', 17], ['4–7 days', 8], ['Over 7', 3]];
+    const x0 = 30, x1 = 352, y0 = 14, y1 = 184, max = 25;
+    grid(svg, x0, x1, y0, y1, max, 5);
+    const bw = (x1 - x0) / data.length;
+    data.forEach((d, i) => {
+      const h = (y1 - y0) * d[1] / max, x = x0 + bw * i + bw * 0.2, w = bw * 0.6;
+      const r = el('rect', { x, y: y1 - h, width: w, height: h, rx: 4, fill: css(i >= 3 ? '--amber' : '--accent'), class: 'grow', style: 'animation-delay:' + i * 80 + 'ms' }, svg);
+      hover(r, d[0] + ': ' + d[1] + ' responses');
+      text(svg, x + w / 2, y1 - h - 6, String(d[1]), { 'text-anchor': 'middle', class: 'lab' });
+      text(svg, x + w / 2, y1 + 15, d[0], { 'text-anchor': 'middle' });
+    });
+  })();
+
+  // Gantt.
+  (function () {
+    const svg = document.getElementById('ch-gantt'); if (!svg) return;
+    const ms = [['M1 App registration, audit, data model', 0, 2, '--ink-3'], ['M2 Builder and publication', 1, 6, '--accent'], ['M3 Respondent portal', 4, 8, '--accent'], ['M4 Review desk', 6, 10, '--accent'], ['M5 Outbox and CMS migration', 8, 12, '--blue'], ['M6 Custodia destinations', 11, 15, '--blue'], ['M7 Campaigns and reports', 12, 17, '--plum'], ['M8 Billing and enterprise', 16, 20, '--amber'], ['M9 AI, agents, MCP, connections', 17, 22, '--plum'], ['M10 Developer platform', 18, 24, '--blue']];
+    const x0 = 210, x1 = 690, W = 24, row = 30, y0 = 12;
+    for (let w = 0; w <= W; w += 2) { const x = x0 + (x1 - x0) * w / W; el('line', { x1: x, x2: x, y1: 6, y2: y0 + row * ms.length, stroke: css('--rule') }, svg); text(svg, x, y0 + row * ms.length + 14, 'W' + w, { 'text-anchor': 'middle' }); }
+    ms.forEach((m, i) => {
+      const y = y0 + row * i;
+      text(svg, x0 - 10, y + 15, m[0], { 'text-anchor': 'end', class: 'lab' });
+      const x = x0 + (x1 - x0) * m[1] / W, w = (x1 - x0) * (m[2] - m[1]) / W;
+      const r = el('rect', { x, y: y + 3, width: w, height: 18, rx: 4, fill: css(m[3]), class: 'growx', style: 'animation-delay:' + i * 70 + 'ms' }, svg);
+      hover(r, m[0] + ': weeks ' + m[1] + '–' + m[2]);
+    });
+  })();
+
+  // Contents highlight.
+  const links = [...document.querySelectorAll('#toc a')];
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) { links.forEach(l => l.classList.remove('on')); const a = map.get(e.target.id); if (a) a.classList.add('on'); } }); }, { rootMargin: '-20% 0px -70% 0px' });
+    document.querySelectorAll('main section[id]').forEach(s => io.observe(s));
+  }
+})();
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  if (window.mermaid) {
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'neutral', securityLevel: 'strict' });
+  }
+</script>
+</body>
+</html>

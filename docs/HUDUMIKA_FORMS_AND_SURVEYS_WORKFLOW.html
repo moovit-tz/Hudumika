@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hudumika Forms &amp; SurveyOS · Enterprise Workflow &amp; Engineering Specification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --paper: #f4f6f4;
+  --sheet: #ffffff;
+  --ink: #142421;
+  --ink-2: #384d48;
+  --ink-3: #627772;
+  --rule: #d5deda;
+  --rule-2: #e7ecea;
+  --accent: #0b695e;
+  --accent-soft: #def0eb;
+  --accent-glow: rgba(11, 105, 94, 0.18);
+  --amber: #b26a00;
+  --amber-soft: #fcf0da;
+  --red: #b9382b;
+  --red-soft: #fbe4e1;
+  --blue: #225ea8;
+  --blue-soft: #e1ebf7;
+  --plum: #6c3b8c;
+  --plum-soft: #f0e6f7;
+  --green: #257945;
+  --green-soft: #e0f2e7;
+  --code-bg: #eff3f1;
+  --f-display: "Fraunces", Georgia, serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r: 10px;
+  --r-sm: 6px;
+  --r-lg: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #101715;
+    --sheet: #16201e;
+    --ink: #e6ece9;
+    --ink-2: #bdcbc6;
+    --ink-3: #8a9a95;
+    --rule: #283734;
+    --rule-2: #1e2a28;
+    --accent: #48c3b0;
+    --accent-soft: #163a34;
+    --accent-glow: rgba(72, 195, 176, 0.22);
+    --amber: #e6a746;
+    --amber-soft: #382912;
+    --red: #ef7b6f;
+    --red-soft: #3c1e1a;
+    --blue: #84aef2;
+    --blue-soft: #1a2a43;
+    --plum: #c398e4;
+    --plum-soft: #2c203a;
+    --green: #67cf92;
+    --green-soft: #163422;
+    --code-bg: #1c2725;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 15.5px;
+  line-height: 1.62;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 24px 100px;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 40px;
+}
+@media (max-width: 980px) {
+  .wrap { grid-template-columns: 1fr; gap: 24px; padding: 20px 16px 80px; }
+}
+
+/* Contents rail */
+.rail {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  font-size: 13.5px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  padding: 20px;
+}
+.rail h2 {
+  font: 700 11.5px/1 var(--f-body);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 0 0 12px;
+}
+.rail ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.rail li a {
+  display: flex;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+.rail li a::before {
+  counter-increment: s;
+  content: counter(s, decimal-leading-zero);
+  font: 600 11.5px/1.8 var(--f-mono);
+  color: var(--ink-3);
+}
+.rail li a:hover { background: var(--accent-soft); color: var(--accent); }
+
+main { min-width: 0; }
+section { scroll-margin-top: 30px; margin-bottom: 72px; }
+h1, h2, h3, h4 { text-wrap: balance; }
+h1 { font: 700 clamp(32px, 5vw, 48px)/1.1 var(--f-display); letter-spacing: -.02em; margin: 8px 0 14px; }
+h2 { font: 700 clamp(23px, 3.2vw, 30px)/1.2 var(--f-display); margin: 0 0 8px; letter-spacing: -.01em; }
+h3 { font: 600 19px/1.3 var(--f-body); margin: 28px 0 10px; }
+h4 { font: 600 15px/1.35 var(--f-body); margin: 20px 0 6px; color: var(--ink); }
+p, li { max-width: 76ch; }
+p { margin: 0 0 14px; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.kicker { font: 700 12px/1 var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 17.5px; color: var(--ink-2); max-width: 70ch; line-height: 1.55; }
+.sec-head {
+  border-top: 2px solid var(--ink);
+  padding-top: 16px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sec-head .num { font: 600 13px var(--f-mono); color: var(--ink-3); }
+
+/* Badges & Tags */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11px/1 var(--f-body);
+  letter-spacing: .04em;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.t-teal { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+.t-blue { background: var(--blue-soft); color: var(--blue); }
+.t-green { background: var(--green-soft); color: var(--green); }
+.t-amber { background: var(--amber-soft); color: var(--amber); }
+.t-red { background: var(--red-soft); color: var(--red); }
+.t-plum { background: var(--plum-soft); color: var(--plum); }
+
+/* Panels & Cards */
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 20px 22px;
+  margin: 16px 0;
+}
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+
+.callout {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding: 14px 18px;
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  margin: 16px 0;
+}
+.callout.warn { border-color: var(--amber); background: var(--amber-soft); }
+.callout.risk { border-color: var(--red); background: var(--red-soft); }
+.callout p:last-child { margin-bottom: 0; }
+
+/* Tables */
+.tbl { overflow-x: auto; margin: 16px 0 24px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--sheet); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule-2); }
+th { background: var(--paper); font-weight: 600; color: var(--ink-2); letter-spacing: 0.03em; border-bottom: 1px solid var(--rule); }
+tr:last-child td { border-bottom: none; }
+
+/* Code */
+code, .mono { font-family: var(--f-mono); font-size: .88em; }
+code { background: var(--code-bg); padding: 2px 6px; border-radius: 4px; }
+pre.code {
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 16px 18px;
+  overflow-x: auto;
+  font: 12.5px/1.6 var(--f-mono);
+  margin: 14px 0 20px;
+}
+
+/* Cover Hero */
+.cover {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  padding: clamp(24px, 4.5vw, 44px);
+  margin-bottom: 50px;
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+.meta { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 13px; color: var(--ink-3); margin-top: 20px; }
+.meta b { color: var(--ink); }
+
+/* Interactive UI Mockup Blocks */
+.mock-window {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin: 20px 0;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+}
+.mock-bar {
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.mock-dots { display: flex; gap: 6px; }
+.mock-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rule); }
+.mock-body { padding: 20px; }
+
+.pulse-indicator {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  display: inline-block; box-shadow: 0 0 10px var(--accent);
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- Sticky Rail Navigation -->
+  <aside class="rail">
+    <h2>Forms &amp; SurveyOS Rail</h2>
+    <ol>
+      <li><a href="#principles">Core Architecture</a></li>
+      <li><a href="#workflows">7 Production Workflows</a></li>
+      <li><a href="#state-machines">States &amp; Permissions</a></li>
+      <li><a href="#builder-ui">Builder &amp; Preview UX</a></li>
+      <li><a href="#respondent-ui">Respondent Portal</a></li>
+      <li><a href="#review-desk">Review Desk &amp; Diffs</a></li>
+      <li><a href="#outbox-engine">Outbox Delivery Queue</a></li>
+      <li><a href="#campaigns">Surveys &amp; Anonymous Cohorts</a></li>
+      <li><a href="#schema-rls">Database &amp; Postgres RLS</a></li>
+      <li><a href="#fastify-api">Fastify REST Contracts</a></li>
+      <li><a href="#commercial">Packaging &amp; Verification</a></li>
+    </ol>
+  </aside>
+
+  <!-- Main Content Column -->
+  <main>
+
+    <!-- Cover -->
+    <div class="cover">
+      <span class="kicker">Hudumika Platform Add-On · Master Specification</span>
+      <h1>Hudumika Forms &amp; SurveyOS</h1>
+      <p class="lede">
+        The unified enterprise engine for governed intake, multi-lingual dynamic questionnaires, 
+        recurring compliance assessments, anonymous employee pulses, and transactional cross-app outbox delivery.
+      </p>
+      <div class="meta">
+        <div>Author: <b>Hudumika Architecture Team</b></div>
+        <div>Date: <b>23 November 2026</b></div>
+        <div>Scope: <b>Forms, Surveys, Custodia, Ngao, Pulse, Sign</b></div>
+        <div>Status: <span class="tag t-teal">Engineered &amp; Verifiable</span></div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: ARCHITECTURAL PRINCIPLES -->
+    <section id="principles">
+      <div class="sec-head">
+        <h2>1. Architectural Blueprint &amp; Separation of Concerns</h2>
+        <span class="num">01 / ARCHITECTURE</span>
+      </div>
+
+      <div class="callout">
+        <h4 style="margin:0 0 4px; color:var(--accent);">The Golden Enterprise Decoupling Rule</h4>
+        <p>
+          <strong>Forms owns the questions, published schemas, and submitted answers. 
+          The receiving business app owns the business decision.</strong><br>
+          A workspace customer can purchase Forms, author a questionnaire, distribute links, and review submissions 
+          with a Hudumika workspace alone. Connecting an entitled business application turns that response into a 
+          Custodia permit cycle, an Ngao privacy risk, an HR onboarding milestone, or a CRM lead without hardcoding domain logic into the intake engine.
+        </p>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <div class="tag t-teal" style="margin-bottom:8px;">Pure Intake Engine</div>
+          <h4>Forms &amp; SurveyOS</h4>
+          <p style="font-size:13px; color:var(--ink-2); margin:0;">
+            Controls field types, bilingual English/Swahili labels, conditional branching, version pinning, respondent access, evidence collection, and revision histories.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="tag t-blue" style="margin-bottom:8px;">Decoupled Handoff</div>
+          <h4>Transactional Outbox</h4>
+          <p style="font-size:13px; color:var(--ink-2); margin:0;">
+            Commits the accepted response atomically with pending destination dispatches. Emits Studio triggers, guarantees idempotency keys, and provides safe operator retries.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="tag t-green" style="margin-bottom:8px;">Domain Destination</div>
+          <h4>Entitled Business Apps</h4>
+          <p style="font-size:13px; color:var(--ink-2); margin:0;">
+            Custodia (Permits), Ngao (DPIA/ROPA), HR (Pulse/Onboarding), Pulse/CRM (Attribution), Drive/Sign (Certified PDF Sealing), and Finance (Fee Drafts).
+          </p>
+        </div>
+      </div>
+
+      <h3>Compatibility &amp; Legacy Coexistence</h3>
+      <p>
+        Source inspection confirms three active forms systems in Hudumika:
+      </p>
+      <ul>
+        <li><code>apps/api/src/routes/cms-forms.routes.ts</code> (public website forms: text, email, textarea, select).</li>
+        <li><code>apps/api/src/routes/pulse-forms.routes.ts</code> (lead captures mapped to consent policies).</li>
+        <li><code>apps/web/src/pages/Surveys.tsx</code> (HR pulse and engagement surveys backed by <code>hr_survey_*</code> tables).</li>
+      </ul>
+      <p>
+        <strong>Zero Regression Rule:</strong> The Forms Add-On does not break or rewrite existing CMS forms or HR surveys. 
+        Instead, it wraps them through an adapter architecture. High-governance features (schema diffing, multi-entity scheduling, 
+        and field-level change requests) operate under the unified <code>forms_*</code> domain tables.
+      </p>
+    </section>
+
+    <!-- SECTION 2: THE 7 CORE WORKFLOWS -->
+    <section id="workflows">
+      <div class="sec-head">
+        <h2>2. Seven Production Workflows (Walkthroughs)</h2>
+        <span class="num">02 / WORKFLOWS</span>
+      </div>
+
+      <p class="lede">
+        End-to-end execution flows detailing actors, data mutations, failure containment, and cross-app event dispatches.
+      </p>
+
+      <!-- Workflow 1: Custodia Permit Renewal -->
+      <div class="card" style="border-left: 4px solid var(--accent);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">Workflow 1 · Custodia Branch Permit Renewal (Named Client Intake)</h3>
+          <span class="tag t-teal">Custodia + Sign + Finance</span>
+        </div>
+        <p style="margin:10px 0; font-size:14px; color:var(--ink-2);">
+          An agency consultant manages municipal compliance for a multi-branch client. A renewal cycle arrives; the agency needs official audited documentation.
+        </p>
+
+        <div class="grid3" style="margin-top:14px;">
+          <div>
+            <strong>1. Cycle Invitation</strong>
+            <p style="font-size:12.5px; color:var(--ink-3);">
+              Custodia checks mandate (<code>delegation_mandates</code>) and issues a cycle-bound invitation to the client branch manager with a 14-day expiry.
+            </p>
+          </div>
+          <div>
+            <strong>2. Evidence Intake &amp; Diff</strong>
+            <p style="font-size:12.5px; color:var(--ink-3);">
+              Branch manager uploads current audited tax clearance and fire certificate. If an upload is blurry, reviewer triggers a field-level correction request.
+            </p>
+          </div>
+          <div>
+            <strong>3. Atomic Handoff</strong>
+            <p style="font-size:12.5px; color:var(--ink-3);">
+              Upon approval, Forms emits <code>forms.response_approved</code>. Custodia advances the cycle, Finance generates a reimbursable fee draft, and Sign prepares the renewal affidavit.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout warn" style="margin-top:14px;">
+          <strong>Exception Handling:</strong> If the client revokes the consultant mandate mid-flight, agency access drops instantly. If the Finance app is unentitled, the response remains approved in Forms while creating a manual billing reminder task.
+        </div>
+      </div>
+
+      <!-- Workflow 2: Ngao DPIA -->
+      <div class="card" style="border-left: 4px solid var(--blue);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">Workflow 2 · Ngao Recurring DPIA / LIA Privacy Assessment</h3>
+          <span class="tag t-blue">Ngao Privacy + DPO</span>
+        </div>
+        <p style="margin:10px 0; font-size:14px; color:var(--ink-2);">
+          Under the Tanzania Personal Data Protection Act 2022 and 2023 Regulations, organizations must conduct recurring privacy risk evaluations across entities.
+        </p>
+        <p style="font-size:13.5px; color:var(--ink-2);">
+          <strong>Flow:</strong> DPO schedules an annual assessment in Ngao &rarr; Forms generates one assignment per legal entity and processing activity &rarr; System owner answers conditional questions regarding data volume, AI profiling, and cross-border transfers &rarr; DPO reviews submitted residual risks in the Review Desk &rarr; Ngao locks the assessment and schedules the next review.
+        </p>
+      </div>
+
+      <!-- Workflow 3: HR Anonymous Pulse -->
+      <div class="card" style="border-left: 4px solid var(--green);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">Workflow 3 · Anonymous Employee Pulse &amp; Cohort Suppression</h3>
+          <span class="tag t-green">NexusHR + Privacy Gate</span>
+        </div>
+        <p style="margin:10px 0; font-size:14px; color:var(--ink-2);">
+          Collecting authentic employee sentiment while strictly guaranteeing non-retaliation and anonymity.
+        </p>
+        <p style="font-size:13.5px; color:var(--ink-2);">
+          <strong>Privacy Guardrails:</strong> The respondent receives an ephemeral unlinked token. The server stores zero foreign-key link between <code>respondent_user_id</code> and the answer row. Small reporting cohorts ($N &lt; 5$) are strictly suppressed in aggregations to prevent cross-filter identity subtraction.
+        </p>
+      </div>
+
+      <!-- Workflow 4: Public Lead Generation -->
+      <div class="card" style="border-left: 4px solid var(--amber);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">Workflow 4 · Public Legal Enquiry &amp; CRM Lead Generation</h3>
+          <span class="tag t-amber">Pulse + CRM + Consent</span>
+        </div>
+        <p style="margin:10px 0; font-size:14px; color:var(--ink-2);">
+          Prospective clients inquire about corporate registration or permits on public portals.
+        </p>
+        <p style="font-size:13.5px; color:var(--ink-2);">
+          <strong>Flow:</strong> Public respondent fills out service needs &rarr; Forms captures contact info &rarr; Mapped to Pulse attribution &rarr; CRM creates an unassigned qualified lead. Notice: Submitting a public enquiry grants <em>zero</em> mandate access into client workspace records.
+        </p>
+      </div>
+
+      <!-- Workflow 5: Standalone Supplier Onboarding -->
+      <div class="card" style="border-left: 4px solid var(--plum);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">Workflow 5 · Supplier Onboarding (Forms Alone Mode)</h3>
+          <span class="tag t-plum">Standalone Add-On</span>
+        </div>
+        <p style="margin:10px 0; font-size:14px; color:var(--ink-2);">
+          Tenant operates without procurement modules. Procurement sends out supplier pre-qualification questionnaire &rarr; Vendors upload certificates &rarr; Review Desk approves entries &rarr; Tenant exports an authorized, filtered Excel register.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 3: STATE MACHINES & PERMISSIONS -->
+    <section id="state-machines">
+      <div class="sec-head">
+        <h2>3. State Transitions &amp; Permission Boundaries</h2>
+        <span class="num">03 / STATES</span>
+      </div>
+
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr>
+              <th>Record Domain</th>
+              <th>Lifecycle State Progression</th>
+              <th>Enforcement &amp; Role Gate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Form Version</strong></td>
+              <td><code>DRAFT</code> &rarr; <code>AWAITING_APPROVAL</code> &rarr; <code>PUBLISHED</code> &rarr; <code>CLOSED</code> / <code>WITHDRAWN</code></td>
+              <td>Author edits drafts. Publisher approves. High-sensitivity forms enforce four-eyes principle (publisher != author). Withdrawn versions terminate open sessions.</td>
+            </tr>
+            <tr>
+              <td><strong>Named Response</strong></td>
+              <td><code>DRAFT</code> &rarr; <code>RECEIVED</code> &rarr; <code>IN_REVIEW</code> &rarr; <code>CHANGES_REQUESTED</code> &rarr; <code>RESUBMITTED</code> &rarr; <code>APPROVED</code> / <code>DECLINED</code></td>
+              <td>Respondent can only edit fields marked in correction request. Reviewers must hold active assignment. Every state change logs actor, reason, and revision snapshot.</td>
+            </tr>
+            <tr>
+              <td><strong>Outbox Delivery</strong></td>
+              <td><code>PENDING</code> &rarr; <code>PROCESSING</code> &rarr; <code>DELIVERED</code> | <code>RETRYABLE_FAILURE</code> | <code>BLOCKED</code></td>
+              <td>One unique idempotency key per revision and destination. Exhausted retries (max 5) route to operator inspection queue. Destination downtime never drops response.</td>
+            </tr>
+            <tr>
+              <td><strong>Invitation Token</strong></td>
+              <td><code>ISSUED</code> &rarr; <code>OPENED</code> &rarr; <code>REDEEMED</code> | <code>EXPIRED</code> | <code>REVOKED</code></td>
+              <td>Bound cryptographically to recipient email/entity. Resumed drafts require authentication or email magic link. Reissuing invalidates prior token.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 4: BUILDER UX MOCKUP -->
+    <section id="builder-ui">
+      <div class="sec-head">
+        <h2>4. Form Builder &amp; Schema Versioning UX</h2>
+        <span class="num">04 / BUILDER</span>
+      </div>
+
+      <div class="mock-window">
+        <div class="mock-bar">
+          <div class="mock-dots"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+          <div>Form Studio · <code>PERMIT-RENEWAL-V2</code> (Draft Mode)</div>
+          <div style="display:flex; gap:8px;">
+            <span class="tag t-teal">Autosaved</span>
+            <span class="tag t-blue">EN / SW Enabled</span>
+          </div>
+        </div>
+        <div class="mock-body">
+          <div class="grid2">
+            <!-- Left: Builder Canvas -->
+            <div>
+              <div style="padding:10px 14px; background:var(--paper); border:1px solid var(--rule); border-radius:6px; margin-bottom:12px;">
+                <div style="font-size:11px; font-weight:700; color:var(--accent);">SECTION 1 · CORPORATE IDENTIFIERS</div>
+                <div style="font-weight:600; font-size:14px; margin-top:2px;">Business &amp; Municipal Information</div>
+              </div>
+
+              <!-- Question Card -->
+              <div style="padding:14px; border:2px solid var(--accent); border-radius:8px; background:var(--sheet); margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                  <span style="font-size:12px; font-weight:700; color:var(--ink-3);">FIELD #01 · SINGLE_CHOICE</span>
+                  <span class="tag t-teal">Required</span>
+                </div>
+                <div style="font-weight:600;">License Category (Aina ya Leseni)</div>
+                <div style="margin-top:8px; font-size:13px; color:var(--ink-2); display:flex; flex-direction:column; gap:4px;">
+                  <div>🔘 Class A — Commercial Contractor</div>
+                  <div>🔘 Class B — Specialized Technical Services</div>
+                  <div>🔘 Class C — General Municipal Trading</div>
+                </div>
+              </div>
+
+              <!-- Question Card 2 with Conditional Logic -->
+              <div style="padding:14px; border:1px solid var(--rule); border-radius:8px; background:var(--sheet);">
+                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                  <span style="font-size:12px; font-weight:700; color:var(--ink-3);">FIELD #02 · EVIDENCE_UPLOAD</span>
+                  <span class="tag t-amber">Conditional (Class A only)</span>
+                </div>
+                <div style="font-weight:600;">Audited Financial Statement &amp; Tax Clearance</div>
+                <div style="font-size:12px; color:var(--ink-3); margin-top:4px;">
+                  Condition: <code>IF #01 == 'Class A' SHOW AND REQUIRE</code>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Inspector & Validation Rules -->
+            <div style="background:var(--paper); padding:16px; border-radius:8px; border:1px solid var(--rule);">
+              <h4 style="margin-top:0;">Field Properties &amp; Integration</h4>
+              <div style="font-size:13px; display:flex; flex-direction:column; gap:10px;">
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--ink-3);">STABLE FIELD ID</label>
+                  <code>field_contractor_class</code>
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--ink-3);">DESTINATION MAPPING</label>
+                  <span>Custodia &rarr; <code>applications.category</code></span>
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--ink-3);">PRIVACY SENSITIVITY</label>
+                  <span class="tag t-plum">Confidential Commercial</span>
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:var(--ink-3);">BILINGUAL LABELS</label>
+                  <div style="font-size:12px; margin-top:4px;">
+                    <div><b>EN:</b> License Category</div>
+                    <div><b>SW:</b> Aina ya Leseni ya Biashara</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: RESPONDENT PORTAL -->
+    <section id="respondent-ui">
+      <div class="sec-head">
+        <h2>5. Respondent Portal &amp; Submission UX</h2>
+        <span class="num">05 / PORTAL</span>
+      </div>
+
+      <div class="mock-window">
+        <div class="mock-bar">
+          <div>Kinondoni Municipal Council · Annual Permit Renewal 2026</div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span style="font-size:12px; color:var(--ink-3);">Progress: 66%</span>
+            <div style="width:60px; height:6px; background:var(--rule); border-radius:3px; overflow:hidden;">
+              <div style="width:66%; height:100%; background:var(--accent);"></div>
+            </div>
+          </div>
+        </div>
+        <div class="mock-body" style="max-width:640px; margin:0 auto;">
+          <div style="font-size:12px; color:var(--ink-3); text-transform:uppercase; font-weight:700; letter-spacing:0.05em;">Hatua ya 2 ya 3 · Viambatanisho</div>
+          <h3 style="margin:4px 0 16px;">Upload Required Regulatory Evidence</h3>
+
+          <div style="border:2px dashed var(--accent); border-radius:8px; padding:28px 20px; text-align:center; background:var(--accent-soft); margin-bottom:20px;">
+            <div style="font-size:32px;">📄</div>
+            <strong style="color:var(--accent); display:block; margin:6px 0 2px;">Click to upload Tax Clearance Certificate (TRA)</strong>
+            <span style="font-size:12px; color:var(--ink-3);">PDF, PNG or JPG up to 15MB. Encrypted in transit.</span>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--rule); padding-top:16px;">
+            <button style="padding:8px 16px; background:var(--paper); border:1px solid var(--rule); border-radius:6px; cursor:pointer;">&larr; Nyuma</button>
+            <div style="display:flex; gap:10px;">
+              <button style="padding:8px 16px; background:transparent; border:none; color:var(--ink-3); cursor:pointer;">Save Draft</button>
+              <button style="padding:8px 20px; background:var(--accent); color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">Endelea &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: REVIEW DESK & DIFFS -->
+    <section id="review-desk">
+      <div class="sec-head">
+        <h2>6. Review Desk, Timelines &amp; Field Correction Requests</h2>
+        <span class="num">06 / REVIEW DESK</span>
+      </div>
+
+      <p class="lede">
+        When an attachment is illegible or a declaration requires clarification, the reviewer does not decline the entire intake. 
+        They issue a targeted <strong>Field-Level Correction Request</strong> that unlocks only the affected questions for the respondent.
+      </p>
+
+      <div class="mock-window">
+        <div class="mock-bar">
+          <div>Review Desk · Submission #SUB-89104 · GM Technosolution Ltd</div>
+          <div><span class="tag t-amber">Changes Requested</span></div>
+        </div>
+        <div class="mock-body">
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Field Question</th>
+                  <th>Original Submitted Answer (Rev 1)</th>
+                  <th>Correction Note &amp; Reviewer Request</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>TIN Number</strong></td>
+                  <td><code>120774786</code></td>
+                  <td><span style="color:var(--green);">&check; Validated with TRA database</span></td>
+                  <td><span class="tag t-green">Locked &amp; Approved</span></td>
+                </tr>
+                <tr style="background:var(--amber-soft);">
+                  <td><strong>Fire Inspection Certificate</strong></td>
+                  <td><code>fire_cert_scan_2025.jpg</code></td>
+                  <td><strong>Reviewer Note:</strong> "Document submitted is for year 2025. Please provide the 2026 municipal inspection receipt."</td>
+                  <td><span class="tag t-amber">Correction Unlocked</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Signatory Authority</strong></td>
+                  <td>Gration Masatu (Director)</td>
+                  <td><span style="color:var(--green);">&check; Matches BRELA records</span></td>
+                  <td><span class="tag t-green">Locked &amp; Approved</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7: OUTBOX DELIVERY ENGINE -->
+    <section id="outbox-engine">
+      <div class="sec-head">
+        <h2>7. Transactional Outbox &amp; Resilient Handoff Engine</h2>
+        <span class="num">07 / OUTBOX</span>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <h4>Atomicity &amp; Zero Data Loss</h4>
+          <p style="font-size:13.5px; color:var(--ink-2);">
+            When a respondent submits, Forms commits the response record and the outbox rows in a 
+            <strong>single database transaction</strong>. If Custodia or CRM is temporarily unreachable, 
+            the submission is safely persisted and the respondent immediately receives an official submission receipt.
+          </p>
+          <ul style="font-size:13px; color:var(--ink-2);">
+            <li><strong>Idempotency Key:</strong> Derived from <code>sha256(response_id + revision + destination)</code>.</li>
+            <li><strong>Exponential Backoff:</strong> 15s, 1m, 5m, 15m, 1h retries before operator escalation.</li>
+            <li><strong>Payload Redaction:</strong> Private compliance evidence never leaks into marketing webhooks.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="margin:0;">
+          <h4 style="margin-top:0;">Outbox Delivery Monitor UI</h4>
+          <div style="font-size:13px; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; padding:6px; background:var(--paper); border-radius:4px;">
+              <span>Custodia (Permit Renewal)</span>
+              <span class="tag t-green">Delivered (200 OK)</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding:6px; background:var(--paper); border-radius:4px;">
+              <span>Finance (Fee Draft)</span>
+              <span class="tag t-green">Delivered (200 OK)</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding:6px; background:var(--amber-soft); border-radius:4px;">
+              <span>Pulse / CRM (Attribution)</span>
+              <span class="tag t-amber">Retrying (Attempt 2/5)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8: SURVEY CAMPAIGNS & ANONYMOUS COHORTS -->
+    <section id="campaigns">
+      <div class="sec-head">
+        <h2>8. Survey Campaigns &amp; Cohort Suppression Engine</h2>
+        <span class="num">08 / SURVEYS</span>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <div style="font-size:11.5px; font-weight:700; color:var(--ink-3);">RESPONSE RATE</div>
+          <div style="font-size:28px; font-weight:700; color:var(--accent);">84.2%</div>
+          <div style="font-size:12px; color:var(--ink-3);">312 of 370 Eligible Starts</div>
+        </div>
+        <div class="card">
+          <div style="font-size:11.5px; font-weight:700; color:var(--ink-3);">NET ENGAGEMENT</div>
+          <div style="font-size:28px; font-weight:700; color:var(--blue);">+48 NPS</div>
+          <div style="font-size:12px; color:var(--ink-3);">Across 4 Regional Hubs</div>
+        </div>
+        <div class="card">
+          <div style="font-size:11.5px; font-weight:700; color:var(--ink-3);">PRIVACY COHORT GATE</div>
+          <div style="font-size:28px; font-weight:700; color:var(--green);">&ge; 5 Active</div>
+          <div style="font-size:12px; color:var(--ink-3);"><span class="tag t-green">Small Cells Suppressed</span></div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Mathematical Protection Against Identity Subtraction:</strong><br>
+        In anonymous surveys, if a department has only 3 respondents, reporting on that department is automatically suppressed. 
+        Exporting cross-filtered slices that could isolate an individual by deduction is blocked at the database query level.
+      </div>
+    </section>
+
+    <!-- SECTION 9: DATABASE SCHEMA & POSTGRES RLS -->
+    <section id="schema-rls">
+      <div class="sec-head">
+        <h2>9. Database Schema &amp; Postgres RLS (Migration 924)</h2>
+        <span class="num">09 / SCHEMA</span>
+      </div>
+
+      <p style="font-size:13.5px; color:var(--ink-2);">
+        Strict multi-tenancy is enforced on all tables connecting as the restricted <code>hudumika_app</code> role 
+        with <code>FORCE ROW LEVEL SECURITY</code> keyed off <code>app.tenant_id</code>:
+      </p>
+
+      <pre class="code"><span style="color:var(--ink-3);">-- ── Migration 924: Hudumika Forms &amp; SurveyOS Production Architecture ──</span>
+
+<span style="color:var(--plum); font-weight:bold;">CREATE TABLE IF NOT EXISTS</span> forms_definitions (
+  id <span style="color:var(--blue);">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  tenant_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> tenants(id) <span style="color:var(--plum);">ON DELETE CASCADE</span>,
+  form_key <span style="color:var(--blue);">TEXT NOT NULL</span>,
+  title <span style="color:var(--blue);">TEXT NOT NULL</span>,
+  category <span style="color:var(--blue);">TEXT NOT NULL CHECK</span> (category <span style="color:var(--plum);">IN</span> (<span style="color:var(--accent);">'INTAKE'</span>, <span style="color:var(--accent);">'ASSESSMENT'</span>, <span style="color:var(--accent);">'SURVEY'</span>, <span style="color:var(--accent);">'ENQUIRY'</span>)),
+  supported_languages <span style="color:var(--blue);">TEXT[] NOT NULL DEFAULT</span> <span style="color:var(--accent);">ARRAY['en', 'sw']</span>,
+  owner_user_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> users(id),
+  created_at <span style="color:var(--blue);">TIMESTAMPTZ NOT NULL DEFAULT</span> now(),
+  <span style="color:var(--plum); font-weight:bold;">CONSTRAINT</span> uq_forms_def_key <span style="color:var(--plum); font-weight:bold;">UNIQUE</span> (tenant_id, form_key)
+);
+
+<span style="color:var(--plum); font-weight:bold;">CREATE TABLE IF NOT EXISTS</span> forms_versions (
+  id <span style="color:var(--blue);">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  definition_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> forms_definitions(id) <span style="color:var(--plum);">ON DELETE CASCADE</span>,
+  version_number <span style="color:var(--blue);">INTEGER NOT NULL</span>,
+  schema_json <span style="color:var(--blue);">JSONB NOT NULL</span>,
+  rules_json <span style="color:var(--blue);">JSONB NOT NULL DEFAULT '{}'::jsonb</span>,
+  status <span style="color:var(--blue);">TEXT NOT NULL DEFAULT 'DRAFT' CHECK</span> (status <span style="color:var(--plum);">IN</span> (<span style="color:var(--accent);">'DRAFT'</span>, <span style="color:var(--accent);">'PUBLISHED'</span>, <span style="color:var(--accent);">'WITHDRAWN'</span>)),
+  published_by <span style="color:var(--blue);">UUID REFERENCES</span> users(id),
+  published_at <span style="color:var(--blue);">TIMESTAMPTZ</span>,
+  <span style="color:var(--plum); font-weight:bold;">CONSTRAINT</span> uq_forms_ver <span style="color:var(--plum); font-weight:bold;">UNIQUE</span> (definition_id, version_number)
+);
+
+<span style="color:var(--plum); font-weight:bold;">CREATE TABLE IF NOT EXISTS</span> forms_responses (
+  id <span style="color:var(--blue);">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  tenant_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> tenants(id) <span style="color:var(--plum);">ON DELETE CASCADE</span>,
+  version_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> forms_versions(id),
+  respondent_user_id <span style="color:var(--blue);">UUID REFERENCES</span> users(id),
+  submission_key <span style="color:var(--blue);">TEXT NOT NULL UNIQUE</span>,
+  current_revision <span style="color:var(--blue);">INTEGER NOT NULL DEFAULT 1</span>,
+  answers_json <span style="color:var(--blue);">JSONB NOT NULL</span>,
+  status <span style="color:var(--blue);">TEXT NOT NULL DEFAULT 'RECEIVED' CHECK</span> (status <span style="color:var(--plum);">IN</span> (<span style="color:var(--accent);">'RECEIVED'</span>, <span style="color:var(--accent);">'IN_REVIEW'</span>, <span style="color:var(--accent);">'CHANGES_REQUESTED'</span>, <span style="color:var(--accent);">'APPROVED'</span>, <span style="color:var(--accent);">'DECLINED'</span>)),
+  created_at <span style="color:var(--blue);">TIMESTAMPTZ NOT NULL DEFAULT</span> now()
+);
+
+<span style="color:var(--plum); font-weight:bold;">CREATE TABLE IF NOT EXISTS</span> forms_outbox_deliveries (
+  id <span style="color:var(--blue);">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  tenant_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> tenants(id) <span style="color:var(--plum);">ON DELETE CASCADE</span>,
+  response_id <span style="color:var(--blue);">UUID NOT NULL REFERENCES</span> forms_responses(id) <span style="color:var(--plum);">ON DELETE CASCADE</span>,
+  destination_app <span style="color:var(--blue);">TEXT NOT NULL</span>,
+  idempotency_key <span style="color:var(--blue);">TEXT NOT NULL UNIQUE</span>,
+  payload_json <span style="color:var(--blue);">JSONB NOT NULL</span>,
+  status <span style="color:var(--blue);">TEXT NOT NULL DEFAULT 'PENDING' CHECK</span> (status <span style="color:var(--plum);">IN</span> (<span style="color:var(--accent);">'PENDING'</span>, <span style="color:var(--accent);">'PROCESSING'</span>, <span style="color:var(--accent);">'DELIVERED'</span>, <span style="color:var(--accent);">'FAILED'</span>, <span style="color:var(--accent);">'BLOCKED'</span>)),
+  retry_count <span style="color:var(--blue);">INTEGER NOT NULL DEFAULT 0</span>,
+  last_error <span style="color:var(--blue);">TEXT</span>,
+  delivered_at <span style="color:var(--blue);">TIMESTAMPTZ</span>
+);
+
+<span style="color:var(--plum); font-weight:bold;">ALTER TABLE</span> forms_definitions <span style="color:var(--plum); font-weight:bold;">ENABLE ROW LEVEL SECURITY</span>;
+<span style="color:var(--plum); font-weight:bold;">ALTER TABLE</span> forms_definitions <span style="color:var(--plum); font-weight:bold;">FORCE ROW LEVEL SECURITY</span>;
+<span style="color:var(--plum); font-weight:bold;">CREATE POLICY</span> forms_def_isolation <span style="color:var(--plum); font-weight:bold;">ON</span> forms_definitions
+  <span style="color:var(--plum); font-weight:bold;">USING</span> (tenant_id = NULLIF(current_setting(<span style="color:var(--accent);">'app.tenant_id'</span>, <span style="color:var(--plum); font-weight:bold;">true</span>), <span style="color:var(--accent);">''</span>)::uuid);</pre>
+    </section>
+
+    <!-- SECTION 10: FASTIFY REST APIS -->
+    <section id="fastify-api">
+      <div class="sec-head">
+        <h2>10. Fastify REST API Contracts &amp; Event Registry</h2>
+        <span class="num">10 / APIS</span>
+      </div>
+
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Endpoint Route</th>
+              <th>RBAC Gate</th>
+              <th>Contract &amp; Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tag t-blue">POST</span></td>
+              <td><code>/v1/forms/definitions</code></td>
+              <td>Author / Admin</td>
+              <td>Creates a draft questionnaire with stable field keys, bilingual labels, and conditional routing logic.</td>
+            </tr>
+            <tr>
+              <td><span class="tag t-teal">POST</span></td>
+              <td><code>/v1/forms/definitions/:id/publications</code></td>
+              <td>Publisher</td>
+              <td>Pins schema into an immutable version snapshot; rejects self-approval when four-eyes policy active.</td>
+            </tr>
+            <tr>
+              <td><span class="tag t-teal">POST</span></td>
+              <td><code>/v1/forms/publications/:id/invitations</code></td>
+              <td>Staff / Agency</td>
+              <td>Generates cryptographically signed, expiring invitation links bound to client entity and period.</td>
+            </tr>
+            <tr>
+              <td><span class="tag t-green">POST</span></td>
+              <td><code>/v1/forms/public/:token/responses</code></td>
+              <td>Public / Token</td>
+              <td>Validates rules and evidence on server. Atomically commits response and enqueues outbox handoffs.</td>
+            </tr>
+            <tr>
+              <td><span class="tag t-amber">POST</span></td>
+              <td><code>/v1/forms/responses/:id/reviews</code></td>
+              <td>Reviewer</td>
+              <td>Records approval, decline, or field-level correction request; sends notification to respondent.</td>
+            </tr>
+            <tr>
+              <td><span class="tag t-red">POST</span></td>
+              <td><code>/v1/forms/deliveries/:id/retry</code></td>
+              <td>Operator</td>
+              <td>Revalidates credentials and replays failed outbox delivery without duplicating downstream business rows.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 11: COMMERCIAL PACKAGING & ACCEPTANCE -->
+    <section id="commercial">
+      <div class="sec-head">
+        <h2>11. Commercial Packaging &amp; Release Acceptance Gates</h2>
+        <span class="num">11 / RELEASE</span>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <h4>1. Free Host-App Intake</h4>
+          <p style="font-size:13px; color:var(--ink-2);">
+            Included with existing CMS, Pulse, and HR subscriptions. Unmetered basic text/choice forms without advanced branching, evidence reviews, or multi-entity scheduling.
+          </p>
+        </div>
+        <div class="card" style="border:2px solid var(--accent);">
+          <div class="tag t-teal" style="margin-bottom:6px;">Recommended Add-On</div>
+          <h4>2. Forms Workspace Add-On</h4>
+          <p style="font-size:13px; color:var(--ink-2);">
+            Full builder, conditional logic, file upload evidence, review desk, change request workflows, and outbox connectors. Metered on accepted submissions.
+          </p>
+        </div>
+        <div class="card">
+          <h4>3. Enterprise Governance</h4>
+          <p style="font-size:13px; color:var(--ink-2);">
+            Adds delegated question libraries, mandatory publication approvals, audit trail exports, custom domains, and automated data retention shredding.
+          </p>
+        </div>
+      </div>
+
+      <h3>The 5 Production Release Acceptance Tests</h3>
+      <ol>
+        <li><strong>Mid-Session Schema Change Immunity:</strong> When an author edits a draft while a client is completing an existing form, the client's submitted response strictly respects the version active at session start.</li>
+        <li><strong>Network Timeout Idempotency:</strong> Submitting twice with the same submission key during a simulated connection drop produces exactly one response record and one outbox queue entry.</li>
+        <li><strong>Cross-Tenant Revocation Test:</strong> Revoking an agency reviewer mandate while an export is generating immediately halts the download and returns HTTP 403.</li>
+        <li><strong>Downstream Recovery:</strong> When the destination app (Finance) is unreachable, the response remains accepted and visible to the reviewer while the outbox queue transitions to retryable failure.</li>
+        <li><strong>Anonymous Cohort Floor:</strong> Querying survey answers for a team with 3 responses returns an aggregated suppression notice, preventing identity deduction.</li>
+      </ol>
+    </section>
+
+  </main>
+</div>
+
+</body>
+</html>

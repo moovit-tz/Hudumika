@@ -1,0 +1,1848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Custodia Build Specification</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: handbook. Sticky contents rail on wide screens, one reading column, wide tables and diagrams scroll in their own boxes. */
+:root {
+  --paper: #f6f7f4;
+  --sheet: #ffffff;
+  --ink: #1b2422;
+  --ink-2: #44514d;
+  --ink-3: #6c7975;
+  --rule: #dde3df;
+  --rule-2: #eef2ef;
+  --accent: #0f6e63;
+  --accent-soft: #e1f0ec;
+  --amber: #b26a00;
+  --amber-soft: #fbefd9;
+  --red: #b4372b;
+  --red-soft: #f9e4e1;
+  --blue: #2f5fa8;
+  --blue-soft: #e3ebf7;
+  --plum: #6d3f8e;
+  --plum-soft: #efe6f5;
+  --green: #2e7d4f;
+  --green-soft: #e2f2e8;
+  --code-bg: #f1f4f2;
+  --f-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px;
+  --r-sm: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121816; --sheet: #182120; --ink: #e8eeeb; --ink-2: #c0cbc7; --ink-3: #8d9a96;
+    --rule: #2c3836; --rule-2: #1f2927; --accent: #4fc2b0; --accent-soft: #173a35;
+    --amber: #e6a646; --amber-soft: #3a2c14; --red: #ef7d70; --red-soft: #3d1f1b;
+    --blue: #86aef0; --blue-soft: #1b2a42; --plum: #c39ae2; --plum-soft: #2d2139;
+    --green: #6ccf95; --green-soft: #173323; --code-bg: #1d2826; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121816; --sheet: #182120; --ink: #e8eeeb; --ink-2: #c0cbc7; --ink-3: #8d9a96;
+  --rule: #2c3836; --rule-2: #1f2927; --accent: #4fc2b0; --accent-soft: #173a35;
+  --amber: #e6a646; --amber-soft: #3a2c14; --red: #ef7d70; --red-soft: #3d1f1b;
+  --blue: #86aef0; --blue-soft: #1b2a42; --plum: #c39ae2; --plum-soft: #2d2139;
+  --green: #6ccf95; --green-soft: #173323; --code-bg: #1d2826; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 15.5px; line-height: 1.62; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+
+/* Contents rail */
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; font-size: 13.5px; }
+.rail h2 { font: 600 11px/1 var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 10px; }
+.rail ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.rail li a { display: flex; gap: 10px; padding: 5px 8px; border-radius: var(--r-sm); color: var(--ink-2); text-decoration: none; }
+.rail li a::before { counter-increment: s; content: counter(s, decimal-leading-zero); font: 500 11.5px/1.9 var(--f-mono); color: var(--ink-3); }
+.rail li a:hover, .rail li a:focus-visible { background: var(--accent-soft); color: var(--ink); outline: none; }
+.rail li a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+@media (max-width: 960px) {
+  .rail { position: static; max-height: none; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px; }
+  .rail ol { columns: 2; column-gap: 12px; }
+}
+@media (max-width: 520px) { .rail ol { columns: 1; } }
+
+main { min-width: 0; }
+section { scroll-margin-top: 24px; padding-top: 8px; margin-bottom: 64px; }
+h1, h2, h3, h4 { text-wrap: balance; }
+h1 { font: 650 clamp(32px, 5vw, 50px)/1.08 var(--f-display); letter-spacing: -.015em; margin: 6px 0 14px; }
+h2 { font: 650 clamp(24px, 3vw, 31px)/1.18 var(--f-display); margin: 0 0 6px; letter-spacing: -.01em; }
+h3 { font: 600 19px/1.3 var(--f-body); margin: 32px 0 8px; }
+h4 { font: 600 15px/1.35 var(--f-body); margin: 22px 0 6px; color: var(--ink); }
+p, li { max-width: 72ch; }
+p { margin: 0 0 12px; }
+a { color: var(--accent); }
+.kicker { font: 600 11.5px/1 var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 17.5px; color: var(--ink-2); max-width: 66ch; }
+.sec-head { border-top: 2px solid var(--ink); padding-top: 14px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sec-head .num { font: 500 13px var(--f-mono); color: var(--ink-3); }
+.sub { color: var(--ink-2); margin-bottom: 18px; }
+code, .mono { font-family: var(--f-mono); font-size: .88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre.code { background: var(--code-bg); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; overflow-x: auto; font: 13px/1.55 var(--f-mono); margin: 12px 0 18px; }
+ul, ol { padding-left: 20px; }
+li { margin: 3px 0; }
+
+/* Cover */
+.cover { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: clamp(20px, 4vw, 40px); margin-bottom: 48px; position: relative; overflow: hidden; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--ink-3); margin-top: 18px; }
+.meta b { color: var(--ink-2); font-weight: 600; }
+.pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 26px; }
+.pillar { border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; background: var(--paper); }
+.pillar h4 { margin: 4px 0 4px; }
+.pillar p { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+.tag { display: inline-flex; align-items: center; gap: 5px; font: 600 11px/1 var(--f-body); letter-spacing: .04em; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.t-new { background: var(--plum-soft); color: var(--plum); }
+.t-ext { background: var(--blue-soft); color: var(--blue); }
+.t-reuse { background: var(--green-soft); color: var(--green); }
+.t-verify { background: var(--amber-soft); color: var(--amber); }
+.t-risk { background: var(--red-soft); color: var(--red); }
+
+/* Panels */
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 18px 20px; margin: 14px 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 var(--r-sm) var(--r-sm) 0; margin: 14px 0; }
+.callout.warn { border-color: var(--amber); background: var(--amber-soft); }
+.callout.risk { border-color: var(--red); background: var(--red-soft); }
+.callout p:last-child { margin-bottom: 0; }
+
+/* Tables */
+.tbl { overflow-x: auto; margin: 12px 0 20px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--sheet); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--rule-2); }
+th { font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); background: var(--paper); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.perm { text-align: center; font-family: var(--f-mono); }
+.yes { color: var(--green); font-weight: 700; }
+.part { color: var(--amber); font-weight: 700; }
+.no { color: var(--ink-3); }
+
+/* Steps */
+.steps { list-style: none; padding: 0; margin: 14px 0; counter-reset: st; }
+.steps > li { position: relative; padding: 0 0 16px 44px; max-width: none; }
+.steps > li::before { counter-increment: st; content: counter(st); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--sheet); display: grid; place-items: center; font: 600 13px var(--f-mono); }
+.steps > li::after { content: ""; position: absolute; left: 13.5px; top: 30px; bottom: 2px; width: 1px; background: var(--rule); }
+.steps > li:last-child::after { display: none; }
+.steps b { color: var(--ink); }
+
+/* Use cases */
+details.uc { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); margin: 10px 0; }
+details.uc > summary { cursor: pointer; padding: 14px 18px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; list-style: none; }
+details.uc > summary::-webkit-details-marker { display: none; }
+details.uc > summary .id { font: 600 12px var(--f-mono); color: var(--accent); }
+details.uc > summary .t { font-weight: 600; flex: 1 1 260px; }
+details.uc > summary::after { content: "+"; font: 500 18px var(--f-mono); color: var(--ink-3); margin-left: auto; }
+details.uc[open] > summary::after { content: "–"; }
+details.uc > div { padding: 0 18px 16px; border-top: 1px solid var(--rule-2); }
+details.uc summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
+
+/* Diagrams */
+.diagram { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; margin: 14px 0 22px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: transparent; font-family: var(--f-body); min-width: 560px; }
+.cap { font-size: 12.5px; color: var(--ink-3); margin-top: 8px; }
+
+/* Charts */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; margin: 14px 0 22px; }
+.chart { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px 16px 12px; min-width: 0; }
+.chart h4 { margin: 0 0 2px; }
+.chart .sm { font-size: 12.5px; color: var(--ink-3); margin: 0 0 10px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart svg text { fill: var(--ink-3); font: 11px var(--f-body); }
+.chart svg .lab { fill: var(--ink-2); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.sample { font: 600 10.5px var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--sheet); font-size: 12px; padding: 6px 9px; border-radius: 6px; z-index: 20; opacity: 0; transition: opacity .12s; max-width: 240px; }
+.grow { transform-box: fill-box; transform-origin: bottom; animation: grow .9s cubic-bezier(.2,.7,.2,1) both; }
+.growx { transform-box: fill-box; transform-origin: left; animation: growx .9s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes grow { from { transform: scaleY(.04); } to { transform: none; } }
+@keyframes growx { from { transform: scaleX(.04); } to { transform: none; } }
+.draw { stroke-dasharray: 1200; animation: draw 1.6s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
+
+/* Flow strip animation (event bus) */
+.bus { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 14px 0 6px; }
+.node { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 10px 12px; font-size: 13px; position: relative; }
+.node b { display: block; font-size: 13.5px; }
+.node span { color: var(--ink-3); font-size: 12px; }
+.node.hub { border-color: var(--accent); background: var(--accent-soft); }
+.pulse { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.node:nth-child(2n) .pulse { animation-delay: .6s; } .node:nth-child(3n) .pulse { animation-delay: 1.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .grow, .growx, .draw, .pulse { animation: none !important; }
+  .draw { stroke-dasharray: none; }
+}
+
+/* Mocks of reference screens (sample layouts) */
+.chip { display: inline-block; font: 600 11px/1 var(--f-body); font-style: normal; padding: 3px 7px; border-radius: 999px; background: var(--rule-2); color: var(--ink-2); }
+.c-red { background: var(--red-soft); color: var(--red); } .c-amber { background: var(--amber-soft); color: var(--amber); }
+.c-green { background: var(--green-soft); color: var(--green); } .c-blue { background: var(--blue-soft); color: var(--blue); }
+.mock-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 260px; }
+.mock-hub { border-right: 1px solid var(--rule); background: var(--paper); padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.mock-hub-h { font: 600 11px var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+.mock-sys { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-sm); background: var(--sheet); border: 1px solid var(--rule-2); }
+.mock-sys span { grid-column: 1; color: var(--ink-3); font-size: 11.5px; }
+.mock-sys em { grid-row: 1 / span 2; grid-column: 2; }
+.mock-sys.sub { margin-left: 14px; background: transparent; border-style: dashed; color: var(--ink-2); }
+.mock-add { margin-top: auto; border: 1px dashed var(--accent); color: var(--accent); border-radius: var(--r-sm); padding: 7px; text-align: center; font-weight: 600; font-size: 12.5px; }
+.mock-main { padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mock-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px; }
+.mock-tiles > div { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 10px 12px; }
+.mock-tiles b { display: block; font: 600 20px/1.1 var(--f-display); }
+.mock-tiles span { font-size: 11.5px; color: var(--ink-3); }
+.mock-table { border: 1px solid var(--rule); border-radius: var(--r-sm); overflow: hidden; font-size: 12.5px; }
+.mock-table .r { display: grid; grid-template-columns: 1.4fr 1fr 1fr .6fr; gap: 8px; padding: 7px 10px; border-top: 1px solid var(--rule-2); }
+.mock-table .r.h { border-top: 0; background: var(--paper); color: var(--ink-3); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+@media (max-width: 640px) {
+  .mock-shell { grid-template-columns: minmax(0, 1fr); }
+  .mock-hub { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .mock-table .r { grid-template-columns: 1.3fr .9fr .6fr; }
+  .mock-table .r span:nth-child(2) { display: none; }
+}
+.mock-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.mock-tabs span { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 6px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); }
+.mock-tabs span.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+.mock-svc { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-bottom: 10px; }
+.mock-svc > div { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 10px 12px; font-size: 13px; }
+.mock-svc b { display: block; }
+.mock-svc span { font-size: 12px; color: var(--ink-3); }
+.mock-svc .off { background: var(--paper); border-style: dashed; color: var(--ink-3); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+hr.soft { border: 0; border-top: 1px solid var(--rule); margin: 28px 0; }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+.kv dt { color: var(--ink-3); }
+.kv dd { margin: 0; }
+@media (max-width: 520px) { .kv { grid-template-columns: minmax(0, 1fr); } .kv dd { margin-bottom: 6px; } }
+footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--rule); padding-top: 16px; }
+</style>
+<style>body { margin: 0; } img { max-width: 100%; } [hidden] { display: none !important; }</style>
+</head>
+<body>
+
+
+<div class="wrap">
+<nav class="rail" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol id="toc">
+    <li><a href="#summary">Summary and decisions</a></li>
+    <li><a href="#reuse">What exists, what we build</a></li>
+    <li><a href="#screens">Reference screens</a></li>
+    <li><a href="#people">People and roles</a></li>
+    <li><a href="#architecture">Architecture and tenancy</a></li>
+    <li><a href="#agencies">Module A: Agencies</a></li>
+    <li><a href="#group">Group and branch mode</a></li>
+    <li><a href="#marketplace">Jobs marketplace</a></li>
+    <li><a href="#privacy">Module B: Custodia Privacy</a></li>
+    <li><a href="#privacy-modules">Privacy modules in depth</a></li>
+    <li><a href="#jurisdictions">EAC jurisdiction packs</a></li>
+    <li><a href="#integration">Integration map</a></li>
+    <li><a href="#api">API contract</a></li>
+    <li><a href="#comms">Communication control</a></li>
+    <li><a href="#security">Security model</a></li>
+    <li><a href="#usecases">Use cases</a></li>
+    <li><a href="#data">Data model</a></li>
+    <li><a href="#delivery">Delivery plan and tests</a></li>
+    <li><a href="#open">Open questions</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="cover">
+  <span class="kicker">Build specification · Hudumika development team</span>
+  <h1>Custodia: compliance, agencies and data protection</h1>
+  <p class="lede">This is the build specification for Custodia, Hudumika's single app for business compliance and data protection. It brings permits and licences, agencies that manage them for clients, multi-country groups, a jobs marketplace and a full personal data protection programme into one product. It covers what to build, which existing parts to build on, how every screen, rule, API and message works, and how each milestone is accepted.</p>
+  <div class="meta">
+    <span><b>Version</b> 3.0 · ready for development</span>
+    <span><b>Date</b> 23 November 2026</span>
+    <span><b>App</b> Custodia (app id <code>complyos</code>)</span>
+    <span><b>API roots</b> <code>/v1/comply</code>, <code>/v1/ngao</code> (privacy), <code>/v1/delegation</code>, <code>/v1/marketplace</code></span>
+  </div>
+  <div class="pillars">
+    <div class="pillar"><span class="tag t-new">New module</span><h4>Agencies</h4><p>Law, tax, audit and HR firms run permits and certificates for many client companies: portfolio, renewals, cash per client, margins and penalties.</p></div>
+    <div class="pillar"><span class="tag t-new">Advanced mode</span><h4>Group and branches</h4><p>One company with entities and branches across East Africa sees every permit, budget and risk per country in one place.</p></div>
+    <div class="pillar"><span class="tag t-ext">Extends existing</span><h4>Jobs marketplace</h4><p>Companies find an agency or publish a job. Agencies accept, decline or quote on open jobs. Built on the existing legal marketplace.</p></div>
+    <div class="pillar"><span class="tag t-ext">Inside Custodia</span><h4>Privacy</h4><p>Eleven modules from discovery to deletion, covering multiple companies, their staff, systems and domains, aligned to the PDPC and the other EAC regulators.</p></div>
+  </div>
+</header>
+
+<!-- 1 -->
+<section id="summary">
+  <div class="sec-head"><h2>Summary and decisions</h2><span class="num">§1</span></div>
+  <p>Hudumika already has most of the parts these features need. Custodia has a permit engine, renewal finance, TAUSI and BRELA capture, delegation mandates and a marketplace. Custodia's privacy area and the platform's privacy tables cover assessments, incidents, consent, data subject requests, vendors, processing records and retention. The work is to connect these parts, fill the gaps and give each audience a clear workspace. §2 lists what is reused, what is extended and what is new.</p>
+  <h3>Ground rules</h3>
+  <ol>
+    <li><b>Extend, don't duplicate.</b> No second certificate table, second consent store or second DSR queue. New features attach to <code>comply_certificates</code>, <code>comply_lifecycle_cycles</code>, <code>processing_activities</code>, <code>consent_records</code> and <code>data_subject_requests</code>.</li>
+    <li><b>An agency is a tenant; its clients are tenants.</b> An agency works on a client's records only through a <i>delegation mandate</i>: a scoped, time-limited, audited permission the client's administrator authorises. Mandates already exist (migration 648: portfolios, mandates, staff assignments, delegation audit log, provider engagements; routes under <code>/v1/delegation</code>). Extend them; do not add a second access table. Agencies never get a login inside the client tenant.</li>
+    <li><b>The marketplace already exists.</b> Migration 649 and <code>/v1/marketplace/*</code> provide listings, enquiries, quotations, assignments, milestones and disputes; migration 093 holds older compliance job requests. New marketplace work extends these and migrates <code>comply_legal_*</code> into them.</li>
+    <li><b>A group is one tenant with entities and sites.</b> Multi-country companies use <code>tenant_entities</code> (parent, subsidiary, branch) and <code>tenant_sites</code>. Each permit, budget and privacy record carries <code>entity_id</code> and, where relevant, <code>site_id</code>.</li>
+    <li><b>Custodia runs the privacy programme.</b> Its existing pages stay. We add Discovery, Search, ROPA, Risk, Removal and Retention intelligence, plus multi-company and DPO-as-a-service modes.</li>
+    <li><b>Every action is an API first.</b> The web app, the MCP gateway and third parties call the same endpoints with the same scopes. Every state change emits a domain event and an audit record.</li>
+    <li><b>Nothing leaves Hudumika without a rule.</b> Emails, SMS, regulator notices and messages to data subjects go through the outbox, a template, a consent check and, where the law or risk demands it, a human approval.</li>
+    <li><b>Statutory numbers are data, not code.</b> Deadlines, fees and retention periods live in jurisdiction packs with a source and a review state. A figure marked <span class="tag t-verify">verify</span> in this document must be confirmed by counsel before it is enabled for customers.</li>
+  </ol>
+  <div class="callout">
+    <p><b>Out of scope.</b> Do not build: automated filing into government portals that have no API (BRELA, TRA, PDPC portals are portal-only today; see the ClearOS integration findings), and scanning customer systems from Hudumika's cloud. External system discovery runs inside the customer's network through an on-premise agent (§10.2).</p>
+  </div>
+
+
+  <h3>1.1 Custodia: one app</h3>
+  <p>Custodia is a single Hudumika app for business compliance and data protection. The permit, licence and agency work formerly branded ComplyOS and the privacy programme formerly delivered as Ngao live in one shell, one navigation, one set of roles and one data model. Customers see one launcher tile: <b>Custodia</b>.</p>
+
+  <h4>Navigation</h4>
+  <div class="tbl"><table>
+    <thead><tr><th>Group</th><th>Pages</th><th>Shown to</th></tr></thead>
+    <tbody>
+      <tr><td>Overview</td><td>Compliance and privacy summary, tasks due, alerts</td><td>Everyone with Custodia</td></tr>
+      <tr><td>Compliance</td><td>Obligations, Permits and certificates, Council licences and levies, Applications, Renewals, Calendar, Vault, Obligation scan</td><td>Everyone with Custodia</td></tr>
+      <tr><td>Group</td><td>Group dashboard, Entities and sites, Consolidated budget, Unresolved queue</td><td>Tenants with more than one entity</td></tr>
+      <tr><td>Agency</td><td>Portfolio, Renewal pipeline, Finance, Team, Profile and services</td><td>Agency tenants</td></tr>
+      <tr><td>Marketplace</td><td>Find a provider, My jobs, Quotes, Engagements</td><td>Everyone; providers also see Jobs offered</td></tr>
+      <tr><td>Privacy</td><td>Programme, Registration, Systems and discovery, Search, Processing register, Assessments, Vendors, Risks, Incidents, Consent, Requests, Removal</td><td>Tenants with the privacy entitlement</td></tr>
+      <tr><td>Settings</td><td>Jurisdiction packs, Retention library, Templates, Notifications, Mandates</td><td>Admins</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>What moves where</h4>
+  <ul>
+    <li><b>Web:</b> the privacy pages in <code>apps/web/src/pages/ngao/</code> move to <code>apps/web/src/pages/custodia/privacy/</code> and are mounted in the Custodia shell (today's <code>ComplyOSShell.tsx</code>, renamed <code>CustodiaShell.tsx</code>). <code>NgaoShell.tsx</code> is removed.</li>
+    <li><b>URLs:</b> Custodia lives at <code>/custodia/*</code>. <code>/complyos/*</code> and <code>/ngao/*</code> redirect to the matching Custodia page, so bookmarks and emailed links keep working. Privacy pages sit under <code>/custodia/privacy/*</code>.</li>
+    <li><b>Launcher and registry:</b> one entry named Custodia. The internal app id stays <code>complyos</code> so existing entitlements, quotas, branding and audit records keep their keys; the <code>ngao</code> app entry is removed from the launcher, app registry, sidebar and SuperAdmin lists.</li>
+    <li><b>Entitlements:</b> privacy features are gated by a Custodia sub-entitlement, <code>complyos.privacy</code>. A migration grants it to every plan and tenant that holds <code>ngao</code> today, so no customer loses access. Tenants without it see the Privacy group as an upgrade.</li>
+    <li><b>API:</b> the existing roots stay stable for integrators: <code>/v1/comply/*</code> for compliance and <code>/v1/ngao/*</code> for privacy. Both are documented as the Custodia API. <code>/v1/ngao/*</code> checks <code>complyos.privacy</code> instead of <code>ngao</code>.</li>
+    <li><b>Roles:</b> one role set. DPO and privacy champion become Custodia roles alongside compliance roles; a user can hold both.</li>
+    <li><b>Mandates:</b> an agency's mandate names the Custodia areas it covers (compliance, privacy) through its allowed actions; covering compliance never implies privacy.</li>
+  </ul>
+
+  <h4>Retiring the standalone Ngao app</h4>
+  <p>Ngao also runs as a separate application on its own URL, with its own API and an Ondi sign-on client (migration 706). It retires in four steps:</p>
+  <ol class="steps">
+    <li><b>Inventory.</b> List the tenants and records held in the standalone app's database.</li>
+    <li><b>Import.</b> Move assessments, registers, incidents, consent, rights requests, vendors and alerts into the Hudumika privacy tables, keeping original ids as <code>legacy_ngao_id</code>, with a count check per tenant and table.</li>
+    <li><b>Switch.</b> Point the launcher and every link at Custodia; the standalone app shows a notice and redirects signed-in users to the matching Custodia page.</li>
+    <li><b>Close.</b> After a 90-day read-only period, disable the Ngao Ondi client and archive the standalone database.</li>
+  </ol>
+</section>
+
+<!-- 2 -->
+<section id="reuse">
+  <div class="sec-head"><h2>What exists, what we build</h2><span class="num">§2</span></div>
+  <p class="sub">Each row names the real code or table to build on. <span class="tag t-reuse">Reuse</span> means use as is. <span class="tag t-ext">Extend</span> means add columns, routes or screens. <span class="tag t-new">New</span> means a new table or service.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Capability</th><th>Today in Hudumika</th><th>Plan</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Certificates and permits</td><td><code>comply_certificates</code>, <code>comply_applications</code>, <code>comply_renewals</code>, vault, OCR capture</td><td>Add <code>entity_id</code>, <code>site_id</code>, <code>managed_by_agency_id</code>; show on agency and group dashboards</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Permit rules per industry and country</td><td><code>comply_requirement_definitions</code>, <code>comply_fee_definitions</code>, <code>comply_jurisdiction_packs</code>, permit checks</td><td>Seed KE, UG, RW, BI, SS packs next to TZ; industry packs for agencies</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Renewal lifecycle and budgets</td><td><code>comply_lifecycle_cycles</code>, <code>comply_renewal_budgets</code>, cost lines, allocations, forecasts, <code>comply-renewal.job</code></td><td>Add agency fee lines and margin; roll budgets up per client and per entity</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Agency-to-client access</td><td>Migration 648: <code>provider_client_portfolios</code>, <code>delegation_mandates</code> (scope by entity, permit, app, action, documents, history; effective dates; authorised and revoked by), <code>mandate_staff_assignments</code>, <code>delegation_audit_log</code>, <code>provider_engagements</code>; <code>/v1/delegation/*</code>. Onsite's <code>agency_managed_tenants</code> for hosting clients.</td><td>Add site and record-class scope, award and signature links, revocation of in-flight exports</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Marketplace</td><td>Migration 649: <code>marketplace_provider_listings</code>, <code>marketplace_enquiries</code>, <code>marketplace_quotations</code>, <code>marketplace_assignments</code>, <code>marketplace_milestones</code>, <code>marketplace_disputes</code>; <code>/v1/marketplace/*</code>. Migration 093: <code>compliance_marketplace_requests</code>. Custodia legal marketplace: <code>comply_legal_*</code>, <code>ComplyLegal.tsx</code>.</td><td>One marketplace: add sanitised public briefs, private invitations, award reasons, signed statement of work and reviews; migrate 093 and <code>comply_legal_*</code> rows with stable links</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>TAUSI, BRELA and TRA capture</td><td><code>/v1/comply/tausi-import</code> and <code>/tausi-import/save</code> (licences and levies with control numbers from an upload or tab capture), <code>/brela-import</code>, <code>/brela-search</code> (live public search), TRA extract</td><td>Add entity and site matching, idempotent re-import, and separate approved, issued and settled states</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Government agency directory</td><td><code>comply_agency_directory</code></td><td>Add country code and portal links per EAC authority</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Time, disbursements, trust accounts</td><td>LexCore: matters, time entries, disbursements, trust accounts, conflicts</td><td>Law-firm agencies log time and disbursements against an engagement; conflicts check on new clients</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Invoices, expenses, cash</td><td>FinOps: <code>sales_invoices</code>, expenses, GL, bank reconciliation, FX</td><td>Tag invoice and expense lines with client tenant, entity and cycle to get cash and margin per client</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Privacy assessments</td><td><code>privacy_assessments</code> (DPIA, PIA, TIA, LIA; draft to approved)</td><td>Add template builder, question bank, scoring and approval chain</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Breach and incidents</td><td><code>privacy_incidents</code> (detected to closed)</td><td>Add regulator clock per jurisdiction, notification decision record and subject notices</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Data subject requests</td><td><code>data_subject_requests</code>, <code>dsr_processing_log</code>, <code>dsr.service</code>; privacy rights requests</td><td>Merge the privacy rights requests into the platform DSR queue; add public intake, identity check, task fan-out</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Processing register (ROPA)</td><td><code>processing_activities</code> (Article 30 style)</td><td>Add owner, systems, recipients, transfers, DPIA flag, entity and version history</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Consent</td><td><code>consent_records</code>, Pulse <code>pulse_consents</code>, privacy policy acknowledgements</td><td>One consent ledger with channel adapters; Pulse reads from it</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Retention and deletion</td><td><code>data_retention_policies</code>, <code>document-retention.job</code>, legal hold in Drive and Notes</td><td>Add removal orchestration, removal log and retention reference library</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Vendors</td><td><code>privacy_vendors</code>, FinOps suppliers, parties</td><td>Link to the party model; add DPA contracts via eSign and vendor questionnaires</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Personal data discovery and search</td><td>Drive full-text search, <code>data_quality_findings</code>, OCR</td><td>Source inventory and classification metadata first; case-bound searches run at the source with masked results; an on-premise scan agent. No central copy of personal data values.</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Privacy risk register</td><td>Zentra risk rules (security only)</td><td>Configurable privacy risk matrix and register</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Employees, domains, systems</td><td>NexusHR employees, Onsite domains and DNS checks, app privacy manifests</td><td>Read-only feeds into the privacy data map; no copies</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Signing, files, tasks, chat, calendar</td><td>eSign, Drive, Tasks, Bliss, Calendar</td><td>Contracts, evidence, assignments, client conversations and deadlines</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>Identity and access</td><td>Ondi SSO, OIDC provider, MFA, JIT grants, audit chain</td><td>Client authorisation of mandates, step-up MFA for exports, data subject identity checks</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td>API, MCP, webhooks</td><td><code>api-keys</code>, Developer app, MCP gateway, domain events</td><td>Publish the new resources and events through the same gateways</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 3 -->
+<section id="screens">
+  <div class="sec-head"><h2>Reference screens: what we take</h2><span class="num">§3</span></div>
+  <p class="sub">Two sets of existing tools were reviewed screen by screen: Legit's Data Privacy Manager (the privacy product whose scope Custodia's privacy area matches) and TAUSI (the Tanzanian local government portal where businesses hold council licences and pay levies). For each screen this section lists what it shows, what we build from it, and where it lives in Hudumika. We copy behaviour and information, not look: everything is built with Hudumika's own design system.</p>
+
+  <h3>3.1 Legit Data Privacy Manager</h3>
+  <p>Every module shares one frame: a dark top bar with the module name and version, a left navigation grouped into sections (Data discovery, Personal data processing, Privacy assessments, System), a <b>Data Hub</b> tree of systems and their connections with a personal-data count on each, and a dashboard of KPI tiles, tables and charts with a Refresh action. We adopt the frame's ideas inside the Custodia shell.</p>
+
+  <div class="tbl"><table>
+    <thead><tr><th>Screen</th><th>What it shows</th><th>What we build</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td><b>Data Hub</b> (left panel on every module)</td><td>Systems (DWH, OneDrive, DWH 2) expanded into connections (DWH DB1, DWH DB2 on SQL Server, "Legal Folder – Compliance"), each with last scan date and a PII count badge; search box; "Add connection".</td><td>A persistent <b>Systems</b> panel in Custodia Privacy: system → connections, connector type, last scan, findings count with colour by sensitivity, health dot. "Add connection" opens a routed page (not a modal) for Hudumika sources or the scan agent.</td><td>§10.1, §10.2</td></tr>
+      <tr><td><b>Data discovery dashboard</b></td><td>Tiles: Systems connected (2 / 43), Connections, PII records (2.3K), Active scans. Recent scans (connection, system, status Done / In progress, PII found, date). Top systems by PII. <i>PII by data domain</i> (Person, Date, Organisation with bars). Locations world map (63 worldwide). <i>Vessel overview</i>: total stores, stores with PII, issues, PII coverage bar.</td><td>Same tiles from our scan tables. "Data domain" = our detector categories. "Vessels" = data stores (tables, folders, buckets); we call them <b>data stores</b> and show coverage = stores scanned ÷ stores known. Map uses hosting country of each system.</td><td>§10.1</td></tr>
+      <tr><td>Navigation: Connections, Jobs, <b>Regex patterns</b>, Reports</td><td>Customers manage connections, schedule scan jobs, define their own detection patterns and run reports.</td><td><b>Custom detectors</b>: a tenant can add a pattern (regex, optional checksum, context words, category, sensitivity) and test it against sample text before enabling. Scan jobs page with schedule, last run, next run, duration.</td><td>§10.1</td></tr>
+      <tr><td><b>Personal data search dashboard</b> and <b>Search query</b></td><td>Search box ("Enter name, email, ID…"), system picker, quick system chips (DWH, OneDrive, Third party, Shared folder), filters. Per system: data objects scanned, personal data found, date. Headline: "203 distinct personal data objects discovered in 3 systems". Saved searches with status (Search 1 In progress, Daily task Done). Progress ring of systems searched (27%).</td><td>Search page with identifier input, system chips, purpose field (required), results grouped by system with counts, a <b>distinct objects</b> headline, progress while running, and <b>saved searches</b> that can run on a schedule (for recurring DSR or audit checks).</td><td>§10.3</td></tr>
+      <tr><td><b>Processing activities</b> (ROPA dashboard)</td><td>Rows per activity grouped by lawful basis (Consent, Contract, Legitimate interest, Legal, Online, Commerce) with system, records discovered, a progress bar, time remaining, owner (DPO 3, Global, Admin) and a relations icon. Distribution donut of lawful bases (51 total). Type list with "connected" toggles. <b>Data locality</b> map with country list and counts.</td><td>ROPA list with <b>completeness progress</b> (required fields filled), <b>review timer</b> (time left until the next review), owner, and a relations drawer showing linked systems, vendors, assessments and findings. Lawful-basis donut. Data locality map and table by country with transfer flags.</td><td>§10.4</td></tr>
+      <tr><td><b>Incident management</b></td><td>Tiles: Data breaches (47), Resolved (36), Special categories affected (12), Data subjects affected (83.66K). Register columns: incident ID, description, type (illegal processing, data loss, misdirected, data theft), impact (Major, Medium, Low), resolution stage (New, Investigating, Finished), resolution deadline, reported, resolved, <b>DPA informed</b> date, ticket ID, number of affected subjects, affected special categories (Yes/No).</td><td>Incident register with exactly these columns, where "DPA informed" is our regulator-notified timestamp per jurisdiction and ticket ID links to the Zentra or staff-console case. Same four tiles.</td><td>§10.8</td></tr>
+      <tr><td><b>Data subject requests</b> dashboard and <b>Request types</b></td><td>Tiles: Received (126), Rejected (18), Open (99), Average handle time, Time to first response (3.39 days), Resolved (100%). Charts: requests registered and resolved over time. Per right: portability, access, rectification, to be forgotten, to object, automated decision making, restriction, to be informed, with active count, status and date.</td><td>DSR dashboard with the same six tiles, two time-series charts, and a table per right type. Rights list includes <b>automated decision making</b> and <b>right to be informed</b>, which our current six types lack.</td><td>§10.10</td></tr>
+      <tr><td><b>Consent management</b> dashboard</td><td>Consent stats per purpose: active, name, <b>purpose validity</b> date, <b>opt-in validity</b>, applicable-law compliant, all data subjects required, <b>acquisition goal</b>. Acquired consents (35), goal overview (184% achieved), top channels (no channel, privacy portal, webcontent). Consent performance chart: given vs revoked over time. Navigation: Consent administration, Records of consent, Consent forms, Reference data, Acquisition channels.</td><td>Consent purposes with validity periods, a law-compliance check, a target count per purpose and goal progress; channel breakdown; given-vs-revoked chart; separate pages for purposes, records, forms (embeddable on Onsite and CMS pages) and channels.</td><td>§10.9</td></tr>
+      <tr><td><b>Vendor risk status</b></td><td>Total vendor risks identified (8). Vendors with category (Partner, Vendor, Data processor) and risks assigned.</td><td>Vendor list with category and a risk count chip linking to the filtered risk register.</td><td>§10.6, §10.7</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Mock: Custodia Privacy discovery home in Hudumika</h4>
+  <div class="card" aria-label="Mock of the Custodia Privacy discovery home" style="padding:0;overflow:hidden">
+    <div class="mock-shell">
+      <aside class="mock-hub">
+        <div class="mock-hub-h">Systems</div>
+        <div class="mock-sys"><b>CRM</b><span>Hudumika app</span><em class="chip c-amber">1.9K</em></div>
+        <div class="mock-sys sub">Contacts<em class="chip">640</em></div>
+        <div class="mock-sys sub">Deals<em class="chip">212</em></div>
+        <div class="mock-sys"><b>HR</b><span>NexusHR</span><em class="chip c-red">318</em></div>
+        <div class="mock-sys"><b>Finance DB</b><span>SQL Server · agent</span><em class="chip c-amber">1.2K</em></div>
+        <div class="mock-sys"><b>Shared drive</b><span>Drive</span><em class="chip">4.4K</em></div>
+        <div class="mock-add">+ Add connection</div>
+      </aside>
+      <div class="mock-main">
+        <div class="mock-tiles">
+          <div><b>6 / 9</b><span>Systems connected</span></div>
+          <div><b>14</b><span>Connections</span></div>
+          <div><b>8.5K</b><span>Personal data records</span></div>
+          <div><b>2</b><span>Scans running</span></div>
+        </div>
+        <div class="mock-table">
+          <div class="r h"><span>Connection</span><span>System</span><span>Status</span><span>Found</span></div>
+          <div class="r"><span>Payroll tables</span><span>HR</span><span><em class="chip c-blue">Running</em></span><span>318</span></div>
+          <div class="r"><span>Customer folder</span><span>Shared drive</span><span><em class="chip c-green">Done</em></span><span>4.4K</span></div>
+          <div class="r"><span>Invoices</span><span>Finance DB</span><span><em class="chip c-green">Done</em></span><span>1.2K</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Sample layout only. Systems panel on the left, KPI tiles and recent scans on the right; on phones the panel becomes a drop-down above the tiles.</p>
+
+  <h3>3.2 TAUSI council licensing portal</h3>
+  <p>TAUSI is where a Tanzanian business sees its council business licences, applies for new ones, renews them and pays through a government control number. The screenshots show one company holding many licences under one TIN, many of them expired. This is exactly the problem the agency and group modules solve.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Screen</th><th>What it shows</th><th>What we build</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td><b>Licence register</b> (expired and active tabs)</td><td>Business name, <b>business type</b> (Electrical contractors – Class I, Supply of CCTV, General supply, Civil contractor – Class IV, Building contractor – Class II…), TIN, licence number, expiry date, status (Active, Expired), action menu. One TIN holds 18 licences, each for a different business type.</td><td>A council licence is a Custodia certificate with <b>business type and class</b>, council, TIN and licence number. The register groups licences by TIN and entity, shows one row per business type, and links each renewal to its predecessor so history (2023 → 2024 → 2025 → 2026) reads as one chain.</td><td>§6.6, §6.6</td></tr>
+      <tr><td>Business name variants</td><td>The same TIN appears as "GM Technosolution", "… Ltd", "… Limited" and a related "Group Limited".</td><td><b>Name matching</b>: licences are matched to an entity by TIN first, then by normalised name (case, Ltd/Limited, punctuation). Variants are kept as aliases on the entity, and mismatches are flagged for review because an authority may reject a renewal filed under a different spelling.</td><td>§6.6</td></tr>
+      <tr><td><b>Application register</b></td><td>Status tabs with counts: In progress, Rejected, Review, Approved, Terminated, Transferred. Columns: date, application type (<b>New</b> or <b>Renew</b>), application number, business name, <b>council name</b> (Kinondoni MC, Dar es Salaam CC, Tarime DC), <b>control number</b> (shown in blue, or red for one row), status, actions; sortable columns, pagination.</td><td>The application register gets the same six statuses and the application type. Each application records the council and the <b>government payment control number</b> with its payment state; we read the red control number as unpaid or expired and show it as a payment-due chip with the amount and expiry (to be confirmed, see §19).</td><td>§6.6</td></tr>
+      <tr><td><b>Service tiles</b></td><td>Business licence (3, applications 2), Liquor licence, Hotel licence, Building permit, Fisheries and vessel permits, Service levy, Hotel levy, House rent, e-Auction, Land sales, Parking, Solid waste (locked: "Service not activated"), Billboard, Property tax.</td><td>A <b>council services</b> view per entity and site: one tile per permit or levy family with held count and open applications. Levies (service levy, hotel levy, property tax, billboard, parking, solid waste) are recurring <b>obligations</b> with due dates and amounts, not certificates. A service the council has not enabled shows as "Not available in this council".</td><td>§6.6, §7</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Mock: council licences for one client in Custodia</h4>
+  <div class="card" style="padding:16px 16px 6px">
+    <div class="mock-tabs" role="tablist" aria-label="Application status (sample)">
+      <span class="on">In progress <em class="chip c-blue">2</em></span><span>Review <em class="chip c-amber">1</em></span><span>Approved <em class="chip c-green">21</em></span><span>Rejected <em class="chip c-red">1</em></span><span>Terminated <em class="chip">0</em></span><span>Transferred <em class="chip">0</em></span>
+    </div>
+    <div class="tbl" style="margin:12px 0 10px"><table>
+      <thead><tr><th>Type</th><th>Business type</th><th>Council</th><th>Payment</th><th>Due</th><th>Stage</th></tr></thead>
+      <tbody>
+        <tr><td>Renew</td><td>Electrical contractors – Class I</td><td>Kinondoni MC</td><td><span class="tag t-verify">Unpaid · 1,250,000 TZS</span></td><td>3 days</td><td><span class="tag t-ext">Awaiting payment</span></td></tr>
+        <tr><td>New</td><td>Supply of CCTV and accessories</td><td>Dar es Salaam CC</td><td><span class="tag t-reuse">Paid</span></td><td>—</td><td><span class="tag t-ext">Council review</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="mock-svc">
+      <div><b>Business licence</b><span>18 held · 2 open</span></div>
+      <div><b>Building permit</b><span>1 held</span></div>
+      <div><b>Service levy</b><span>Quarterly · due 31 Dec</span></div>
+      <div><b>Billboard</b><span>2 sites</span></div>
+      <div><b>Property tax</b><span>Annual · due 30 Jun</span></div>
+      <div class="off"><b>Solid waste</b><span>Not available in this council</span></div>
+    </div>
+  </div>
+  <p class="cap">Sample data with invented amounts. Real figures come from the client's records.</p>
+
+  <div class="callout warn"><p><b>Getting TAUSI data in.</b> We have not confirmed a public TAUSI API. Until one is confirmed, licences and applications enter Hudumika by (1) uploading the licence PDF or a register export, read by the existing OCR capture, (2) manual entry, or (3) an agency consultant recording the control number and status after acting in the portal. We do not scrape the portal or store portal passwords. If an API becomes available, it plugs in as a <code>CarrierAdapter</code>-style authority adapter without changing the screens.</p></div>
+</section>
+
+<!-- 3 -->
+<section id="people">
+  <div class="sec-head"><h2>People and roles</h2><span class="num">§4</span></div>
+  <p class="sub">Roles are organisation roles from <code>org-rbac</code>, not new user types. A person can hold different roles in different tenants, for example a consultant in an agency who is also a client's appointed DPO.</p>
+  <div class="grid3">
+    <div class="card"><h4>Agency owner</h4><p>Runs the firm: services, prices, staff, clients and finances. Accepts or declines jobs.</p></div>
+    <div class="card"><h4>Agency consultant</h4><p>Works assigned client engagements: prepares filings, uploads evidence, logs time and disbursements.</p></div>
+    <div class="card"><h4>Client company admin</h4><p>Owns the company's compliance. Approves agency access, budgets and quotes. Publishes jobs.</p></div>
+    <div class="card"><h4>Group compliance head</h4><p>Sees every entity and branch across countries. Sets policy, approves budgets above limits.</p></div>
+    <div class="card"><h4>Entity or branch manager</h4><p>Sees and acts only for their entity or site. Uploads local permits.</p></div>
+    <div class="card"><h4>Data protection officer</h4><p>Runs the privacy programme for one or more companies. Signs off assessments, breach decisions and DSR responses.</p></div>
+    <div class="card"><h4>Privacy champion</h4><p>Owns processing activities and systems in a department. Answers assessments and DSR tasks.</p></div>
+    <div class="card"><h4>Vendor contact</h4><p>Answers vendor questionnaires and signs DPAs through a guest link. No workspace account.</p></div>
+    <div class="card"><h4>Data subject</h4><p>A member of the public. Submits requests and manages consent on a public page after an identity check.</p></div>
+  </div>
+
+  <h3>Permission matrix</h3>
+  <p>✓ full · ◐ own scope only · · none. "Own scope" means the user's assigned clients, entities or records.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Action</th><th>Agency owner</th><th>Consultant</th><th>Client admin</th><th>Group head</th><th>Entity manager</th><th>DPO</th><th>Champion</th></tr></thead>
+    <tbody>
+      <tr><td>View client portfolio</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td></tr>
+      <tr><td>Edit a client's certificates</td><td class="perm part">◐</td><td class="perm part">◐</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Approve agency access</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Approve renewal budget</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Agency finance (margins, cash)</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Publish a job</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm yes">✓</td><td class="perm no">·</td></tr>
+      <tr><td>Accept or quote on a job</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm no">·</td></tr>
+      <tr><td>Edit ROPA records</td><td class="perm part">◐</td><td class="perm part">◐</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm part">◐</td><td class="perm yes">✓</td><td class="perm part">◐</td></tr>
+      <tr><td>Approve DPIA</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm no">·</td></tr>
+      <tr><td>Decide breach notification</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm no">·</td></tr>
+      <tr><td>Send DSR response</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm no">·</td></tr>
+      <tr><td>Run personal data search</td><td class="perm no">·</td><td class="perm part">◐</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm no">·</td></tr>
+      <tr><td>Export registers</td><td class="perm part">◐</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm yes">✓</td><td class="perm no">·</td><td class="perm yes">✓</td><td class="perm no">·</td></tr>
+    </tbody>
+  </table></div>
+  <p>Agency staff's ◐ rows apply only inside an active delegation mandate whose scopes include that action. Exports and personal data search always require step-up MFA within the last 10 minutes.</p>
+</section>
+
+<!-- 4 -->
+<section id="architecture">
+  <div class="sec-head"><h2>Architecture and tenancy</h2><span class="num">§5</span></div>
+  <p>Both modules run inside the existing Fastify API and React web app. No new service is introduced except the optional on-premise scan agent. All database access follows the tenant rules in <code>CLAUDE.md</code>: an explicit <code>tenant_id</code> filter, <code>withTenant()</code>, and row-level security on every new table.</p>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Clients["People"]
+    AG["Agency staff"]
+    CO["Client company staff"]
+    GH["Group compliance head"]
+    DS["Data subject (public)"]
+    VC["Vendor (guest link)"]
+  end
+  subgraph Web["Hudumika web app"]
+    subgraph CUS["Custodia"]
+      CU["Compliance<br/>permits, agencies, group, jobs"]
+      NG["Privacy<br/>programme, requests, incidents"]
+    end
+    PUB["Public pages<br/>DSR intake, preference centre, job board"]
+  end
+  subgraph API["Fastify API"]
+    CR["/v1/comply/*"]
+    NR["/v1/ngao/*"]
+    GW["Mandate guard<br/>engagement scopes"]
+    EV["Domain events + outbox"]
+  end
+  subgraph Platform["Existing Hudumika apps"]
+    FIN["FinOps"]
+    LEX["LexCore"]
+    DRV["Drive"]
+    TSK["Tasks + Calendar"]
+    SIG["eSign"]
+    BLS["Bliss chat"]
+    HR["NexusHR"]
+    ONS["Onsite domains"]
+    PUL["Pulse"]
+    OND["Ondi identity"]
+    ZEN["Zentra oversight"]
+    MCP["MCP gateway + API keys"]
+  end
+  SCAN["On-prem scan agent<br/>(customer network)"]
+  AG --> CU
+  CO --> CU
+  CO --> NG
+  GH --> CU
+  DS --> PUB
+  VC --> PUB
+  CU --> CR
+  NG --> NR
+  PUB --> NR
+  PUB --> CR
+  CR --> GW
+  NR --> GW
+  GW --> EV
+  EV --> FIN & TSK & BLS & SIG & ZEN
+  NR <--> DRV & HR & ONS & PUL
+  CR <--> FIN & LEX & DRV
+  OND --- GW
+  MCP --> CR & NR
+  SCAN -- "findings only, no raw data" --> NR
+</pre>
+    <p class="cap">Figure 1. Where Custodia sits. Arrows show calls; the mandate guard sits in front of every route that crosses a tenant boundary.</p>
+  </div>
+
+  <h3>5.1 The three tenancy shapes</h3>
+  <div class="grid3">
+    <div class="card"><span class="tag t-reuse">Single company</span><h4>Plain tenant</h4><p>One company, one tenant. Entities optional. This is how Custodia works today.</p></div>
+    <div class="card"><span class="tag t-ext">Group</span><h4>Tenant with entities and sites</h4><p>A parent company with subsidiaries and branches in TZ, KE, UG, RW, BI and SS. One tenant, many <code>tenant_entities</code>. Data is split by <code>entity_id</code>; entity managers are scoped by it.</p></div>
+    <div class="card"><span class="tag t-ext">Agency</span><h4>Agency tenant plus client tenants</h4><p>The agency is its own tenant. Each client company is its own tenant. A delegation mandate (migration 648) lets named agency staff act on specific client records. A separately tenanted subsidiary of a group is treated the same way: it needs an explicit mandate, not inherited group rights.</p></div>
+  </div>
+
+  <h3>5.2 Delegation mandates</h3>
+  <p>A delegation mandate is the only way an agency touches client data. Mandates already exist in migration 648 (<code>delegation_mandates</code>, owned by the client tenant, naming the provider tenant) with scopes for entities, permits, apps, allowed actions, document scope and history scope, effective dates, and who authorised or revoked them. Staff are named in <code>mandate_staff_assignments</code>; every use is logged in <code>delegation_audit_log</code>. The mandate guard checks a mandate on every request that names a client tenant.</p>
+  <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant A as Agency consultant
+  participant API as /v1/comply (client-scoped route)
+  participant G as Mandate guard
+  participant DB as Postgres (RLS)
+  participant AU as Delegation audit log
+  A->>API: GET /clients/{clientTenantId}/certificates
+  API->>G: check(provider tenant, client tenant, user, app "comply", action "certificates.read", entity, site)
+  G->>DB: dbPlatform: mandate active? in effective dates? action in scope? entity/site in scope? user assigned?
+  alt mandate valid
+    G-->>API: allow + mandate id
+    API->>DB: withTenant(clientTenant) select … where tenant_id = clientTenant and entity in scope
+    API->>AU: record(actor, mandate id, client, action, row count)
+    API-->>A: 200 certificates
+  else none / expired / out of scope / revoked
+    G-->>API: deny
+    API->>AU: record denied attempt
+    API-->>A: 403 "Your firm's mandate for this client does not cover certificates."
+  end
+</pre>
+    <p class="cap">Figure 2. A cross-tenant read. Reading the mandate uses <code>dbPlatform</code> (an audited platform call site); reading client data uses <code>withTenant(clientTenant)</code>, so row-level security still applies.</p>
+  </div>
+  <h4>Mandate rules</h4>
+  <ul>
+    <li><b>Activation needs the client.</b> A provider can create a mandate only in <code>pending</code>. Only a client administrator can authorise it, as one conditional update (the same pattern as staff access sessions). A marketplace award or a signed statement of work does not activate a mandate by itself.</li>
+    <li><b>Narrow scope.</b> Scope by entity, site, app, permit, named action and record class, plus staff and expiry. There is no "all" scope. A comply mandate never covers HR, payroll or privacy records; those need their own mandate with <code>privacy.*</code> actions.</li>
+    <li><b>Extensions to 648:</b> <code>scope_sites UUID[]</code>, <code>scope_record_classes TEXT[]</code>, <code>source_quotation_id</code>, <code>sow_envelope_id</code>, and <code>ON DELETE RESTRICT</code> on links that record who acted.</li>
+    <li><b>Default expiry</b> 12 months; the client is reminded 30 days before; <code>auto_renew</code> stays off unless the client turns it on.</li>
+    <li><b>Revocation is immediate.</b> Suspending or revoking a mandate refuses the next request, cancels in-flight exports and pending deliveries, expires shared document links and cancels the provider's open tasks for that client. A download started before revocation fails when it next checks.</li>
+    <li><b>Reassignment.</b> Removing a staff member from the mandate removes their access at once; their open tasks return to the provider's lead.</li>
+    <li>Every allowed and denied cross-tenant call is written to the delegation audit log and the Ondi audit chain with the mandate id.</li>
+  </ul>
+</section>
+
+<!-- 5 -->
+<section id="agencies">
+  <div class="sec-head"><h2>Module A: Agencies</h2><span class="num">§6</span></div>
+  <p class="lede">For firms that obtain and renew permits and certificates for other companies: law firms, tax and audit firms, HR and payroll bureaus, environmental and health consultants, company secretaries.</p>
+
+  <h3>6.1 Agency onboarding</h3>
+  <ol class="steps">
+    <li><b>Create the agency workspace.</b> Sign up as an organisation with type <code>agency</code>. Custodia opens in agency mode: Portfolio, Renewals, Jobs, Finance, Team, Profile.</li>
+    <li><b>Verify the firm.</b> Business verification (existing KYB) plus professional evidence: practising certificates (TLS, LSK, ULS, RBA), NBAA or ICPAK registration, tax clearance. Each is stored as a Custodia certificate on the agency's own tenant, so it expires and renews like any other. Unverified agencies can manage clients they invite but cannot appear in search or take open jobs.</li>
+    <li><b>Publish services.</b> Pick services from the catalogue (built from <code>comply_requirement_definitions</code> and <code>comply_license_catalog</code>): for example "TRA tax clearance", "OSHA workplace registration", "PDPC controller registration". For each: countries, industries, turnaround, fee range, what the client must provide.</li>
+    <li><b>Add the team.</b> Invite staff, set roles, set capacity (open engagements per consultant) and specialties.</li>
+    <li><b>Connect finance.</b> Link the agency's FinOps: invoice numbering, currencies, a "client disbursements" account and a revenue account for service fees.</li>
+  </ol>
+
+  <h3>6.2 Bringing clients in</h3>
+  <p>Three ways, all ending in an approved delegation mandate:</p>
+  <ul>
+    <li><b>Invite an existing Hudumika company.</b> Search by name or registration number, pick scopes, send. The client approves in Custodia.</li>
+    <li><b>Create a new client.</b> For companies not on Hudumika, the agency creates a client tenant on the client's behalf (the AgencyHost pattern). The client's named admin gets an invitation; until they accept, the client is marked <i>agency-managed, unclaimed</i> and the agency holds a provisional mandate limited to that client's compliance data, which the client must authorise on claiming the tenant.</li>
+    <li><b>Win a job</b> from the marketplace (§8). After the award and the signed statement of work, the client authorises a mandate with the scopes the job needs.</li>
+  </ul>
+  <div class="callout warn"><p><b>Conflict check.</b> Law-firm agencies with LexCore run the existing conflicts search on the new client's name, directors and registration number before the invitation is sent. A hit blocks the invitation until a partner records a decision.</p></div>
+
+  <h3>6.3 The client record</h3>
+  <p>One page per client company, with tabs:</p>
+  <div class="grid2">
+    <div class="card"><h4>Profile</h4><p>Legal name, registration and tax numbers, entities and branches, industries, activities, sites, directors. Pulled from the client tenant; BRELA lookup history reused.</p></div>
+    <div class="card"><h4>Permits and certificates</h4><p>Every certificate with status, expiry, authority, entity and site, document from the vault, and the requirement it satisfies. Missing ones come from the permit engine's applicability rules.</p></div>
+    <div class="card"><h4>Renewals</h4><p>Lifecycle cycles for this client with stage, deadline, budget, actual cost and the consultant responsible.</p></div>
+    <div class="card"><h4>Money</h4><p>Fees invoiced, collected and outstanding; disbursements paid on the client's behalf and recharged; budget vs actual; margin; penalties incurred and at risk.</p></div>
+    <div class="card"><h4>Documents</h4><p>Drive folder shared within the mandate's document scope. Upload requests to the client with a due date.</p></div>
+    <div class="card"><h4>Conversation</h4><p>A Bliss channel between the agency team and the client's contacts, linked to the engagement.</p></div>
+  </div>
+
+  <h3>6.4 Renewal pipeline</h3>
+  <p>The pipeline is a board over <code>comply_lifecycle_cycles</code> for all clients. The daily <code>comply-renewal.job</code> already opens renewal cycles; it now opens them on the agency side too when a mandate allows <code>renewals.manage</code>.</p>
+  <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Upcoming: expiry within lead time\n(90 days default, per requirement)
+  Upcoming --> Preparing: consultant assigned
+  Preparing --> AwaitingClient: documents or payment requested
+  AwaitingClient --> Preparing: client provides
+  Preparing --> BudgetApproval: cost above client's auto-approve limit
+  BudgetApproval --> Preparing: approved
+  BudgetApproval --> Cancelled: declined
+  Preparing --> Submitted: filed with the authority\n(reference recorded)
+  Submitted --> Query: authority asks for more
+  Query --> Submitted
+  Submitted --> Issued: new certificate captured
+  Submitted --> Rejected
+  Rejected --> Preparing: refile
+  Upcoming --> Lapsed: expiry passed with no submission
+  Preparing --> Lapsed
+  Lapsed --> Preparing: late renewal (penalty applies)
+  Issued --> [*]
+  Cancelled --> [*]
+</pre>
+    <p class="cap">Figure 3. Renewal cycle states. "Issued" requires the new certificate to be captured (OCR or manual) and linked; the old one is superseded, never deleted.</p>
+  </div>
+  <h4>Pipeline rules</h4>
+  <ul>
+    <li>Lead time comes from the requirement definition, falling back to 90 days. Reminders go out at 90, 60, 30, 14 and 7 days, and daily once lapsed.</li>
+    <li>A cycle cannot move to Submitted without the evidence listed in <code>required_evidence</code> for that requirement.</li>
+    <li>Penalty exposure is calculated from <code>comply_fee_definitions</code> where <code>fee_type = 'late_penalty'</code>, using its formula, grace days and cap. Exposure is shown from the day the cycle enters the grace window.</li>
+    <li>When the authority's fee changes, open budgets are flagged for review; nothing is silently re-priced.</li>
+    <li>Each case records the applicability rule and its legal source, owner, evidence checklist, submission reference, inspections and queries, refusal and appeal, issuance, the sites covered and the next cycle.</li>
+    <li>One certificate can cover several sites (<code>comply_certificate_sites</code>). Counts and costs use the certificate once, never once per site.</li>
+    <li>Penalties have four separate amounts: estimated, assessed by the authority, waived and paid. Only assessed and paid amounts are facts; estimates are labelled.</li>
+    <li>"Compliant" is never shown on its own. Every compliance label carries coverage (requirements known ÷ requirements that apply) and data freshness (date of the newest evidence). Sites with no known permits go to an <b>unresolved queue</b>; missing data is never read as compliance.</li>
+  </ul>
+
+  <h3>6.5 Money per client</h3>
+  <p>Agency finance is calculated from FinOps lines tagged with three new dimensions: <code>client_tenant_id</code>, <code>entity_id</code> and <code>lifecycle_cycle_id</code>. No separate ledger.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Figure</th><th>Definition</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Service revenue</td><td>Agency fees invoiced to the client, by period</td><td>FinOps sales invoice lines with <code>line_kind = 'service_fee'</code></td></tr>
+      <tr><td>Cash collected</td><td>Payments allocated to those invoices</td><td>FinOps receipts and allocations</td></tr>
+      <tr><td>Disbursements</td><td>Government and third-party fees paid on the client's behalf</td><td>FinOps expenses with <code>recharge = true</code>; LexCore disbursements for law firms</td></tr>
+      <tr><td>Recharged</td><td>Disbursements billed back to the client</td><td>Invoice lines with <code>line_kind = 'disbursement'</code></td></tr>
+      <tr><td>Direct cost</td><td>Staff time × cost rate, plus non-recharged expenses</td><td>LexCore or Tasks time entries; NexusHR cost rate</td></tr>
+      <tr><td>Renewal margin</td><td>(Service revenue − direct cost) ÷ service revenue, per cycle and per client</td><td>Calculated</td></tr>
+      <tr><td>Unrecovered disbursements</td><td>Disbursements not yet recharged after 30 days</td><td>Calculated; shown in red</td></tr>
+      <tr><td>Penalties</td><td>Late fees paid (actual) and at risk (open cycles in grace window)</td><td>Fee definitions plus cycle dates</td></tr>
+      <tr><td>Renewal budget</td><td>Expected cost of renewals due in the next 12 months</td><td><code>comply_renewal_forecasts</code></td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Cash is settled money only:</b> settled inflows minus settled outflows in the period. Unpaid invoices and unconfirmed control numbers add nothing.</li>
+    <li><b>Budget available</b> = approved cap − posted actuals − open commitments. A commitment is released when the authority or supplier invoice posts in FinOps.</li>
+    <li>Refunds, advances, penalties, taxes, recharged disbursements and reversals reconcile to the FinOps ledger. Each amount keeps its native currency; group totals show the FX rate's date and source.</li>
+    <li>Agency cost rates, direct costs and margins are internal. They never appear in client views, client exports or the client tenant.</li>
+    <li>Worked example: earned fees TZS 6.2M, direct delivery cost TZS 2.0M → margin (6.2 − 2.0) ÷ 6.2 = 67.7%. Statutory fees paid for the client are pass-through disbursements and are excluded from both numbers.</li>
+  </ul>
+  <div class="callout risk"><p><b>Client money.</b> A government payment control number is a payment reference, not proof of payment; cash is posted only on verified settlement evidence (a receipt or the gateway's settlement record). Disbursement funds received in advance are client money. Law firms post them to a LexCore trust account; other agencies post them to a designated client funds account in FinOps. They never count as revenue. Releasing them needs a recorded payment to the authority.</p></div>
+
+  <h3>6.6 Council licences and levies (TAUSI)</h3>
+  <p>Most Tanzanian businesses hold several council business licences under one TIN, one per business type and class, plus recurring council levies. The TAUSI screens in §3.2 show how quickly these lapse. Custodia handles them as follows.</p>
+  <ul>
+    <li><b>One certificate per business type.</b> Each council licence is a <code>comply_certificates</code> row with <code>business_type</code>, <code>business_class</code> (Class I–IV for contractors), <code>council_code</code>, <code>tin</code> and <code>licence_number</code>. Renewals link to the previous licence through <code>superseded_by</code>, so a 2023 → 2026 chain reads as one history.</li>
+    <li><b>Matching to entities.</b> Licences match an entity by TIN first, then by normalised name. Name variants (Ltd, Limited, no suffix) are stored as aliases on the entity. A licence whose name differs from the registered name is flagged, because the council may reject a renewal filed under a different spelling.</li>
+    <li><b>Applications use TAUSI's statuses:</b> In progress, Review, Approved, Rejected, Terminated and Transferred, each with type New or Renew, council, application number and date. They map onto <code>comply_applications.status</code> with two new values, <code>terminated</code> and <code>transferred</code>.</li>
+    <li><b>Payment control numbers.</b> Each application stores the government payment control number, amount, expiry and payment state (unpaid, paid, expired). An unpaid number close to expiry raises a payment-due task for the consultant and, when the agency pays, a disbursement request in FinOps.</li>
+    <li><b>Levies are obligations.</b> Service levy, hotel levy, property tax, billboard, parking and solid waste are <code>comply_obligations</code> with frequency, amount and due date, tied to an entity or site. They count towards penalty exposure and the renewal budget.</li>
+    <li><b>Council services view.</b> Per entity and site, one tile per permit or levy family (business licence, liquor, hotel, building permit, fisheries and vessel, levies, billboard, property tax) showing held, open and due. Services the council does not offer show as unavailable.</li>
+    <li><b>Expired-licence sweep.</b> On first import, every expired licence opens a late-renewal cycle with the penalty calculated from the fee rules. An agency taking over a client with ten lapsed licences sees the whole backlog and its cost on day one.</li>
+  </ul>
+
+  <h3>6.7 Agency dashboard</h3>
+  <p>The sample charts below use made-up figures to show the intended visuals. Hover or focus a bar for its value.</p>
+  <div class="charts">
+    <figure class="chart">
+      <h4>Cash in and out per client</h4>
+      <p class="sm">Last 6 months, TZS millions <span class="sample">· sample</span></p>
+      <svg id="ch-cash" viewBox="0 0 360 220" role="img" aria-label="Grouped bars of cash collected and disbursements for six clients"></svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Collected</span><span><i style="background:var(--amber)"></i>Disbursed</span></div>
+    </figure>
+    <figure class="chart">
+      <h4>Renewal margin by client</h4>
+      <p class="sm">Margin after direct cost <span class="sample">· sample</span></p>
+      <svg id="ch-margin" viewBox="0 0 360 220" role="img" aria-label="Horizontal bars of renewal margin per client"></svg>
+    </figure>
+    <figure class="chart">
+      <h4>Renewals due in the next 12 months</h4>
+      <p class="sm">Count by month, stacked by stage <span class="sample">· sample</span></p>
+      <svg id="ch-due" viewBox="0 0 360 220" role="img" aria-label="Stacked bars of renewals by month"></svg>
+      <div class="legend"><span><i style="background:var(--blue)"></i>Not started</span><span><i style="background:var(--accent)"></i>In progress</span><span><i style="background:var(--red)"></i>At penalty risk</span></div>
+    </figure>
+    <figure class="chart">
+      <h4>Penalty exposure</h4>
+      <p class="sm">Paid vs at risk, TZS thousands <span class="sample">· sample</span></p>
+      <svg id="ch-pen" viewBox="0 0 360 220" role="img" aria-label="Line chart of penalties paid and at risk over 12 months"></svg>
+      <div class="legend"><span><i style="background:var(--red)"></i>At risk</span><span><i style="background:var(--ink-3)"></i>Paid</span></div>
+    </figure>
+  </div>
+  <h4>Dashboard tiles and lists</h4>
+  <ul>
+    <li><b>Tiles:</b> active clients; certificates managed; due in 30 days; lapsed; penalty exposure; unrecovered disbursements; collected this month; average margin.</li>
+    <li><b>Lists:</b> "Needs the client" (cycles waiting on documents or payment, oldest first); "Due this week"; "Lapsed"; "Budgets waiting for approval"; "Jobs offered to you".</li>
+    <li><b>Filters</b> on every view: client, entity, country, authority, industry, consultant, stage.</li>
+    <li><b>Industry-specific permits:</b> a matrix of client × requirement for one industry (for example food: TBS, TMDA, OSHA, fire, municipal) showing held, missing, expiring and not applicable.</li>
+  </ul>
+
+  <h3>6.8 Remote notarisation (optional, phase 2)</h3>
+  <p>Company filings often need a sworn or notarised document: a power of attorney, a board resolution, an affidavit of loss, a lease. Remote notarisation, modelled on services such as Legitify, removes that trip. It is an optional second-phase module, built from parts Hudumika already has, and enabled per document type only after legal confirmation.</p>
+  <ol class="steps">
+    <li><b>Intake.</b> The client uploads the document; it is fixed as a PDF version and placed in an eSign envelope with signature and stamp positions.</li>
+    <li><b>Identity.</b> The signatory's identity is checked. Until an identity-verification provider is chosen and contracted, the notary checks the ID document live and records the method; no liveness score is invented.</li>
+    <li><b>Booking.</b> The client books a commissioned advocate or notary. The roll number and current practising certificate are verified from the advocate's Custodia credentials.</li>
+    <li><b>Live session.</b> Signatory and notary meet in a <b>Bliss meeting</b> (existing video calls); do not build a separate video stack. The notary confirms identity, capacity and willingness, administers the oath or affirmation, and watches the signing.</li>
+    <li><b>Seal and journal.</b> The notary applies their stamp (<code>sign_stamps</code>) and the platform seal (<code>sign-seal-crypto.service</code>); a verification code and QR link are issued; the act is written to the notary journal (<code>SignJournalPage</code>) with signer, ID method, notary, document hash and session reference.</li>
+  </ol>
+  <ul>
+    <li><b>Legal gating.</b> Each document type and country is enabled only when counsel confirms that remote attestation is valid for it and that the receiving authority (BRELA, a bank, a court, a foreign registry) accepts it. Otherwise the module offers in-person notarisation with the evidence captured in Hudumika.</li>
+    <li><b>Data minimisation.</b> ID numbers are stored encrypted, shown masked, and kept only as long as the journal rules require. Session recordings are kept only if the law requires them, with access logged.</li>
+    <li><b>Jurisdiction rules</b> come from <code>sign-jurisdiction.routes.ts</code>, extended with remote-attestation flags per country and document type, all marked <span class="tag t-verify">verify</span> until reviewed.</li>
+  </ul>
+</section>
+
+<!-- 6 -->
+<section id="group">
+  <div class="sec-head"><h2>Group and branch mode</h2><span class="num">§7</span></div>
+  <p>The same dashboard, pointed inward. A company with branches in several East African countries sees every entity and site in one place. The difference from an agency is that everything is in one tenant, so no mandates are needed for its own branches; access is split by entity and site roles (§7.3).</p>
+  <h3>7.1 Setup flow</h3>
+  <ol class="steps">
+    <li><b>Map the group.</b> Create entities (parent, subsidiaries, branches) with country, currency and registration numbers. Create sites under each entity with address, activities and headcount.</li>
+    <li><b>Run the obligation scan</b> per entity. The permit engine uses the entity's country pack, industry and activities to list required permits. Existing <code>ComplyObligationScanPage</code> runs per entity instead of per tenant.</li>
+    <li><b>Capture what exists.</b> Upload certificates; OCR fills fields; each is tied to an entity and, for site permits (fire, health, signage), a site.</li>
+    <li><b>Set policy.</b> Lead times, budget approval limits per entity, who approves above the limit, base currency for consolidation.</li>
+    <li><b>Optionally appoint an agency</b> per country or per permit family. Each appointment is a delegation mandate limited by <code>entity_ids</code> or <code>jurisdictions</code>.</li>
+  </ol>
+  <h3>7.2 Group dashboard</h3>
+  <div class="charts">
+    <figure class="chart" style="grid-column: 1 / -1">
+      <h4>Compliance heatmap: country × permit family</h4>
+      <p class="sm">Share of required permits held and valid <span class="sample">· sample</span></p>
+      <div style="overflow-x:auto"><svg id="ch-heat" viewBox="0 0 620 230" style="min-width:560px" role="img" aria-label="Heatmap of compliance by country and permit family"></svg></div>
+      <div class="legend"><span><i style="background:var(--red)"></i>Below 60%</span><span><i style="background:var(--amber)"></i>60–89%</span><span><i style="background:var(--green)"></i>90% and above</span><span><i style="background:var(--rule)"></i>Not applicable</span></div>
+    </figure>
+  </div>
+  <ul>
+    <li><b>Consolidated budget</b> in the group's base currency using FinOps FX rates, with the rate date shown. Each line keeps its original currency.</li>
+    <li><b>Country cards:</b> entities, sites, permits held, due in 90 days, lapsed, penalty exposure, appointed agency.</li>
+    <li><b>Cross-border view:</b> where the same activity needs different permits in different countries, shown side by side from the jurisdiction packs.</li>
+    <li><b>Drill path:</b> group → country → entity → site → certificate, with the breadcrumb kept in the URL so a link opens the same view.</li>
+  </ul>
+  <h3>7.3 Who can see what in a group</h3>
+  <ul>
+    <li>Tenant, legal entity, operational site, staff membership and external mandate are separate things in the model and in the permission check.</li>
+    <li>A branch or site inside the company inherits only the organisation permissions approved for it (entity and site roles).</li>
+    <li>A subsidiary that is its own tenant grants access only through an explicit delegation mandate, even to the parent's compliance head.</li>
+    <li>Legacy records without a stable entity or site go to the unresolved queue for someone to place; they are not assigned by guesswork (see the October 2026 portfolio audit).</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section id="marketplace">
+  <div class="sec-head"><h2>Jobs marketplace</h2><span class="num">§8</span></div>
+  <p>Any company that needs legal services, a permit application or a renewal can either choose an agency directly or publish a job. Agencies see jobs tagged to them and open jobs that match their services, then accept, decline or quote. This replaces the static firm list in <code>ComplyLegal.tsx</code> with real agency tenants.</p>
+
+  <h3>8.1 Two ways to hire</h3>
+  <p>The marketplace already exists (migration 649, <code>/v1/marketplace/*</code>). This work extends it rather than adding new tables, and migrates older job requests from migration 093 and the Custodia legal marketplace into it with stable links.</p>
+  <div class="grid2">
+    <div class="card"><h4>Directed: search and invite</h4>
+      <ol>
+        <li>Search verified providers by service, country, authority, industry, language, fee range, availability, turnaround, rating, and credential (issuer and expiry shown).</li>
+        <li>Open a profile: services with fee ranges, verified credentials, response time, completed jobs, reviews.</li>
+        <li>Send a <b>private invitation</b> with the brief. Only that provider sees it, and it exposes no client files.</li>
+        <li>The provider accepts and quotes, or declines with a reason.</li>
+        <li>The client awards the quote and records why it chose this provider.</li>
+      </ol>
+    </div>
+    <div class="card"><h4>Open: publish and compare</h4>
+      <ol>
+        <li>Publish a <b>sanitised brief</b>: service, permit, country, deadline, budget range. The client name, people and site details stay private.</li>
+        <li>Matching verified providers are notified and submit binding quotations (statutory fees and professional fees itemised, milestones, expiry).</li>
+        <li>The client compares quotes and asks questions in a private thread per quote. Bidders never see each other's offers.</li>
+        <li>The client awards one quote and records the reason. Other quotes close with a polite notice.</li>
+      </ol>
+    </div>
+  </div>
+  <p>Both paths then continue the same way: both parties sign the statement of work in eSign, the signatures are verified, and the client administrator authorises a scoped delegation mandate. Only then can the provider see client records.</p>
+
+  <h3>8.2 Job states</h3>
+  <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Invited: private invitation
+  Draft --> Published: sanitised brief
+  Invited --> Quoted: provider quotes
+  Invited --> Declined: provider declines (reason)
+  Invited --> Expired: no answer in 72 h
+  Declined --> Draft
+  Expired --> Draft
+  Published --> Quoted: first quote
+  Quoted --> Quoted: quote revised or expired
+  Quoted --> Awarded: client awards (reason recorded)
+  Draft --> Withdrawn
+  Published --> Withdrawn
+  Quoted --> Withdrawn
+  Awarded --> SowSigned: both signatures verified
+  Awarded --> Cancelled: signing fails or client cancels
+  SowSigned --> MandateActive: client admin authorises mandate
+  MandateActive --> Delivered: provider delivers with evidence
+  Delivered --> Rework: client asks for changes (reason)
+  Rework --> Delivered
+  Delivered --> Completed: client accepts
+  Delivered --> Disputed
+  Rework --> Disputed
+  Disputed --> Completed: resolved
+  Disputed --> Cancelled
+  Completed --> [*]
+  Withdrawn --> [*]
+  Cancelled --> [*]
+</pre>
+    <p class="cap">Figure 4. Job lifecycle on the 649 tables (enquiry, quotation, assignment, milestone, dispute). Each transition is one conditional update, so two quotes can never both be awarded. "Awarded" grants no access; only "MandateActive" does.</p>
+  </div>
+
+  <h3>8.3 Marketplace rules</h3>
+  <ul>
+    <li>Only verified providers appear in search or see published briefs. A provider can still be invited by name before verification, but cannot take published jobs.</li>
+    <li>The public brief is a sanitised projection stored separately from the client's job record. The client's name is revealed only after award, or earlier if the client chooses.</li>
+    <li>Documents attached to a job become visible to the provider only after the mandate is active, and only within its document scope.</li>
+    <li>Invitations expire after 72 hours without an answer (configurable). Response time counts towards the provider's profile.</li>
+    <li>Quotations are binding until they expire (default 14 days). A revision creates a new version and supersedes the old one; changes after award need the client's approval.</li>
+    <li><b>Money.</b> Hudumika holds no funds. Milestones record approved expenditure, the invoice and payment references, and the client's acceptance. A milestone is paid only when verified settlement evidence is attached. Each payment is bound to payer, payee, currency, approval limit and an idempotency key; after a timeout, the previous attempt is reconciled before any retry.</li>
+    <li>Reviews can be left only by a client with a completed job, once per job, editable for 30 days.</li>
+    <li>A provider can decline with a reason from a list (capacity, conflict, out of scope, other). Conflict declines never reveal details to the client.</li>
+    <li>Disputes use <code>marketplace_disputes</code> (open, under review, mediation, resolved, escalated, closed). An open dispute pauses milestone payment.</li>
+  </ul>
+</section>
+
+<!-- 8 -->
+<section id="privacy">
+  <div class="sec-head"><h2>Module B: Custodia Privacy</h2><span class="num">§9</span></div>
+  <p class="lede">A complete personal data protection programme for one company, a group, or many client companies run by a DPO service. It matches the scope of Legit's Data Privacy Manager, rebuilt on Hudumika's own data and tuned to Tanzania's PDPC and the other EAC regulators.</p>
+  <p>The reference product groups its eleven modules into four pillars. We keep that structure so customers who know it feel at home, and map each module to the Hudumika parts it builds on.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Pillar</th><th>Module</th><th>Builds on</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2">Find personal data</td><td>Data discovery</td><td>Drive, Email, CRM, HR, FinOps indexes; on-prem agent</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Personal data search</td><td>Discovery index; OCR</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td rowspan="5">Run the programme</td><td>Processing register (ROPA)</td><td><code>processing_activities</code>; existing privacy registers</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Assessments (DPIA, LIA, TIA, custom)</td><td><code>privacy_assessments</code></td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Third parties</td><td><code>privacy_vendors</code>, parties, eSign</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Risk register</td><td>Zentra scoring patterns</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>Breach and incidents</td><td><code>privacy_incidents</code></td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td rowspan="2">Respect people's choices</td><td>Consent and preferences</td><td><code>consent_records</code>, Pulse</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Data subject requests</td><td><code>data_subject_requests</code>, <code>dsr.service</code></td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td rowspan="2">Delete on time</td><td>Data removal</td><td><code>data_retention_policies</code>, retention job, legal hold</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td>Retention library (Filerskeepers equivalent)</td><td>Jurisdiction packs pattern</td><td><span class="tag t-new">New</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>9.1 Organisation foundation</h3>
+  <p>Before any module, Custodia Privacy needs to know whose programme it is. This is set up once per company (or per client, in DPO-service mode).</p>
+  <div class="grid2">
+    <div class="card"><h4>Companies and entities</h4><p>From <code>tenant_entities</code>. Each entity has its own controller or processor status, regulator, registration and DPO.</p></div>
+    <div class="card"><h4>Regulator registration</h4><p>Handled by the PDPC registration desk (§9.3). The issued registration is a Custodia certificate with its renewal cycle and cost, so there is no second certificate registry.</p></div>
+    <div class="card"><h4>DPO appointment</h4><p>Named DPO per entity (staff or an agency consultant under a privacy mandate), contact details published on the privacy notice, appointment letter signed in eSign.</p></div>
+    <div class="card"><h4>People</h4><p>Employees from NexusHR (count, departments, countries) feed the staff data map and training tracking. Custodia Privacy reads; it does not copy HR records.</p></div>
+    <div class="card"><h4>Domains and websites</h4><p>From Onsite: domains, DNS, TLS and cookie scans of each site, privacy notice presence and version.</p></div>
+    <div class="card"><h4>Systems inventory</h4><p>Hudumika apps in use (from entitlements and app privacy manifests) plus external systems the customer adds, each with an owner, hosting country and data categories.</p></div>
+  </div>
+
+  <h3>9.2 Programme dashboard</h3>
+  <div class="charts">
+    <figure class="chart">
+      <h4>Programme health by area</h4>
+      <p class="sm">Score out of 100 per area <span class="sample">· sample</span></p>
+      <svg id="ch-radar" viewBox="0 0 360 260" role="img" aria-label="Radar chart of privacy programme scores"></svg>
+    </figure>
+    <figure class="chart">
+      <h4>Data subject requests against the clock</h4>
+      <p class="sm">Open requests by days left <span class="sample">· sample</span></p>
+      <svg id="ch-dsr" viewBox="0 0 360 260" role="img" aria-label="Bars of open DSRs grouped by days remaining"></svg>
+    </figure>
+  </div>
+  <p>The score is a weighted checklist, not a black box. Each area lists the checks behind it, for example: "ROPA: 92% of activities have an owner", "Vendors: 3 DPAs expired". Clicking a check opens the filtered list that fixes it.</p>
+
+  <h3>9.3 PDPC registration desk</h3>
+  <p>Registration of controllers and processors with the Commission (Act s. 14) is its own workflow, separate from the processing register. One registration case per legal entity and capacity.</p>
+  <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Draft: entity, capacity (controller / processor / both)
+  Draft --> Preparing: DPO appointed, evidence checklist opened
+  Preparing --> ReadyForApproval: evidence complete
+  ReadyForApproval --> Approved: authorised signatory approves
+  Approved --> Filed: filing recorded manually (reference + receipt)
+  Filed --> Query: Commission asks for more
+  Query --> Filed: answer filed (receipt)
+  Filed --> Registered: certificate captured
+  Filed --> Refused: decision recorded
+  Refused --> Preparing: corrected and refiled
+  Registered --> RenewalDue: renewal window opens (Custodia cycle)
+  RenewalDue --> Preparing
+</pre>
+    <p class="cap">Figure 5a. Registration case. "Filed" needs a filing reference and receipt; a sent email is not enough.</p>
+  </div>
+  <ul>
+    <li><b>Fields:</b> legal entity, capacity, DPO (a user or party, never free text), appointment letter (eSign), evidence checklist, application reference, filing receipt, queries and answers, decision, certificate number, validity, renewal date, fee.</li>
+    <li><b>Roles:</b> a DPO or consultant prepares; an authorised signatory of the entity approves; the person who files records the reference and receipt. An agency can do the first and last only under a mandate with <code>privacy.registration</code>.</li>
+    <li><b>Filing is manual</b> until a regulator interface is confirmed. Hudumika prepares the pack; a person files it and records the evidence.</li>
+    <li><b>Certificate and cost</b> go to Custodia: the certificate becomes a <code>comply_certificates</code> row with its renewal cycle, and fees flow to renewal finance.</li>
+    <li>Cross-border transfer approvals and complaints from the Commission are tracked as their own cases linked to the registration.</li>
+  </ul>
+</section>
+
+<!-- 9 -->
+<section id="privacy-modules">
+  <div class="sec-head"><h2>Privacy modules in depth</h2><span class="num">§10</span></div>
+
+  <h3>10.1 Data discovery</h3>
+  <p><b>Purpose.</b> Know where personal data actually lives, with evidence, instead of relying on what people remember.</p>
+  <ul>
+    <li><b>Sources inside Hudumika</b> (no agent needed): Drive files, Email mailboxes, Contacts and CRM, NexusHR, FinOps customers and suppliers, Notes, Tasks attachments, CMS form submissions, Pulse audiences. Each app exposes a <code>PersonalDataSource</code> adapter that answers classification and search queries at the source and returns metadata and masked previews, never bulk text.</li>
+    <li><b>Connecting a source</b> needs the source owner's approval, a stated purpose, scoped read-only credentials, allowed paths or tables, and bounds on scan size and time. HR, Onsite and Drive field scopes are confirmed per source before it is enabled.</li>
+    <li><b>Sources outside Hudumika</b> through the on-prem scan agent (§10.2): databases, file shares, SharePoint or Google Drive exports, scanned archives.</li>
+    <li><b>Detectors:</b> names, emails, phone numbers (+255, +254, +256, +250, +257, +211 formats), national ID numbers (NIDA, Huduma, NIN, Rwanda NID), TINs, passport numbers, bank and mobile money account numbers, dates of birth, addresses, health and biometric terms, children's data indicators. Each detector has a pattern, a checksum where one exists, a context rule and a confidence score.</li>
+    <li><b>Classification:</b> category (identity, contact, financial, health, biometric, children, criminal, location), sensitivity (normal, sensitive, special category), and whether the record is a known data subject.</li>
+    <li><b>Output:</b> findings, not copies. A finding stores source, location, detector, count, sample hash, confidence and first and last seen. Raw values are never stored in the findings table.</li>
+    <li><b>Dark data:</b> any source with findings but no matching ROPA activity raises an "undocumented processing" item for the DPO.</li>
+    <li><b>Schedule:</b> continuous for Hudumika sources (on change events), nightly or weekly for agent sources. Scans are rate-limited per tenant.</li>
+    <li><b>Systems panel (Data Hub):</b> a persistent left panel listing systems, their connections, connector type, last scan and findings count coloured by sensitivity, with "Add connection" opening a routed page (§3.1).</li>
+    <li><b>Custom detectors:</b> tenants add their own patterns (regex, optional checksum, context words, category, sensitivity) and test them on sample text before enabling. Patterns are versioned; a scan records which version it used.</li>
+    <li><b>Data stores and coverage:</b> each connection lists its stores (tables, folders, buckets). The dashboard shows stores known, stores with personal data, stores with issues, and coverage = stores scanned ÷ stores known.</li>
+    <li><b>Dashboard:</b> systems connected out of systems known, connections, personal data records, running scans, recent scans, top systems by findings, findings by data category, and a map of hosting countries.</li>
+  </ul>
+
+  <h3>10.2 On-prem scan agent</h3>
+  <p>A small container the customer runs inside their network. It pulls scan jobs from Hudumika over HTTPS, scans locally, and sends back findings only.</p>
+  <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant N as Custodia Privacy (cloud)
+  participant A as Scan agent (customer network)
+  participant S as Customer system
+  A->>N: register with one-time code (mTLS cert issued)
+  loop every 5 minutes
+    A->>N: poll for jobs (agent token, signed)
+    N-->>A: job: source, detectors, schedule
+  end
+  A->>S: read with read-only credentials kept on the agent
+  A->>A: detect + classify locally
+  A->>N: POST findings (no raw values, hashed samples)
+  N->>N: link to ROPA, raise undocumented-processing items
+</pre>
+    <p class="cap">Figure 5. Credentials for customer systems never leave the agent. Hudumika can revoke the agent's certificate at any time.</p>
+  </div>
+
+  <h3>10.3 Personal data search</h3>
+  <p>Search answers "where does this person's data live?" for a specific case. It never builds a central copy of personal data.</p>
+  <ul>
+    <li><b>Case-bound.</b> Every search run needs a DSR id or incident id. Free-text reasons are not accepted. The run inherits that case's scope and ends with it.</li>
+    <li><b>Runs at the source.</b> The run sends the identifiers to each authorised source adapter or scan agent, which searches in place and returns locators: system, record or file, page, owner, last modified, and a masked preview (for example <code>J*** M***, +255 7** *** 412</code>).</li>
+    <li><b>Masked locator bundle.</b> Results come back as a bundle that expires after 15 minutes. Opening a record happens in its own app and only if the searcher has access there; otherwise the row says "held in HR, owner: …".</li>
+    <li><b>Allowed sources follow the role.</b> A permit adviser working under a comply mandate cannot search employee mail or HR. Sources a searcher may use are the intersection of their role, the case's scope and the mandate.</li>
+    <li><b>Ambiguous matches go to a person.</b> A match on name alone, or conflicting identifiers, is flagged for review and never fed automatically into removal.</li>
+    <li><b>Revocation wins.</b> Cancelling a run, closing the case or revoking access stops the run and blocks any export of its results.</li>
+    <li><b>Nothing is kept.</b> Identifiers are held encrypted for the life of the run; results are not stored beyond the bundle's expiry except as counts and locators attached to the case.</li>
+    <li><b>Saved searches</b> (for example a weekly check that a deleted customer has not reappeared) are tied to a case, keep encrypted identifiers, and run with the same rules.</li>
+    <li>The results header shows distinct personal data objects found and in how many systems, with progress while sources are still answering.</li>
+  </ul>
+<h3>10.4 Processing register (ROPA)</h3>
+  <p>Extends <code>processing_activities</code>. One record per processing activity, owned by a named person, versioned on every change.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Field group</th><th>Fields</th></tr></thead>
+    <tbody>
+      <tr><td>Identity</td><td>name, entity, department, owner, controller or processor role, joint controllers</td></tr>
+      <tr><td>Purpose and basis</td><td>purposes, lawful basis (consent, contract, legal obligation, vital interests, public task, legitimate interest), legitimate interest assessment link, special category condition</td></tr>
+      <tr><td>Data</td><td>data subject categories (staff, customers, children, patients…), data categories, sensitive data flag, source of data</td></tr>
+      <tr><td>Systems</td><td>systems and Hudumika apps used, hosting countries, security measures</td></tr>
+      <tr><td>Sharing</td><td>recipients, vendors (linked), cross-border transfers with destination, mechanism and transfer assessment</td></tr>
+      <tr><td>Retention</td><td>retention period and trigger (linked to the retention library), deletion method</td></tr>
+      <tr><td>Risk</td><td>DPIA required (rule result), DPIA link, linked risks</td></tr>
+      <tr><td>Evidence</td><td>discovery findings linked, review date, last reviewed by</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>DPIA trigger rules:</b> sensitive or children's data at scale, systematic monitoring, new technology, automated decisions with legal effect, cross-border transfer to a country without adequacy. A rule hit sets "DPIA required" and opens a draft assessment.</li>
+    <li><b>Review cycle:</b> each record is reviewed at least yearly; owners get a task 30 days before.</li>
+    <li><b>Exports:</b> the regulator format (PDPC template once confirmed), a GDPR Article 30 format, CSV and PDF. Exports are signed with a hash and logged.</li>
+    <li><b>Register view:</b> one row per activity with lawful basis, main system, records discovered, a <b>completeness bar</b> (required fields filled), a <b>review timer</b> (time left until the next review is due, red when overdue), owner, and a relations drawer listing linked systems, vendors, assessments, risks and findings.</li>
+    <li><b>Charts:</b> lawful-basis distribution donut; data locality map and table by country, with countries outside the entity's own flagged as transfers.</li>
+  </ul>
+
+  <h3>10.5 Assessments</h3>
+  <ul>
+    <li><b>Types:</b> DPIA, LIA, TIA, PIA (existing) plus custom types built by the customer, such as AI use review or vendor review.</li>
+    <li><b>Template builder:</b> sections, questions (single, multi, text, scale, file, risk question), conditional logic, and guidance per question. Templates are versioned; a running assessment keeps its template version.</li>
+    <li><b>Workflow:</b> draft → in progress (questions assigned to people as Tasks) → review (DPO) → approved or rejected, with a decision note. Status values stay those in <code>ngao-crud.routes.ts</code>.</li>
+    <li><b>Risks:</b> risk questions create entries in the risk register with inherent scores; mitigations are actions with owners and due dates.</li>
+    <li><b>Prior consultation:</b> if residual risk stays high after mitigation, the assessment prompts the DPO to decide on consulting the regulator and records the decision and outcome. The trigger is a DPO decision, not a score threshold.</li>
+    <li><b>Low scores still get reviewed.</b> Any material risk (special categories, children, large scale, new technology, transfers) goes to the DPO even when the questionnaire score is low.</li>
+    <li><b>Recurring assessments:</b> a schedule per scope (activity, business unit, jurisdiction) and period creates exactly one instance per scope and period. A material change to the activity starts a new review early. Prior answers carry forward for confirmation; question versions, residual-risk acceptance and sign-off are kept per instance.</li>
+  </ul>
+
+  <h3>10.6 Third parties</h3>
+  <ul>
+    <li>Vendor register linked to the party model and FinOps suppliers: role (processor, sub-processor, joint controller), services, data shared, countries, ROPA links.</li>
+    <li>Contracts: DPA, MSA, SLA with expiry, stored in Drive and signed in eSign. Alerts at 60 and 30 days before expiry.</li>
+    <li>Questionnaires sent to the vendor through a guest link (no account). Answers score the vendor; a high score opens a risk.</li>
+    <li>Lifecycle: onboarding → active → review due → offboarding. Offboarding includes a data return or deletion certificate.</li>
+    <li><b>Vendor risk status:</b> total vendor risks and a vendor list with category (partner, vendor, data processor) and a risk-count chip that opens the filtered risk register.</li>
+  </ul>
+
+  <h3>10.7 Risk register</h3>
+  <ul>
+    <li>Configurable matrix (default 5 × 5 likelihood × impact) with labels and colours per tenant.</li>
+    <li>Risks come from assessments, vendors, incidents, discovery or manual entry; each keeps its source link.</li>
+    <li>Inherent score, mitigations, residual score, owner, review date, accepted-by for accepted risks.</li>
+    <li>Group and DPO-service views aggregate by entity, client and source.</li>
+  </ul>
+
+  <h3>10.8 Breach and incidents</h3>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  D["Detected<br/>(staff report, Zentra alert, vendor notice)<br/>detected_at recorded"] --> E["Escalate immediately<br/>DPO and client admin alerted"]
+  E --> T["Triage<br/>is personal data involved?<br/>aware_at recorded"]
+  T -- no --> X["Close as security event<br/>(stays in Zentra)"]
+  T -- yes --> RL["Resolve roles per entity<br/>controller or processor, jurisdiction, recipient"]
+  RL -- processor --> PC["Alert each controller<br/>through its agreed channel"]
+  RL -- controller --> S["Scope<br/>case-bound search, findings,<br/>subjects and categories"]
+  PC --> S
+  S --> R["Assess risk to people"]
+  R --> Q{"Notify the regulator?<br/>(DPO decision, reasons recorded)"}
+  Q -- yes --> N["Prepare notice from template<br/>DPO approves"]
+  N --> DS["Dispatch recorded<br/>(channel, time, by whom)"]
+  DS --> RC["Receipt recorded<br/>(acknowledgement or reference)"]
+  Q -- no --> DOC["Reasons for not notifying"]
+  RC --> P{"High risk to people?"}
+  DOC --> P
+  P -- yes --> SUB["Notify affected people<br/>approved text, delivery tracked"]
+  P -- no --> C["Contain and remediate"]
+  SUB --> C
+  C --> L["Lessons learned → risks, tasks, ROPA"]
+  L --> Z["Closed"]
+</pre>
+    <p class="cap">Figure 6. Breach flow. Detection, awareness, the decision, dispatch and receipt are five separate timestamps. A workflow event or a sent email never counts as proof that a notice was submitted.</p>
+  </div>
+  <ul>
+    <li><b>Legal duty and internal target are shown apart.</b> The legal duty comes from the jurisdiction pack for each affected entity (Tanzania: without undue delay, §11). Internal targets, such as "DPO decision within 24 hours of awareness", are configured per tenant and labelled as internal. An incident across two countries shows each country's duty.</li>
+    <li><b>Immediate escalation:</b> the DPO and client admin are alerted on detection, not on triage. Unanswered escalations repeat by SMS and email; the group head is added when an internal target is missed.</li>
+    <li><b>Processors:</b> when the tenant acts as a processor, the first duty is to alert each controller. The incident records which controllers were told, when, and their acknowledgement. A processor serving two controllers sends two separate alerts.</li>
+    <li>The decision record (notify or not, why, who decided, when) is immutable once saved; corrections are new entries.</li>
+    <li>A failed dispatch (bounce, portal error) raises an urgent task and keeps the incident in "notice pending"; it does not close the step.</li>
+    <li>Security incidents from Zentra or the staff console can be promoted into a privacy incident with one action, keeping the link.</li>
+    <li><b>Register columns:</b> incident ID, description, type (illegal processing, data loss, misdirected, data theft, unauthorised access, other), impact (major, medium, low), stage, internal target, legal duty, reported, resolved, regulator informed (dispatch and receipt), linked case ticket, number of affected people, special categories affected.</li>
+    <li><b>Tiles:</b> breaches, resolved, incidents with special categories affected, people affected.</li>
+  </ul>
+<h3>10.9 Consent and preferences</h3>
+  <ul>
+    <li>One ledger: <code>consent_records</code> becomes the source of truth. Pulse consents, CMS form opt-ins, SMS opt-outs and privacy notice acknowledgements write to it through adapters.</li>
+    <li>Each record: subject, purpose, channel, notice version, timestamp, source (form, import, API), proof (form snapshot hash; IP address only where the purpose justifies keeping it), expiry, withdrawal.</li>
+    <li><b>Withdrawal propagation:</b> each downstream system (Pulse, SMS, CRM, external webhooks) must acknowledge a withdrawal. The record shows which systems have acknowledged, retries failures and alerts the DPO after the third failure.</li>
+    <li>Preference centre: a public page per company where a person verifies by email or SMS code and sees and changes their choices.</li>
+    <li>Expiry alerts before consents lapse; lapsed consents stop marketing sends in Pulse immediately.</li>
+    <li>Dashboard: valid, withdrawn, expiring in 30 days, by purpose and channel.</li>
+    <li><b>Purposes</b> carry a validity period for the purpose and for the opt-in, whether the purpose meets the applicable law, whether all data subjects must give it, and an optional <b>acquisition goal</b> with progress (for example 184% of target).</li>
+    <li><b>Channels:</b> where each consent came from (preference centre, website form, CMS form, import, API); the dashboard shows the top channels and a given-versus-withdrawn chart over time.</li>
+    <li><b>Pages:</b> Purposes, Records of consent, Consent forms (embeddable on Onsite and CMS pages) and Channels.</li>
+  </ul>
+
+  <h3>10.10 Data subject requests</h3>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  I["Intake<br/>public form, email, phone, letter"] --> V["Verify identity<br/>OTP, ID document, or known account"]
+  V --> K["Classify<br/>access · correction · deletion ·<br/>objection · restriction · portability"]
+  K --> F["Find<br/>personal data search across systems"]
+  F --> T["Tasks to system owners<br/>(Tasks app, due dates)"]
+  T --> RV["Review<br/>redact third-party data, check exemptions"]
+  RV --> AP["DPO approval"]
+  AP --> RS["Respond<br/>secure link, expires in 14 days"]
+  RS --> CL["Close + evidence pack"]
+</pre>
+    <p class="cap">Figure 7. DSR flow. The platform queue already sets a 30-day default; per-country statutory deadlines come from verified rules, and until then the target is labelled internal.</p>
+  </div>
+  <ul>
+    <li>Today's <code>privacy_rights_requests</code> merges into <code>data_subject_requests</code>; one migration moves existing rows and keeps the old route as a read alias for one release.</li>
+    <li>Identity verification uses Ondi for known users and OTP plus document check for the public. Unverified requests pause the clock only where the law allows.</li>
+    <li>Deletion requests run through Data removal (§10.11) and check legal holds and retention obligations first. Anything kept is explained in the response.</li>
+    <li>Responses go out through a time-limited secure link, never as an email attachment.</li>
+    <li><b>One owner per request.</b> Self-service intake and DPO review share one case and one stable reference; the privacy pages and the platform queue never hold parallel cases with different clocks.</li>
+    <li><b>Representatives</b> (lawyers, parents, guardians) are verified with proof of authority. Ambiguous matches go to a person for review, ordered by how many identifiers match.</li>
+    <li>Third-party data is redacted before release. Refusals and extensions record their legal ground. Downloads expire. A finished export job does not close the request; the DPO closes it after reviewing the response.</li>
+    <li><b>Deadlines:</b> each right has an effective-dated rule per jurisdiction and role (right, trigger, time unit, decision, evidence, legal approver). Until a rule is verified, the request runs on a configurable internal target that the screen labels as internal, not statutory.</li>
+    <li><b>Rights covered:</b> access, rectification, erasure, restriction, objection, portability, plus two the reference product lists and our queue lacks today: <b>automated decision-making</b> (human review of a decision) and the <b>right to be informed</b> (a request for the privacy notice and processing details). Each right has its own task template.</li>
+    <li><b>Dashboard:</b> received, rejected, open, average handling time, time to first response, share resolved on time; requests registered and resolved over time; and a table per right with active count, status and last date.</li>
+  </ul>
+
+  <h3>10.11 Data removal and retention library</h3>
+  <p>Search, retention expiry and removal are three different operations. Expiry never removes anything on its own.</p>
+  <ul>
+    <li><b>What expiry does today.</b> The retention worker (<code>jobs/document-retention.job.ts</code>) emits <code>cloud.file.retention_expired</code> and releases the retention lock. That is all it should do: the file becomes <i>eligible</i> for a disposition decision.</li>
+    <li><b>Removal run</b> (a separate command, <code>POST /v1/ngao/removal-runs</code>):
+      <ol>
+        <li><b>Eligibility.</b> Retention period ended, or lawful basis ended (contract closed, consent withdrawn, verified erasure request).</li>
+        <li><b>Holds and dependencies.</b> No legal hold, open DSR, open incident, dispute, tax audit or active contract depends on the record.</li>
+        <li><b>Preview.</b> Per source: what will be deleted, anonymised or kept, and why.</li>
+        <li><b>Independent approval.</b> Someone other than the requester approves. Runs above 1,000 records or touching special categories need two approvers.</li>
+        <li><b>Recheck holds</b> immediately before the irreversible step; a new hold stops that source.</li>
+        <li><b>Execute per source</b> through each app's <code>RemovalTarget</code> adapter (<code>preview</code>, <code>anonymise</code>, <code>delete</code>), or through the scan agent for external systems, which must confirm.</li>
+        <li><b>Verify.</b> Re-query each source to confirm the record is gone or anonymised.</li>
+        <li><b>Exceptions.</b> Failures, unsupported sources and partial results go to an exception report with an owner.</li>
+      </ol></li>
+    <li><b>Backups.</b> Backups are not edited. A tombstone list is kept; if a backup is restored, tombstoned records are removed again before the system returns to use.</li>
+    <li><b>Removal log:</b> what was removed or anonymised, from where, under which rule, which run, who approved, with a signed hash. The log itself holds no personal data.</li>
+    <li><b>Retention library:</b> reference retention periods by country and record type (tax, payroll, employee files, KYC, CCTV, medical, contracts), each with legal source, review state and reviewer, versioned with effective dates like <code>comply_requirement_definitions</code>. It starts as a <b>reviewed manual import</b>; a commercial source such as Filerskeepers is a licensing decision (§19).</li>
+    <li><b>Policies:</b> <code>data_retention_policies</code> per tenant link to library entries or custom periods.</li>
+  </ul>
+<h3>10.12 DPO-as-a-service mode</h3>
+  <p>An agency that provides DPO services sees all its privacy clients in one Custodia Privacy view, under delegation mandates with <code>privacy.*</code> scopes: programme score per client, open DSRs and their clocks, incidents, expiring DPAs, overdue reviews. The agency's time on each client flows into the agency finance view in §6.5.</p>
+</section>
+
+<!-- 10 -->
+<section id="jurisdictions">
+  <div class="sec-head"><h2>EAC jurisdiction packs</h2><span class="num">§11</span></div>
+  <p>Every legal figure below is stored in <code>comply_jurisdiction_packs</code> and related tables with a source and review state. The values are the team's working understanding and are all marked <span class="tag t-verify">verify</span> until counsel signs them off. The product must never show an unreviewed figure as fact.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Country</th><th>Privacy law</th><th>Regulator</th><th>Controller registration</th><th>Breach notice to regulator</th><th>Review</th></tr></thead>
+    <tbody>
+      <tr><td>Tanzania</td><td>Personal Data Protection Act, 2022; Personal Data Collection and Processing Regulations, 2023</td><td>Personal Data Protection Commission (PDPC)</td><td>Required for controllers and processors (Act s. 14)</td><td>Without undue delay (Act s. 27(5)). No fixed hour count is applied.</td><td><span class="tag t-verify">verify</span></td></tr>
+      <tr><td>Kenya</td><td>Data Protection Act, 2019</td><td>Office of the Data Protection Commissioner (ODPC)</td><td>Required above thresholds</td><td>Within 72 hours</td><td><span class="tag t-verify">verify</span></td></tr>
+      <tr><td>Uganda</td><td>Data Protection and Privacy Act, 2019</td><td>Personal Data Protection Office (PDPO)</td><td>Required</td><td>Immediately</td><td><span class="tag t-verify">verify</span></td></tr>
+      <tr><td>Rwanda</td><td>Law No. 058/2021</td><td>National Cyber Security Authority (NCSA)</td><td>Required</td><td>Within 48 hours</td><td><span class="tag t-verify">verify</span></td></tr>
+      <tr><td>Burundi</td><td>No comprehensive data protection law confirmed</td><td>None confirmed</td><td>None confirmed</td><td>Not set; use group policy</td><td><span class="tag t-verify">verify</span></td></tr>
+      <tr><td>South Sudan</td><td>No comprehensive data protection law confirmed</td><td>None confirmed</td><td>None confirmed</td><td>Not set; use group policy</td><td><span class="tag t-verify">verify</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Breach rows hold the legal duty only. Hudumika's own escalation targets (for example "DPO decision within 24 hours") are configured separately and labelled as internal. Each pack also holds: DSR response deadline and extension rules, cross-border transfer conditions, DPO requirement thresholds, registration renewal period and fee (linked to the Custodia requirement), and retention library entries. Where no law applies, the group's own policy fills the gap and the UI says so.</p>
+</section>
+
+<!-- 11 -->
+<section id="integration">
+  <div class="sec-head"><h2>Integration map</h2><span class="num">§12</span></div>
+  <p>Integration is by API call or domain event, never by reading another app's tables directly. The event bus below is the existing <code>domain-events.service</code> with subscribers per app.</p>
+  <div class="bus" aria-label="Apps connected through the domain event bus">
+    <div class="node hub"><span class="pulse"></span><b>Domain events</b><span>outbox, retries, idempotent subscribers</span></div>
+    <div class="node"><span class="pulse"></span><b>Custodia compliance</b><span>certificates, cycles, jobs, mandates</span></div>
+    <div class="node"><span class="pulse"></span><b>Custodia privacy</b><span>ROPA, DSR, incidents, consent</span></div>
+    <div class="node"><span class="pulse"></span><b>FinOps</b><span>invoices, expenses, budgets</span></div>
+    <div class="node"><span class="pulse"></span><b>LexCore</b><span>time, disbursements, conflicts</span></div>
+    <div class="node"><span class="pulse"></span><b>Tasks</b><span>assignments, due dates</span></div>
+    <div class="node"><span class="pulse"></span><b>Drive</b><span>evidence, holds, search</span></div>
+    <div class="node"><span class="pulse"></span><b>eSign</b><span>DPAs, appointment letters</span></div>
+    <div class="node"><span class="pulse"></span><b>Bliss</b><span>client and job threads</span></div>
+    <div class="node"><span class="pulse"></span><b>Zentra</b><span>security incidents, policy</span></div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>App</th><th>Gives to the new modules</th><th>Receives</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td>FinOps</td><td>Invoice, receipt and expense lines with client and cycle tags; FX rates</td><td>Disbursement requests, recharge lines, budget approvals</td><td>API + events <code>comply.cycle.budget_approved</code>, <code>finops.expense.recorded</code></td></tr>
+      <tr><td>LexCore</td><td>Time entries, disbursements, conflict results, trust balances</td><td>Engagements as matters</td><td>API; matter created on <code>delegation.mandate.authorized</code></td></tr>
+      <tr><td>Tasks and Calendar</td><td>Task status</td><td>Document requests, DSR tasks, review tasks, deadlines</td><td>Events; tasks carry <code>source_app</code> and <code>source_id</code></td></tr>
+      <tr><td>Drive</td><td>Files, OCR text, legal holds, file search</td><td>Shared folders per engagement, discovery scans</td><td>API; discovery adapter</td></tr>
+      <tr><td>eSign</td><td>Signed envelopes</td><td>DPA, engagement letter, DPO appointment, quotes</td><td>API + <code>sign.envelope.completed</code></td></tr>
+      <tr><td>Bliss</td><td>Messages</td><td>Channels per engagement and per job</td><td>API</td></tr>
+      <tr><td>NexusHR</td><td>Employees, departments, countries, cost rates, training records</td><td>Privacy training assignments</td><td>Read API</td></tr>
+      <tr><td>Onsite</td><td>Domains, DNS, TLS, cookie scan results</td><td>Privacy notice version per site</td><td>Read API</td></tr>
+      <tr><td>Pulse</td><td>Campaign consents and opt-outs</td><td>Consent state before every send</td><td>Consent adapter; Pulse checks the ledger</td></tr>
+      <tr><td>CRM and Contacts</td><td>People and companies; discovery source</td><td>DSR and removal actions</td><td>Discovery and removal adapters</td></tr>
+      <tr><td>Ondi</td><td>Identity, MFA, mandate authorisation, audit chain</td><td>Audit entries</td><td>Shared services</td></tr>
+      <tr><td>Zentra</td><td>Security incidents, telemetry</td><td>Privacy incidents linked</td><td>Event <code>zentra.case.opened</code></td></tr>
+      <tr><td>Notifications, Email, SMS</td><td>Delivery status</td><td>All outbound messages</td><td>Outbox only (§14)</td></tr>
+      <tr><td>MCP gateway and Developer</td><td>Agents and partner integrations</td><td>New tools and scopes</td><td>Same routes, scoped keys</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 12 -->
+<section id="api">
+  <div class="sec-head"><h2>API contract</h2><span class="num">§13</span></div>
+  <p>Every screen is built on these endpoints; there are no web-only shortcuts. All endpoints are JSON, versioned under <code>/v1</code>, validated with zod, and documented in the Developer app.</p>
+  <h3>13.1 Conventions</h3>
+  <ul>
+    <li><b>Auth:</b> session cookie with CSRF for the web app; API keys or OAuth tokens with fine-grained scopes from <code>oauth_resource_scopes</code> for integrations and MCP.</li>
+    <li><b>Cross-tenant calls</b> take the client in the path (<code>/clients/{clientTenantId}/…</code>) and always pass through the mandate guard.</li>
+    <li><b>Writes</b> accept an <code>Idempotency-Key</code> header; repeats within 24 hours return the first result.</li>
+    <li><b>State changes</b> are POSTs to action routes (<code>/cycles/{id}/submit</code>), not PATCHes of a status field, so each has its own rules and audit entry.</li>
+    <li><b>Lists</b> use cursor pagination (<code>?cursor=&amp;limit=</code>, max 200) and return <code>next_cursor</code>.</li>
+    <li><b>Errors</b> return <code>{ error, code, details }</code>. Domain auth failures use 403, never 401 (a 401 signs the user out).</li>
+    <li><b>Rate limits</b> per key and per tenant; personal data search is limited to 30 queries per user per hour.</li>
+    <li><b>Per-operation contract:</b> every command publishes its request and response schema, required entitlement and permission, actor identity, allowed state transitions, failure codes and the audit event it writes. Role names are checked against the real <code>org-rbac</code> and staff permissions before the contract is approved.</li>
+    <li><b>Optimistic locking:</b> updates send the record's <code>version</code> (or <code>If-Match</code>); a stale write returns 409 <code>stale_version</code>.</li>
+    <li><b>Reads and actions are separate.</b> <code>GET /dsr</code> lists requests; fulfilling, exporting and closing are their own POST commands with their own checks.</li>
+    <li><b>Existing route groups are extended, not duplicated:</b> <code>/v1/delegation/*</code>, <code>/v1/marketplace/*</code>, <code>/v1/comply/tausi-import</code>, <code>/v1/renewal-finance</code>, <code>/v1/invoices</code>, <code>/v1/sign</code>, <code>/v1/notifications</code>, <code>/v1/webhooks</code>, <code>/v1/workflow-studio</code>.</li>
+  </ul>
+  <h3>13.2 Resources</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Area</th><th>Endpoints</th><th>Scope</th></tr></thead>
+    <tbody>
+      <tr><td>Agency profile</td><td><code>GET/PATCH /v1/comply/agency/profile</code>, <code>POST /agency/services</code>, <code>POST /agency/verification</code></td><td><code>agency.manage</code></td></tr>
+      <tr><td>Mandates (existing, extended)</td><td><code>POST /v1/delegation/mandates</code>, <code>POST /mandates/{id}/authorize</code> (client admin only), <code>/suspend</code>, <code>/revoke</code>, <code>GET /mandates</code>, <code>/v1/delegation/portfolios</code>, <code>/v1/delegation/engagements</code></td><td>provider <code>delegation.manage</code> / client <code>comply.admin</code></td></tr>
+      <tr><td>Client data</td><td><code>GET /v1/comply/agency/clients/{tid}/certificates</code>, <code>/cycles</code>, <code>/documents</code>, <code>/budget</code></td><td>mandate scopes</td></tr>
+      <tr><td>Renewal actions</td><td><code>POST /v1/comply/cycles/{id}/assign</code>, <code>/request-documents</code>, <code>/request-budget</code>, <code>/submit</code>, <code>/record-query</code>, <code>/issue</code>, <code>/reject</code></td><td><code>renewals.manage</code></td></tr>
+      <tr><td>Agency finance</td><td><code>GET /v1/comply/agency/finance/summary?client=&amp;period=</code>, <code>/margins</code>, <code>/penalties</code>, <code>/cashflow</code></td><td><code>agency.finance</code></td></tr>
+      <tr><td>Group</td><td><code>GET /v1/comply/group/overview</code>, <code>/heatmap</code>, <code>/entities/{id}</code>, <code>/budget/consolidated</code></td><td><code>comply.group</code></td></tr>
+      <tr><td>Marketplace (existing, extended)</td><td><code>GET /v1/marketplace/listings</code> (search verified providers), <code>POST /v1/marketplace/enquiries</code> (private invitation or public brief), <code>/enquiries/{id}/respond</code>, <code>/v1/marketplace/quotations</code>, <code>/quotations/{id}/revise</code>, <code>/quotations/{id}/award</code>, <code>/v1/marketplace/assignments/{id}/deliver</code>, <code>/accept</code>, <code>/rework</code>, <code>/v1/marketplace/disputes</code>, <code>/reviews</code></td><td><code>marketplace.*</code></td></tr>
+      <tr><td>Privacy foundation</td><td><code>GET/PATCH /v1/ngao/organisation</code>, <code>/entities/{id}/dpo</code>, <code>/systems</code></td><td><code>privacy.admin</code></td></tr>
+      <tr><td>Discovery and search</td><td><code>POST /v1/ngao/discovery/sources</code> (owner approval), <code>/discovery/scans</code>, <code>GET /discovery/findings</code>, <code>POST /v1/ngao/search-runs</code> (case id required), <code>GET /search-runs/{id}</code> (masked locators, 15-minute expiry), <code>/search-runs/{id}/cancel</code>, <code>POST /agents</code>, <code>/agents/{id}/revoke</code></td><td><code>privacy.discovery</code>, <code>privacy.search</code></td></tr>
+      <tr><td>PDPC registration desk</td><td><code>/v1/ngao/registrations</code>, <code>/registrations/{id}/prepare</code>, <code>/approve</code>, <code>/record-filing</code>, <code>/record-query</code>, <code>/record-decision</code></td><td><code>privacy.registration</code></td></tr>
+      <tr><td>ROPA</td><td><code>GET/POST /v1/ngao/ropa</code>, <code>PATCH /ropa/{id}</code>, <code>GET /ropa/{id}/versions</code>, <code>POST /ropa/export</code></td><td><code>privacy.ropa.*</code></td></tr>
+      <tr><td>Assessments</td><td><code>/v1/ngao/assessment-templates</code>, <code>/assessments</code>, <code>/assessments/{id}/assign</code>, <code>/submit</code>, <code>/approve</code>, <code>/reject</code></td><td><code>privacy.assess</code></td></tr>
+      <tr><td>Vendors</td><td><code>/v1/ngao/vendors</code>, <code>/vendors/{id}/questionnaires</code>, <code>/vendors/{id}/contracts</code></td><td><code>privacy.vendors</code></td></tr>
+      <tr><td>Risks</td><td><code>/v1/ngao/risk-matrix</code>, <code>/risks</code>, <code>/risks/{id}/mitigations</code>, <code>/risks/{id}/accept</code></td><td><code>privacy.risk</code></td></tr>
+      <tr><td>Incidents</td><td><code>/v1/ngao/incidents</code>, <code>/incidents/{id}/escalate</code>, <code>/triage</code>, <code>/decision</code>, <code>/notices</code> (prepare), <code>/notices/{nid}/approve</code>, <code>/notices/{nid}/record-dispatch</code>, <code>/notices/{nid}/record-receipt</code>, <code>/alert-controller</code>, <code>/close</code></td><td><code>privacy.incident.*</code></td></tr>
+      <tr><td>Consent</td><td><code>/v1/ngao/consent</code>, <code>/consent/purposes</code>, public <code>/v1/public/privacy/{company}/preferences</code></td><td><code>privacy.consent</code></td></tr>
+      <tr><td>DSR</td><td>public <code>POST /v1/public/privacy/{company}/requests</code>; <code>/v1/ngao/dsr</code>, <code>/dsr/{id}/verify</code>, <code>/tasks</code>, <code>/approve</code>, <code>/respond</code></td><td><code>privacy.dsr.*</code></td></tr>
+      <tr><td>Removal</td><td><code>/v1/ngao/retention/library</code>, <code>/retention/policies</code>, <code>POST /v1/ngao/removal-runs</code> (eligibility check), <code>/removal-runs/{id}/preview</code>, <code>/approve</code> (independent approver), <code>/execute</code> (holds rechecked first), <code>/verify</code>, <code>GET /removal-runs/{id}/exceptions</code>, <code>/removal/log</code></td><td><code>privacy.removal.*</code></td></tr>
+    </tbody>
+  </table></div>
+  <h3>13.3 Events and webhooks</h3>
+  <p>Every event is written to the outbox in the same transaction as the change, then delivered to in-app subscribers and to customer webhooks. Webhooks are HMAC-signed with a timestamp, rejected outside a 5-minute replay window, sent only to verified destinations, retried with backoff for 24 hours, and every delivery attempt is logged. Payloads carry ids and minimal fields, never personal data; receivers fetch details through the API. Subscribers deduplicate by event id.</p>
+  <p><span class="tag t-reuse">Exists today</span> <code>cloud.file.retention_expired</code> (retention worker). <span class="tag t-verify">Proposed</span> every event below; each needs a producer, a consumer and a retry test before it is relied on.</p>
+<pre class="code">delegation.mandate.requested     delegation.mandate.authorized   delegation.mandate.revoked
+comply.cycle.opened              comply.cycle.submitted          comply.cycle.issued
+comply.cycle.lapsed              comply.cycle.budget_requested   comply.cycle.budget_approved
+marketplace.enquiry.published    marketplace.enquiry.invited     marketplace.quotation.submitted
+marketplace.quotation.awarded    marketplace.assignment.completed
+ngao.ropa.changed                ngao.assessment.approved        ngao.risk.raised
+ngao.incident.aware              ngao.incident.regulator_notified ngao.incident.closed
+ngao.dsr.received                ngao.dsr.due_soon               ngao.dsr.responded
+ngao.consent.withdrawn           ngao.removal.completed          ngao.discovery.undocumented_found</pre>
+  <h3>13.4 Example: award a quotation</h3>
+<pre class="code">POST /v1/marketplace/quotations/a92f…/award
+If-Match: 4
+Idempotency-Key: 4d0b6a1e-…
+{ "reason": "Best turnaround for Arusha council licences; verified TLS credentials" }
+→ 200
+{
+  "quotation": { "id": "a92f…", "status": "accepted", "version": 5 },
+  "assignment": { "id": "c310…", "status": "pending" },
+  "next": "sign_statement_of_work",
+  "mandate": null
+}
+→ 409 { "error": "Another quotation was already awarded for this request.", "code": "already_awarded" }
+→ 409 { "error": "This quotation changed since you opened it.", "code": "stale_version" }
+→ 403 { "error": "Only the client's administrators can award.", "code": "not_client_admin" }</pre>
+  <p>The award creates no access: <code>mandate</code> stays <code>null</code> until the statement of work is signed by both sides and the client administrator calls <code>POST /v1/delegation/mandates/{id}/authorize</code>.</p>
+<h3>13.5 MCP tools</h3>
+  <p>Exposed through the existing MCP gateway with the same scopes: <code>comply_list_due_renewals</code>, <code>comply_agency_client_summary</code>, <code>market_list_open_jobs</code>, <code>ngao_ropa_search</code>, <code>ngao_dsr_status</code>, <code>ngao_incident_clock</code>. Write tools (submit, award, notify) require a human confirmation in the client app; an agent can prepare but not send.</p>
+</section>
+
+<!-- 13 -->
+<section id="comms">
+  <div class="sec-head"><h2>Communication control</h2><span class="num">§14</span></div>
+  <p>All messages leave through the existing outbox (email outbox, SMS outbox, notifications). No module sends directly. Each message type has a template, an allowed audience, a channel list, and a rule for whether a person must approve it first.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Message</th><th>To</th><th>Channels</th><th>Approval</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Renewal reminder</td><td>Client admin, consultant</td><td>In-app, email</td><td>None</td><td>90/60/30/14/7 days; daily when lapsed</td></tr>
+      <tr><td>Document request</td><td>Client contact</td><td>Email, in-app, SMS if overdue</td><td>None</td><td>Link to upload; reminder after 3 days</td></tr>
+      <tr><td>Budget approval request</td><td>Client approver</td><td>In-app, email</td><td>None</td><td>Approve or decline from the email via Ondi sign-in</td></tr>
+      <tr><td>Mandate authorisation request</td><td>Client admin</td><td>Email, in-app</td><td>None</td><td>Lists scopes in plain words</td></tr>
+      <tr><td>Job tagged or matched</td><td>Agency owner</td><td>In-app, email</td><td>None</td><td>Respects agency's notification settings</td></tr>
+      <tr><td>Quote received or awarded</td><td>Client or agency</td><td>In-app, email</td><td>None</td><td></td></tr>
+      <tr><td>Regulator breach notice</td><td>Regulator</td><td>Email or portal export</td><td><b>DPO required</b></td><td>Never automatic; clock shown in the approval screen</td></tr>
+      <tr><td>Notice to affected people</td><td>Data subjects</td><td>Email, SMS</td><td><b>DPO + client admin</b></td><td>Approved text only; sent in batches with delivery tracking</td></tr>
+      <tr><td>DSR acknowledgement</td><td>Requester</td><td>Email or SMS</td><td>None</td><td>Sent on intake with the due date</td></tr>
+      <tr><td>DSR response</td><td>Requester</td><td>Secure link by email</td><td><b>DPO required</b></td><td>Link expires in 14 days</td></tr>
+      <tr><td>Vendor questionnaire</td><td>Vendor contact</td><td>Email</td><td>None</td><td>Guest link, expires in 30 days</td></tr>
+      <tr><td>Marketing</td><td>Contacts</td><td>Pulse</td><td>Pulse rules</td><td>Blocked unless the consent ledger says yes</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Languages:</b> every template exists in English and Swahili; the recipient's language is used, falling back to the company's.</li>
+    <li><b>Quiet hours:</b> SMS between 20:00 and 08:00 local time waits, except breach notices to people.</li>
+    <li><b>Throttling:</b> no more than one reminder of the same kind per person per day; digests are preferred.</li>
+    <li><b>Evidence:</b> each sent message stores template version, rendered text hash, recipient, channel, delivery status. Regulator and data subject messages are kept as evidence in the incident or DSR.</li>
+    <li><b>Thread types:</b> client and provider shared; agency-private; client-private; restricted DPO. Each thread type has its own membership rule, checked again when a message is sent.</li>
+    <li><b>Recipients are resolved at send time.</b> If a person lost access or a mandate ended since the message was queued, it is not sent and the sender is told.</li>
+    <li><b>Purposes are separate:</b> transactional, regulatory and marketing messages use different templates, queues and consent rules. Only marketing needs marketing consent.</li>
+    <li><b>Sent, delivered, received and acknowledged are four different facts.</b> A send never proves receipt or consent. Regulator and data-subject notices track all four; bounces and failures raise a task.</li>
+    <li>Sensitive details stay behind authenticated links; message bodies say what happened and where to look.</li>
+    <li><b>Agency messages to clients</b> go through the engagement's Bliss channel or email from the platform with the agency's branding, never from a private mailbox the platform cannot audit.</li>
+  </ul>
+</section>
+
+<!-- 14 -->
+<section id="security">
+  <div class="sec-head"><h2>Security model</h2><span class="num">§15</span></div>
+  <div class="grid2">
+    <div class="card"><h4>Tenant isolation</h4><ul>
+      <li>Every new table has <code>tenant_id</code>, RLS enabled and forced, and the tenant isolation policy.</li>
+      <li>Every query has an explicit tenant filter and runs inside <code>withTenant</code>.</li>
+      <li>Only the mandate guard and public intake use <code>dbPlatform</code>; both are listed as audited call sites.</li>
+      <li>A cross-tenant test per table proves a wrong tenant reads nothing, run as the restricted <code>hudumika_app</code> role so RLS really applies.</li>
+      <li>Tenant keys are UUID and reference <code>tenants(id)</code>. Every referenced object (entity, site, certificate, mandate) is checked to belong to the same tenant before a write.</li>
+      <li>Reference numbers are unique per tenant (<code>UNIQUE (tenant_id, ref)</code>), never globally, so two tenants can't collide.</li>
+      <li>Public marketplace briefs are a sanitised projection; the client's own job record stays private.</li></ul></div>
+    <div class="card"><h4>Access</h4><ul>
+      <li>Roles from <code>org-rbac</code>; entity and site scoping for group users.</li>
+      <li>Delegation mandates with named scopes and expiry for agencies.</li>
+      <li>Step-up MFA within 10 minutes for exports, personal data search, removal runs and regulator notices.</li>
+      <li>Impersonation cannot authorise mandates, send regulator notices or run removals.</li></ul></div>
+    <div class="card"><h4>Data protection of the tool itself</h4><ul>
+      <li>Sensitive fields (ID numbers, DSR evidence, breach details) encrypted at the application layer with per-tenant keys.</li>
+      <li>Discovery stores findings and hashes, never raw values.</li>
+      <li>Masked display of identifiers by default; reveal is logged.</li>
+      <li>Files scanned for malware on upload (existing Drive pipeline).</li></ul></div>
+    <div class="card"><h4>Audit</h4><ul>
+      <li>Every write, mandate decision, search, export, reveal and message is recorded in the Ondi audit chain (hash-linked).</li>
+      <li>Audit entries name the actor, tenant, client tenant, mandate id and purpose.</li>
+      <li>Customers can export their own audit trail; regulators get a read-only evidence pack.</li></ul></div>
+    <div class="card"><h4>Public surfaces</h4><ul>
+      <li>DSR intake, preference centre and job board are rate-limited, CAPTCHA-protected and never reveal whether a person exists.</li>
+      <li>Guest links (vendors, data subjects) are single-purpose, signed and expire.</li>
+      <li>Uploads from the public go to a quarantine bucket until scanned.</li></ul></div>
+    <div class="card"><h4>Operations</h4><ul>
+      <li>Data stays in the existing hosting region; a customer setting records where each entity's data is processed for transfer assessments.</li>
+      <li>The scan agent uses mTLS, signed jobs and a revocable certificate.</li>
+      <li>A DPIA of Hudumika's own processing for these modules is written and approved before launch.</li></ul></div>
+  </div>
+</section>
+
+<!-- 15 -->
+<section id="usecases">
+  <div class="sec-head"><h2>Use cases</h2><span class="num">§16</span></div>
+  <p class="sub">Each use case is a test script as well as a story. Expand one to see the actors, steps, rules and the result that proves it works.</p>
+
+  <details class="uc" open><summary><span class="id">UC-01</span><span class="t">A tax firm takes on a manufacturing client and renews its permits</span><span class="tag t-new">Agencies</span></summary><div>
+    <dl class="kv"><dt>Actors</dt><dd>Agency owner, consultant, client admin</dd><dt>Start</dt><dd>Client exists on Hudumika with 14 certificates</dd></dl>
+    <ol class="steps">
+      <li>Owner invites the client with scopes certificates.read, renewals.manage, documents.upload, finance.view_budget; expiry 12 months.</li>
+      <li>Client admin authorises the mandate in Custodia. Event <code>delegation.mandate.authorized</code>; a LexCore matter and a Bliss channel are created.</li>
+      <li>The renewal job opens three cycles due in 60 days. The consultant is assigned by capacity.</li>
+      <li>The consultant requests the TBS test report; the client uploads it to the shared folder.</li>
+      <li>One renewal costs more than the client's auto-approve limit; a budget request goes to the client admin, who approves it.</li>
+      <li>The consultant pays the TBS fee as a recharged disbursement, submits, records the reference, and captures the new certificate.</li>
+      <li>FinOps raises an invoice with a service fee line and a disbursement line, both tagged with the client and cycle.</li>
+    </ol>
+    <p><b>Done when:</b> the cycle is Issued, the old certificate is superseded, the agency dashboard shows the fee in revenue and the disbursement as recharged, and the client sees the new certificate.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-02</span><span class="t">A group sees its permits across five EAC countries</span><span class="tag t-new">Group</span></summary><div>
+    <ol class="steps">
+      <li>Group compliance head maps 1 parent, 4 subsidiaries (TZ, KE, UG, RW) and 22 sites.</li>
+      <li>Runs the obligation scan per entity; 61 requirements apply, 47 held.</li>
+      <li>Heatmap shows Kenya health permits at 55%; the head drills to Nairobi sites and sees 3 missing fire certificates.</li>
+      <li>Appoints a Kenyan agency with a mandate limited to the KE entity and fire and health permit families.</li>
+      <li>Consolidated budget shows the KE renewal spend in TZS at the day's FX rate.</li>
+    </ol>
+    <p><b>Done when:</b> the agency can see only KE data; the head's dashboard updates as certificates are captured.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-03</span><span class="t">A restaurant publishes an open job and chooses between three quotes</span><span class="tag t-ext">Marketplace</span></summary><div>
+    <ol class="steps">
+      <li>Client publishes "Food business licence and fire certificate, Arusha, by 15 January, budget 1.5–2.5M TZS".</li>
+      <li>Six verified agencies with matching services are notified; they see industry, city, service and budget, not the name.</li>
+      <li>Three quote. The client compares price, timeline and reviews and asks one a question in the quote thread.</li>
+      <li>The client awards one quote. The two others are told the job was awarded elsewhere.</li>
+      <li>Both sides sign the statement of work, the client authorises the mandate, the engagement starts, and milestones are created from the quotation.</li>
+    </ol>
+    <p><b>Done when:</b> a second award attempt returns 409, the losing agencies lose document access, and the winner's mandate is active only after the client authorises it.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-04</span><span class="t">An agency declines a tagged job because of a conflict</span><span class="tag t-ext">Marketplace</span></summary><div>
+    <ol class="steps">
+      <li>A company tags a law firm directly. The firm's LexCore conflicts check finds a hit.</li>
+      <li>A partner declines with reason "conflict". The client sees "The firm can't take this job" with no details.</li>
+      <li>The job returns to Draft with a prompt to choose another firm.</li>
+    </ol>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-05</span><span class="t">A bank registers with the PDPC and builds its processing register</span><span class="tag t-ext">Privacy</span></summary><div>
+    <ol class="steps">
+      <li>DPO creates the organisation profile; Custodia Privacy asks for the PDPC registration, which Custodia holds as a certificate with its renewal date.</li>
+      <li>Discovery runs on Hudumika sources and finds personal data in CRM, HR, FinOps and 3,200 Drive files.</li>
+      <li>Custodia Privacy proposes 18 draft processing activities from the findings; owners confirm or edit them.</li>
+      <li>Two activities hit DPIA rules (biometric data, cross-border card processing); draft DPIAs open.</li>
+      <li>The DPO exports the register in the regulator format.</li>
+    </ol>
+    <p><b>Done when:</b> every finding is linked to an activity or raised as undocumented, and the export is logged with a hash.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-06</span><span class="t">A customer asks a telecom to delete their data</span><span class="tag t-ext">Privacy · DSR</span></summary><div>
+    <ol class="steps">
+      <li>The person submits a deletion request on the public page and verifies by SMS code.</li>
+      <li>An acknowledgement with the due date is sent. Search finds the person in CRM, billing, support cases and two scanned forms.</li>
+      <li>Tasks go to each system owner. Billing records must be kept for tax; the removal preview excludes them.</li>
+      <li>The DPO approves; removal runs; the log records what was deleted and what was kept and why.</li>
+      <li>The response explains both, through a secure link.</li>
+    </ol>
+    <p><b>Done when:</b> the person no longer appears in CRM or support search, billing is untouched, and the response is sent before the deadline.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-07</span><span class="t">A breach crosses two countries with different legal duties</span><span class="tag t-ext">Privacy · incidents</span></summary><div>
+    <ol class="steps">
+      <li>Zentra flags unusual exports; staff promote it to a privacy incident. The DPO is alerted on detection.</li>
+      <li>Triage confirms customer data from the TZ and RW entities; awareness is recorded once, and each entity's legal duty and the tenant's internal targets are shown side by side.</li>
+      <li>Scoping finds 4,120 affected people; risk to people is assessed as high.</li>
+      <li>The DPO decides to notify both regulators, approves both notices, and dispatches them; dispatch and receipt are recorded separately for each.</li>
+      <li>Affected people get an approved SMS and email; delivery is tracked.</li>
+    </ol>
+    <p><b>Done when:</b> both notices have dispatch and receipt evidence, the decision record explains the timing, and lessons learned create risks and tasks.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-08</span><span class="t">A DPO service runs privacy for twelve small companies</span><span class="tag t-new">DPO service</span></summary><div>
+    <ol class="steps">
+      <li>The agency holds grants with <code>privacy.*</code> scopes for twelve clients.</li>
+      <li>Its Custodia Privacy view ranks clients by programme score and urgent items (DSR clocks, expiring DPAs).</li>
+      <li>Time spent is logged per client and appears in the agency's margin view.</li>
+    </ol>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-09</span><span class="t">A vendor DPA expires and the vendor is reviewed</span><span class="tag t-ext">Privacy · vendors</span></summary><div>
+    <ol class="steps">
+      <li>Sixty days before expiry the owner is alerted; a renewal DPA is sent through eSign.</li>
+      <li>A questionnaire goes to the vendor by guest link; the answers raise a medium risk on sub-processors.</li>
+      <li>The risk gets a mitigation and owner; the DPA is signed and stored.</li>
+    </ol>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-10</span><span class="t">Marketing consent is withdrawn and campaigns stop</span><span class="tag t-ext">Privacy · consent</span></summary><div>
+    <ol class="steps">
+      <li>A person withdraws marketing consent in the preference centre.</li>
+      <li><code>ngao.consent.withdrawn</code> is emitted; Pulse removes them from scheduled sends within one minute.</li>
+      <li>The consent history keeps both the original consent and the withdrawal as evidence.</li>
+    </ol>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-11</span><span class="t">A client ends an agency's access mid-renewal</span><span class="tag t-new">Agencies</span></summary><div>
+    <ol class="steps">
+      <li>The client admin ends the engagement.</li>
+      <li>The agency's next request is refused with 403; its open tasks for that client are cancelled; shared document links expire.</li>
+      <li>Open cycles return to the client's own queue with the agency's notes kept.</li>
+      <li>Unbilled time and unrecovered disbursements stay visible to the agency for final invoicing.</li>
+    </ol>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-12</span><span class="t">Two providers race to win the same job, and one is revoked mid-export</span><span class="tag t-ext">Marketplace</span></summary><div>
+    <ol class="steps">
+      <li>Two quotations are awarded within the same second from two browser tabs. One returns 200, the other 409 <code>already_awarded</code>.</li>
+      <li>The winner's statement of work is signed; the client authorises a mandate scoped to one entity and two permits.</li>
+      <li>While the provider exports certificates, the client revokes the mandate. The export fails at its next check and the provider sees why.</li>
+    </ol>
+    <p><b>Done when:</b> the losing provider never saw client files, and the revoked provider's later requests return 403.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-13</span><span class="t">A processor serving two controllers has a breach</span><span class="tag t-ext">Privacy · incidents</span></summary><div>
+    <ol class="steps">
+      <li>A payroll bureau (processor) detects that a laptop with two clients' payroll files was stolen.</li>
+      <li>Escalation reaches the bureau's DPO at once. Roles resolve as processor for both clients.</li>
+      <li>Two separate controller alerts are sent and acknowledged; each controller opens its own incident and decides on notifying the Commission.</li>
+    </ol>
+    <p><b>Done when:</b> each controller's acknowledgement is recorded, and neither controller can see the other's data.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-14</span><span class="t">A removal run is stopped by a new legal hold</span><span class="tag t-ext">Privacy · removal</span></summary><div>
+    <ol class="steps">
+      <li>Retention expiry makes 3,400 old customer files eligible. A removal run is previewed and approved by two people.</li>
+      <li>Minutes before execution, legal places a hold on 120 files for a dispute.</li>
+      <li>The recheck excludes the held files; the rest are removed and verified; the 120 appear in the exception report.</li>
+    </ol>
+    <p><b>Done when:</b> no held file was touched and the log shows why.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-15</span><span class="t">A regulator notice bounces</span><span class="tag t-ext">Communication</span></summary><div>
+    <ol class="steps">
+      <li>The approved breach notice is dispatched by email and bounces.</li>
+      <li>The incident stays in "notice pending"; an urgent task goes to the DPO with the bounce reason.</li>
+      <li>The DPO files through the regulator's other channel and records the receipt.</li>
+    </ol>
+    <p><b>Done when:</b> dispatch and receipt are both recorded, and the bounce is in the evidence.</p>
+  </div></details>
+
+  <details class="uc"><summary><span class="id">UC-16</span><span class="t">A branch with no known permits</span><span class="tag t-ext">Group</span></summary><div>
+    <ol class="steps">
+      <li>A new Mwanza site is added with no certificates captured.</li>
+      <li>It appears in the unresolved queue, and the group heatmap shows coverage below 100% instead of "compliant".</li>
+      <li>The obligation scan lists required permits; once captured, coverage and freshness update.</li>
+    </ol>
+  </div></details>
+</section>
+
+<!-- 16 -->
+<section id="data">
+  <div class="sec-head"><h2>Data model</h2><span class="num">§17</span></div>
+  <p>New tables and the key columns added to existing ones. Migration numbers are assigned at build time from the next free number. Every table: <code>tenant_id</code>, RLS enabled and forced, tenant isolation policy, <code>created_at</code>, <code>updated_at</code>, and no <code>ON DELETE SET NULL</code> actor foreign keys alongside a cascading holder (the issue migration 920 fixed).</p>
+  <div class="diagram">
+<pre class="mermaid">
+erDiagram
+  TENANTS ||--o{ DELEGATION_MANDATES : "provider"
+  TENANTS ||--o{ DELEGATION_MANDATES : "owner (client)"
+  PROVIDER_CLIENT_PORTFOLIOS ||--o{ DELEGATION_MANDATES : groups
+  DELEGATION_MANDATES ||--o{ MANDATE_STAFF_ASSIGNMENTS : assigns
+  DELEGATION_MANDATES ||--o{ COMPLY_LIFECYCLE_CYCLES : manages
+  TENANT_ENTITIES ||--o{ COMPLY_CERTIFICATES : holds
+  TENANT_SITES ||--o{ COMPLY_CERTIFICATES : "site permits"
+  COMPLY_CERTIFICATES ||--o{ COMPLY_LIFECYCLE_CYCLES : renews
+  MARKETPLACE_ENQUIRIES ||--o{ MARKETPLACE_QUOTATIONS : receives
+  MARKETPLACE_QUOTATIONS ||--o| DELEGATION_MANDATES : "awarded, then authorised"
+  MARKETPLACE_PROVIDER_LISTINGS ||--o{ AGENCY_SERVICES : offers
+  PROCESSING_ACTIVITIES ||--o{ PRIVACY_ASSESSMENTS : "needs"
+  PROCESSING_ACTIVITIES ||--o{ DISCOVERY_FINDINGS : "evidenced by"
+  PROCESSING_ACTIVITIES }o--o{ PRIVACY_VENDORS : shares
+  PRIVACY_RISKS }o--|| PRIVACY_ASSESSMENTS : "from"
+  PRIVACY_INCIDENTS ||--o{ INCIDENT_CLOCKS : "per jurisdiction"
+  DATA_SUBJECT_REQUESTS ||--o{ DSR_TASKS : "fans out"
+  REMOVAL_BATCHES ||--o{ REMOVAL_LOG : records
+</pre>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Table</th><th>Key columns</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><code>marketplace_provider_listings</code> (649)</td><td>+ kind (law, tax_audit, hr, consultancy, company_secretary), credentials with issuer and expiry, countries[], industries[], availability, response_hours, rating</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>agency_services</code></td><td>tenant_id, requirement_def_id, countries[], fee_min, fee_max, currency, turnaround_days, client_inputs</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>delegation_mandates</code> (648)</td><td>+ scope_sites UUID[], scope_record_classes TEXT[], source_quotation_id, sow_envelope_id; RESTRICT on actor links; unique (owner_tenant_id, mandate_code)</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>provider_client_portfolios</code>, <code>mandate_staff_assignments</code>, <code>delegation_audit_log</code>, <code>provider_engagements</code> (648)</td><td>Used as is; audit log gains mandate id on every cross-tenant read and export</td><td><span class="tag t-reuse">Reuse</span></td></tr>
+      <tr><td><code>marketplace_enquiries</code> (649)</td><td>+ visibility (private_invitation, public_brief), sanitised_brief JSONB, entity_id, site_id, award_reason; migrated rows from 093 keep <code>legacy_request_id</code></td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>marketplace_quotations</code> (649)</td><td>+ statutory_fees and professional_fees itemised, version, superseded_by; confidential to the client and the bidder</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>marketplace_assignments</code>, <code>marketplace_milestones</code>, <code>marketplace_disputes</code> (649)</td><td>+ settlement evidence on milestones (reference, receipt, verified_by); rework count on assignments</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>marketplace_reviews</code></td><td>enquiry_id, provider_tenant_id, rating, text, editable_until</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>comply_certificate_sites</code></td><td>certificate_id, site_id (one certificate covering many sites, counted once)</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>pdpc_registration_cases</code></td><td>tenant_id, entity_id, capacity, dpo_user_id or dpo_party_id, evidence checklist, application_ref, filing receipt, queries, decision, certificate_id (comply), lifecycle_cycle_id; unique (tenant_id, application_ref)</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>incident_notices</code></td><td>incident_id, jurisdiction, recipient (regulator or controller), prepared, approved_by, dispatched_at, channel, receipt_ref, received_at, status</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>consent_propagation</code></td><td>consent_record_id, target system, sent_at, acknowledged_at, attempts, last_error</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>comply_certificates</code></td><td>+ entity_id, site_id, managed_by_agency_id, superseded_by</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>comply_lifecycle_cycles</code></td><td>+ engagement_id, stage, penalty_exposure</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>comply_certificates</code> (council licences)</td><td>+ business_type, business_class, council_code, tin, licence_number</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>comply_applications</code></td><td>+ application_type (new, renew), council_code, control_number, control_amount, control_expires_at, payment_state; status + terminated, transferred</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>tenant_entity_aliases</code></td><td>entity_id, alias_name, normalised_name, source</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>discovery_detectors</code>, <code>discovery_stores</code></td><td>custom pattern, checksum, context, category, version; store per connection with scanned flag</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>privacy_saved_searches</code></td><td>encrypted identifiers, systems, purpose, schedule, last run</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>consent_purposes</code></td><td>name, purpose validity, opt-in validity, law compliant, all subjects required, acquisition goal</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>FinOps lines</td><td>+ client_tenant_id, entity_id, lifecycle_cycle_id, line_kind, recharge</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>processing_activities</code></td><td>+ entity_id, owner_id, systems[], recipients, transfers, retention_ref, dpia_required, version</td><td><span class="tag t-ext">Extend</span></td></tr>
+      <tr><td><code>discovery_sources</code>, <code>discovery_scans</code>, <code>discovery_findings</code></td><td>source kind, adapter, agent_id; scan status; finding location, detector, count, sample_hash, confidence</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>scan_agents</code></td><td>tenant_id, name, cert_fingerprint, last_seen_at, revoked_at</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>privacy_search_log</code></td><td>user_id, identifiers_hash, purpose_type, purpose_id, result_count</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>assessment_templates</code>, <code>assessment_answers</code></td><td>versioned questions, logic; answers per question with assignee</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>privacy_risks</code>, <code>privacy_risk_matrix</code></td><td>source_type, source_id, inherent, residual, owner, accepted_by</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>incident_clocks</code>, <code>incident_decisions</code></td><td>jurisdiction, aware_at, due_at, notified_at, reference; decision, reasons, decided_by</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>dsr_tasks</code></td><td>dsr_id, system, assignee, task_id, status</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>retention_library</code></td><td>jurisdiction, record_type, period, trigger, legal_source, review_state, effective_from</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td><code>removal_batches</code>, <code>removal_log</code></td><td>rule, target app, count, approvers, status; per-batch signed hash</td><td><span class="tag t-new">New</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 17 -->
+<section id="delivery">
+  <div class="sec-head"><h2>Delivery plan and tests</h2><span class="num">§18</span></div>
+  <p>Eleven milestones, M0 to M10, each shippable and verified before the next. Durations assume two backend and two frontend developers.</p>
+  <div class="charts">
+    <figure class="chart" style="grid-column: 1 / -1">
+      <h4>Milestone timeline</h4>
+      <p class="sm">Weeks from kick-off; bars overlap where teams work in parallel</p>
+      <div style="overflow-x:auto"><svg id="ch-gantt" viewBox="0 0 700 330" style="min-width:600px" role="img" aria-label="Timeline of ten milestones over 26 weeks"></svg></div>
+    </figure>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Milestone</th><th>Done when</th></tr></thead>
+    <tbody>
+      <tr><td>M0</td><td>Custodia shell: privacy pages moved in, <code>/complyos</code> and <code>/ngao</code> redirects, <code>complyos.privacy</code> entitlement and its backfill, one launcher entry</td><td>Every former Ngao and ComplyOS URL lands on the right Custodia page; a tenant that had <code>ngao</code> still sees Privacy; a tenant without it sees the upgrade prompt; launcher shows one Custodia tile</td></tr>
+      <tr><td>M1</td><td>Mandate guard on the existing 648 tables (site and record-class scope, revocation of in-flight work)</td><td>Cross-tenant tests as <code>hudumika_app</code>: no mandate → 403; expired → 403; wrong scope → 403; revoked during an export → export fails; every call audited</td></tr>
+      <tr><td>M2</td><td>Agency profile, services, client portfolio</td><td>UC-01 steps 1–2 in the browser as agency and client</td></tr>
+      <tr><td>M3</td><td>Agency renewals, finance tags, council licences and levies</td><td>UC-01 complete; margins match a hand calculation; a TAUSI register export with expired licences imports into one chain per business type with late-renewal cycles and penalties</td></tr>
+      <tr><td>M4</td><td>Group mode and EAC packs (reviewed figures only)</td><td>UC-02; heatmap matches seeded data</td></tr>
+      <tr><td>M5</td><td>Marketplace on the existing 649 tables; migrate 093 and <code>comply_legal_*</code></td><td>UC-03, UC-04, UC-12; concurrent award returns one 200 and one 409; migrated rows keep stable links</td></tr>
+      <tr><td>M6</td><td>Privacy foundation, ROPA extension, assessments builder</td><td>UC-05 without discovery</td></tr>
+      <tr><td>M7</td><td>Discovery adapters, PII detectors, search</td><td>Detector test corpus ≥ 95% precision; search logged with purpose</td></tr>
+      <tr><td>M8</td><td>DSR merge, public intake, removal orchestration</td><td>UC-06; legal hold blocks removal</td></tr>
+      <tr><td>M9</td><td>Incidents with clocks, risk register, vendors, consent ledger</td><td>UC-07, UC-09, UC-10</td></tr>
+      <tr><td>M10</td><td>Scan agent, DPO-service mode, MCP tools, hardening</td><td>UC-08; agent revoke test; security review signed</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Evidence required for sign-off</h3>
+  <div class="grid2">
+    <div class="card"><h4>DPO and legal</h4><p>A cited Tanzania rule matrix and separate country packs, approved. Fixtures run for breach notification, each request type, retention conflicts, and a processor acting for two controllers (UC-13).</p></div>
+    <div class="card"><h4>Platform and security</h4><p>Two client tenants, two branches, one external firm and a revoked staff member. Detail pages, search, counts, files, exports, workers and callbacks checked under real RLS as <code>hudumika_app</code>. A mandate revoked during an in-flight job (UC-12).</p></div>
+    <div class="card"><h4>Finance</h4><p>A mixed-currency portfolio, a partial prepayment, a supplier disbursement, a cancelled invoice and a disputed milestone reconciled to the source ledger. Replaying a payment callback creates zero duplicate postings.</p></div>
+    <div class="card"><h4>Product and engineering</h4><p>Directed and open hiring, competing awards, a missing certificate, a recurring custom assessment, a held removal (UC-14) and a failed external notification (UC-15). Owners, migration and backfill plan, rollback conditions and observed results recorded before release.</p></div>
+  </div>
+  <h3>Test plan</h3>
+  <ul>
+    <li><b>API tests</b> in <code>apps/api/src/tests/</code> with disposable tenants: one file per milestone, including RLS cross-tenant tests for every new table.</li>
+    <li><b>State machine tests</b> for cycles, jobs, incidents and DSRs: every illegal transition rejected.</li>
+    <li><b>Concurrency tests:</b> double award, double grant approval, double removal run.</li>
+    <li><b>Browser checks</b> with Playwright at 390 px and 1440 px for each actor: agency owner, consultant, client admin, group head, entity manager, DPO, data subject, vendor.</li>
+    <li><b>Detector corpus:</b> synthetic East African identifiers with known positives and negatives; no real personal data in tests.</li>
+    <li><b>Typecheck</b> (<code>npm run typecheck</code>) and the design-system checks on every change.</li>
+  </ul>
+</section>
+
+<!-- 18 -->
+<section id="open">
+  <div class="sec-head"><h2>Open questions</h2><span class="num">§19</span></div>
+  <ol>
+    <li><b>Legal figures.</b> Counsel to confirm each <span class="tag t-verify">verify</span> item in §11, the PDPC register export format, and DSR deadlines per country.</li>
+    <li><b>Holding funds.</b> Hudumika does not hold marketplace funds (§8.3). If that changes, it needs a named payment provider, funds holder, permitted countries, a reconciliation owner and a dispute and refund process first.</li>
+    <li><b>Remote notarisation.</b> Which documents may be attested remotely in Tanzania, Kenya and Uganda, and which receiving authorities (BRELA, banks, courts) accept them? Which identity-verification provider, and is a commissioned notary roster available?</li>
+    <li><b>Retention reference data.</b> Licence Filerskeepers (or another source), or build our own reviewed schedule? Until decided, schedules come from a reviewed manual import.</li>
+    <li><b>Tanzanian DSR deadlines.</b> Counsel to confirm the deadline for each right before any deadline is shown as statutory.</li>
+    <li><b>Platform fee.</b> Commission on awarded jobs, a subscription for agencies, or both?</li>
+    <li><b>Standalone Ngao data.</b> Which customers use the separate Ngao app today, and when can their data be imported (§1.1)?</li>
+    <li><b>Scan agent.</b> Which external systems first: SQL Server, PostgreSQL, Windows file shares, Microsoft 365?</li>
+    <li><b>Unclaimed clients.</b> How long may an agency hold a provisional grant on a client tenant that never claims it?</li>
+    <li><b>TAUSI access.</b> Is there an official TAUSI or council API, or an export we can rely on? Until then licences and applications come in by upload, OCR and manual entry (§3.2).</li>
+    <li><b>Control numbers.</b> Confirm what a red control number means in TAUSI (unpaid, expired or cancelled) and whether payment status can be checked through the government payment gateway.</li>
+  </ol>
+</section>
+
+<footer>
+  <p>Hudumika development team · Custodia build specification, version 3.0. Example companies, people and amounts are fictional. Figures marked <span class="tag t-verify">verify</span> need legal confirmation before they are shown to customers as fact.</p>
+</footer>
+</main>
+</div>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  // Colours stay as token references so charts follow the theme live.
+  const css = n => 'var(' + n + ')';
+  const tip = document.getElementById('tip');
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) {
+      const v = attrs[k];
+      if ((k === 'fill' || k === 'stroke') && String(v).startsWith('var(')) e.style[k] = v; else e.setAttribute(k, v);
+    }
+    if (parent) parent.appendChild(e); return e;
+  }
+  function text(parent, x, y, s, extra) { const t = el('text', Object.assign({ x, y }, extra || {}), parent); t.textContent = s; return t; }
+  function hover(node, label) {
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('aria-label', label);
+    const show = e => { tip.textContent = label; tip.style.opacity = 1; const r = node.getBoundingClientRect(); tip.style.left = Math.min(window.innerWidth - 250, r.left + r.width / 2) + 'px'; tip.style.top = Math.max(8, r.top - 34) + 'px'; };
+    const hide = () => { tip.style.opacity = 0; };
+    node.addEventListener('mouseenter', show); node.addEventListener('focus', show);
+    node.addEventListener('mouseleave', hide); node.addEventListener('blur', hide);
+  }
+  function grid(svg, x0, x1, y0, y1, max, steps, fmt) {
+    for (let i = 0; i <= steps; i++) {
+      const v = max * i / steps, y = y1 - (y1 - y0) * i / steps;
+      el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: css('--rule'), 'stroke-width': 1 }, svg);
+      text(svg, x0 - 6, y + 3.5, fmt ? fmt(v) : String(Math.round(v)), { 'text-anchor': 'end' });
+    }
+  }
+
+  // Cash per client: grouped bars
+  (function () {
+    const svg = document.getElementById('ch-cash'); if (!svg) return;
+    const data = [['Kilimo Foods', 48, 21], ['Pwani Logistics', 36, 14], ['Safari Hotels', 29, 17], ['Mlima Mining', 61, 39], ['Dar Clinics', 22, 8], ['Ziwa Fisheries', 17, 11]];
+    const x0 = 36, x1 = 352, y0 = 12, y1 = 176, max = 70;
+    grid(svg, x0, x1, y0, y1, max, 7);
+    const bw = (x1 - x0) / data.length;
+    data.forEach((d, i) => {
+      const cx = x0 + bw * i + bw / 2, w = Math.min(16, bw / 3);
+      [[d[1], '--accent', 'collected'], [d[2], '--amber', 'disbursed']].forEach((v, j) => {
+        const h = (y1 - y0) * v[0] / max;
+        const r = el('rect', { x: cx - w - 1 + j * (w + 2), y: y1 - h, width: w, height: h, rx: 3, fill: css(v[1]), class: 'grow', style: 'animation-delay:' + (i * 70 + j * 40) + 'ms' }, svg);
+        hover(r, d[0] + ': ' + v[0] + 'M TZS ' + v[2]);
+      });
+      const t = text(svg, cx, y1 + 14, d[0].split(' ')[0], { 'text-anchor': 'middle' });
+    });
+  })();
+
+  // Margin by client: horizontal bars
+  (function () {
+    const svg = document.getElementById('ch-margin'); if (!svg) return;
+    const data = [['Mlima Mining', 44], ['Kilimo Foods', 38], ['Pwani Logistics', 31], ['Safari Hotels', 26], ['Ziwa Fisheries', 12], ['Dar Clinics', -6]];
+    const x0 = 110, x1 = 340, zero = x0 + (x1 - x0) * (10 / 60), scale = (x1 - x0) / 60;
+    for (let v = -10; v <= 50; v += 10) { const x = zero + v * scale; el('line', { x1: x, x2: x, y1: 6, y2: 196, stroke: css('--rule') }, svg); text(svg, x, 210, v + '%', { 'text-anchor': 'middle' }); }
+    data.forEach((d, i) => {
+      const y = 12 + i * 30, w = Math.abs(d[1]) * scale, neg = d[1] < 0;
+      text(svg, x0 - 8, y + 13, d[0], { 'text-anchor': 'end', class: 'lab' });
+      const r = el('rect', { x: neg ? zero - w : zero, y, width: w, height: 18, rx: 3, fill: css(neg ? '--red' : '--accent'), class: 'growx', style: 'animation-delay:' + i * 80 + 'ms' }, svg);
+      if (neg) r.style.transformOrigin = 'right';
+      hover(r, d[0] + ' margin ' + d[1] + '%');
+      text(svg, neg ? zero - w - 4 : zero + w + 4, y + 13, d[1] + '%', { 'text-anchor': neg ? 'end' : 'start', class: 'lab' });
+    });
+  })();
+
+  // Renewals due: stacked bars
+  (function () {
+    const svg = document.getElementById('ch-due'); if (!svg) return;
+    const months = ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
+    const data = [[3, 6, 2], [5, 4, 1], [8, 2, 0], [6, 1, 0], [9, 0, 0], [4, 0, 0], [7, 0, 0], [5, 0, 0], [3, 0, 0], [6, 0, 0], [4, 0, 0], [8, 0, 0]];
+    const x0 = 30, x1 = 352, y0 = 12, y1 = 176, max = 12;
+    grid(svg, x0, x1, y0, y1, max, 4);
+    const bw = (x1 - x0) / months.length, cols = ['--blue', '--accent', '--red'], names = ['not started', 'in progress', 'at penalty risk'];
+    data.forEach((d, i) => {
+      let base = y1; const x = x0 + bw * i + bw * 0.18, w = bw * 0.64;
+      d.forEach((v, j) => {
+        if (!v) return;
+        const h = (y1 - y0) * v / max; base -= h;
+        const r = el('rect', { x, y: base, width: w, height: h - 1, fill: css(cols[j]), class: 'grow', style: 'animation-delay:' + i * 50 + 'ms' }, svg);
+        hover(r, months[i] + ': ' + v + ' ' + names[j]);
+      });
+      text(svg, x + w / 2, y1 + 14, months[i], { 'text-anchor': 'middle' });
+    });
+  })();
+
+  // Penalty exposure: two lines
+  (function () {
+    const svg = document.getElementById('ch-pen'); if (!svg) return;
+    const risk = [120, 180, 260, 210, 340, 300, 220, 160, 140, 190, 250, 310], paid = [0, 40, 40, 90, 90, 150, 150, 150, 180, 180, 180, 230];
+    const x0 = 38, x1 = 350, y0 = 12, y1 = 176, max = 400;
+    grid(svg, x0, x1, y0, y1, max, 4);
+    const X = i => x0 + (x1 - x0) * i / 11, Y = v => y1 - (y1 - y0) * v / max;
+    [[paid, '--ink-3', 'paid'], [risk, '--red', 'at risk']].forEach(s => {
+      el('path', { d: s[0].map((v, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(v)).join(' '), fill: 'none', stroke: css(s[1]), 'stroke-width': 2, class: 'draw' }, svg);
+      s[0].forEach((v, i) => { const c = el('circle', { cx: X(i), cy: Y(v), r: i === 11 ? 4.5 : 3, fill: css(s[1]) }, svg); hover(c, 'Month ' + (i + 1) + ': ' + v + 'K TZS ' + s[2]); });
+    });
+    ['Dec', 'Mar', 'Jun', 'Sep', 'Nov'].forEach((m, k) => text(svg, X([0, 3, 6, 9, 11][k]), y1 + 14, m, { 'text-anchor': 'middle' }));
+  })();
+
+  // Heatmap
+  (function () {
+    const svg = document.getElementById('ch-heat'); if (!svg) return;
+    const cols = ['Business licence', 'Tax', 'Health', 'Fire', 'Environment', 'Labour', 'Data protection'];
+    const rows = [['Tanzania', [100, 96, 88, 72, 90, 100, 100]], ['Kenya', [100, 92, 55, 58, 80, 94, 70]], ['Uganda', [95, 100, 76, 81, null, 88, 62]], ['Rwanda', [100, 100, 90, 92, 85, 96, 48]], ['Burundi', [80, 90, null, 66, null, 70, null]]];
+    const x0 = 90, cw = 74, ch = 34, y0 = 34;
+    cols.forEach((c, i) => text(svg, x0 + cw * i + cw / 2, 22, c, { 'text-anchor': 'middle', class: 'lab' }));
+    rows.forEach((r, j) => {
+      text(svg, x0 - 10, y0 + ch * j + ch / 2 + 4, r[0], { 'text-anchor': 'end', class: 'lab' });
+      r[1].forEach((v, i) => {
+        const fill = v == null ? css('--rule') : v >= 90 ? css('--green') : v >= 60 ? css('--amber') : css('--red');
+        const rect = el('rect', { x: x0 + cw * i + 2, y: y0 + ch * j + 2, width: cw - 4, height: ch - 4, rx: 5, fill, 'fill-opacity': v == null ? 1 : 0.85, class: 'grow', style: 'animation-delay:' + (i * 40 + j * 60) + 'ms' }, svg);
+        hover(rect, r[0] + ' · ' + cols[i] + ': ' + (v == null ? 'not applicable' : v + '% held and valid'));
+        if (v != null) text(svg, x0 + cw * i + cw / 2, y0 + ch * j + ch / 2 + 4, v + '%', { 'text-anchor': 'middle', style: 'fill:var(--sheet);font-weight:600' });
+      });
+    });
+  })();
+
+  // Radar
+  (function () {
+    const svg = document.getElementById('ch-radar'); if (!svg) return;
+    const axes = [['ROPA', 82], ['Assessments', 64], ['Vendors', 58], ['Incidents', 77], ['Consent', 88], ['DSR', 71], ['Retention', 46]];
+    const cx = 180, cy = 128, R = 92, n = axes.length;
+    const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * R * v / 100, cy + Math.sin(a) * R * v / 100]; };
+    [25, 50, 75, 100].forEach(v => el('polygon', { points: axes.map((_, i) => pt(i, v).join(',')).join(' '), fill: 'none', stroke: css('--rule') }, svg));
+    axes.forEach((a, i) => { const p = pt(i, 100), q = pt(i, 118); el('line', { x1: cx, y1: cy, x2: p[0], y2: p[1], stroke: css('--rule') }, svg); text(svg, q[0], q[1] + 4, a[0], { 'text-anchor': 'middle', class: 'lab' }); });
+    const poly = el('polygon', { points: axes.map((a, i) => pt(i, a[1]).join(',')).join(' '), fill: css('--accent'), 'fill-opacity': .18, stroke: css('--accent'), 'stroke-width': 2, class: 'draw' }, svg);
+    axes.forEach((a, i) => { const p = pt(i, a[1]); const c = el('circle', { cx: p[0], cy: p[1], r: 4, fill: css('--accent') }, svg); hover(c, a[0] + ': ' + a[1] + ' of 100'); });
+  })();
+
+  // DSR clock buckets
+  (function () {
+    const svg = document.getElementById('ch-dsr'); if (!svg) return;
+    const data = [['Overdue', 2, '--red'], ['0–3 days', 4, '--red'], ['4–7 days', 7, '--amber'], ['8–14 days', 11, '--blue'], ['15–30 days', 16, '--accent']];
+    const x0 = 34, x1 = 352, y0 = 14, y1 = 206, max = 20;
+    grid(svg, x0, x1, y0, y1, max, 4);
+    const bw = (x1 - x0) / data.length;
+    data.forEach((d, i) => {
+      const h = (y1 - y0) * d[1] / max, x = x0 + bw * i + bw * 0.2, w = bw * 0.6;
+      const r = el('rect', { x, y: y1 - h, width: w, height: h, rx: 4, fill: css(d[2]), class: 'grow', style: 'animation-delay:' + i * 80 + 'ms' }, svg);
+      hover(r, d[0] + ': ' + d[1] + ' open requests');
+      text(svg, x + w / 2, y1 - h - 6, String(d[1]), { 'text-anchor': 'middle', class: 'lab' });
+      text(svg, x + w / 2, y1 + 15, d[0], { 'text-anchor': 'middle' });
+    });
+  })();
+
+  // Gantt
+  (function () {
+    const svg = document.getElementById('ch-gantt'); if (!svg) return;
+    const ms = [['M0 Custodia shell and Ngao merge', 0, 2, '--ink-3'], ['M1 Mandate guard', 1, 4, '--accent'], ['M2 Agency profile and portfolio', 2, 5, '--accent'], ['M3 Renewals and finance', 5, 9, '--accent'], ['M4 Group mode and EAC packs', 8, 12, '--blue'], ['M5 Marketplace', 10, 15, '--blue'], ['M6 Privacy foundation, ROPA, assessments', 4, 10, '--plum'], ['M7 Discovery and search', 10, 16, '--plum'], ['M8 DSR, intake, removal', 14, 19, '--plum'], ['M9 Incidents, risk, vendors, consent', 17, 22, '--plum'], ['M10 Agent, DPO service, hardening', 21, 26, '--amber']];
+    const x0 = 230, x1 = 690, W = 27, row = 28, y0 = 12;
+    for (let w = 0; w <= W; w += 2) { const x = x0 + (x1 - x0) * w / W; el('line', { x1: x, x2: x, y1: 6, y2: y0 + row * ms.length, stroke: css('--rule') }, svg); text(svg, x, y0 + row * ms.length + 14, 'W' + w, { 'text-anchor': 'middle' }); }
+    ms.forEach((m, i) => {
+      const y = y0 + row * i;
+      text(svg, x0 - 10, y + 15, m[0], { 'text-anchor': 'end', class: 'lab' });
+      const x = x0 + (x1 - x0) * m[1] / W, w = (x1 - x0) * (m[2] - m[1]) / W;
+      const r = el('rect', { x, y: y + 3, width: w, height: 18, rx: 4, fill: css(m[3]), class: 'growx', style: 'animation-delay:' + i * 70 + 'ms' }, svg);
+      hover(r, m[0] + ': weeks ' + m[1] + '–' + m[2]);
+    });
+  })();
+
+  // Contents highlight
+  const links = [...document.querySelectorAll('#toc a')];
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) { links.forEach(l => l.classList.remove('on')); const a = map.get(e.target.id); if (a) a.classList.add('on'); } }); }, { rootMargin: '-20% 0px -70% 0px' });
+    document.querySelectorAll('main section[id]').forEach(s => io.observe(s));
+  }
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  if (window.mermaid) {
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'neutral', securityLevel: 'strict' });
+  }
+</script>
+</body>
+</html>

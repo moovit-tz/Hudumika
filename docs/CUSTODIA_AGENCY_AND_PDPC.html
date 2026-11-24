@@ -1,0 +1,2215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Custodia v3.5 | Agencies Engine & PDPC Privacy Manager — Master Specification</title>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --surface: #111c30;
+      --surface-elevated: #16243d;
+      --surface-card: #132037;
+      --border: #223554;
+      --border-accent: #2c446c;
+      --ink: #f0f4f8;
+      --ink-muted: #94a3b8;
+      --ink-dim: #64748b;
+      --teal: #00bfa5;
+      --teal-dim: rgba(0, 191, 165, 0.12);
+      --teal-glow: rgba(0, 191, 165, 0.25);
+      --indigo: #6366f1;
+      --indigo-dim: rgba(99, 102, 241, 0.15);
+      --blue: #38bdf8;
+      --blue-dim: rgba(56, 189, 248, 0.12);
+      --gold: #f59e0b;
+      --gold-dim: rgba(245, 158, 11, 0.15);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.15);
+      --purple: #a855f7;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-lg: 16px;
+      --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .doc-layout {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sticky Sidebar Navigation */
+    .doc-sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--teal), var(--indigo));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 22px;
+      box-shadow: 0 0 20px var(--teal-glow);
+    }
+    .brand-text h1 { font-size: 16px; font-weight: 700; color: var(--ink); }
+    .brand-text p { font-size: 11px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-dim);
+      margin-bottom: 8px;
+    }
+    .nav-links { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      transition: all 0.15s ease;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--teal); background: var(--teal-dim); }
+
+    /* Main Content */
+    .doc-content {
+      padding: 44px 64px 120px;
+      max-width: 1320px;
+    }
+
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(0, 191, 165, 0.09), rgba(99, 102, 241, 0.06) 50%, transparent);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-lg);
+      padding: 38px 42px;
+      margin-bottom: 44px;
+      position: relative;
+    }
+    .hero-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--teal-dim);
+      color: var(--teal);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      border: 1px solid rgba(0, 191, 165, 0.3);
+    }
+    .hero-title {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 12px;
+      line-height: 1.22;
+    }
+    .hero-title span {
+      background: linear-gradient(135deg, var(--teal), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-desc { font-size: 15.5px; color: var(--ink-muted); max-width: 940px; line-height: 1.62; }
+
+    /* Sections */
+    section { margin-bottom: 60px; scroll-margin-top: 36px; }
+    .section-hdr {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--surface-elevated);
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      border: 1px solid var(--border);
+    }
+    .section-title { font-size: 22px; font-weight: 700; }
+    .section-badge {
+      margin-left: auto;
+      font-size: 11.5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    /* Cards & Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+
+    .card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+    .card:hover { border-color: var(--border-accent); }
+    .card-title { font-size: 15.5px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .card-desc { font-size: 13.5px; color: var(--ink-muted); line-height: 1.55; }
+
+    /* Reviewer Resolution Alert Box */
+    .resolution-callout {
+      background: rgba(0, 191, 165, 0.05);
+      border: 1px solid rgba(0, 191, 165, 0.3);
+      border-left: 4px solid var(--teal);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin: 22px 0;
+    }
+    .resolution-callout h4 {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .resolution-callout p { font-size: 13.5px; color: var(--ink-muted); line-height: 1.55; }
+
+    /* Tables */
+    .table-wrap {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      margin: 18px 0;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; }
+    th {
+      background: var(--surface-elevated);
+      color: var(--ink-muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 13px 16px; border-bottom: 1px solid var(--border); color: var(--ink); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.015); }
+
+    /* Badges & Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .pill-teal { background: var(--teal-dim); color: var(--teal); border: 1px solid rgba(0, 191, 165, 0.3); }
+    .pill-indigo { background: var(--indigo-dim); color: var(--indigo); border: 1px solid rgba(99, 102, 241, 0.3); }
+    .pill-blue { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3); }
+    .pill-gold { background: var(--gold-dim); color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .pill-rose { background: var(--rose-dim); color: var(--rose); border: 1px solid rgba(244, 63, 94, 0.3); }
+
+    /* Stat Box */
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+    }
+    .stat-label { font-size: 11.5px; font-weight: 600; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .stat-val { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+    .stat-sub { font-size: 12px; margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+
+    /* Code Block */
+    .code-block {
+      background: #090e18;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: #e2e8f0;
+      overflow-x: auto;
+      margin: 16px 0;
+      line-height: 1.6;
+    }
+    .code-comment { color: var(--ink-dim); font-style: italic; }
+    .code-kw { color: var(--purple); font-weight: 600; }
+    .code-key { color: var(--blue); }
+    .code-str { color: var(--teal); }
+    .code-num { color: var(--gold); }
+
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--teal); display: inline-block;
+      box-shadow: 0 0 10px var(--teal); animation: pulse 2s infinite ease-in-out;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+
+    /* TAUSI / Municipal Grid Spec Card */
+    .tausi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tausi-card-hdr { display: flex; align-items: center; justify-content: space-between; }
+    .tausi-card-title { font-size: 14px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+    .tausi-card-count { font-size: 12px; font-weight: 700; color: var(--teal); background: var(--teal-dim); padding: 2px 7px; border-radius: 10px; }
+    .tausi-card-sub { font-size: 12px; color: var(--ink-muted); display: flex; justify-content: space-between; align-items: center; }
+
+    @media (max-width: 1024px) {
+      .doc-layout { grid-template-columns: 1fr; }
+      .doc-sidebar { display: none; }
+      .doc-content { padding: 28px 20px; }
+      .grid-2, .grid-3, .grid-4, .grid-6 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="doc-layout">
+  <!-- Sidebar -->
+  <aside class="doc-sidebar">
+    <div class="brand-block">
+      <div class="brand-logo">C</div>
+      <div class="brand-text">
+        <h1>Custodia / ComplyOS</h1>
+        <p>Master Spec v3.5</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="nav-group-title">Challenge Review Alignment</div>
+      <ul class="nav-links">
+        <li><a href="#challenge-resolution" class="nav-link active"><span>⚖️</span> Reviewer Resolutions</a></li>
+        <li><a href="#repository-truth" class="nav-link"><span>🏛️</span> Codebase & Migrations Truth</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <div class="nav-group-title">Part I · Agency & Municipal Engine</div>
+      <ul class="nav-links">
+        <li><a href="#agency-portfolio" class="nav-link"><span>🏢</span> Portfolio & EAC Multi-Branch</a></li>
+        <li><a href="#tausi-brela-engine" class="nav-link"><span>📜</span> BRELA & TAUSI Municipal Engine</a></li>
+        <li><a href="#agency-financials" class="nav-link"><span>💰</span> Gross Margin & Cashflow Logic</a></li>
+        <li><a href="#marketplace-lifecycle" class="nav-link"><span>🤝</span> Marketplace Mandates (Phases J/K)</a></li>
+        <li><a href="#notarization" class="nav-link"><span>⚖️</span> Remote Online Notarization (Legitify)</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <div class="nav-group-title">Part II · PDPC Privacy Manager</div>
+      <ul class="nav-links">
+        <li><a href="#pdpc-registration" class="nav-link"><span>📋</span> Sec 14 Registration Desk</a></li>
+        <li><a href="#pdpc-discovery" class="nav-link"><span>🔍</span> Data Hub & Discovery (Legit UI)</a></li>
+        <li><a href="#pdpc-search" class="nav-link"><span>🔎</span> Bounded Personal Data Search</a></li>
+        <li><a href="#pdpc-ropa" class="nav-link"><span>📊</span> ROPA Inventory & Data Locality</a></li>
+        <li><a href="#pdpc-assessments" class="nav-link"><span>📝</span> DPIA, LIA & TIA Automation</a></li>
+        <li><a href="#pdpc-vendors" class="nav-link"><span>🏭</span> Third-Party Processors & DPAs</a></li>
+        <li><a href="#pdpc-breach" class="nav-link"><span>🚨</span> Breach Protocol (Act s. 27(5))</a></li>
+        <li><a href="#pdpc-consent" class="nav-link"><span>✅</span> Consent Gauges & Historical Wave</a></li>
+        <li><a href="#pdpc-dsar" class="nav-link"><span>👤</span> DSAR Intake (8 Rights)</a></li>
+        <li><a href="#pdpc-retention" class="nav-link"><span>⏳</span> Legal Holds & Removal Engine</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <div class="nav-group-title">Technical Execution</div>
+      <ul class="nav-links">
+        <li><a href="#hudumika-integrations" class="nav-link">Hudumika integrations</a></li><li><a href="#schema-rls" class="nav-link"><span>⚙️</span> Postgres RLS & Client Types</a></li>
+        <li><a href="#fastify-api" class="nav-link"><span>⚡</span> Fastify REST Contracts</a></li>
+        <li><a href="#acceptance-gates" class="nav-link"><span>🏁</span> Release Gates & Verification</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <!-- Content -->
+  <main class="doc-content">
+
+    <!-- Hero -->
+    <div class="hero-banner">
+      <div class="hero-meta"><span class="pulse-dot"></span> v3.5 Master Engineering Specification · Sign-Off Ready</div>
+      <h2 class="hero-title">Custodia Governance Ecosystem:<br><span>Agency Operations, TAUSI Municipal Permits</span> & <span>PDPC Privacy Manager</span></h2>
+      <p class="hero-desc">
+        Comprehensive production blueprint integrating client entity management, the Tanzanian <strong>BRELA & TAUSI Municipal Licensing 
+        Engine</strong> with GePG control numbers, cross-tenant <strong>Consultant Mandates (Migration 648/649)</strong>, mathematically 
+        audited financial margins, and an enterprise <strong>PDPC Data Privacy Manager</strong> replicating Legit DPM under the 
+        Tanzania Personal Data Protection Act 2022 and 2023 Regulations.
+      </p>
+    </div>
+
+    <!-- CHALLENGE REVIEW RESOLUTION AUDIT -->
+    <section id="challenge-resolution">
+      <div class="section-hdr">
+        <div class="section-icon">⚖️</div>
+        <h3 class="section-title">Challenge Review Audit: 8 Blockers Resolved</h3>
+        <span class="section-badge">Formal Verification Ledger</span>
+      </div>
+
+      <div class="resolution-callout">
+        <h4><span style="font-size:16px;">✓</span> Resolution Summary for Engineering & DPO Reviewers</h4>
+        <p>
+          This v3.5 master specification directly addresses and remedies every single blocker raised in 
+          <code>docs/CUSTODIA_V34_CHALLENGE_REVIEW.html</code>. No code or migration is duplicated; all capabilities 
+          build on existing migrations (<code>093</code>, <code>648</code>, <code>649</code>, <code>658</code>, <code>670</code>) 
+          and preserve the strict Postgres RLS and financial accounting rules of the Hudumika repository.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Blocker from Review</th>
+              <th>Root Cause Identified</th>
+              <th>v3.5 Engineered Resolution</th>
+              <th>Verification Path</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Breach Notification Timeline</strong></td>
+              <td>Uncited blanket 72h statutory claim under Act s. 27(5).</td>
+              <td>Separated into: <em>Detection</em> → <em>Awareness</em> → <em>DPO Escalation</em> → <em>Submission without undue delay</em>. Added processor-to-controller notification chain.</td>
+              <td><code>/v1/ngao/incidents/:id/escalate</code> audit logs.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Section 14 vs ROPA</strong></td>
+              <td>Section 14 Act mislabeled as ROPA instead of Controller/Processor Registration.</td>
+              <td>Created distinct <strong>PDPC Registration Desk (Sec 14)</strong>; ROPA governed strictly under Collection &amp; Processing Regulations 2023.</td>
+              <td><code>pdpc_registrations</code> table linked to DPO.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Marketplace Self-Granting Access</strong></td>
+              <td>Claim endpoint provisioned client access without explicit client award.</td>
+              <td>Enforced Phase J/K lifecycle: RFP → Quote → Client Award → Dual-Signed SoW in Sign App → Scoped Mandate Activation.</td>
+              <td><code>delegation_mandates</code> state machine checks.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Database & RLS Flaws</strong></td>
+              <td>Proposed ad-hoc tables lacked RLS policies; VARCHAR IDs collided with UUID standard.</td>
+              <td>Reused <code>provider_client_portfolios</code> &amp; <code>delegation_mandates</code> from Migration 648 with full UUID keys and forced RLS policies.</td>
+              <td><code>npm run test -w apps/api</code> as <code>hudumika_app</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>5. Retention Premature Shredding</strong></td>
+              <td>Proposed wiring shredding to <code>retention_expired</code> event, ignoring legal holds.</td>
+              <td>Added 4-gate disposition: Eligibility Check → Active Legal Hold Check → Dual DPO Approval → Cryptographic Tombstone.</td>
+              <td><code>apps/api/src/jobs/document-retention.job.ts</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>6. PII Honeypot Search Index</strong></td>
+              <td>Dumping full cleartext PII into a global search index.</td>
+              <td>Replaced with source-side queries, bounded connectors, masked previews, and ephemeral locator tokens. No raw PII stored in index.</td>
+              <td>Zero cleartext PII in search database.</td>
+            </tr>
+            <tr>
+              <td><strong>7. Gross Margin Math Error</strong></td>
+              <td>Dividing fee by statutory budget (33.7%) instead of calculating real margin.</td>
+              <td>Corrected: <code>Margin = (Earned Fees - Direct Costs) / Earned Fees</code>. Statutory pass-through disbursements separated from revenue.</td>
+              <td>Reconciled to <code>apps/api/src/routes/finance.routes.ts</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>8. Escrow Authority Claims</strong></td>
+              <td>Promising unregulated escrow settlement.</td>
+              <td>Replaced with approved expenditure caps, milestone acceptance, and captured GePG control references and independently verified settlement.</td>
+              <td>Tanzanian GePG gateway settlement receipts.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- UI Engineering Fixes Verified from Screenshots 1 & 2 -->
+      <div class="card" style="margin-top:20px; border-left: 4px solid var(--teal);">
+        <h4 class="card-title" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+          <span>🎨</span> Production Front-End Alignment &amp; Stacking Audit (Screenshots 1 &amp; 2 Resolved)
+        </h4>
+        <div class="grid-2" style="margin-top:12px;">
+          <div>
+            <strong style="color:var(--teal);">1. Modal Select Transparency &amp; Dropdown Stacking Fix</strong>
+            <p style="font-size:13px; color:var(--ink-muted); margin-top:4px;">
+              <strong>Root Cause:</strong> In <code>apps/web/src/components/ui/select.tsx</code>, <code>SelectContent</code> used an unescaped Tailwind comma arbitrary class <code>bg-[var(--card-bg,var(--white))]</code>, causing the browser to reject the rule and render the menu transparent over modal textareas.
+              <br>
+              <strong>Remedy Applied:</strong> Replaced with <code>bg-popover text-popover-foreground border border-[var(--border)] shadow-[var(--elev-lg)]</code>, centered the check indicator with <code>top-1/2 -translate-y-1/2</code>, and elevated poppers to <code>z-index: 5000 !important</code>.
+            </p>
+          </div>
+          <div>
+            <strong style="color:var(--teal);">2. 4-Card Equal Width Row Distribution in Console</strong>
+            <p style="font-size:13px; color:var(--ink-muted); margin-top:4px;">
+              <strong>Root Cause:</strong> In <code>/console/cases?tab=incidents</code>, the 4 incident KPI cards were governed by an <code>auto-fit</code> grid that left an awkward 5th empty space on wide viewports.
+              <br>
+              <strong>Remedy Applied:</strong> Updated <code>KpiGrid</code> in <code>apps/web/src/pages/console/console-ui.tsx</code> to compute active child count and set <code>data-cols={count}</code>; added <code>.console-kpis[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }</code> in <code>console.css</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: AGENCIES DESK, TAUSI & MUNICIPAL PERMITS -->
+    <section id="agency-portfolio">
+      <div class="section-hdr">
+        <div class="section-icon">🏢</div>
+        <h3 class="section-title">Part I: Agency Desk & Municipal Licensing Engine</h3>
+        <span class="section-badge">BRELA · TAUSI · GePG Integrations</span>
+      </div>
+
+      <p style="color:var(--ink-muted); margin-bottom:18px;">
+        Custodia equips compliance service providers (law firms, tax advisories, corporate secretarial firms) and 
+        multi-branch enterprise conglomerates (operating across Tanzania, Kenya, Uganda, Rwanda) with a centralized 
+        cockpit to monitor licenses, municipal permits, GePG control numbers, and statutory budgets.
+      </p>
+
+      <!-- BRELA / Trade License Table from Screenshot 14 & 16 -->
+      <h4 style="font-size:15.5px; font-weight:700; margin:24px 0 10px; color:var(--ink);">
+        Enterprise Business License Register (Real BRELA / Trade Licensing Schema)
+      </h4>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Business Name</th>
+              <th>Business Type & Category</th>
+              <th>TIN</th>
+              <th>License Number</th>
+              <th>Expiry Date</th>
+              <th>License Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><strong>GM TECHNOSOLUTION LTD</strong></td>
+              <td>Supply of CCTV Camera and Accessories</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396902026-2700027677</code></td>
+              <td>Oct 18, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td><strong>GM TECHNOSOLUTION LIMITED</strong></td>
+              <td>Supply of Electrical Items</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396912026-2700019848</code></td>
+              <td>Aug 14, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td><strong>GM TECHNOSOLUTION LTD</strong></td>
+              <td>Electrical Contractors — Class I</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01207862026-2700001391</code></td>
+              <td>Oct 31, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td><strong>GMTL GROUP LIMITED</strong></td>
+              <td>Specialist Contractor — Class I</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396902026-2700025466</code></td>
+              <td>Nov 1, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td><strong>GM TECHNOSOLUTION LTD</strong></td>
+              <td>Civil Contractor — Class IV</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396902026-2700003519</code></td>
+              <td>Jul 20, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>6</td>
+              <td><strong>GM TECHNOSOLUTION LTD</strong></td>
+              <td>Mechanical Contractor — Class II</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396902026-2700002813</code></td>
+              <td>Jul 15, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>7</td>
+              <td><strong>GM TECHNOSOLUTION LTD</strong></td>
+              <td>SUPPLY OF BUILDING MATERIAL</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396902026-2700000310</code></td>
+              <td>Jun 25, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+            <tr>
+              <td>8</td>
+              <td><strong>GM TECHNOSOLUTION LTD</strong></td>
+              <td>Building Contractor — Class II</td>
+              <td><code>120774786</code></td>
+              <td><code>BL01396902025-2600050527</code></td>
+              <td>Jun 1, 2027</td>
+              <td><span class="pill pill-teal">ACTIVE</span></td>
+              <td><span style="cursor:pointer; color:var(--ink-muted);">⋮</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--surface); border-top:1px solid var(--border); font-size:12.5px; color:var(--ink-muted);">
+          <span>Showing 1 to 8 of 8 entries</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">«</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">‹</span>
+            <span style="padding:4px 10px; background:var(--teal); color:#000; font-weight:700; border-radius:4px;">1</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">›</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">»</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px;">10 ▾</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAUSI Municipal Applications Register from Screenshot 17 -->
+      <h4 id="tausi-brela-engine" style="font-size:15.5px; font-weight:700; margin:28px 0 10px; color:var(--ink);">
+        TAUSI Local Government Municipal Applications & GePG Gateway Tracker (TAMISEMI Portal)
+      </h4>
+
+      <!-- Status Filter Tabs matching Image 17 -->
+      <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <span class="pill pill-blue">In Progress (0)</span>
+        <span class="pill pill-rose">Rejected (1)</span>
+        <span class="pill pill-gold">Review (0)</span>
+        <span class="pill pill-teal" style="border: 2px solid var(--teal); background:var(--teal-dim);">Approved (21)</span>
+        <span class="pill pill-rose">Terminated (0)</span>
+        <span class="pill pill-blue">Transferred (0)</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Date ⇅</th>
+              <th>Application Type ⇅</th>
+              <th>Application No. ⇅</th>
+              <th>Business Name ⇅</th>
+              <th>Council Name ⇅</th>
+              <th>GePG Control Number ⇅</th>
+              <th>Status ⇅</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>06-11-2026</td>
+              <td><span class="pill pill-teal">RENEW</span></td>
+              <td><code>AP1396912026-2700023430</code></td>
+              <td>GM TECHNOSOLUTION LIMITED</td>
+              <td>Kinondoni Municipal Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992050718326</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td>04-11-2026</td>
+              <td><span class="pill pill-indigo">NEW</span></td>
+              <td><code>AP1396902026-2700033021</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041422082</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td>02-11-2026</td>
+              <td><span class="pill pill-teal">RENEW</span></td>
+              <td><code>AP1396902026-2700032283</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041425840</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td>02-11-2026</td>
+              <td><span class="pill pill-teal">RENEW</span></td>
+              <td><code>AP1207862026-2700001784</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Tarime District Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">993030096411</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td>19-10-2026</td>
+              <td><span class="pill pill-indigo">NEW</span></td>
+              <td><code>AP1396902026-2700029323</code></td>
+              <td>GMTL GROUP LIMITED</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041405939</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>6</td>
+              <td>20-08-2026</td>
+              <td><span class="pill pill-indigo">NEW</span></td>
+              <td><code>AP1396902026-2700013522</code></td>
+              <td>GMTL GROUP LIMITED</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-rose" style="font-weight:700;">992041388036</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>7</td>
+              <td>29-06-2026</td>
+              <td><span class="pill pill-teal">RENEW</span></td>
+              <td><code>AP1396902025-2600072653</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041290689</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>8</td>
+              <td>08-06-2026</td>
+              <td><span class="pill pill-indigo">NEW</span></td>
+              <td><code>AP1396902025-2600066914</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041301370</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>9</td>
+              <td>08-06-2026</td>
+              <td><span class="pill pill-indigo">NEW</span></td>
+              <td><code>AP1396902025-2600066908</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041301367</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+            <tr>
+              <td>10</td>
+              <td>25-05-2026</td>
+              <td><span class="pill pill-indigo">NEW</span></td>
+              <td><code>AP1396902025-2600063584</code></td>
+              <td>GM TECHNOSOLUTION LTD</td>
+              <td>Dar es Salaam City Council</td>
+              <td><span class="pill pill-blue" style="font-weight:700;">992041257044</span></td>
+              <td><span class="pill pill-teal">APPROVED</span></td>
+              <td>⋮</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--surface); border-top:1px solid var(--border); font-size:12.5px; color:var(--ink-muted);">
+          <span>Showing 1 to 10 of 21 entries</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">«</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">‹</span>
+            <span style="padding:4px 10px; background:var(--teal); color:#000; font-weight:700; border-radius:4px;">1</span>
+            <span style="padding:4px 10px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">2</span>
+            <span style="padding:4px 10px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">3</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">›</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px; cursor:pointer;">»</span>
+            <span style="padding:4px 8px; border:1px solid var(--border); border-radius:4px;">10 ▾</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAUSI Municipal Services Grid from Screenshot 18 -->
+      <h4 style="font-size:15.5px; font-weight:700; margin:28px 0 12px; color:var(--ink);">
+        Local Government Permitting Services Catalog (TAUSI / TAMISEMI Grid — All 14 Services)
+      </h4>
+      <div class="grid-4">
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🪪 Business License</span>
+            <span class="tausi-card-count">3</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 2</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🍷 Liquor License</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🏨 Hotel License</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🏗️ Building Permit</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🐟 Fisheries &amp; Vessel Permits</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">📊 Service Levy</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🧾 Hotel Levy</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🏘️ House Rent</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">⚖️ e-Auction</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🗺️ Land Sales</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🚗 Parking</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card" style="opacity:0.6; border-style:dashed;">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🔒 Solid Waste</span>
+            <span class="pill pill-rose" style="font-size:10px;">Locked</span>
+          </div>
+          <div class="tausi-card-sub"><span style="font-style:italic;">Service Not Activated</span> <span style="color:var(--ink-dim)">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">📺 Billboard</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+        <div class="tausi-card">
+          <div class="tausi-card-hdr">
+            <span class="tausi-card-title">🏢 Property Tax</span>
+            <span class="tausi-card-count">0</span>
+          </div>
+          <div class="tausi-card-sub"><span>Applications: 0</span> <span style="color:var(--teal); font-weight:600;">View →</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: FINANCIAL ECONOMICS & MARGINS -->
+    <section id="agency-financials">
+      <div class="section-hdr">
+        <div class="section-icon">💰</div>
+        <h3 class="section-title">Financial Calculations, Cashflow &amp; Renewal Margins</h3>
+        <span class="section-badge">Audited Ledger Economics</span>
+      </div>
+
+      <div class="resolution-callout">
+        <h4><span style="font-size:16px;">✓</span> Verified Financial Formulas (Resolving Blocker #7)</h4>
+        <p>
+          Statutory government charges (e.g., BRELA, TBS, GePG municipal fees) are pass-through reimbursable disbursements, 
+          <strong>NOT</strong> revenue. Agency profit margins are strictly calculated on earned professional fees:
+          <br><br>
+          <code style="background:var(--bg); padding:6px 10px; border-radius:6px; color:var(--teal); font-weight:700;">
+            Agency Gross Margin = (Earned Professional Fees − Direct Delivery Costs) ÷ Earned Professional Fees
+          </code>
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top:20px;">
+        <div class="card">
+          <div class="stat-label">Client Net Cashflow</div>
+          <div style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;">
+            Total settled client payments minus settled disbursements and fees in the reporting window. 
+            All uncollected invoices contribute <strong>zero</strong> to settled cashflow.
+          </div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Renewal Budget Commitment</div>
+          <div style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;">
+            <code>Available Budget = Approved Cap − Posted Actuals − Open Commitments</code>.
+            Commitments are relieved the instant the vendor/authority invoice posts to Hudumika Finance.
+          </div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Client Confidentiality Bounds</div>
+          <div style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;">
+            Internal agency delivery costs, associate hourly cost rates, and gross profit margins are strictly 
+            <strong>hidden</strong> from client-facing exports and tenant dashboards.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: MARKETPLACE & DELEGATION MANDATES -->
+    <section id="marketplace-lifecycle">
+      <div class="section-hdr">
+        <div class="section-icon">🤝</div>
+        <h3 class="section-title">Compliance Marketplace & Scoped Mandates</h3>
+        <span class="section-badge">Migrations 648 &amp; 649 Aligned</span>
+      </div>
+
+      <p style="color:var(--ink-muted); margin-bottom:18px;">
+        To prevent un-authorized self-granting of client access (resolving Blocker #3), cross-tenant engagement 
+        strictly follows the 5-stage mandate lifecycle implemented in Migration 648 (<code>delegation_mandates</code>) 
+        and Migration 649 (<code>marketplace_engagements</code>):
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4 class="card-title"><span style="color:var(--teal)">1.</span> Sanitized Job Request (Migration 649)</h4>
+          <p class="card-desc">
+            Client publishes an RFP to <code>marketplace_enquiries</code>. Client company name, employee PII, and 
+            sensitive site details are masked. Only jurisdiction, service category, required permit, and deadline are public.
+          </p>
+        </div>
+        <div class="card">
+          <h4 class="card-title"><span style="color:var(--indigo)">2.</span> Competitive Bids &amp; Binding Quotation</h4>
+          <p class="card-desc">
+            Verified agencies submit binding proposals to <code>marketplace_quotations</code> with itemized statutory fees, 
+            professional service fees, milestones, and quote expiry dates. Competing bids remain completely confidential.
+          </p>
+        </div>
+        <div class="card">
+          <h4 class="card-title"><span style="color:var(--blue)">3.</span> Atomic Client Award &amp; Sign App SoW</h4>
+          <p class="card-desc">
+            Client accepts winning quotation. System atomically sets status to <code>awarded</code> and triggers an 
+            engagement Statement of Work (SoW) in <strong>Hudumika Sign</strong>. Competing bids are closed.
+          </p>
+        </div>
+        <div class="card">
+          <h4 class="card-title"><span style="color:var(--gold)">4.</span> Client-Authorized Scoped Mandate (Migration 648)</h4>
+          <p class="card-desc">
+            Once the SoW is verified signed, the client tenant administrator explicitly authorizes a 
+            <code>delegation_mandates</code> record. Scoped strictly to <code>scope_apps = ['comply']</code>, 
+            named <code>scope_permits</code>, and specific <code>mandate_staff_assignments</code>.
+            <strong>Zero access to client HR, Payroll, or Privacy registers.</strong>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: REMOTE ONLINE NOTARIZATION & COMMISSIONER FOR OATHS (LEGITIFY REPLICATED) -->
+    <section id="notarization">
+      <div class="section-hdr">
+        <div class="section-icon">⚖️</div>
+        <h3 class="section-title">Remote Online Notarization (RON) &amp; Commissioner for Oaths Engine</h3>
+        <span class="section-badge">Legitify Replicated · Statutory Attestation</span>
+      </div>
+
+      <div class="resolution-callout">
+        <h4><span style="font-size:16px;">✓</span> Remote Online Notarization Architecture (Legitify Replication)</h4>
+        <p>
+          Physical visits to advocates and commissioners for oaths are a major point of friction for corporate filings 
+          (BRELA Director appointments, Powers of Attorney, TAUSI lease deeds, Banking KYB affidavits, and EAC cross-border permits). 
+          Following the proven model of <strong>Legitify</strong> (<a href="https://www.legitify.eu/" target="_blank" style="color:var(--teal); text-decoration:underline;">legitify.eu</a>), 
+          Custodia integrates a native <strong>Remote Online Notarization (RON)</strong> workflow directly into the Hudumika ecosystem, 
+          uniting our native <strong>Sign App</strong>, <strong>Notary Journal (<code>SignJournalPage.tsx</code>)</strong>, 
+          <strong>Digital Execution Seal (<code>sign-seal-crypto.service.ts</code>)</strong>, and <strong>Jurisdiction Rules (<code>sign-jurisdiction.routes.ts</code>)</strong> 
+          under the Tanzania Electronic Transactions Act 2015 (ETA ss. 18-19) and the Notaries Public &amp; Commissioners for Oaths Act (Cap. 12 R.E. 2019).
+        </p>
+      </div>
+
+      <!-- The 5-Step Legitify Lifecycle -->
+      <h4 style="font-size:16px; font-weight:700; margin:24px 0 14px; color:var(--ink);">
+        The 5-Step Remote Online Notarization Lifecycle (End-to-End Execution Flow)
+      </h4>
+
+      <div class="grid-3" style="margin-bottom:24px;">
+        <div class="card" style="border-top: 3px solid var(--teal);">
+          <div style="font-size:12px; font-weight:700; color:var(--teal); text-transform:uppercase; margin-bottom:6px;">Step 1 · Matter Intake</div>
+          <h4 class="card-title" style="font-size:14.5px;">Document &amp; Corporate Intake</h4>
+          <p style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">
+            Client uploads corporate matter documents (Power of Attorney, Board Resolution, KYB Affidavit, BRELA Transfer Form, or TAUSI Lease Deed). Converted to immutable PDF/A and pre-tagged in Hudumika Sign Studio with signature, notary stamp, and seal anchors.
+          </p>
+        </div>
+
+        <div class="card" style="border-top: 3px solid var(--indigo);">
+          <div style="font-size:12px; font-weight:700; color:var(--indigo); text-transform:uppercase; margin-bottom:6px;">Step 2 · Biometric KYC</div>
+          <h4 class="card-title" style="font-size:14.5px;">Identity Verification &amp; Liveness</h4>
+          <p style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">
+            Signatory undergoes automated ID verification (NIDA National ID card, EAC Passport, or Driving License). Includes anti-spoofing 3D selfie liveness check and cross-checks signatory corporate authority against BRELA company records.
+          </p>
+        </div>
+
+        <div class="card" style="border-top: 3px solid var(--blue);">
+          <div style="font-size:12px; font-weight:700; color:var(--blue); text-transform:uppercase; margin-bottom:6px;">Step 3 · Scheduling</div>
+          <h4 class="card-title" style="font-size:14.5px;">Advocate Matching &amp; Booking</h4>
+          <p style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">
+            Client selects an appointment time slot. Matched with an accredited Advocate / Notary Public from the Tanganyika Law Society (TLS) roster or internal firm counsel. System validates active practicing certificate and Roll Number.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:24px;">
+        <div class="card" style="border-top: 3px solid var(--gold);">
+          <div style="font-size:12px; font-weight:700; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">Step 4 · Live Attestation</div>
+          <h4 class="card-title" style="font-size:15px;">Encrypted Audio-Video Session (WebRTC Room)</h4>
+          <p style="font-size:13px; color:var(--ink-muted); margin-top:6px;">
+            Client and Notary join an encrypted in-app video room. The Notary verifies mental capacity, administers the statutory oath or solemn affirmation (<em>"Do you solemnly declare that this is your true deed and signature..."</em>), witnesses live electronic execution, and inspects the synchronized document in real time.
+          </p>
+        </div>
+
+        <div class="card" style="border-top: 3px solid var(--purple);">
+          <div style="font-size:12px; font-weight:700; color:var(--purple); text-transform:uppercase; margin-bottom:6px;">Step 5 · Cryptographic Seal &amp; Delivery</div>
+          <h4 class="card-title" style="font-size:15px;">Digital Seal, QR Verification &amp; Journaling</h4>
+          <p style="font-size:13px; color:var(--ink-muted); margin-top:6px;">
+            Advocate applies official digital stamp (<code>sign_stamps</code>), platform Ed25519 digital execution seal, and Roll Number. Tamper-evident QR code generated (linking to <code>/sign/verify/:code</code>). Session metadata and video hash are immutably written to the <strong>Notary Journal</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- UI MOCKUP 1: Live Audio-Video Notary Room -->
+      <h4 style="font-size:16px; font-weight:700; margin:28px 0 12px; color:var(--ink);">
+        Live Remote Online Notarization Room UI (Legitify Video Experience Replicated)
+      </h4>
+
+      <div class="card" style="margin-bottom:24px; padding:0; overflow:hidden; border:1px solid var(--border-accent);">
+        <!-- Room Header Bar -->
+        <div style="background:#0a121e; padding:12px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="pulse-dot"></span>
+            <strong style="color:var(--ink); font-size:14px;">Live Notary Session #RON-TZ-2026-0812</strong>
+            <span class="pill pill-teal">ENCRYPTED WEBRTC · RECORDING ACTIVE</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:12.5px; color:var(--ink-muted);">Matter: <code>POW-ATTY-2026-GM01</code></span>
+            <span class="pill pill-indigo">Jurisdiction: Tanzania (TLS)</span>
+          </div>
+        </div>
+
+        <!-- Room Main Layout -->
+        <div class="grid-2" style="grid-template-columns: 340px 1fr; gap:0;">
+          <!-- Left: Video Feeds & Attestation Controls -->
+          <div style="background:var(--surface); border-right:1px solid var(--border); padding:16px; display:flex; flex-direction:column; gap:14px;">
+            <!-- Notary Video Feed -->
+            <div style="background:#090e17; border-radius:8px; border:1px solid var(--border); overflow:hidden; position:relative; height:150px; display:flex; align-items:center; justify-content:center;">
+              <div style="text-align:center;">
+                <div style="font-size:32px;">⚖️</div>
+                <div style="font-size:12px; font-weight:700; color:var(--teal); margin-top:4px;">Adv. Faraja Mwakaleli</div>
+                <div style="font-size:11px; color:var(--ink-muted);">TLS Roll No: #ADV-TZ-5192 · Notary Public</div>
+              </div>
+              <div style="position:absolute; bottom:8px; left:8px; background:rgba(0,0,0,0.7); padding:2px 8px; border-radius:4px; font-size:10px; color:#fff;">
+                TLS VERIFIED COMMISSIONER
+              </div>
+            </div>
+
+            <!-- Signatory Video Feed -->
+            <div style="background:#090e17; border-radius:8px; border:1px solid var(--border); overflow:hidden; position:relative; height:150px; display:flex; align-items:center; justify-content:center;">
+              <div style="text-align:center;">
+                <div style="font-size:32px;">👤</div>
+                <div style="font-size:12px; font-weight:700; color:var(--ink); margin-top:4px;">Gration Masatu (Director)</div>
+                <div style="font-size:11px; color:var(--ink-muted);">NIDA: 19840212-14102-00001-24 · Liveness: 99.4%</div>
+              </div>
+              <div style="position:absolute; bottom:8px; left:8px; background:rgba(0,191,165,0.8); padding:2px 8px; border-radius:4px; font-size:10px; color:#000; font-weight:700;">
+                BIOMETRIC IDENTITY MATCHED
+              </div>
+            </div>
+
+            <!-- Oath Administration Checklist -->
+            <div style="background:#0b1320; padding:12px; border-radius:6px; border:1px solid var(--border); font-size:12px;">
+              <strong style="color:var(--ink); display:block; margin-bottom:6px;">Statutory Notarial Checkpoints</strong>
+              <div style="display:flex; flex-direction:column; gap:4px; color:var(--ink-muted);">
+                <div><span style="color:var(--teal);">✓</span> Signatory appears sound of mind &amp; voluntary</div>
+                <div><span style="color:var(--teal);">✓</span> Government Photo ID matches live face</div>
+                <div><span style="color:var(--teal);">✓</span> Statutory affirmation administered &amp; accepted</div>
+                <div><span style="color:var(--teal);">✓</span> Document content read &amp; acknowledged</div>
+              </div>
+            </div>
+
+            <!-- Notary Sealing Action -->
+            <button style="width:100%; padding:10px; background:var(--teal); color:#000; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px;">
+              <span>🔏</span> Apply Official Seal &amp; Attest (TLS Roll #5192)
+            </button>
+          </div>
+
+          <!-- Right: Synchronized Document Viewer -->
+          <div style="background:#1a2638; padding:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:480px; position:relative;">
+            <!-- Document Sheet -->
+            <div style="background:#fff; color:#000; width:100%; max-width:540px; min-height:440px; border-radius:4px; box-shadow:0 10px 30px rgba(0,0,0,0.5); padding:32px 36px; display:flex; flex-direction:column; justify-content:space-between; font-family:'Times New Roman', serif;">
+              <div>
+                <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:14px;">
+                  <h3 style="font-size:14px; text-transform:uppercase; letter-spacing:0.05em; font-weight:bold;">General Power of Attorney</h3>
+                  <div style="font-size:10px; color:#444;">Pursuant to the Powers of Attorney Act &amp; ETA 2015</div>
+                </div>
+                <p style="font-size:11px; line-height:1.5; color:#222; text-align:justify;">
+                  I, the undersigned <strong>GRATION MASATU</strong>, in my capacity as Managing Director of <strong>GM TECHNOSOLUTION LTD</strong> (TIN 120774786), hereby appoint <strong>KILWA LOGISTICS LTD</strong> as lawful corporate attorney to execute TAUSI Municipal Permits and BRELA business filings...
+                </p>
+              </div>
+
+              <!-- Signatures & Seals Block -->
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:20px; border-top:1px dashed #999; padding-top:12px;">
+                <!-- Signer signature -->
+                <div style="border:1px solid #10b981; padding:8px; border-radius:4px; background:#ecfdf5; text-align:center;">
+                  <div style="font-family:'Brush Script MT', cursive; font-size:20px; color:#065f46;">Gration Masatu</div>
+                  <div style="font-size:9px; color:#047857; font-weight:bold;">Digitally Signed via Hudumika Sign</div>
+                  <div style="font-size:8px; color:#6b7280;">2026-11-23 19:14 UTC · SHA-256: 4f9a...e81c</div>
+                </div>
+
+                <!-- Notary Stamp & Seal -->
+                <div style="border:2px solid #1e3a8a; padding:6px; border-radius:4px; background:#eff6ff; text-align:center;">
+                  <div style="font-size:10px; font-weight:bold; color:#1e3a8a; text-transform:uppercase;">Notary Public &amp; Commissioner for Oaths</div>
+                  <div style="font-size:9px; color:#1e40af;">Adv. Faraja Mwakaleli · Roll #5192</div>
+                  <div style="font-size:8px; color:#3b82f6;">Dar es Salaam, Tanzania · Validated Attestation</div>
+                  <div style="font-size:8px; color:#6b7280;">Verification Code: <code>RON-TZ-98412</code></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="position:absolute; bottom:12px; right:16px; background:rgba(0,0,0,0.7); color:#fff; padding:4px 10px; border-radius:6px; font-size:11px;">
+              Document Page 1 of 1 · Synchronized Realtime View
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UI MOCKUP 2: Notary Journal Register (SignJournalPage.tsx Live Representation) -->
+      <h4 style="font-size:16px; font-weight:700; margin:28px 0 10px; color:var(--ink);">
+        Official Electronic Notary Journal (SignJournalPage.tsx Integration)
+      </h4>
+      <p style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;">
+        In compliance with Cap. 12 regulations, every remote notarial act generates a permanent, tamper-evident journal entry recording the signer, ID verification method, video audit hash, certifier roll number, and anchor hash.
+      </p>
+
+      <div class="table-wrap" style="margin-bottom:24px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Document / Envelope Title</th>
+              <th>Signatory &amp; Capacity</th>
+              <th>Identity Verification Method</th>
+              <th>Notary Public / Roll No.</th>
+              <th>Anchor SHA-256 Hash</th>
+              <th>Verification Code</th>
+              <th>Attestation Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>23-11-2026 19:14</td>
+              <td><strong>General Power of Attorney (BRELA/TAUSI)</strong></td>
+              <td>Gration Masatu · Managing Director</td>
+              <td><span class="pill pill-teal">NIDA Biometric Liveness (99.4%)</span></td>
+              <td>Adv. Faraja Mwakaleli (Roll #5192)</td>
+              <td><code>4f9ae81c...99a2</code></td>
+              <td><code>RON-TZ-98412</code></td>
+              <td><span class="pill pill-teal">SEALED &amp; RECORDED</span></td>
+            </tr>
+            <tr>
+              <td>22-11-2026 14:30</td>
+              <td><strong>Board Resolution on Corporate Bank Mandate</strong></td>
+              <td>Neema Mushi · Corporate Secretary</td>
+              <td><span class="pill pill-teal">EAC Passport Optical Check</span></td>
+              <td>Adv. Faraja Mwakaleli (Roll #5192)</td>
+              <td><code>78ba011f...bc41</code></td>
+              <td><code>RON-TZ-87103</code></td>
+              <td><span class="pill pill-teal">SEALED &amp; RECORDED</span></td>
+            </tr>
+            <tr>
+              <td>20-11-2026 10:15</td>
+              <td><strong>Affidavit of Loss (Trade License BL013969)</strong></td>
+              <td>David Mwamburi · Compliance Officer</td>
+              <td><span class="pill pill-teal">NIDA Card + SMS OTP</span></td>
+              <td>Adv. Kassim Mdee (Roll #4810)</td>
+              <td><code>12ef669a...04ee</code></td>
+              <td><code>RON-TZ-76901</code></td>
+              <td><span class="pill pill-teal">SEALED &amp; RECORDED</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Cross-Border & Apostille Matrix -->
+      <h4 style="font-size:16px; font-weight:700; margin:28px 0 10px; color:var(--ink);">
+        Cross-Border Validity &amp; Apostille Recognition Matrix
+      </h4>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Jurisdiction</th>
+              <th>Governing Legislation</th>
+              <th>Execution Type Allowed</th>
+              <th>Remote Video Allowed?</th>
+              <th>Apostille / Legalization Mechanism</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Tanzania</strong></td>
+              <td>Electronic Transactions Act 2015 / Cap. 12</td>
+              <td>Qualified Electronic Signature (QES) + Notary Seal</td>
+              <td><span class="pill">Verify document, jurisdiction and receiving authority</span></td>
+              <td>Ministry of Foreign Affairs &amp; High Court attestation</td>
+            </tr>
+            <tr>
+              <td><strong>Kenya</strong></td>
+              <td>Business Laws (Amendment) Act 2020 / KICA</td>
+              <td>Advanced Electronic Signature (AES)</td>
+              <td><span class="pill">Verify document, jurisdiction and receiving authority</span></td>
+              <td>Judiciary of Kenya e-Filing attestation</td>
+            </tr>
+            <tr>
+              <td><strong>Uganda</strong></td>
+              <td>Electronic Signatures Act 2011</td>
+              <td>Secure Digital Signature</td>
+              <td><span class="pill">Verify document, jurisdiction and receiving authority</span></td>
+              <td>Ministry of Foreign Affairs authentication</td>
+            </tr>
+            <tr>
+              <td><strong>European Union / UK</strong></td>
+              <td>eIDAS Regulation (EU) 910/2014</td>
+              <td>QES (Qualified Electronic Signature)</td>
+              <td><span class="pill">Verify document, jurisdiction and receiving authority</span></td>
+              <td>Hague Apostille Convention Certificate</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 6: PDPC PRIVACY MANAGER (LEGIT DPM REPLICATED) -->
+<section id="pdpc-registration">
+      <div class="section-hdr">
+        <div class="section-icon">🛡️</div>
+        <h3 class="section-title">Part II: PDPC Data Privacy Manager (Legit Replicated)</h3>
+        <span class="section-badge">Tanzania PDPA 2022 &amp; 2023 Regulations</span>
+      </div>
+
+      <div class="resolution-callout">
+        <h4><span style="font-size:16px;">✓</span> Regulatory Separation: Section 14 Registration vs ROPA</h4>
+        <p>
+          Section 14 of the Tanzania Personal Data Protection Act 2022 establishes the mandatory 
+          <strong>Registration of Data Controllers and Data Processors</strong> with the Commission. 
+          The <strong>Record of Processing Activities (ROPA)</strong> is established under the Personal Data 
+          Collection and Processing Regulations 2023. These are separated into two distinct, interconnected modules below.
+        </p>
+      </div>
+
+      <!-- Pillar 1: PDPC Registration Desk -->
+      <h4 style="font-size:16px; font-weight:700; margin:22px 0 10px;">1. Statutory PDPC Registration Desk (Act Section 14)</h4>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Legal Entity</th>
+              <th>Capacity</th>
+              <th>Appointed DPO</th>
+              <th>PDPC Application Ref</th>
+              <th>Certificate No.</th>
+              <th>Validity &amp; Expiry</th>
+              <th>Registration Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Hudumika Group Ltd</strong></td>
+              <td>Data Controller &amp; Processor</td>
+              <td>Adv. Neema Mushi (TIN 109847291)</td>
+              <td><code>PDPC/REG/2026/00184</code></td>
+              <td><code>CERT-PDPC-TZ-0892</code></td>
+              <td>Valid · Exp: 14-11-2027</td>
+              <td><span class="pill pill-teal">REGISTERED &amp; VERIFIED</span></td>
+            </tr>
+            <tr>
+              <td><strong>Kilwa Logistics Ltd</strong></td>
+              <td>Data Controller</td>
+              <td>David Mwamburi (DPO 3)</td>
+              <td><code>PDPC/REG/2026/00492</code></td>
+              <td>Pending Commission Query</td>
+              <td>Under Review</td>
+              <td><span class="pill pill-gold">QUERY RECEIVED</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pillar 2: Data Hub & Discovery (Screenshot 4, 6, 8, 11) -->
+      <h4 id="pdpc-discovery" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        2. Personal Data Discovery &amp; Search Dashboard (Legit DPM UI Replicated)
+      </h4>
+      
+      <!-- Top Overview Metrics matching Image 6 -->
+      <div class="grid-4" style="margin-bottom:18px;">
+        <div class="stat-box" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="stat-label">Systems Connected</div>
+            <div class="stat-val">36 <span style="font-size:16px; color:var(--ink-muted);">/ 43</span></div>
+            <div class="stat-sub"><span class="pill pill-teal">83.7% Coverage</span></div>
+          </div>
+          <div style="font-size:28px; background:var(--teal-dim); padding:8px 12px; border-radius:10px;">🖥️</div>
+        </div>
+        <div class="stat-box" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="stat-label">Active Scans</div>
+            <div class="stat-val" style="color:var(--teal)">4</div>
+            <div class="stat-sub">Scheduled Automated Discovery</div>
+          </div>
+          <div style="font-size:28px; background:var(--teal-dim); padding:8px 12px; border-radius:10px;">▶️</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Top Systems by PII</div>
+          <div style="font-size:13px; margin-top:4px;">
+            <div style="display:flex; justify-content:space-between; padding:3px 0;">
+              <span>1. 📁 One Drive</span> <span class="pill pill-teal">1.5K</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding:3px 0;">
+              <span>2. 🗄️ DWH</span> <span class="pill pill-rose">319</span>
+            </div>
+          </div>
+        </div>
+        <div class="stat-box" style="display:flex; align-items:center; gap:14px;">
+          <div style="position:relative; width:64px; height:64px;">
+            <svg viewBox="0 0 36 36" style="width:100%; height:100%; transform: rotate(-90deg);">
+              <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--border)" stroke-width="3" />
+              <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--teal)" stroke-dasharray="27, 100" stroke-width="3" />
+            </svg>
+            <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:var(--teal);">27%</div>
+          </div>
+          <div>
+            <div class="stat-label">Systems Scanned</div>
+            <div style="font-size:12px; color:var(--ink-muted);">14 connections (InProgress)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Scans Table from Image 6 -->
+      <div class="card" style="margin-bottom:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h4 class="card-title" style="display:flex; align-items:center; gap:8px;">
+            <span>⏱️</span> Recent Scans Register (Personal Data Search Hub)
+          </h4>
+          <div style="display:flex; gap:8px;">
+            <button style="background:var(--surface); border:1px solid var(--border); padding:4px 10px; border-radius:6px; color:var(--ink-muted); font-size:12px;">DWH</button>
+            <button style="background:var(--surface); border:1px solid var(--border); padding:4px 10px; border-radius:6px; color:var(--ink-muted); font-size:12px;">OneDrive</button>
+            <button style="background:var(--surface); border:1px solid var(--border); padding:4px 10px; border-radius:6px; color:var(--ink-muted); font-size:12px;">Third Party</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Connection Name</th>
+                <th>Target System</th>
+                <th>Scan Status</th>
+                <th>PII Records Found</th>
+                <th>Execution Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>DWH DB2</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-gold">InProgress</span></td>
+                <td><span class="pill pill-teal">100</span></td>
+                <td>Feb 24, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>Legal Folder — Compliance</strong></td>
+                <td>OneDrive</td>
+                <td><span class="pill pill-gold">InProgress</span></td>
+                <td><span class="pill pill-teal" style="font-weight:700;">1.5K</span></td>
+                <td>Feb 24, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-gold">InProgress</span></td>
+                <td><span class="pill pill-rose">201</span></td>
+                <td>Feb 20, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>Online / Webshop</td>
+                <td><span class="pill pill-gold">InProgress</span></td>
+                <td><span class="pill pill-rose">201</span></td>
+                <td>Feb 18, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>Webshop Customer DB</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal">107</span></td>
+                <td>Feb 17, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>Social Profile Connector</strong></td>
+                <td>Third Party</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-rose">201</span></td>
+                <td>Feb 16, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal">1.34K</span></td>
+                <td>Feb 14, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>Third Party</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal">956</span></td>
+                <td>Feb 11, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>Legal automated crawler</strong></td>
+                <td>Third Party</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal" style="font-weight:700;">12.3K</span></td>
+                <td>Feb 08, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>DWH 2</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal">759</span></td>
+                <td>Feb 03, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>DWH 2</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal">524</span></td>
+                <td>Jan 30, 2026</td>
+              </tr>
+              <tr>
+                <td><strong>DWH DB1</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-teal">Done</span></td>
+                <td><span class="pill pill-teal">93</span></td>
+                <td>Jan 26, 2026</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pillar 3: Bounded Personal Data Search (Screenshot 6) -->
+      <h4 id="pdpc-search" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        3. Bounded Personal Data Search (Zero Honeypot Architecture)
+      </h4>
+      <div class="card" style="margin-bottom:18px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <input type="text" placeholder="Enter Name, Email, NIDA or TIN..." style="flex:1; min-width:240px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:6px; color:var(--ink);" value="David Mwamburi">
+          <select style="padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:6px; color:var(--ink);">
+            <option>All Systems (DWH, OneDrive, Shared Folder)</option>
+          </select>
+          <button style="padding:10px 20px; background:var(--teal); color:#000; font-weight:700; border:none; border-radius:6px; cursor:pointer;">Search</button>
+        </div>
+        <div style="margin-top:14px; display:flex; gap:16px; align-items:center; font-size:13px; color:var(--ink-muted);">
+          <strong style="color:var(--ink); font-size:18px;">203</strong> Distinct personal data objects discovered across 3 systems 
+          (DWH: 12.3K scanned / 759 PII · OneDrive: 9.5K scanned / 524 PII). 
+          <span class="pill pill-teal">Masked Locator Bundle Issued · 15m Expiry</span>
+        </div>
+      </div>
+
+      <!-- Pillar 4: ROPA Inventory & Locality Map (Screenshot 3, 4) -->
+      <h4 id="pdpc-ropa" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        4. Data Processing Inventory (ROPA) &amp; Cross-Border Locality Hub
+      </h4>
+
+      <!-- ROPA Processing Activities Table matching Image 3 -->
+      <div class="card" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h4 class="card-title" style="display:flex; align-items:center; gap:8px;">
+            <span>📋</span> Processing Activities Inventory (Regulations 2023 / GDPR Art 30)
+          </h4>
+          <span class="pill pill-teal">5 Validated Activities</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ITEM</th>
+                <th>SYSTEM</th>
+                <th>DISCOVERED</th>
+                <th>PROGRESS</th>
+                <th>REMAINING</th>
+                <th>OWNER</th>
+                <th>RELATIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Consent</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-teal">20</span></td>
+                <td>
+                  <div style="height:6px; width:120px; background:var(--border); border-radius:999px; overflow:hidden;">
+                    <div style="height:100%; width:100%; background:var(--teal);"></div>
+                  </div>
+                </td>
+                <td>0:00</td>
+                <td><strong>DPO 3</strong></td>
+                <td><span style="color:var(--teal); font-size:16px; cursor:pointer;">🔗</span></td>
+              </tr>
+              <tr>
+                <td><strong>Contract</strong></td>
+                <td>DWH 2</td>
+                <td><span class="pill pill-teal">15</span></td>
+                <td>
+                  <div style="height:6px; width:120px; background:var(--border); border-radius:999px; overflow:hidden;">
+                    <div style="height:100%; width:100%; background:var(--teal);"></div>
+                  </div>
+                </td>
+                <td>0:00</td>
+                <td><strong>Global</strong></td>
+                <td><span style="color:var(--teal); font-size:16px; cursor:pointer;">🔗</span></td>
+              </tr>
+              <tr style="background:rgba(0, 191, 165, 0.04);">
+                <td><strong>Legitimate interest</strong></td>
+                <td>DWH</td>
+                <td><span class="pill pill-teal">9</span></td>
+                <td>
+                  <div style="height:6px; width:120px; background:var(--border); border-radius:999px; overflow:hidden;">
+                    <div style="height:100%; width:55%; background:var(--teal);"></div>
+                  </div>
+                </td>
+                <td>🕒</td>
+                <td><strong>DPO 3</strong></td>
+                <td><span style="color:var(--teal); font-size:16px; cursor:pointer;">🔗</span></td>
+              </tr>
+              <tr>
+                <td><strong>Legal</strong></td>
+                <td>OneDrive</td>
+                <td><span class="pill pill-teal">7</span></td>
+                <td>
+                  <div style="height:6px; width:120px; background:var(--border); border-radius:999px; overflow:hidden;">
+                    <div style="height:100%; width:45%; background:var(--teal);"></div>
+                  </div>
+                </td>
+                <td>🕒</td>
+                <td><strong>DPO 2</strong></td>
+                <td><span style="color:var(--teal); font-size:16px; cursor:pointer;">🔗</span></td>
+              </tr>
+              <tr>
+                <td><strong>Online</strong></td>
+                <td>OneDrive</td>
+                <td><span class="pill pill-teal">1</span></td>
+                <td>
+                  <div style="height:6px; width:120px; background:var(--border); border-radius:999px; overflow:hidden;">
+                    <div style="height:100%; width:15%; background:var(--teal);"></div>
+                  </div>
+                </td>
+                <td>1:37</td>
+                <td><strong>Admin</strong></td>
+                <td><span style="color:var(--teal); font-size:16px; cursor:pointer;">🔗</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Data Locality Widget matching Image 4 -->
+      <div class="card" style="margin-bottom:24px;">
+        <h4 class="card-title" style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
+          <span>🌐</span> Data Locality &amp; Cross-Border Processing Map (Image 4 Replicated)
+        </h4>
+        <div class="grid-2">
+          <!-- Left: Stylized Map Component -->
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:20px; position:relative; min-height:240px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="position:relative; width:100%; height:180px; display:flex; align-items:center; justify-content:center; background:#0d1829; border-radius:8px; overflow:hidden;">
+              <svg viewBox="0 0 200 120" style="width:100%; height:100%; opacity:0.4;">
+                <path d="M20,30 Q40,20 60,35 T100,25 T140,40 T180,30 L180,90 Q150,110 110,95 T60,105 T20,80 Z" fill="#223554" />
+                <path d="M95,50 Q105,48 115,55 L112,65 Q102,62 95,50 Z" fill="var(--teal)" opacity="0.8" />
+              </svg>
+              <!-- Pin for Croatia 12 -->
+              <div style="position:absolute; top:42%; left:52%; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center;">
+                <div style="background:var(--teal); color:#000; font-weight:800; font-size:13px; padding:3px 10px; border-radius:999px; box-shadow:0 0 14px var(--teal); display:flex; align-items:center; gap:5px;">
+                  <span>12</span> <span style="font-size:11px; font-weight:600;">Croatia</span>
+                </div>
+                <div style="width:2px; height:8px; background:var(--teal);"></div>
+              </div>
+            </div>
+            
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+              <div style="display:flex; gap:8px;">
+                <span class="pill pill-gold">9.5K Scanned</span>
+                <span class="pill pill-teal">12.7K Total</span>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button style="padding:2px 8px; background:var(--teal); color:#000; font-weight:800; border:none; border-radius:4px; cursor:pointer;">−</button>
+                <button style="padding:2px 8px; background:var(--teal); color:#000; font-weight:800; border:none; border-radius:4px; cursor:pointer;">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Data Locality Breakdown Table -->
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>TYPE / JURISDICTION</th>
+                  <th>DISCOVERED</th>
+                  <th>RELATIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Croatia</strong></td>
+                  <td><span class="pill pill-teal">12</span></td>
+                  <td><span style="color:var(--teal); font-size:15px; cursor:pointer;">🔗</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Italy</strong></td>
+                  <td><span class="pill pill-teal">10</span></td>
+                  <td><span style="color:var(--teal); font-size:15px; cursor:pointer;">🔗</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Slovenia</strong></td>
+                  <td><span class="pill pill-teal">7</span></td>
+                  <td><span style="color:var(--teal); font-size:15px; cursor:pointer;">🔗</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Austria</strong></td>
+                  <td><span class="pill pill-blue">4</span></td>
+                  <td><span style="color:var(--teal); font-size:15px; cursor:pointer;">🔗</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Germany</strong></td>
+                  <td><span class="pill pill-blue">2</span></td>
+                  <td><span style="color:var(--teal); font-size:15px; cursor:pointer;">🔗</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pillar 6: Third-Party & Sub-Processor Management (Screenshot 5) -->
+      <h4 id="pdpc-vendors" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        5. Vendor &amp; Sub-Processor Privacy Oversight (Vendor Risk Status Replicated)
+      </h4>
+
+      <!-- Vendor Risk Status Widget matching Image 5 -->
+      <div class="card" style="margin-bottom:24px;">
+        <div class="grid-2" style="grid-template-columns: 240px 1fr; align-items:center;">
+          <!-- Left Hero: Total 8 Vendor Risks -->
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:24px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;">
+            <div class="stat-label">Total</div>
+            <div style="font-size:48px; font-weight:800; color:var(--ink); line-height:1;">8</div>
+            <div style="font-size:13px; color:var(--ink-muted);">Vendor risks identified</div>
+            <div style="margin-top:6px; width:44px; height:44px; border-radius:50%; background:var(--rose-dim); display:flex; align-items:center; justify-content:center; color:var(--rose); font-size:22px;">
+              ⏱️
+            </div>
+          </div>
+
+          <!-- Right Table: Name, Category, Risks -->
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>NAME</th>
+                  <th>CATEGORY</th>
+                  <th>RISKS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Northwind Nexus</strong></td>
+                  <td><span class="pill pill-teal">Partner</span></td>
+                  <td><span class="pill pill-rose" style="font-weight:700;">2 RISKS ASSIGNED</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Burns Industries</strong></td>
+                  <td><span class="pill pill-indigo">Vendor</span></td>
+                  <td><span class="pill pill-rose" style="font-weight:700;">5 RISKS ASSIGNED</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Trumera Data Works</strong></td>
+                  <td><span class="pill pill-teal">Data Processor</span></td>
+                  <td><span class="pill pill-teal">0 RISKS · COMPLIANT</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Rovablynx Solutions</strong></td>
+                  <td><span class="pill pill-teal">Partner</span></td>
+                  <td><span class="pill pill-rose" style="font-weight:700;">1 RISK ASSIGNED</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Veridian Harbor</strong></td>
+                  <td><span class="pill pill-indigo">Vendor</span></td>
+                  <td><span class="pill pill-blue">UNDER ASSESSMENT</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pillar 7: Breach & Incident Manager (Screenshot 9) -->
+      <h4 id="pdpc-breach" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        6. Incident Management &amp; Breach Protocol (Act Section 27(5))
+      </h4>
+      <div class="grid-4" style="margin-bottom:18px;">
+        <div class="stat-box">
+          <div class="stat-label">Total Data Breaches</div>
+          <div class="stat-val" style="color:var(--rose)">47</div>
+          <div class="stat-sub">Across All Managed Portfolios</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Breaches Resolved</div>
+          <div class="stat-val" style="color:var(--teal)">36</div>
+          <div class="stat-sub">With Full Post-Mortem</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Special Categories Affected</div>
+          <div class="stat-val" style="color:var(--gold)">12</div>
+          <div class="stat-sub">Health &amp; Financial PII</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Data Subjects Affected</div>
+          <div class="stat-val">83.66K</div>
+          <div class="stat-sub">Subjects Notified via SMS/Email</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Incident ID</th>
+              <th>Description</th>
+              <th>Incident Type</th>
+              <th>Impact</th>
+              <th>Resolution Stage</th>
+              <th>Statutory Deadline</th>
+              <th>DPA Informed</th>
+              <th>Affected Subjects</th>
+              <th>Special Cat.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>INC-PDPC-2026-0175</code></td>
+              <td>Unauthorized export of HR payroll records</td>
+              <td>Illegal processing</td>
+              <td><span class="pill pill-rose">MAJOR</span></td>
+              <td>Investigating</td>
+              <td>Without undue delay</td>
+              <td>22/07/2026</td>
+              <td>5,762</td>
+              <td><span class="pill pill-rose">YES</span></td>
+            </tr>
+            <tr>
+              <td><code>INC-PDPC-2026-0032</code></td>
+              <td>Lost unencrypted field laptop</td>
+              <td>Data loss</td>
+              <td><span class="pill pill-rose">MAJOR</span></td>
+              <td>Investigating</td>
+              <td>Without undue delay</td>
+              <td>12/03/2026</td>
+              <td>2,257</td>
+              <td><span class="pill pill-teal">NO</span></td>
+            </tr>
+            <tr>
+              <td><code>INC-PDPC-2026-2026</code></td>
+              <td>Newsletter recipient email misdirection</td>
+              <td>Misdirected</td>
+              <td><span class="pill pill-teal">LOW</span></td>
+              <td>Finished</td>
+              <td>Logged Internally</td>
+              <td>03/02/2026</td>
+              <td>4,236</td>
+              <td><span class="pill pill-teal">NO</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pillar 8: Consent Management (Screenshot 7 & 10) -->
+      <h4 id="pdpc-consent" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        7. Consent Lifecycle Management (Gauges &amp; Historical Wave Replicated)
+      </h4>
+      <div class="grid-3" style="margin-bottom:18px;">
+        <div class="stat-box" style="text-align:center;">
+          <div class="stat-label">Acquired Consents</div>
+          <div class="stat-val" style="font-size:36px; color:var(--teal)">35</div>
+          <div class="stat-sub" style="justify-content:center;">Active Valid Receipts</div>
+        </div>
+        <div class="stat-box" style="text-align:center;">
+          <div class="stat-label">Goal Overview</div>
+          <div class="stat-val" style="font-size:36px; color:var(--teal)">184%</div>
+          <div class="stat-sub" style="justify-content:center; color:var(--teal)">Goal Achieved!</div>
+        </div>
+        <div class="stat-box" style="text-align:center;">
+          <div class="stat-label">Top 3 Acquisition Channels</div>
+          <div class="stat-val" style="font-size:36px; color:var(--indigo)">3</div>
+          <div class="stat-sub" style="justify-content:center;">Portal (31) · Web (3) · SMS (1)</div>
+        </div>
+      </div>
+
+      <!-- Pillar 9: Data Subject Requests (Screenshot 7 & 10) -->
+      <h4 id="pdpc-dsar" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        8. Data Subject Requests Intake &amp; Fulfillment (Image 7 Replicated)
+      </h4>
+      <div class="grid-6" style="margin-bottom:18px;">
+        <div class="stat-box">
+          <div class="stat-label">Received</div>
+          <div class="stat-val">126</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rejected</div>
+          <div class="stat-val" style="color:var(--rose)">18</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Open</div>
+          <div class="stat-val" style="color:var(--gold)">99</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Avg Handle Time</div>
+          <div class="stat-val">0.00 d</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Time to 1st Resp</div>
+          <div class="stat-val">3.39 d</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Resolved Rate</div>
+          <div class="stat-val" style="color:var(--teal)">100%</div>
+        </div>
+      </div>
+
+      <!-- Request Types Component from Image 7 -->
+      <div class="card" style="margin-bottom:24px;">
+        <div class="grid-2" style="grid-template-columns: 240px 1fr; gap:20px;">
+          <!-- Left: Request Types Navigation & Metric -->
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:16px; display:flex; flex-direction:column; justify-content:space-between; min-height:300px;">
+            <div>
+              <div style="font-size:14px; font-weight:700; margin-bottom:12px; color:var(--ink);">Request Types</div>
+              <ul style="list-style:none; display:flex; flex-direction:column; gap:6px; font-size:13px;">
+                <li style="padding:8px 12px; border-radius:6px; cursor:pointer; color:var(--ink-muted);">Basic</li>
+                <li style="padding:8px 12px; border-radius:6px; background:var(--teal-dim); color:var(--teal); font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+                  <span>Processing Activities</span> <span>→</span>
+                </li>
+                <li style="padding:8px 12px; border-radius:6px; cursor:pointer; color:var(--ink-muted);">Activity History</li>
+              </ul>
+            </div>
+
+            <div style="padding-top:16px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <div style="font-size:11.5px; color:var(--ink-dim); text-transform:uppercase; font-weight:600;">Received</div>
+                <div style="font-size:32px; font-weight:800; color:var(--ink);">126</div>
+                <div style="font-size:11.5px; color:var(--ink-muted);">data subject requests</div>
+              </div>
+              <div style="width:40px; height:40px; border-radius:50%; background:var(--teal-dim); color:var(--teal); display:flex; align-items:center; justify-content:center; font-size:20px;">
+                ✓
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Statutory Rights Table -->
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ITEM</th>
+                  <th>ACTIVE</th>
+                  <th>STATUS</th>
+                  <th>DATE</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Right to data portability</strong></td>
+                  <td><span class="pill pill-teal">107</span></td>
+                  <td><span class="pulse-dot"></span></td>
+                  <td>Feb 17</td>
+                </tr>
+                <tr>
+                  <td><strong>Right of Access</strong></td>
+                  <td><span class="pill pill-teal">201</span></td>
+                  <td><span class="pulse-dot"></span></td>
+                  <td>Feb 18</td>
+                </tr>
+                <tr>
+                  <td><strong>Right to Rectification</strong></td>
+                  <td><span class="pill pill-gold">68</span></td>
+                  <td><span class="pill pill-gold" style="font-size:11px; padding:1px 6px;">2</span></td>
+                  <td>Feb 14</td>
+                </tr>
+                <tr>
+                  <td><strong>Right to be Forgotten</strong></td>
+                  <td><span class="pill pill-teal">956</span></td>
+                  <td><span class="pulse-dot"></span></td>
+                  <td>Feb 11</td>
+                </tr>
+                <tr>
+                  <td><strong>Right to Object</strong></td>
+                  <td><span class="pill pill-teal">31</span></td>
+                  <td><span class="pulse-dot"></span></td>
+                  <td>Feb 08</td>
+                </tr>
+                <tr>
+                  <td><strong>Automated decision making</strong></td>
+                  <td><span class="pill pill-gold">19</span></td>
+                  <td><span class="pill pill-gold" style="font-size:11px; padding:1px 6px;">1</span></td>
+                  <td>Feb 03</td>
+                </tr>
+                <tr>
+                  <td><strong>Right to restriction of processing</strong></td>
+                  <td><span class="pill pill-teal">524</span></td>
+                  <td><span class="pulse-dot"></span></td>
+                  <td>Jan 30</td>
+                </tr>
+                <tr>
+                  <td><strong>Right to be informed</strong></td>
+                  <td><span class="pill pill-teal">98</span></td>
+                  <td><span class="pulse-dot"></span></td>
+                  <td>Jan 26</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pillar 10: Legal Holds & Removal Engine -->
+      <h4 id="pdpc-retention" style="font-size:16px; font-weight:700; margin:28px 0 10px;">
+        9. Standalone Data Removal &amp; Legal Hold Verification Engine
+      </h4>
+      <div class="card">
+        <p class="card-desc">
+          Resolving Blocker #5 and Missing Correction #18: <strong>Data Search, Retention Expiry, and Removal are strictly distinct operations</strong>.
+          Before any file, database row, or mailbox message is permanently purged:
+        </p>
+        <ol style="margin: 12px 0 0 20px; font-size: 13.5px; color: var(--ink-muted); display:flex; flex-direction:column; gap:6px;">
+          <li><strong>Active Legal Hold Verification:</strong> System scans for pending litigation, tax audits (5-year TRA rule), or active police investigations.</li>
+          <li><strong>Dual Independent DPO Sign-Off:</strong> High-risk or large-scale disposals require cryptographic signing in the Sign App.</li>
+          <li><strong>Idempotent Removal Execution:</strong> Systems execute source-specific shredding and write an immutable cryptographic tombstone receipt.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- SECTION 5: FASTIFY APIS & POSTGRES RLS SCHEMAS -->
+    <section id="hudumika-integrations"><h3 class="section-title">Hudumika integrations</h3><p>Use this register when estimating and enabling the workflows illustrated in this specification. UI examples and proposed API contracts require separate deployment verification.</p>
+<table><thead><tr><th>System of record</th><th>Verified starting point</th><th>Required handoff and release test</th></tr></thead><tbody>
+<tr><td>Comply and municipal filings</td><td>Comply routes support Tausi import and saving captured records, BRELA import and search, and control-number payment instructions.</td><td>Retain source, date, authority reference and reviewed entity/site match. Importing the same application twice must produce one record. Track approved application, issued licence and settled payment separately. Confirm external access before enabling automated submission or payment confirmation.</td></tr>
+<tr><td>Agency delegation and marketplace</td><td>Registered delegation portfolios, mandates and engagements; marketplace listings, enquiries, quotations, assignments and disputes.</td><td>An award links to a scoped mandate. The client authorizes activation. Revocation cuts off new reads, exports and pending deliveries. Test with two unrelated client tenants.</td></tr>
+<tr><td>Finance</td><td>Invoice routes under /v1/invoices and cycle costs under /v1/renewal-finance.</td><td>Link costs, approved disbursements and posted receipts by entity, currency and cycle. A GePG control number identifies a payment reference. Require independently verified settlement evidence before posting cash. Test replay and reversal.</td></tr>
+<tr><td>Sign and document evidence</td><td>/v1/sign and SignJournalPage support signing and journal access. The page requests journal records, statistics and corrections.</td><td>Bind envelope, signer and exact document version to the engagement. Record notarial attestation, destination acceptance and client mandate approval independently. Identity-provider access, commissioned notary coverage, remote-session availability and recipient acceptance require verification per use case. Offer manual evidence capture.</td></tr>
+<tr><td>Ngao and privacy administration</td><td>Ngao registers, assessments, vendors, incidents and rights requests coexist with platform DSR, consent and retention routes.</td><td>Give each request one case owner. Connect self-service intake and DPO review through a stable reference. Search requires a case, authorized source and purpose. Confirm HR, OnSite and Drive field scopes before enabling any source.</td></tr>
+<tr><td>Drive and Workflow Studio</td><td>The retention worker emits cloud.file.retention_expired. Studio is registered at /v1/workflow-studio.</td><td>Expiry releases a retention lock. A separate approved disposition command checks current holds before removal. Treat new marketplace and PDPC events as proposed until producer, consumer and retry tests exist.</td></tr>
+<tr><td>Notifications and webhooks</td><td>Hudumika registers /v1/notifications and /v1/webhooks.</td><td>Resolve permitted recipients at dispatch, keep sensitive content behind authenticated links, and record delivery and acknowledgement separately. Deduplicate retries. Require approval and a verified destination for regulator communications.</td></tr></tbody></table>
+<p>Verification sources in the repository include apps/api/src/index.ts, routes/comply.routes.ts and jobs/document-retention.job.ts under apps/api/src, and apps/web/src/pages/sign/SignJournalPage.tsx. Production credentials, commercial agreements, external coverage and acceptance by authorities require separate evidence.</p></section>
+    <section id="schema-rls">
+      <div class="section-hdr">
+        <div class="section-icon">⚙️</div>
+        <h3 class="section-title">Database Integration &amp; Postgres RLS Policies</h3>
+        <span class="section-badge">Production Migration Integration</span>
+      </div>
+
+      <p style="color:var(--ink-muted); margin-bottom:16px;">
+        Extending Migration 648 (<code>648_consultant_delegation.sql</code>), 649 (<code>649_marketplace.sql</code>), 
+        and Ngao (<code>670_legal_privacy_domain_tables.sql</code>). Every table enforces RLS via <code>tenant_id</code>:
+      </p>
+
+      <div class="code-block">
+<span class="code-comment">-- ── Migration 923: Extension of Consultant Delegation for TAUSI Municipal Permits & PDPC ──</span>
+
+<span class="code-comment">-- 1. TAUSI Municipal Permit Applications linked to Consultant Mandates</span>
+<span class="code-kw">CREATE TABLE IF NOT EXISTS</span> <span class="code-str">tausi_municipal_applications</span> (
+  id <span class="code-key">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  tenant_id <span class="code-key">UUID NOT NULL REFERENCES</span> tenants(id) <span class="code-kw">ON DELETE CASCADE</span>,
+  mandate_id <span class="code-key">UUID REFERENCES</span> delegation_mandates(id) <span class="code-kw">ON DELETE SET NULL</span>,
+  application_no <span class="code-str">TEXT NOT NULL UNIQUE</span>,
+  application_type <span class="code-str">TEXT NOT NULL CHECK</span> (application_type <span class="code-kw">IN</span> (<span class="code-str">'NEW'</span>, <span class="code-str">'RENEW'</span>)),
+  business_name <span class="code-str">TEXT NOT NULL</span>,
+  council_name <span class="code-str">TEXT NOT NULL</span>,
+  service_category <span class="code-str">TEXT NOT NULL</span>,
+  gepg_control_number <span class="code-str">TEXT</span>,
+  gepg_amount <span class="code-num">NUMERIC(14,2) NOT NULL DEFAULT 0</span>,
+  gepg_status <span class="code-str">TEXT NOT NULL DEFAULT 'PENDING'</span>,
+  status <span class="code-str">TEXT NOT NULL DEFAULT 'IN_PROGRESS'</span>,
+  created_at <span class="code-key">TIMESTAMPTZ NOT NULL DEFAULT</span> now()
+);
+
+<span class="code-kw">ALTER TABLE</span> tausi_municipal_applications <span class="code-kw">ENABLE ROW LEVEL SECURITY</span>;
+<span class="code-kw">ALTER TABLE</span> tausi_municipal_applications <span class="code-kw">FORCE ROW LEVEL SECURITY</span>;
+
+<span class="code-kw">CREATE POLICY</span> tausi_app_tenant_isolation <span class="code-kw">ON</span> tausi_municipal_applications
+  <span class="code-kw">USING</span> (tenant_id = NULLIF(current_setting(<span class="code-str">'app.tenant_id'</span>, <span class="code-kw">true</span>), <span class="code-str">''</span>)::uuid);
+
+<span class="code-comment">-- 2. PDPC Mandatory Controller & Processor Registration Desk (Act Section 14)</span>
+<span class="code-kw">CREATE TABLE IF NOT EXISTS</span> <span class="code-str">pdpc_registrations</span> (
+  id <span class="code-key">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  tenant_id <span class="code-key">UUID NOT NULL REFERENCES</span> tenants(id) <span class="code-kw">ON DELETE CASCADE</span>,
+  capacity <span class="code-str">TEXT NOT NULL CHECK</span> (capacity <span class="code-kw">IN</span> (<span class="code-str">'CONTROLLER'</span>, <span class="code-str">'PROCESSOR'</span>, <span class="code-str">'BOTH'</span>)),
+  appointed_dpo_name <span class="code-str">TEXT NOT NULL</span>,
+  appointed_dpo_tin <span class="code-str">TEXT NOT NULL</span>,
+  registration_ref <span class="code-str">TEXT NOT NULL</span>,
+  certificate_no <span class="code-str">TEXT</span>,
+  status <span class="code-str">TEXT NOT NULL DEFAULT 'DRAFT'</span>,
+  valid_from <span class="code-key">DATE</span>,
+  expires_at <span class="code-key">DATE</span>,
+  envelope_id <span class="code-key">UUID</span>,
+  created_at <span class="code-key">TIMESTAMPTZ NOT NULL DEFAULT</span> now()
+);
+
+<span class="code-kw">ALTER TABLE</span> pdpc_registrations <span class="code-kw">ENABLE ROW LEVEL SECURITY</span>;
+<span class="code-kw">ALTER TABLE</span> pdpc_registrations <span class="code-kw">FORCE ROW LEVEL SECURITY</span>;
+
+<span class="code-kw">CREATE POLICY</span> pdpc_reg_tenant_isolation <span class="code-kw">ON</span> pdpc_registrations
+  <span class="code-kw">USING</span> (tenant_id = NULLIF(current_setting(<span class="code-str">'app.tenant_id'</span>, <span class="code-kw">true</span>), <span class="code-str">''</span>)::uuid);
+
+<span class="code-comment">-- 3. Remote Online Notarization Sessions (Legitify Replicated)</span>
+<span class="code-kw">CREATE TABLE IF NOT EXISTS</span> <span class="code-str">notary_sessions</span> (
+  id <span class="code-key">UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  tenant_id <span class="code-key">UUID NOT NULL REFERENCES</span> tenants(id) <span class="code-kw">ON DELETE CASCADE</span>,
+  mandate_id <span class="code-key">UUID REFERENCES</span> delegation_mandates(id) <span class="code-kw">ON DELETE SET NULL</span>,
+  envelope_id <span class="code-key">UUID NOT NULL REFERENCES</span> sign_envelopes(id) <span class="code-kw">ON DELETE RESTRICT</span>,
+  notary_user_id <span class="code-key">UUID NOT NULL REFERENCES</span> users(id),
+  notary_roll_number <span class="code-str">TEXT NOT NULL</span>,
+  signatory_name <span class="code-str">TEXT NOT NULL</span>,
+  signatory_id_type <span class="code-str">TEXT NOT NULL CHECK</span> (signatory_id_type <span class="code-kw">IN</span> (<span class="code-str">'NIDA'</span>, <span class="code-str">'PASSPORT'</span>, <span class="code-str">'DRIVING_LICENSE'</span>)),
+  signatory_id_number <span class="code-str">TEXT NOT NULL</span>,
+  liveness_score <span class="code-num">NUMERIC(5,2)</span>,
+  room_id <span class="code-str">TEXT NOT NULL UNIQUE</span>,
+  scheduled_at <span class="code-key">TIMESTAMPTZ NOT NULL</span>,
+  session_started_at <span class="code-key">TIMESTAMPTZ</span>,
+  session_ended_at <span class="code-key">TIMESTAMPTZ</span>,
+  video_audit_hash <span class="code-str">TEXT</span>,
+  verification_code <span class="code-str">TEXT NOT NULL UNIQUE</span>,
+  status <span class="code-str">TEXT NOT NULL DEFAULT 'BOOKED' CHECK</span> (status <span class="code-kw">IN</span> (<span class="code-str">'BOOKED'</span>, <span class="code-str">'VERIFIED'</span>, <span class="code-str">'IN_SESSION'</span>, <span class="code-str">'SEALED'</span>, <span class="code-str">'CANCELLED'</span>)),
+  created_at <span class="code-key">TIMESTAMPTZ NOT NULL DEFAULT</span> now()
+);
+
+<span class="code-kw">ALTER TABLE</span> notary_sessions <span class="code-kw">ENABLE ROW LEVEL SECURITY</span>;
+<span class="code-kw">ALTER TABLE</span> notary_sessions <span class="code-kw">FORCE ROW LEVEL SECURITY</span>;
+
+<span class="code-kw">CREATE POLICY</span> notary_session_tenant_isolation <span class="code-kw">ON</span> notary_sessions
+  <span class="code-kw">USING</span> (tenant_id = NULLIF(current_setting(<span class="code-str">'app.tenant_id'</span>, <span class="code-kw">true</span>), <span class="code-str">''</span>)::uuid);
+      </div>
+    </section>
+
+    <!-- SECTION 6: FASTIFY REST APIS -->
+    <section id="fastify-api">
+      <div class="section-hdr">
+        <div class="section-icon">⚡</div>
+        <h3 class="section-title">Production Fastify REST APIs &amp; Route Contracts</h3>
+        <span class="section-badge">Kysely &amp; RBAC Bound</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Endpoint Path</th>
+              <th>Entitlement</th>
+              <th>Purpose &amp; Payload Schema</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill pill-teal">GET</span></td>
+              <td><code>/v1/comply/agencies/portfolios</code></td>
+              <td><code>comply</code></td>
+              <td>Lists all client entities managed under active mandates with permit health and renewal countdowns.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">GET</span></td>
+              <td><code>/v1/comply/tausi/applications</code></td>
+              <td><code>comply</code></td>
+              <td>Retrieves municipal permit applications with live GePG control number payment status.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">POST</span></td>
+              <td><code>/v1/sign/notary/sessions/book</code></td>
+              <td><code>sign</code></td>
+              <td>Books a Remote Online Notarization appointment; validates signatory identity document &amp; TLS advocate roll.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">GET</span></td>
+              <td><code>/v1/sign/notary/sessions/:id/room</code></td>
+              <td><code>sign</code></td>
+              <td>Generates secure ephemeral WebRTC room tokens for advocate and client signer.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-rose">POST</span></td>
+              <td><code>/v1/sign/notary/sessions/:id/attest</code></td>
+              <td><code>sign</code></td>
+              <td>Applies advocate stamp, Ed25519 platform digital seal, writes to Notary Journal, and issues verification QR.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">GET</span></td>
+              <td><code>/v1/sign/notary/journal</code></td>
+              <td><code>sign</code></td>
+              <td>Queries the official statutory Notary Journal records (mirrored in <code>SignJournalPage.tsx</code>).</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">POST</span></td>
+              <td><code>/v1/marketplace/jobs/:id/award</code></td>
+              <td><code>comply</code></td>
+              <td>Client awards job; triggers binding Sign SoW envelope. Enforces atomic single-winner constraint.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">POST</span></td>
+              <td><code>/v1/delegation/mandates/:id/authorize</code></td>
+              <td><code>comply</code></td>
+              <td>Client activates scoped mandate after SoW signature. Restricts agency to permitted apps only.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-teal">GET</span></td>
+              <td><code>/v1/ngao/pdpc/registrations</code></td>
+              <td><code>ngao</code></td>
+              <td>Returns entity PDPC registration desk status, DPO appointment certificate, and renewal cycles.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">POST</span></td>
+              <td><code>/v1/ngao/search-runs</code></td>
+              <td><code>ngao</code></td>
+              <td>Dispatches source-side search across connected systems; returns ephemeral masked locator bundle.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">POST</span></td>
+              <td><code>/v1/ngao/incidents/:id/escalate</code></td>
+              <td><code>ngao.incidents</code></td>
+              <td>Records breach awareness, DPO evaluation, and triggers notice preparation without undue delay.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-indigo">POST</span></td>
+              <td><code>/v1/ngao/removal-runs</code></td>
+              <td><code>ngao</code></td>
+              <td>Executes audited erasure following hold clearance and independent DPO cryptographic sign-off.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 7: ACCEPTANCE GATES -->
+    <section id="acceptance-gates">
+      <div class="section-hdr">
+        <div class="section-icon">🏁</div>
+        <h3 class="section-title">Delivery Gates &amp; Sign-Off Verification</h3>
+        <span class="section-badge">Quality Assurance Matrix</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4 class="card-title">Security &amp; RLS Isolation Test</h4>
+          <p class="card-desc">
+            Two disposable client tenants and one agency tenant. Verify that an agency caseworker assigned to 
+            Client Tenant A cannot read, query, or export any license, municipal permit, or privacy record belonging 
+            to Client Tenant B. Revoking the mandate immediately invalidates in-flight downloads.
+          </p>
+        </div>
+        <div class="card">
+          <h4 class="card-title">Finance &amp; Margin Ledger Test</h4>
+          <p class="card-desc">
+            Verify that a TZS 5,000,000 professional fee with TZS 1,500,000 direct delivery cost correctly reports 
+            a 70% gross margin. Reimbursable GePG statutory municipal charges (e.g. TZS 1,200,000) are recorded 
+            strictly as pass-through disbursements, never polluting revenue.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+</body>
+</html>
