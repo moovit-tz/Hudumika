@@ -402,7 +402,7 @@ export class SealTerminalService {
   static async ingestGateOcrScan(trx: Trx, tenantId: string, input: {
     compartmentId: string;
     cameraSource?: string;
-    imageUrl: string;
+    imageUrl?: string | null;
     candidateNumber: string;
     confidenceScore: number;
   }) {
@@ -414,7 +414,7 @@ export class SealTerminalService {
       tenant_id: tenantId,
       compartment_id: input.compartmentId,
       camera_source: input.cameraSource ?? 'GATE_CAMERA_1',
-      image_url: input.imageUrl,
+      image_url: input.imageUrl ?? null,
       candidate_number: input.candidateNumber.toUpperCase().trim(),
       confidence_score: String(input.confidenceScore) as any,
       check_digit_valid: isValid,
@@ -720,13 +720,23 @@ export class SealTerminalService {
     uom: string;
     grossWeightKg?: number;
   }>) {
+    // Lock the parent so two clerks cannot split the same unit at once.
     const parent = await trx.selectFrom('seal_handling_units')
       .selectAll()
       .where('tenant_id', '=', tenantId)
       .where('id', '=', parentUnitId)
+      .forUpdate()
       .executeTakeFirst();
 
     if (!parent) throw new TerminalOperationError('Parent handling unit not found.', 404);
+    if (splits.length < 2) throw new TerminalOperationError('A split needs at least two parts.');
+    if (Number(parent.quantity) <= 0) throw new TerminalOperationError(`${parent.unit_code} has already been split.`, 409);
+    const existingChild = await trx.selectFrom('seal_handling_units').select('id')
+      .where('tenant_id', '=', tenantId).where('parent_unit_id', '=', parent.id).executeTakeFirst();
+    if (existingChild) throw new TerminalOperationError(`${parent.unit_code} has already been split.`, 409);
+    if (new Set(splits.map(s => s.unitCode.trim().toUpperCase())).size !== splits.length) {
+      throw new TerminalOperationError('Each part needs its own unit code.');
+    }
 
     const totalSplitQty = splits.reduce((s, c) => s + c.quantity, 0);
     const parentQty = Number(parent.quantity);
@@ -758,7 +768,15 @@ export class SealTerminalService {
       created.push(child);
     }
 
-    return { parent, children: created };
+    // The quantity now lives in the children; the parent stays as the lineage
+    // record at zero so the stock is not counted twice.
+    const retired = await trx.updateTable('seal_handling_units')
+      .set({ quantity: '0' as any, notes: `${parent.notes ? `${parent.notes}
+` : ''}Split into ${created.map(c => c.unit_code).join(', ')}` })
+      .where('tenant_id', '=', tenantId).where('id', '=', parent.id)
+      .returningAll().executeTakeFirstOrThrow();
+
+    return { parent: retired, children: created };
   }
 
   // ───────────────────────────────────────────────────────────────────────────

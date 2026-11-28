@@ -3,7 +3,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { Combobox } from '../components/ui/combobox.js';
-import { CompanyAvatar } from '../components/PersonAvatar.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Button } from '../components/ui/button.js';
@@ -34,8 +34,8 @@ const MODES = [
 export function FreightRateCardsPage() {
   const [cards, setCards] = useState<RateCard[]>([]);
   const [carriers, setCarriers] = useState<Carrier[]>([]);
-  const [nextCursor,setNextCursor] = useState<string>();
-  const [hasMore,setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string>();
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -47,12 +47,12 @@ export function FreightRateCardsPage() {
     setLoading(true);
     setLoadError(null);
     Promise.all([
-      apiFetch(`/v1/freight-booking/rate-cards?paged=true&limit=100${cursor?'&cursor='+encodeURIComponent(cursor):''}`),
+      apiFetch(`/v1/freight-booking/rate-cards?paged=true&limit=100${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`),
       // Unfiltered — an inactive carrier still needs to be distinguishable
       // from "no carrier exists at all" for the empty-state message below;
       // the picker itself filters to active ones.
       apiFetch('/v1/freight-booking/carriers'),
-    ]).then(([rc, c]) => { setCards(prev=>cursor?[...prev,...rc.data]:rc.data);setNextCursor(rc.cursor);setHasMore(rc.has_more); setCarriers(c); }).catch(() => {
+    ]).then(([rc, c]) => { setCards(prev => cursor ? [...prev, ...rc.data] : rc.data); setNextCursor(rc.cursor); setHasMore(rc.has_more); setCarriers(c); }).catch(() => {
       setCards([]);
       setCarriers([]);
       setLoadError('Could not load freight rate cards.');
@@ -85,7 +85,7 @@ export function FreightRateCardsPage() {
   }
 
   const columns: TableColumn<RateCard>[] = [
-    { key: 'carrier', header: 'Carrier', sortable: true, render: card => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CompanyAvatar name={card.carrier_name || 'Carrier'} size={26} shape="square" />{card.carrier_name || '—'}</span> },
+    { key: 'carrier', header: 'Carrier', sortable: true, render: card => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={card.carrier_name || 'Carrier'} size={26} />{card.carrier_name || '—'}</span> },
     { key: 'mode', header: 'Mode', sortable: true, render: card => MODES.find(mode => mode.value === card.mode)?.label || card.mode },
     { key: 'lane', header: 'Lane', render: card => `${card.origin_port} → ${card.destination_port}` },
     { key: 'cost', header: 'Cost', render: card => `${card.currency} ${Number(card.cost_rate).toFixed(2)}` },
@@ -117,50 +117,50 @@ export function FreightRateCardsPage() {
 
       {showForm && (
         <div style={{ marginBottom: 20 }}>
-        <SectionCard>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 16 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Carrier *</label>
-              <Combobox options={activeCarriers.map(c => ({ value: c.id, label: c.name }))} value={form.carrier_id} onChange={v => setForm(p => ({ ...p, carrier_id: v }))} placeholder="Choose carrier…" />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Mode</label>
-              <Select value={form.mode} onValueChange={v => setForm(p => ({ ...p, mode: v }))}>
-                <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
-                <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Currency</label>
-              <Input value={form.currency} onChange={e => setForm(p => ({ ...p, currency: e.target.value.toUpperCase() }))} maxLength={3} aria-label="Currency" />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Origin port *</label>
-              <Input value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Destination port *</label>
-              <Input value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
-            </div>
-            <div />
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Cost rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(carrier charges you)</span></label>
-              <Input type="number" min="0" value={form.cost_rate} onChange={e => setForm(p => ({ ...p, cost_rate: e.target.value }))} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Sell rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(you charge customer)</span></label>
-              <Input type="number" min="0" value={form.sell_rate} onChange={e => setForm(p => ({ ...p, sell_rate: e.target.value }))} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Margin</label>
-              <div className="input-field" style={{ display: 'flex', alignItems: 'center', color: 'var(--teal)', fontWeight: 700 }}>
-                {form.cost_rate && form.sell_rate ? `${form.currency} ${(parseFloat(form.sell_rate) - parseFloat(form.cost_rate)).toFixed(2)}` : '—'}
+          <SectionCard>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 16 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Carrier *</label>
+                <Combobox options={activeCarriers.map(c => ({ value: c.id, label: c.name }))} value={form.carrier_id} onChange={v => setForm(p => ({ ...p, carrier_id: v }))} placeholder="Choose carrier…" />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Mode</label>
+                <Select value={form.mode} onValueChange={v => setForm(p => ({ ...p, mode: v }))}>
+                  <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
+                  <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Currency</label>
+                <Input value={form.currency} onChange={e => setForm(p => ({ ...p, currency: e.target.value.toUpperCase() }))} maxLength={3} aria-label="Currency" />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Origin port *</label>
+                <Input value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Destination port *</label>
+                <Input value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
+              </div>
+              <div />
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Cost rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(carrier charges you)</span></label>
+                <Input type="number" min="0" value={form.cost_rate} onChange={e => setForm(p => ({ ...p, cost_rate: e.target.value }))} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Sell rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(you charge customer)</span></label>
+                <Input type="number" min="0" value={form.sell_rate} onChange={e => setForm(p => ({ ...p, sell_rate: e.target.value }))} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Margin</label>
+                <div className="input-field" style={{ display: 'flex', alignItems: 'center', color: 'var(--teal)', fontWeight: 700 }}>
+                  {form.cost_rate && form.sell_rate ? `${form.currency} ${(parseFloat(form.sell_rate) - parseFloat(form.cost_rate)).toFixed(2)}` : '—'}
+                </div>
               </div>
             </div>
-          </div>
-          {error && <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 12 }}>{error}</div>}
-          <Button type="button" onClick={saveCard} loading={saving} loadingText="Saving…">Save rate card</Button>
-        </SectionCard>
+            {error && <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 12 }}>{error}</div>}
+            <Button type="button" onClick={saveCard} loading={saving} loadingText="Saving…">Save rate card</Button>
+          </SectionCard>
         </div>
       )}
 
@@ -176,7 +176,7 @@ export function FreightRateCardsPage() {
         emptyMessage="Add a carrier lane and its buy and sell rates to start quoting consistently."
         defaultSortKey="carrier"
       />
-      {hasMore&&<Button type="button" variant="outline" disabled={loading} onClick={()=>load(nextCursor)}>Load more rate cards</Button>}
+      {hasMore && <Button type="button" variant="outline" disabled={loading} onClick={() => load(nextCursor)}>Load more rate cards</Button>}
     </div>
   );
 }

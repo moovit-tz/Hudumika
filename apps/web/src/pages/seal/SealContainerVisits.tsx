@@ -4,6 +4,8 @@ import { apiFetch } from '../../lib/api.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Banner } from '../../components/ui/alert.js';
 import { SectionLoading } from '../../components/ui/spinner.js';
+import { CarrierLogo } from '../../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../../components/container/shippingLines.js';
 
 interface VisitLot { id: string; description: string; hs_code: string | null; qty_on_hand: string; uom: string; customs_status: string }
 interface Visit {
@@ -54,7 +56,10 @@ export function SealContainerVisits({ containerNumber, currentVisitId }: { conta
   return (
     <div className="seal-visits">
       <div className="seal-visits-head">
-        <h3 className="seal-card-title">Visit history</h3>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <h3 className="seal-card-title">Visit history</h3>
+          {detectShippingLine(containerNumber) && <CarrierLogo containerNumber={containerNumber} size={20} variant="badge" />}
+        </span>
         <span className="seal-visits-sub">{data.visits.length} visit{data.visits.length === 1 ? '' : 's'} to SEAL</span>
       </div>
 
@@ -63,7 +68,11 @@ export function SealContainerVisits({ containerNumber, currentVisitId }: { conta
           <span>Depot register:</span>
           <strong>{data.depot.condition.replace('_', ' ').toLowerCase()}</strong>
           <span>· {data.depot.status.toLowerCase()}</span>
-          {data.depot.owner_carrier && <span>· owner {data.depot.owner_carrier}</span>}
+          {data.depot.owner_carrier && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              · owner <CarrierLogo carrier={data.depot.owner_carrier} containerNumber={containerNumber} size={18} /> {data.depot.owner_carrier}
+            </span>
+          )}
           {data.depot.location && <span>· {data.depot.location}</span>}
         </div>
       )}

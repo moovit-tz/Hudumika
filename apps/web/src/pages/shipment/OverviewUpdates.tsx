@@ -1,5 +1,7 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { PersonAvatar } from '../../components/PersonAvatar.js';
+import { CarrierLogo } from '../../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../../components/container/shippingLines.js';
 import { ExaminationsQueue } from '../../components/ExaminationsQueue.js';
 import { DangerousGoodsPanel } from '../../components/DangerousGoodsPanel.js';
 import { usePageSEO } from '../../hooks/usePageSEO.js';
@@ -215,7 +217,11 @@ export function CustomerOverviewTab({ job, isMobile }: { job: ClearanceJob; isMo
             ] as [string,string,boolean][]).map(([k, v, mono], i) => (
               <div key={k} style={{ padding: '8px 10px', background: i % 2 === 0 ? 'var(--bg)' : 'var(--white)', borderRadius: 'var(--r-sm)'}}>
                 <div style={{ fontSize: 10, color: 'var(--ink3)', marginBottom: 1 }}>{k}</div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink)', fontFamily: mono ? 'var(--font)' : undefined, wordBreak: 'break-all' }}>{v}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 600, color: 'var(--ink)', fontFamily: mono ? 'var(--font)' : undefined, wordBreak: 'break-all' }}>
+                  {k === 'B/L Number' && job.bl && detectShippingLine(job.bl) && <CarrierLogo containerNumber={job.bl} size={18} />}
+                  {k === 'Containers' && (job.containers?.length ?? 0) > 0 && detectShippingLine(job.containers![0]) && <CarrierLogo containerNumber={job.containers![0]} size={18} />}
+                  <span>{v}</span>
+                </div>
               </div>
             ))}
           </div>
@@ -328,11 +334,11 @@ export function OverviewTab({ job, isMobile, isLive, onRefresh }: { job: Clearan
           <Card title="Shipment Details">
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr)', gap: '0 32px' }}>
               <div>
-                <SpecRow label="B/L Number" value={job.bl || '—'} mono />
+                <SpecRow label="B/L Number" value={job.bl ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>{detectShippingLine(job.bl) && <CarrierLogo containerNumber={job.bl} size={18} />}<span>{job.bl}</span></span> : '—'} mono />
                 <SpecRow label="TANSAD" value={job.tansad || '—'} mono />
                 <SpecRow label="Vessel" value={<VesselLiveStatus vesselName={job.vessel} mode={job.mode} />} />
                 <SpecRow label="Transport" value={job.mode} />
-                <SpecRow label="Containers" value={(job.containers?.length ?? 0) > 0 ? job.containers!.join(', ') : '—'} mono />
+                <SpecRow label="Containers" value={(job.containers?.length ?? 0) > 0 ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>{detectShippingLine(job.containers![0]) && <CarrierLogo containerNumber={job.containers![0]} size={18} />}<span>{job.containers!.join(', ')}</span></span> : '—'} mono />
               </div>
               <div>
                 <SpecRow label="Origin" value={job.origin || '—'} />

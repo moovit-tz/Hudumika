@@ -1,9 +1,11 @@
 import { FinanceDocumentListExport } from '../components/FinanceDocumentListExport.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 import { useFinanceDraft, clearFinanceDrafts, hasFinanceDraft } from '../hooks/useFinanceDraft.js';
 import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { FormPage, FormPageActions } from '../components/FormPage.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader.js';
 import { MetricsRow } from '../components/MetricCard.js';
@@ -120,7 +122,7 @@ function DeliveryDocumentDetailView({ doc, loading, busy, shipmentLabel, onBack,
   return (
     <DocumentDetailShell backLabel="Delivery Documents" onBack={onBack} docNumber={doc.doc_number ?? 'DRAFT'}>
       <DocumentDetailMain>
-        <FinanceDocumentActions kind="delivery_note" id={doc.id} label={doc.doc_number || doc.id}/>
+        <FinanceDocumentActions kind="delivery_note" id={doc.id} label={doc.doc_number || doc.id} />
         {loading && <div style={{ fontSize: 12, color: 'var(--ink3)' }}>Refreshing…</div>}
         <DocumentHeaderCard
           eyebrow={DOC_TYPE_LABEL[doc.doc_type]}
@@ -141,7 +143,14 @@ function DeliveryDocumentDetailView({ doc, loading, busy, shipmentLabel, onBack,
             title="Containers"
             columns={[
               { key: 'n', header: '#', width: 36, render: (_c, i) => i + 1 },
-              { key: 'num', header: 'Container Number', render: c => <span style={{ fontWeight: 600, fontFamily: 'var(--font)' }}>{c.number}</span> },
+              {
+                key: 'num', header: 'Container Number', render: c => (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontFamily: 'var(--font)' }}>
+                    {(detectShippingLine(c.number) || detectShippingLine(doc.carrier_name ?? undefined)) && <CarrierLogo containerNumber={c.number} carrier={doc.carrier_name} size={20} />}
+                    <span>{c.number}</span>
+                  </span>
+                )
+              },
               { key: 'size', header: 'Size', render: c => c.size },
               { key: 'seal', header: 'Seal Number', render: c => c.seal_number || '—' },
               { key: 'wt', header: 'Weight (kg)', align: 'right', render: c => c.weight_kg ?? '—' },
@@ -178,7 +187,7 @@ function DeliveryDocumentDetailView({ doc, loading, busy, shipmentLabel, onBack,
         <DocumentActionsCard groups={actionGroups} />
         {isRelease ? (
           <DocumentMetaCard rows={[
-            ['Carrier', doc.carrier_name || '—'],
+            ['Carrier', doc.carrier_name ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CarrierLogo carrier={doc.carrier_name} size={18} /><span>{doc.carrier_name}</span></span> : '—'],
             ['Vessel / Voyage', doc.vessel_voyage || '—'],
             ['Valid From', fmtDate(doc.valid_from)],
             ['Valid Until', fmtDate(doc.valid_until)],
@@ -209,7 +218,7 @@ function DeliveryDocumentDetailView({ doc, loading, busy, shipmentLabel, onBack,
 
 export function DeliveryDocumentsPage() {
   const isMobile = useIsMobile();
-  const documentRoute=useFinanceDocumentRoute("delivery-documents");
+  const documentRoute = useFinanceDocumentRoute("delivery-documents");
   usePageSEO('Delivery Documents', "Release orders, delivery orders and delivery notes — one combined document, container list or goods table, real PDF, linked to the shipment they're for.");
   const [urlParams] = useSearchParams();
   const shipmentFilter = urlParams.get('shipment');
@@ -219,10 +228,10 @@ export function DeliveryDocumentsPage() {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useFinanceDraft('form',emptyForm);
-  const [containers, setContainers] = useFinanceDraft<ContainerLine[]>('containers',[emptyContainer()]);
-  const [lines, setLines] = useFinanceDraft<DocLine[]>('lines',[emptyLine()]);
-  const [selectedJobId, setSelectedJobId] = useFinanceDraft('selectedJobId',shipmentFilter || '');
+  const [form, setForm] = useFinanceDraft('form', emptyForm);
+  const [containers, setContainers] = useFinanceDraft<ContainerLine[]>('containers', [emptyContainer()]);
+  const [lines, setLines] = useFinanceDraft<DocLine[]>('lines', [emptyLine()]);
+  const [selectedJobId, setSelectedJobId] = useFinanceDraft('selectedJobId', shipmentFilter || '');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selected, setSelected] = useState<DeliveryDocument | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -230,7 +239,7 @@ export function DeliveryDocumentsPage() {
     total: number; inProgress: number; completed: number;
     shipmentLinked: number; shipmentLinkedPct: number;
   } | null>(null);
-  const fetchStats = useCallback(() => { apiFetch('/v1/delivery-documents/stats').then(setDdStats).catch(() => {}); }, []);
+  const fetchStats = useCallback(() => { apiFetch('/v1/delivery-documents/stats').then(setDdStats).catch(() => { }); }, []);
 
   const jobs = getJobs();
   const shipmentLabel = (id: string | null) => {
@@ -297,9 +306,9 @@ export function DeliveryDocumentsPage() {
           }),
         }),
       });
-      clearFinanceDrafts();resetForm();
+      clearFinanceDrafts(); resetForm();
       setShowForm(false);
-      load();documentRoute.open('detail',created.id);
+      load(); documentRoute.open('detail', created.id);
     } catch (err: any) {
       setError(err.message || 'Failed to save document');
     } finally {
@@ -307,15 +316,15 @@ export function DeliveryDocumentsPage() {
     }
   };
 
-  const openDetail = (id: string, syncRoute=true) => {
-    if(syncRoute)documentRoute.open('detail',id);
+  const openDetail = (id: string, syncRoute = true) => {
+    if (syncRoute) documentRoute.open('detail', id);
     setDetailLoading(true);
     apiFetch(`/v1/delivery-documents/${id}`)
       .then((doc: any) => setSelected(doc))
       .catch(() => showAlert('Could not open this document.', { variant: 'error' }))
       .finally(() => setDetailLoading(false));
   };
-  useEffect(()=>{if(documentRoute.mode==='new'){setSelected(null);setShowForm(true);}else if(documentRoute.id){setShowForm(false);openDetail(documentRoute.id,false);}else{setSelected(null);setShowForm(false);}},[documentRoute.path]);
+  useEffect(() => { if (documentRoute.mode === 'new') { setSelected(null); setShowForm(true); } else if (documentRoute.id) { setShowForm(false); openDetail(documentRoute.id, false); } else { setSelected(null); setShowForm(false); } }, [documentRoute.path]);
   const refreshDetail = (id: string) => { if (selected?.id === id) openDetail(id); };
 
   const issue = async (id: string) => {
@@ -339,156 +348,161 @@ export function DeliveryDocumentsPage() {
     finally { setBusyId(null); }
   };
   const openPdf = (id: string) => {
-    const tab=window.open(`/finance/documents/delivery_note/${id}/preview`,'_blank');if(tab)tab.opener=null;else showAlert('Open the delivery document and select Preview PDF, or allow pop-ups.',{variant:'error'});
+    const tab = window.open(`/finance/documents/delivery_note/${id}/preview`, '_blank'); if (tab) tab.opener = null; else showAlert('Open the delivery document and select Preview PDF, or allow pop-ups.', { variant: 'error' });
   };
 
-  const formContent=(
-          <SectionCard title="New document" collapsible={false}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16, marginBottom: 16 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Document type *</label>
-                <Select value={form.docType} onValueChange={v => setForm(p => ({ ...p, docType: v as DocType }))}>
-                  <SelectTrigger className="input-field" style={{ width: '100%' }}><SelectValue /></SelectTrigger>
+  const formContent = (
+    <SectionCard title="New document" collapsible={false}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16, marginBottom: 16 }}>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Document type *</label>
+          <Select value={form.docType} onValueChange={v => setForm(p => ({ ...p, docType: v as DocType }))}>
+            <SelectTrigger className="input-field" style={{ width: '100%' }}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="DELIVERY_ORDER">Delivery Order</SelectItem>
+              <SelectItem value="RELEASE_ORDER">Release Order</SelectItem>
+              <SelectItem value="DELIVERY_NOTE">Delivery Note</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Shipment (optional)</label>
+          <Combobox
+            options={jobs.map(j => ({ value: j.id, label: `${j.bl ? `BL: ${j.bl} — ` : ''}${j.customer} (${j.title})` }))}
+            value={selectedJobId} onChange={pickJob} placeholder="Not linked to a shipment"
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Customer / Consignee *</label>
+          <Input aria-label="Customer / Consignee" value={form.customerName} onChange={e => setForm(p => ({ ...p, customerName: e.target.value }))} />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Address</label>
+          <Input aria-label="Address" value={form.customerAddress} onChange={e => setForm(p => ({ ...p, customerAddress: e.target.value }))} />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Contact person</label>
+          <Input aria-label="Contact person" value={form.contactPerson} onChange={e => setForm(p => ({ ...p, contactPerson: e.target.value }))} />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Contact phone</label>
+          <Input aria-label="Contact phone" value={form.contactPhone} onChange={e => setForm(p => ({ ...p, contactPhone: e.target.value }))} />
+        </div>
+      </div>
+
+      {isReleaseType ? (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16, marginBottom: 16 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Carrier</label>
+              <Input aria-label="Carrier" value={form.carrierName} onChange={e => setForm(p => ({ ...p, carrierName: e.target.value }))} />
+              {detectShippingLine(form.carrierName) && (
+                <div style={{ marginTop: 6 }}>
+                  <CarrierLogo carrier={form.carrierName} size="xs" variant="badge" />
+                </div>
+              )}
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Vessel / Voyage</label>
+              <Input aria-label="Vessel / Voyage" value={form.vesselVoyage} onChange={e => setForm(p => ({ ...p, vesselVoyage: e.target.value }))} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Valid from</label>
+              <DatePicker date={parseDateOnly(form.validFrom)} onChange={d => setForm(p => ({ ...p, validFrom: toDateOnlyString(d) }))} aria-label="Valid from" />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Valid until</label>
+              <DatePicker date={parseDateOnly(form.validUntil)} onChange={d => setForm(p => ({ ...p, validUntil: toDateOnlyString(d) }))} aria-label="Valid until" />
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink2)' }}>Containers</label>
+              <Button size="xs" variant="outline" onClick={() => setContainers(p => [...p, emptyContainer()])}>Add container</Button>
+            </div>
+            {containers.map((c, i) => (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1.5fr 1fr 1fr 1fr auto', gap: 8, marginBottom: 8 }}>
+                <Input placeholder="Container number" value={c.number} onChange={e => setContainers(p => p.map((x, j) => j === i ? { ...x, number: e.target.value.toUpperCase() } : x))} />
+                <Select value={c.size} onValueChange={v => setContainers(p => p.map((x, j) => j === i ? { ...x, size: v as any } : x))}>
+                  <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="DELIVERY_ORDER">Delivery Order</SelectItem>
-                    <SelectItem value="RELEASE_ORDER">Release Order</SelectItem>
-                    <SelectItem value="DELIVERY_NOTE">Delivery Note</SelectItem>
+                    <SelectItem value="20FT">20FT</SelectItem>
+                    <SelectItem value="40FT">40FT</SelectItem>
+                    <SelectItem value="40HC">40HC</SelectItem>
+                    <SelectItem value="OTHER">Other</SelectItem>
                   </SelectContent>
                 </Select>
+                <Input placeholder="Seal number" value={c.seal_number || ''} onChange={e => setContainers(p => p.map((x, j) => j === i ? { ...x, seal_number: e.target.value } : x))} />
+                <Input type="number" placeholder="Weight (kg)" value={c.weight_kg ?? ''} onChange={e => setContainers(p => p.map((x, j) => j === i ? { ...x, weight_kg: e.target.value ? Number(e.target.value) : undefined } : x))} />
+                {containers.length > 1 && (
+                  <Button size="icon" variant="ghost" aria-label={`Remove container ${i + 1}`} onClick={() => setContainers(p => p.filter((_, j) => j !== i))}><Icon name="close" size={14} /></Button>
+                )}
               </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Shipment (optional)</label>
-                <Combobox
-                  options={jobs.map(j => ({ value: j.id, label: `${j.bl ? `BL: ${j.bl} — ` : ''}${j.customer} (${j.title})` }))}
-                  value={selectedJobId} onChange={pickJob} placeholder="Not linked to a shipment"
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Customer / Consignee *</label>
-                <Input aria-label="Customer / Consignee" value={form.customerName} onChange={e => setForm(p => ({ ...p, customerName: e.target.value }))} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Address</label>
-                <Input aria-label="Address" value={form.customerAddress} onChange={e => setForm(p => ({ ...p, customerAddress: e.target.value }))} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Contact person</label>
-                <Input aria-label="Contact person" value={form.contactPerson} onChange={e => setForm(p => ({ ...p, contactPerson: e.target.value }))} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Contact phone</label>
-                <Input aria-label="Contact phone" value={form.contactPhone} onChange={e => setForm(p => ({ ...p, contactPhone: e.target.value }))} />
-              </div>
+            ))}
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Release conditions</label>
+            <Textarea value={form.releaseConditions} onChange={e => setForm(p => ({ ...p, releaseConditions: e.target.value }))} rows={2} placeholder="e.g. Subject to payment of outstanding demurrage." aria-label="Release conditions" />
+          </div>
+        </>
+      ) : (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16, marginBottom: 16 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Delivery address</label>
+              <Input value={form.deliveryAddress} onChange={e => setForm(p => ({ ...p, deliveryAddress: e.target.value }))} aria-label="Delivery address" />
             </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>City</label>
+              <Input value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))} aria-label="City" />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Driver name</label>
+              <Input value={form.driverName} onChange={e => setForm(p => ({ ...p, driverName: e.target.value }))} aria-label="Driver name" />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Vehicle no.</label>
+              <Input value={form.vehicleNo} onChange={e => setForm(p => ({ ...p, vehicleNo: e.target.value }))} aria-label="Vehicle no." />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Delivery date</label>
+              <DatePicker date={parseDateOnly(form.deliveryDate)} onChange={d => setForm(p => ({ ...p, deliveryDate: toDateOnlyString(d) }))} aria-label="Delivery date" />
+            </div>
+          </div>
 
-            {isReleaseType ? (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16, marginBottom: 16 }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Carrier</label>
-                    <Input aria-label="Carrier" value={form.carrierName} onChange={e => setForm(p => ({ ...p, carrierName: e.target.value }))} />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Vessel / Voyage</label>
-                    <Input aria-label="Vessel / Voyage" value={form.vesselVoyage} onChange={e => setForm(p => ({ ...p, vesselVoyage: e.target.value }))} />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Valid from</label>
-                    <DatePicker date={parseDateOnly(form.validFrom)} onChange={d => setForm(p => ({ ...p, validFrom: toDateOnlyString(d) }))} aria-label="Valid from" />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Valid until</label>
-                    <DatePicker date={parseDateOnly(form.validUntil)} onChange={d => setForm(p => ({ ...p, validUntil: toDateOnlyString(d) }))} aria-label="Valid until" />
-                  </div>
-                </div>
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink2)' }}>Goods</label>
+              <Button size="xs" variant="outline" onClick={() => setLines(p => [...p, emptyLine()])}>Add line</Button>
+            </div>
+            <div className="mb-3"><FinanceCatalogPicker onSelect={product => setLines(previous => [...previous.filter(line => line.description?.trim()), { description: [`${product.name} (${product.unit})`, product.billing_description].filter(Boolean).join('\n'), qty_ordered: 1 }])} /></div>
+            {lines.map((l, i) => (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr 1fr 1fr auto', gap: 8, marginBottom: 8 }}>
+                <Input placeholder="Description" value={l.description || ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} />
+                <Input type="number" placeholder="Qty sent" value={l.qty_ordered ?? ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, qty_ordered: e.target.value ? Number(e.target.value) : undefined } : x))} />
+                <Input type="number" placeholder="Qty received" value={l.qty_delivered ?? ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, qty_delivered: e.target.value ? Number(e.target.value) : undefined } : x))} />
+                <Input placeholder="Condition" value={l.condition || ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, condition: e.target.value } : x))} />
+                {lines.length > 1 && (
+                  <Button size="icon" variant="ghost" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(p => p.filter((_, j) => j !== i))}><Icon name="close" size={14} /></Button>
+                )}
+              </div>
+            ))}
+          </div>
 
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink2)' }}>Containers</label>
-                    <Button size="xs" variant="outline" onClick={() => setContainers(p => [...p, emptyContainer()])}>Add container</Button>
-                  </div>
-                  {containers.map((c, i) => (
-                    <div key={i} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1.5fr 1fr 1fr 1fr auto', gap: 8, marginBottom: 8 }}>
-                      <Input placeholder="Container number" value={c.number} onChange={e => setContainers(p => p.map((x, j) => j === i ? { ...x, number: e.target.value.toUpperCase() } : x))} />
-                      <Select value={c.size} onValueChange={v => setContainers(p => p.map((x, j) => j === i ? { ...x, size: v as any } : x))}>
-                        <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="20FT">20FT</SelectItem>
-                          <SelectItem value="40FT">40FT</SelectItem>
-                          <SelectItem value="40HC">40HC</SelectItem>
-                          <SelectItem value="OTHER">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Input placeholder="Seal number" value={c.seal_number || ''} onChange={e => setContainers(p => p.map((x, j) => j === i ? { ...x, seal_number: e.target.value } : x))} />
-                      <Input type="number" placeholder="Weight (kg)" value={c.weight_kg ?? ''} onChange={e => setContainers(p => p.map((x, j) => j === i ? { ...x, weight_kg: e.target.value ? Number(e.target.value) : undefined } : x))} />
-                      {containers.length > 1 && (
-                        <Button size="icon" variant="ghost" aria-label={`Remove container ${i + 1}`} onClick={() => setContainers(p => p.filter((_, j) => j !== i))}><Icon name="close" size={14} /></Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Discrepancy notes</label>
+            <Textarea value={form.discrepancyNotes} onChange={e => setForm(p => ({ ...p, discrepancyNotes: e.target.value }))} rows={2} placeholder="Describe any discrepancies, damages or missing items…" aria-label="Discrepancy notes" />
+          </div>
+        </>
+      )}
 
-                <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Release conditions</label>
-                  <Textarea value={form.releaseConditions} onChange={e => setForm(p => ({ ...p, releaseConditions: e.target.value }))} rows={2} placeholder="e.g. Subject to payment of outstanding demurrage." aria-label="Release conditions" />
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16, marginBottom: 16 }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Delivery address</label>
-                    <Input value={form.deliveryAddress} onChange={e => setForm(p => ({ ...p, deliveryAddress: e.target.value }))} aria-label="Delivery address" />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>City</label>
-                    <Input value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))} aria-label="City" />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Driver name</label>
-                    <Input value={form.driverName} onChange={e => setForm(p => ({ ...p, driverName: e.target.value }))} aria-label="Driver name" />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Vehicle no.</label>
-                    <Input value={form.vehicleNo} onChange={e => setForm(p => ({ ...p, vehicleNo: e.target.value }))} aria-label="Vehicle no." />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Delivery date</label>
-                    <DatePicker date={parseDateOnly(form.deliveryDate)} onChange={d => setForm(p => ({ ...p, deliveryDate: toDateOnlyString(d) }))} aria-label="Delivery date" />
-                  </div>
-                </div>
+      {error && <Banner variant="error" className="mb-3">{error}</Banner>}
 
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink2)' }}>Goods</label>
-                    <Button size="xs" variant="outline" onClick={() => setLines(p => [...p, emptyLine()])}>Add line</Button>
-                  </div>
-                  <div className="mb-3"><FinanceCatalogPicker onSelect={product=>setLines(previous=>[...previous.filter(line=>line.description?.trim()),{description:[`${product.name} (${product.unit})`,product.billing_description].filter(Boolean).join('\n'),qty_ordered:1}])}/></div>
-                  {lines.map((l, i) => (
-                    <div key={i} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr 1fr 1fr auto', gap: 8, marginBottom: 8 }}>
-                      <Input placeholder="Description" value={l.description || ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} />
-                      <Input type="number" placeholder="Qty sent" value={l.qty_ordered ?? ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, qty_ordered: e.target.value ? Number(e.target.value) : undefined } : x))} />
-                      <Input type="number" placeholder="Qty received" value={l.qty_delivered ?? ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, qty_delivered: e.target.value ? Number(e.target.value) : undefined } : x))} />
-                      <Input placeholder="Condition" value={l.condition || ''} onChange={e => setLines(p => p.map((x, j) => j === i ? { ...x, condition: e.target.value } : x))} />
-                      {lines.length > 1 && (
-                        <Button size="icon" variant="ghost" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(p => p.filter((_, j) => j !== i))}><Icon name="close" size={14} /></Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Discrepancy notes</label>
-                  <Textarea value={form.discrepancyNotes} onChange={e => setForm(p => ({ ...p, discrepancyNotes: e.target.value }))} rows={2} placeholder="Describe any discrepancies, damages or missing items…" aria-label="Discrepancy notes" />
-                </div>
-              </>
-            )}
-
-            {error && <Banner variant="error" className="mb-3">{error}</Banner>}
-
-          </SectionCard>
+    </SectionCard>
   );
-  if(showForm)return <FormPage title="New delivery document" subtitle="Create a delivery note, release order or delivery order." onCancel={()=>documentRoute.open('list')} actions={<FormPageActions onCancel={()=>documentRoute.open('list')} onSave={submit} saving={saving} saveLabel="Save draft"/>}>{formContent}</FormPage>;
+  if (showForm) return <FormPage title="New delivery document" subtitle="Create a delivery note, release order or delivery order." onCancel={() => documentRoute.open('list')} actions={<FormPageActions onCancel={() => documentRoute.open('list')} onSave={submit} saving={saving} saveLabel="Save draft" />}>{formContent}</FormPage>;
 
   if (selected) {
     return (
@@ -508,7 +522,7 @@ export function DeliveryDocumentsPage() {
 
   return (
     <div style={{ flex: 1, overflowY: 'auto' }}>
-      <FinanceDocumentListExport kind="delivery_note"/>
+      <FinanceDocumentListExport kind="delivery_note" />
       <PageHeader
         crumbs={['FINANCE', 'DELIVERY DOCUMENTS']}
         titlePlain="Delivery"
@@ -537,7 +551,7 @@ export function DeliveryDocumentsPage() {
       ]} />
 
       <div style={{ padding: '16px 0', display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="button" onClick={() => {resetForm();documentRoute.open('new');}}
+        <button type="button" onClick={() => { resetForm(); documentRoute.open('new'); }}
           style={{ padding: 'var(--ds-btn-py) 16px', background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', border: 'none', borderRadius: 'var(--r)', fontSize: "var(--text-base)", fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font)', whiteSpace: 'nowrap', minHeight: 'var(--ctl-h)', boxSizing: 'border-box', lineHeight: 1.25 }} data-ui-native-button="">
           <Icon name={showForm ? 'x' : 'plus'} size={14} color="hsl(var(--primary-foreground))" /> {showForm ? 'Cancel' : 'New Document'}
         </button>
@@ -571,12 +585,12 @@ export function DeliveryDocumentsPage() {
                   const cs = parseContainers(row.containers);
                   const isRelease = row.doc_type !== 'DELIVERY_NOTE';
                   return (
-                    <tr key={row.id} onClick={() => documentRoute.open('detail',row.id)} tabIndex={0} role="button"
+                    <tr key={row.id} onClick={() => documentRoute.open('detail', row.id)} tabIndex={0} role="button"
                       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(row.id); } }}
                       style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
                       <td style={{ padding: '12px 16px', fontSize: 12.5, fontWeight: 600, color: 'var(--ink)' }}>
                         {DOC_TYPE_LABEL[row.doc_type]}
-                        {row.doc_number && <div style={{ fontSize: 11, color: 'var(--ink3)', fontWeight: 400 }}><Link to={`/finance/delivery-documents/${row.id}`} onClick={e=>e.stopPropagation()}>{row.doc_number}</Link></div>}
+                        {row.doc_number && <div style={{ fontSize: 11, color: 'var(--ink3)', fontWeight: 400 }}><Link to={`/finance/delivery-documents/${row.id}`} onClick={e => e.stopPropagation()}>{row.doc_number}</Link></div>}
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--ink2)' }}>{row.customer_name || '—'}</td>
                       <td style={{ padding: '12px 16px', fontSize: 12.5 }} onClick={e => e.stopPropagation()}>

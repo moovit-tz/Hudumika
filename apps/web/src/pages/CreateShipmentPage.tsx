@@ -1,4 +1,6 @@
 import { ContainerIdentity } from '../components/container/ContainerIdentity.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useSessionDraft, clearSessionDrafts } from '../hooks/useSessionDraft.js';
@@ -953,7 +955,14 @@ export function CreateShipmentPage() {
                   </div>
 
                   <div className="shipment-form-row">
-                    {fld('BL / Air Waybill Number', createForm.bl_number, v => setCreateForm(p => ({ ...p, bl_number: v })), { placeholder: 'e.g. MEDU90123456, 023-12345678' })}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      {fld('BL / Air Waybill Number', createForm.bl_number, v => setCreateForm(p => ({ ...p, bl_number: v })), { placeholder: 'e.g. MEDU90123456, 023-12345678' })}
+                      {detectShippingLine(createForm.bl_number) && (
+                        <div style={{ marginTop: 6 }}>
+                          <CarrierLogo containerNumber={createForm.bl_number} size="xs" variant="badge" />
+                        </div>
+                      )}
+                    </div>
                     {fld('Vessel / Flight *', createForm.vessel, v => setCreateForm(p => ({ ...p, vessel: v })), { placeholder: 'e.g. MSC Savannah, KQ 482' })}
                   </div>
                 </div>
@@ -1096,7 +1105,10 @@ export function CreateShipmentPage() {
                     </div>
                     <div>
                       <div style={{ fontSize: 11, color: 'var(--ink3)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>BL / Waybill #</div>
-                      <div style={{ fontSize: 13.5, color: 'var(--ink)', fontWeight: 600, fontFamily: 'var(--font)' }}>{createForm.bl_number || '—'}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: 'var(--ink)', fontWeight: 600, fontFamily: 'var(--font)' }}>
+                        {detectShippingLine(createForm.bl_number) && <CarrierLogo containerNumber={createForm.bl_number} size={18} />}
+                        <span>{createForm.bl_number || '—'}</span>
+                      </div>
                     </div>
                     <div>
                       <div style={{ fontSize: 11, color: 'var(--ink3)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Estimated Arrival (ETA)</div>
@@ -1112,9 +1124,12 @@ export function CreateShipmentPage() {
                     </div>
                     <div>
                       <div style={{ fontSize: 11, color: 'var(--ink3)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Equipment & Seal</div>
-                      <div style={{ fontSize: 13.5, color: 'var(--ink)', fontWeight: 600 }}>
-                        {createForm.container_number ? `${createForm.container_number} (${createForm.container_size || '40HC'})` : 'No container'}
-                        {createForm.seal_number ? ` · Seal #${createForm.seal_number}` : ''}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 13.5, color: 'var(--ink)', fontWeight: 600 }}>
+                        {detectShippingLine(createForm.container_number) && <CarrierLogo containerNumber={createForm.container_number} size={18} />}
+                        <span>
+                          {createForm.container_number ? `${createForm.container_number} (${createForm.container_size || '40HC'})` : 'No container'}
+                          {createForm.seal_number ? ` · Seal #${createForm.seal_number}` : ''}
+                        </span>
                       </div>
                     </div>
                   </div>

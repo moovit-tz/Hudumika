@@ -1,5 +1,6 @@
 import { escapePrintData, safePrintImage } from '../lib/print-data.js';
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { CARRIER_ASSETS } from '../components/container/carrierAssets.js';
 import { detectShippingLine } from '../components/container/shippingLines.js';
 import { ContainerIdentity } from '../components/container/ContainerIdentity.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -144,6 +145,13 @@ const NAVY  = '#0e1f3d';
 const NAVY2 = '#1a3260';
 
 function generatePDF(result: TrackingResult) {
+  const detectedLine = result.tracking_type !== 'AWB'
+    ? (detectShippingLine(result.carrier) ?? detectShippingLine(result.tracking_number))
+    : null;
+  const carrierAsset = detectedLine ? CARRIER_ASSETS[detectedLine.id] : undefined;
+  const carrierLogoHtml = carrierAsset
+    ? `<img src="${window.location.origin}/carriers/${carrierAsset}" alt="${detectedLine?.shortName || ''}" style="height:26px;max-width:92px;object-fit:contain;vertical-align:middle;margin-right:8px;padding:2px 4px;background:#fff;border:1px solid #e2e8f0;border-radius:4px;" />`
+    : '';
   result = escapePrintData(result);
   const company = getCompany();
   const co = escapePrintData({ ...company, logoUrl: safePrintImage(company.logoUrl || '') });
@@ -241,7 +249,7 @@ function generatePDF(result: TrackingResult) {
     <div>
       <div class="tracking-type">${result.tracking_type === 'AWB' ? 'Air Waybill (AWB)' : 'Bill of Lading (B/L)'}</div>
       <div class="tracking-num">${result.tracking_number}</div>
-      <div class="carrier-line">Carrier: <strong>${result.carrier}</strong></div>
+      <div class="carrier-line" style="display:flex;align-items:center;gap:4px;margin-top:6px;">${carrierLogoHtml}<span>Carrier: <strong>${result.carrier}</strong></span></div>
     </div>
     <div class="status-pill" style="background:${st.bg};color:${st.fg};border-color:${st.fg}40">${st.label}</div>
   </div>
@@ -310,13 +318,13 @@ export const SnapshotCard = React.forwardRef<HTMLDivElement, { result: TrackingR
       {/* Top row */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="size-9 rounded-lg bg-(--white) border border-(--trk-border) flex items-center justify-center shrink-0">
-            {detectShippingLine(result.carrier) ? (
-              <CarrierLogo carrier={result.carrier} size={24} />
-            ) : (
+          {result.tracking_type !== 'AWB' && (detectShippingLine(result.carrier) || detectShippingLine(result.tracking_number)) ? (
+            <CarrierLogo carrier={result.carrier} containerNumber={result.tracking_number} size={28} />
+          ) : (
+            <div className="size-9 rounded-lg bg-(--white) border border-(--trk-border) flex items-center justify-center shrink-0">
               <Icon name={result.tracking_type === 'AWB' ? 'compass' : 'anchor'} size={15} color="var(--teal)" />
-            )}
-          </div>
+            </div>
+          )}
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-(--ink3)">
               {result.tracking_type === 'AWB' ? 'Air Waybill' : 'Bill of Lading'} · {result.carrier}
@@ -911,24 +919,28 @@ export const Tracker: React.FC = () => {
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => pickSuggestion(s)}
                   >
-                    <div
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 'var(--r-sm, 6px)',
-                        background: s.type === 'CONTAINER' ? 'var(--gold-l)' : s.kind === 'snapshot' ? 'var(--teal-l)' : 'var(--blue-l)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Icon
-                        name={s.type === 'AWB' ? 'compass' : s.type === 'CONTAINER' ? 'container' : 'anchor'}
-                        size={13}
-                        color={s.type === 'CONTAINER' ? 'var(--gold)' : s.kind === 'snapshot' ? 'var(--teal)' : 'var(--blue)'}
-                      />
-                    </div>
+                    {s.type !== 'AWB' && detectShippingLine(s.number) ? (
+                      <CarrierLogo containerNumber={s.number} size={22} />
+                    ) : (
+                      <div
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 'var(--r-sm, 6px)',
+                          background: s.type === 'CONTAINER' ? 'var(--gold-l)' : s.kind === 'snapshot' ? 'var(--teal-l)' : 'var(--blue-l)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Icon
+                          name={s.type === 'AWB' ? 'compass' : s.type === 'CONTAINER' ? 'container' : 'anchor'}
+                          size={13}
+                          color={s.type === 'CONTAINER' ? 'var(--gold)' : s.kind === 'snapshot' ? 'var(--teal)' : 'var(--blue)'}
+                        />
+                      </div>
+                    )}
                     <div style={{ minWidth: 0 }}>
                       <div className="font-mono text-xs font-bold text-(--ink)">{s.label}</div>
                       <div className="text-[11px] text-(--ink3) truncate">{s.sub}</div>
@@ -979,6 +991,9 @@ export const Tracker: React.FC = () => {
                 title={`${c.size_type || c.iso_code} · ${c.lifecycle_stage?.replace(/_/g, ' ')}`}
                 className="tracker-fleet-chip"
               >
+                {(detectShippingLine(c.carrier_name ?? undefined) || detectShippingLine(c.container_number)) && (
+                  <CarrierLogo carrier={c.carrier_name} containerNumber={c.container_number} size={16} />
+                )}
                 {c.container_number}
               </button>
             ))}
@@ -1021,13 +1036,13 @@ export const Tracker: React.FC = () => {
           <div className="tracker-result-card">
             <div className="tracker-result-head">
               <div className="tracker-result-id-group">
-                <div className="tracker-carrier-box">
-                  {detectShippingLine(result.carrier) ? (
-                    <CarrierLogo carrier={result.carrier} size={32} />
-                  ) : (
+                {result.tracking_type !== 'AWB' && (detectShippingLine(result.carrier) || detectShippingLine(result.tracking_number)) ? (
+                  <CarrierLogo carrier={result.carrier} containerNumber={result.tracking_number} size={36} />
+                ) : (
+                  <div className="tracker-carrier-box">
                     <Icon name={result.tracking_type === 'AWB' ? 'compass' : 'anchor'} size={18} color="var(--teal)" />
-                  )}
-                </div>
+                  </div>
+                )}
                 <div className="min-w-0">
                   <div className="tracker-result-meta">
                     {result.tracking_type === 'AWB' ? 'Air Waybill' : 'Bill of Lading'} · {result.carrier}
@@ -1136,7 +1151,11 @@ export const Tracker: React.FC = () => {
                         onClick={() => handleContainerSwitch(c.number)}
                         className={`tracker-container-pill ${isSelected ? 'is-active' : ''}`}
                       >
-                        <Icon name="container" size={12} color={isSelected ? 'var(--teal)' : 'var(--ink3)'} />
+                        {detectShippingLine(c.number) ? (
+                          <CarrierLogo containerNumber={c.number} size={16} />
+                        ) : (
+                          <Icon name="container" size={12} color={isSelected ? 'var(--teal)' : 'var(--ink3)'} />
+                        )}
                         <span className="font-mono font-bold">{c.number}</span>
                         <span className="text-[11px] opacity-75">{c.size}</span>
                       </button>
@@ -1561,9 +1580,17 @@ export const Tracker: React.FC = () => {
                             <div className="tracker-register-main">
                               {/* Col 1: Consignment / Container Identity */}
                               <div className="tracker-register-col-id">
-                                {detectShippingLine(snap.carrier ?? undefined) ? (
+                                {(snap.tracking_type !== 'AWB' && (
+                                  detectShippingLine(snap.carrier ?? undefined) ||
+                                  detectShippingLine(container?.carrier_name ?? undefined) ||
+                                  detectShippingLine(container?.container_number ?? snap.tracking_number)
+                                )) ? (
                                   <div className="mt-0.5 shrink-0">
-                                    <CarrierLogo carrier={snap.carrier} size={26} />
+                                    <CarrierLogo
+                                      carrier={snap.carrier ?? container?.carrier_name}
+                                      containerNumber={container?.container_number ?? snap.tracking_number}
+                                      size={26}
+                                    />
                                   </div>
                                 ) : (
                                   <div className="size-7 rounded-md bg-(--bg) border border-(--trk-border) flex items-center justify-center shrink-0 text-(--ink2) mt-0.5">
@@ -1717,6 +1744,9 @@ export const Tracker: React.FC = () => {
                                   return (
                                     <div key={extra.id} className="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 px-2.5 bg-(--bg) rounded-md border border-(--trk-border)">
                                       <div className="flex items-center gap-2 min-w-0">
+                                        {extra.tracking_type !== 'AWB' && (detectShippingLine(extra.carrier ?? undefined) || detectShippingLine(extra.tracking_number)) && (
+                                          <CarrierLogo carrier={extra.carrier} containerNumber={extra.tracking_number} size={18} />
+                                        )}
                                         <span className="font-mono text-xs font-semibold text-(--ink)">{extra.tracking_number}</span>
                                         <span className="text-[11px] text-(--ink3)">{[extra.tracking_type, extra.carrier].filter(Boolean).join(' · ')}</span>
                                         <Badge variant={extraBadgeVariant as any} className="text-[10px] h-4">{extraStatus.label}</Badge>
@@ -1743,7 +1773,15 @@ export const Tracker: React.FC = () => {
                       container && (
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: container.color_hex || 'var(--teal)' }} />
+                            {(detectShippingLine(container.carrier_name ?? container.carrier_code ?? undefined) || detectShippingLine(container.container_number)) ? (
+                              <CarrierLogo
+                                carrier={container.carrier_name ?? container.carrier_code}
+                                containerNumber={container.container_number}
+                                size={26}
+                              />
+                            ) : (
+                              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: container.color_hex || 'var(--teal)' }} />
+                            )}
                             <span className="font-mono text-[13.5px] font-bold text-(--ink)">{container.container_number}</span>
                             <Badge variant={['EMPTY_RETURNED', 'AVAILABLE_AT_DEPOT'].includes(container.lifecycle_stage ?? '') ? 'success' : 'gray'} className="text-[10px] px-2 h-5 capitalize font-semibold">
                               {container.lifecycle_stage?.replace(/_/g, ' ').toLowerCase() || 'Status unknown'}

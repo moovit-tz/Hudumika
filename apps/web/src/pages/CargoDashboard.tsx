@@ -10,6 +10,8 @@ import { SectionLoading } from '../components/ui/spinner.js';
 import { apiFetch } from '../lib/api.js';
 import { formatAmount } from '../lib/currency.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 
 interface Summary {
   shipments: number;
@@ -126,7 +128,18 @@ export function CargoDashboard() {
   const maxRegionShipments = Math.max(1, ...regions.map(r => r.shipments));
   const maxCarrierCost = Math.max(1, ...Object.values(demurrage?.by_carrier ?? {}).map(v => v.cost));
   const carrierColumns: TableColumn<CarrierRow>[] = [
-    { key: 'carrier', header: 'Carrier', accessor: 'carrier', sortable: true },
+    {
+      key: 'carrier',
+      header: 'Carrier',
+      accessor: 'carrier',
+      sortable: true,
+      render: row => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {detectShippingLine(row.carrier) && <CarrierLogo carrier={row.carrier} size={24} />}
+          <span>{row.carrier}</span>
+        </span>
+      ),
+    },
     { key: 'shipments', header: 'Shipments', accessor: 'shipments', sortable: true, width: 120 },
     { key: 'onTime', header: 'ETA unchanged/earlier', render: row => <ReliabilityBadge pct={row.on_time_pct} />, width: 160 },
     { key: 'deviation', header: 'Avg deviation', render: row => row.avg_deviation_days === null ? '—' : <span style={{ color: row.avg_deviation_days > 0 ? 'var(--red)' : 'var(--ink2)', fontVariantNumeric: 'tabular-nums' }}>{row.avg_deviation_days > 0 ? '+' : ''}{row.avg_deviation_days}d</span>, width: 150 },
@@ -272,8 +285,11 @@ export function CargoDashboard() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {Object.entries(demurrage.by_carrier).sort((a, b) => b[1].cost - a[1].cost).slice(0, 6).map(([carrier, v]) => (
                   <div key={carrier}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
-                      <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{carrier}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, marginBottom: 4 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, color: 'var(--ink)' }}>
+                        {detectShippingLine(carrier) && <CarrierLogo carrier={carrier} size={20} />}
+                        <span>{carrier}</span>
+                      </span>
                       <span style={{ color: 'var(--ink3)', fontVariantNumeric: 'tabular-nums' }}>{`${v.cost.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`} · {v.count} box{v.count === 1 ? '' : 'es'}</span>
                     </div>
                     <RankedBar value={v.cost} max={maxCarrierCost} color="var(--gold)" />

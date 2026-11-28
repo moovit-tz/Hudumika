@@ -4,6 +4,8 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { CompanyAvatar } from '../../components/PersonAvatar.js';
+import { CarrierLogo } from '../../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../../components/container/shippingLines.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Badge } from '../../components/ui/badge.js';
@@ -37,15 +39,22 @@ const TAB_IDS = new Set(TABS.map(t => t.id));
 const FACES = ['FRONT', 'REAR_DOOR', 'LEFT', 'RIGHT', 'ROOF', 'UNDER_FLOOR'] as const;
 type Face = typeof FACES[number];
 const FACE_LABEL: Record<Face, string> = { FRONT: 'Front', REAR_DOOR: 'Doors', LEFT: 'Left side', RIGHT: 'Right side', ROOF: 'Roof', UNDER_FLOOR: 'Floor' };
-const CONDITION_LABEL: Record<string, string> = { SOUND: 'Sound', MINOR_DAMAGE: 'Minor damage', MAJOR_DAMAGE: 'Major damage' };
+const CONDITION_LABEL: Record<string, string> = { SOUND: 'Sound', MINOR_DAMAGE: 'Minor damage', MAJOR_DAMAGE: 'Major damage', TOTAL_LOSS: 'Total loss', SCRAP: 'Scrap' };
 const SCAN_STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'info' | 'error' | 'gray' }> = {
-  PENDING_REVIEW: { label: 'To review', tone: 'warning' }, APPROVED: { label: 'Confirmed', tone: 'success' }, AUTO_ACCEPTED: { label: 'Confirmed', tone: 'success' },
-  CORRECTED: { label: 'Corrected', tone: 'info' }, REJECTED: { label: 'Rejected', tone: 'error' },
+  PENDING_REVIEW: { label: 'To review', tone: 'warning' }, CONFIRMED_AUTOMATIC: { label: 'Confirmed', tone: 'success' },
+  REVIEWED_CORRECTED: { label: 'Checked by clerk', tone: 'info' }, REJECTED_UNREADABLE: { label: 'Rejected', tone: 'error' },
 };
 const EDI_STATUS: Record<string, { label: string; tone: 'success' | 'error' | 'info' | 'gray' }> = {
-  ACKNOWLEDGED: { label: 'Acknowledged', tone: 'success' }, REJECTED: { label: 'Rejected', tone: 'error' }, TRANSMITTED: { label: 'Sent', tone: 'info' }, QUEUED: { label: 'Queued', tone: 'gray' },
+  ACCEPTED: { label: 'Accepted', tone: 'success' }, REJECTED: { label: 'Rejected', tone: 'error' }, TRANSMITTED: { label: 'Sent', tone: 'info' },
+  QUEUED: { label: 'Queued', tone: 'gray' }, REPLAYED: { label: 'Queued again', tone: 'gray' },
 };
-const NONE = '__none__';
+const UNIT_TYPES: Record<string, string> = {
+  PALLET: 'Pallet', CRATE: 'Crate', BUNDLE: 'Bundle', DRUM: 'Drum', COIL: 'Coil', BAG: 'Bag', VEHICLE_RORO: 'Vehicle (Ro-Ro)', OVERSIZED_OOG: 'Out of gauge',
+};
+/** Types the split route accepts; a vehicle or an out-of-gauge piece is not repacked. */
+const SPLITTABLE = new Set(['PALLET', 'CRATE', 'BUNDLE', 'DRUM', 'COIL', 'BAG']);
+/** Child codes stay within the 50-character column. */
+const childCode = (parent: string, n: number) => `${parent.slice(0, 44)}-${n}`;
 
 interface VisitOption { id: string; container_number: string; container_size?: string; transport_doc_type?: string; transport_doc_number?: string | null; gate_in_at: string | null; gate_out_at: string | null }
 const visitState = (v: { gate_in_at?: string | null; gate_out_at?: string | null }) => v.gate_out_at ? 'Gated out' : v.gate_in_at ? 'In yard' : 'Expected';
@@ -120,6 +129,7 @@ export function SealTerminalOperations() {
   const [handlingUnits, setHandlingUnits] = useState<any[] | null>(null);
   const [splitUnitId, setSplitUnitId] = useState('');
   const [split, setSplit] = useState({ a: '', b: '' });
+  const [newUnit, setNewUnit] = useState({ code: '', type: 'PALLET', qty: '', uom: 'PCS' });
 
   const [ediMessages, setEdiMessages] = useState<any[] | null>(null);
   const [edi, setEdi] = useState({ event: 'GATE_IN' as 'GATE_IN' | 'GATE_OUT', partner: '' });
@@ -252,20 +262,29 @@ export function SealTerminalOperations() {
     setConsistTrainId(''); setConsistReason(''); refresh();
     return `Train updated. ${res.invalidatedPlans} load plan${res.invalidatedPlans === 1 ? '' : 's'} must be redone.`;
   });
-  const parentUnit = (handlingUnits ?? []).find(u => u.id === splitUnitId);
+  const splittable = (handlingUnits ?? []).filter(u => Number(u.quantity) > 0 && SPLITTABLE.has(u.unit_type) && !(handlingUnits ?? []).some(c => c.parent_unit_id === u.id));
+  const parentUnit = splittable.find(u => u.id === splitUnitId);
   const splitA = num(split.a), splitB = num(split.b);
   const splitSum = (Number.isFinite(splitA) ? splitA : 0) + (Number.isFinite(splitB) ? splitB : 0);
   const splitOk = !!parentUnit && splitA > 0 && splitB > 0 && splitSum === Number(parentUnit.quantity);
   const splitUnit = () => run('split', async () => {
     if (!parentUnit) throw new Error('Choose the unit to split.');
     if (!splitOk) throw new Error(`The two parts must add up to ${parentUnit.quantity} ${parentUnit.uom}.`);
-    const stamp = Date.now();
+    const codes = [childCode(parentUnit.unit_code, 1), childCode(parentUnit.unit_code, 2)];
     await apiFetch(`/v1/seal/handling-units/${splitUnitId}/split`, { method: 'POST', body: JSON.stringify({ splits: [
-      { unitCode: `${parentUnit.unit_code}-A${stamp}`, unitType: parentUnit.unit_type || 'PALLET', quantity: splitA, uom: parentUnit.uom || 'PCS' },
-      { unitCode: `${parentUnit.unit_code}-B${stamp}`, unitType: parentUnit.unit_type || 'PALLET', quantity: splitB, uom: parentUnit.uom || 'PCS' },
+      { unitCode: codes[0], unitType: parentUnit.unit_type, quantity: splitA, uom: parentUnit.uom || 'PCS' },
+      { unitCode: codes[1], unitType: parentUnit.unit_type, quantity: splitB, uom: parentUnit.uom || 'PCS' },
     ] }) });
     setSplitUnitId(''); setSplit({ a: '', b: '' }); refresh();
-    return 'Unit split in two.';
+    return `Split into ${codes.join(' and ')}.`;
+  });
+  const newQty = num(newUnit.qty);
+  const addUnit = () => run('unit', async () => {
+    if (!activeCompartmentId) throw new Error('Choose a facility first.');
+    if (newUnit.code.trim().length < 2 || !(newQty > 0) || !newUnit.uom.trim()) throw new Error('Enter a unit code, a quantity and its unit.');
+    await apiFetch('/v1/seal/handling-units', { method: 'POST', body: JSON.stringify({ compartmentId: activeCompartmentId, unitCode: newUnit.code.trim().toUpperCase(), unitType: newUnit.type, quantity: newQty, uom: newUnit.uom.trim().toUpperCase() }) });
+    setNewUnit({ code: '', type: newUnit.type, qty: '', uom: newUnit.uom }); refresh();
+    return 'Unit recorded.';
   });
   const queueCodeco = () => run('edi', async () => {
     if (!selectedContainerId) throw new Error('Choose a container first.');
@@ -297,16 +316,18 @@ export function SealTerminalOperations() {
   const unitCode = (id: string | null) => !id ? null : (handlingUnits ?? []).find(u => u.id === id)?.unit_code ?? null;
   const unitCols: TableColumn<any>[] = [
     { key: 'code', header: 'Unit', render: u => <span className="sk-mono sk-strong">{u.unit_code}</span> },
-    { key: 'type', header: 'Type', render: u => String(u.unit_type ?? '').toLowerCase().replace(/_/g, ' ') || '—' },
-    { key: 'qty', header: 'Quantity', align: 'right', sortable: true, sortValue: u => Number(u.quantity), render: u => <span className="sk-qty">{Number(u.quantity).toLocaleString()} <span className="sk-unit">{u.uom}</span></span> },
+    { key: 'type', header: 'Type', render: u => UNIT_TYPES[u.unit_type] ?? u.unit_type },
+    { key: 'qty', header: 'Quantity', align: 'right', sortable: true, sortValue: u => Number(u.quantity), render: u => Number(u.quantity) > 0
+      ? <span className="sk-qty">{Number(u.quantity).toLocaleString()} <span className="sk-unit">{u.uom}</span></span>
+      : <Badge variant="gray">Split up</Badge> },
     { key: 'parent', header: 'Split from', hideAt: 'sm', render: u => u.parent_unit_id ? <span className="sk-mono">{unitCode(u.parent_unit_id) ?? 'Another unit'}</span> : <span className="sk-muted">Original</span> },
   ];
   const ediCols: TableColumn<any>[] = [
     { key: 'ref', header: 'Reference', render: m => <span className="sk-mono sk-strong">{m.interchange_control_ref}</span> },
-    { key: 'box', header: 'Container', render: m => <span className="sk-mono">{m.container_number}</span> },
-    { key: 'partner', header: 'Line', hideAt: 'sm', render: m => m.partner_code },
+    { key: 'box', header: 'Container', render: m => <span className="sk-row">{detectShippingLine(m.container_number) && <CarrierLogo containerNumber={m.container_number} size={20} />}<span className="sk-mono">{m.container_number}</span></span> },
+    { key: 'partner', header: 'Line', hideAt: 'sm', render: m => <span className="sk-row"><CarrierLogo carrier={m.partner_code} size={20} /><span>{m.partner_code}</span></span> },
     { key: 'status', header: 'Status', render: m => { const st = EDI_STATUS[m.transmission_status]; return <SealStatus status={m.transmission_status} label={st?.label} tone={st?.tone} />; } },
-    { key: 'when', header: 'Sent or acknowledged', hideAt: 'md', render: m => m.acknowledged_at ? `Acknowledged ${sealDate(m.acknowledged_at, true)}` : m.transmitted_at ? `Sent ${sealDate(m.transmitted_at, true)}` : <span className="sk-muted">Not sent yet</span> },
+    { key: 'when', header: 'Sent or accepted', hideAt: 'md', render: m => m.acknowledged_at ? `Accepted ${sealDate(m.acknowledged_at, true)}` : m.transmitted_at ? `Sent ${sealDate(m.transmitted_at, true)}` : <span className="sk-muted">Not sent yet</span> },
   ];
   const trainCols: TableColumn<any>[] = [
     { key: 'num', header: 'Train', render: t => <span className="sk-mono sk-strong">{t.train_number}</span> },
@@ -369,6 +390,7 @@ export function SealTerminalOperations() {
           {box && (
             <div className="tm-box">
               <span className="sk-row-wrap">
+                {detectShippingLine(box.container_number) && <CarrierLogo containerNumber={box.container_number} size={22} />}
                 <span className="tm-box-number">{box.container_number}</span>
                 <Badge variant="gray">{box.container_size}</Badge>
                 <SealStatus status={box.gate_out_at ? 'gated_out' : box.gate_in_at ? 'in_yard' : 'expected'} label={visitState(box)} />
@@ -629,8 +651,8 @@ export function SealTerminalOperations() {
           <SealSection title="Split a unit" description="Repack one unit into two. The parts must add up to the original. Moving stock between locations is a transfer, not a split.">
             <div className="sk-form">
               <SealField label="Unit" htmlFor="hu-parent">
-                <Select value={splitUnitId || undefined} onValueChange={setSplitUnitId}><SelectTrigger id="hu-parent" className="w-full"><SelectValue placeholder="Choose a unit" /></SelectTrigger>
-                  <SelectContent>{(handlingUnits ?? []).map(u => <SelectItem key={u.id} value={u.id}>{u.unit_code} · {Number(u.quantity).toLocaleString()} {u.uom}</SelectItem>)}</SelectContent></Select>
+                <Select value={splitUnitId || undefined} onValueChange={setSplitUnitId} disabled={splittable.length === 0}><SelectTrigger id="hu-parent" className="w-full"><SelectValue placeholder={splittable.length ? 'Choose a unit' : 'No unit can be split'} /></SelectTrigger>
+                  <SelectContent>{splittable.map(u => <SelectItem key={u.id} value={u.id}>{u.unit_code} · {Number(u.quantity).toLocaleString()} {u.uom}</SelectItem>)}</SelectContent></Select>
               </SealField>
               <SealFormGrid columns={2}>
                 <SealField label="First part" htmlFor="hu-a"><Input id="hu-a" type="number" min="0" value={split.a} onChange={e => setSplit({ ...split, a: e.target.value })} /></SealField>
@@ -639,14 +661,31 @@ export function SealTerminalOperations() {
               {parentUnit && (split.a || split.b) && (
                 <SealNote tone={splitOk ? 'success' : 'warning'}>{splitSum.toLocaleString()} of {Number(parentUnit.quantity).toLocaleString()} {parentUnit.uom}{splitOk ? '. Ready to split.' : ' allocated.'}</SealNote>
               )}
+              {parentUnit && <p className="sk-sub">The parts become {childCode(parentUnit.unit_code, 1)} and {childCode(parentUnit.unit_code, 2)}.</p>}
               <SealFormActions><Button loading={busy === 'split'} onClick={splitUnit} disabled={!splitOk}>Split</Button></SealFormActions>
+            </div>
+          </SealSection>
+          <div className="sk-stack sk-gap">
+          <SealSection title="Record a unit" description="A pallet, crate, coil or other piece handled as one.">
+            <div className="sk-form">
+              <SealFormGrid columns={4}>
+                <SealField label="Unit code" htmlFor="nu-code" required><Input id="nu-code" maxLength={50} placeholder="PLT-0001" value={newUnit.code} onChange={e => setNewUnit({ ...newUnit, code: e.target.value.toUpperCase() })} /></SealField>
+                <SealField label="Type" htmlFor="nu-type">
+                  <Select value={newUnit.type} onValueChange={v => setNewUnit({ ...newUnit, type: v })}><SelectTrigger id="nu-type" className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>{Object.entries(UNIT_TYPES).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select>
+                </SealField>
+                <SealField label="Quantity" htmlFor="nu-qty" required><Input id="nu-qty" type="number" min="0" step="any" value={newUnit.qty} onChange={e => setNewUnit({ ...newUnit, qty: e.target.value })} /></SealField>
+                <SealField label="Unit of measure" htmlFor="nu-uom" required><Input id="nu-uom" maxLength={20} value={newUnit.uom} onChange={e => setNewUnit({ ...newUnit, uom: e.target.value.toUpperCase() })} /></SealField>
+              </SealFormGrid>
+              <SealFormActions><Button loading={busy === 'unit'} onClick={addUnit} disabled={!activeCompartmentId || newUnit.code.trim().length < 2 || !(newQty > 0)}>Record unit</Button></SealFormActions>
             </div>
           </SealSection>
           <SealSection title="Units" flush>
             <DataTable columns={unitCols} rows={handlingUnits ?? []} idKey="id" loading={handlingUnits === null}
               empty={handlingUnits !== null && handlingUnits.length === 0} emptyIcon="package" emptyTitle="No units recorded"
-              rowActions={u => [{ label: 'Split', icon: 'layers', onClick: () => { setSplitUnitId(u.id); setSplit({ a: '', b: '' }); } }]} />
+              rowActions={u => splittable.some(x => x.id === u.id) ? [{ label: 'Split', icon: 'layers', onClick: () => { setSplitUnitId(u.id); setSplit({ a: '', b: '' }); } }] : []} />
           </SealSection>
+          </div>
         </div>
       )}
 

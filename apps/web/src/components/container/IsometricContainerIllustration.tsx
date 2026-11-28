@@ -190,7 +190,15 @@ export const IsometricContainerIllustration: React.FC<IsometricContainerProps> =
           {/* ── SHIPPING LINE CARRIER LOGO — only when a container number or carrier is known ── */}
           {showLogo && detectedShippingLine && CARRIER_ASSETS[detectedShippingLine.id] &&
             <g transform="matrix(0.96 -0.17 0.03 0.98 175 106)">
-              <rect x="0" y="-12" width="180" height="60" rx="4" fill="white" opacity="0.95" />
+              <rect
+                x="0"
+                y="-12"
+                width="180"
+                height="60"
+                rx="4"
+                fill={['textainer', 'cai', 'royal_arctic'].includes(detectedShippingLine.id) ? '#0f172a' : '#ffffff'}
+                opacity="0.96"
+              />
               <image href={`/carriers/${CARRIER_ASSETS[detectedShippingLine.id]}`} x="8" y="-6" width="164" height="48" preserveAspectRatio="xMidYMid meet" />
             </g>}
 

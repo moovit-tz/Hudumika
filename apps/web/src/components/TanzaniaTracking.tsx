@@ -624,7 +624,14 @@ export function TanzaniaTracking({
                   </div>
                   <div className="tanzania-detail-item">
                     <dt>Ocean Carrier</dt>
-                    <dd>{result.carrier || '—'}</dd>
+                    <dd className="inline-flex items-center gap-2">
+                      {result.carrier ? (
+                        <>
+                          <CarrierLogo carrier={result.carrier} size={20} />
+                          <span>{result.carrier}</span>
+                        </>
+                      ) : '—'}
+                    </dd>
                   </div>
                   <div className="tanzania-detail-item">
                     <dt>Shipping Agent Code</dt>

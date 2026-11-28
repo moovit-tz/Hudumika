@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useRef } from 'react';
 import { PageHeader } from '../components/PageHeader.js';
@@ -10,6 +10,8 @@ import { Combobox } from '../components/ui/combobox.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Tip } from '../components/ui/tooltip.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 
 interface Booking {
   id: string; booking_number: string; customer_id: string; customer_name: string | null;
@@ -160,6 +162,9 @@ export function FreightBookingsPage() {
                   onClick={() => b.status !== 'CANCELLED' && b.status !== 'CONFIRMED' ? toggleExpand(b) : undefined}
                   style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 20px', cursor: b.status === 'REQUESTED' || b.status === 'RATE_QUOTED' ? 'pointer' : 'default' }}
                 >
+                  {b.carrier_name && detectShippingLine(b.carrier_name) && (
+                    <CarrierLogo carrier={b.carrier_name} size={26} />
+                  )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)', fontFamily: 'var(--font)' }}>{b.booking_number}</span>

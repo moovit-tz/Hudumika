@@ -9,6 +9,8 @@ import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from './ui/date-picker.js';
+import { CarrierLogo } from './container/CarrierLogo.js';
+import { detectShippingLine } from './container/shippingLines.js';
 
 const eatDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Dar_es_Salaam', year: 'numeric', month: '2-digit', day: '2-digit' });
 const dates = { discharge: 'Discharged', terminalExit: 'Left port terminal', carryIn: 'Received at ICD', gateOut: 'Left ICD / pickup facility', returned: 'Empty container returned' };
@@ -195,7 +197,12 @@ export function ConsignmentDemurrage({ initialBill, schedules }: { initialBill: 
       {consignment && (
         <>
           <SectionCard title="Estimate settings">
-            <p className="mb-3 text-sm">{consignment.billOfLading} · {consignment.facility || 'Facility unavailable'} · {containers.length} containers</p>
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              {(detectShippingLine(consignment.carrier) || detectShippingLine(consignment.billOfLading)) && (
+                <CarrierLogo carrier={consignment.carrier} containerNumber={consignment.billOfLading} size="xs" variant="badge" />
+              )}
+              <span>{consignment.billOfLading} · {consignment.facility || 'Facility unavailable'} · {containers.length} containers</span>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="grid gap-1 text-sm"><span>Calculate through (EAT)</span><DatePicker date={parseDateOnly(asOf)} onChange={date => setAsOf(toDateOnlyString(date))} /></div>
               <div className="grid gap-1 text-sm"><span>Carrier charging method</span><Select value={combined ? 'combined' : 'separate'} onValueChange={value => setCombined(value === 'combined')}><SelectTrigger aria-label="Carrier charging method"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="separate">Demurrage to pickup, then detention</SelectItem><SelectItem value="combined">Combined through empty return</SelectItem></SelectContent></Select></div>
@@ -214,7 +221,12 @@ export function ConsignmentDemurrage({ initialBill, schedules }: { initialBill: 
             <p className="mb-3 text-sm">Dates initially apply at bill level. Expand a container to check its own TRA dates or enter confirmed dates from your records.</p>
             <Accordion type="single" collapsible className="space-y-2">
               {containers.map(container => <AccordionItem key={container.number} value={container.number}>
-                <AccordionTrigger>{container.number} · {container.size || 'Size unavailable'}</AccordionTrigger>
+                <AccordionTrigger>
+                  <span className="inline-flex items-center gap-2">
+                    {detectShippingLine(container.number) && <CarrierLogo containerNumber={container.number} size={20} />}
+                    <span>{container.number} · {container.size || 'Size unavailable'}</span>
+                  </span>
+                </AccordionTrigger>
                 <AccordionContent>
                   <p className="mb-3 text-sm">{container.source}</p>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

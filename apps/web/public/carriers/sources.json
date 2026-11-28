@@ -1,53 +1,69 @@
 {
   "msc": {
-    "file": "msc.svg",
-    "source": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Mediterranean_Shipping_Company_logo.svg",
-    "reference": "https://en.wikipedia.org/wiki/Mediterranean_Shipping_Company",
-    "bytes": 3331,
-    "sha256": "dd837bdfea68be3ea570b3ea34bee6d78b3c09ef26ccc92bb77f26e66447b18f"
+    "file": "msc.webp",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.msc.com",
+    "bytes": 6312,
+    "sha256": "de0ad8cfedc18dd215ced0d578f1b5a041d405fb7d1c7bd446b36c390f9bfa3c",
+    "dimensions": [
+      300,
+      275
+    ]
   },
   "maersk": {
-    "file": "maersk.svg",
-    "source": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Maersk_Group_Logo.svg",
-    "reference": "https://en.wikipedia.org/wiki/Maersk",
-    "bytes": 4364,
-    "sha256": "1dc7f51b1ad696dfb56b353df5503b6273bf7719633b966c65eb84d7cc1ab655"
+    "file": "maersk.webp",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.maersk.com",
+    "bytes": 2100,
+    "sha256": "d523a53fd97bd700185cc2d8549bb65b050923536be5347961ad2495e77ba571",
+    "dimensions": [
+      137,
+      30
+    ]
   },
   "cma_cgm": {
-    "file": "cma_cgm.svg",
-    "source": "https://upload.wikimedia.org/wikipedia/commons/d/d1/CMA_CGM_logo.svg",
-    "reference": "https://en.wikipedia.org/wiki/CMA_CGM",
-    "bytes": 3642,
-    "sha256": "678c071769e1615dd9e8cca3e179c4ecce430205e9d0d4814226bbdb8295effc"
+    "file": "cma_cgm.webp",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.cma-cgm.com",
+    "bytes": 5920,
+    "sha256": "80e145b48661cd38dffb631297654ca26b071ffd37a3416b1dbe5108cbd47e80",
+    "dimensions": [
+      450,
+      231
+    ]
   },
   "cosco": {
     "file": "cosco.webp",
-    "source": "https://iconlogovector.com/uploads/images/2024/11/lg-6732afccd1f15-COSCO-SHIPPING.webp",
-    "reference": "https://iconlogovector.com/logo/cosco-shipping",
-    "bytes": 29680,
-    "sha256": "817646d97bdd86fa286e0965514e7fb10209da31031f97d6e7f76cdbe1568d14",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://lines.coscoshipping.com",
+    "bytes": 6110,
+    "sha256": "178d74a1b6bda3447bf5bfde82f0d3f6e00f9ba2487ef370968c010264cfc28e",
     "dimensions": [
-      750,
-      750
+      269,
+      186
     ]
   },
   "hapag_lloyd": {
     "file": "hapag_lloyd.webp",
-    "source": "https://iconlogovector.com/uploads/images/2024/11/lg-6732afe2c32a3-Hapag-Lloyd.webp",
-    "reference": "https://iconlogovector.com/logo/hapag-lloyd",
-    "bytes": 8054,
-    "sha256": "468ed29eae4438d66651a7f641ba9050b0d740c6a0f76de10bfb91ae79dd7912",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.hapag-lloyd.com",
+    "bytes": 7806,
+    "sha256": "2151e91ee1e333712d934d85f806e3bfab246aa37322049d578529510a35da5b",
     "dimensions": [
-      750,
-      750
+      1024,
+      242
     ]
   },
   "one": {
-    "file": "one.svg",
-    "source": "https://upload.wikimedia.org/wikipedia/commons/4/45/Ocean_Network_Express_logo.svg",
-    "reference": "https://en.wikipedia.org/wiki/Ocean_Network_Express",
-    "bytes": 5048,
-    "sha256": "322ea76eb57b0490263cf9cb6b82bead7bcb5b6a31669bc7d9c36e205673d1d1"
+    "file": "one.webp",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.one-line.com",
+    "bytes": 20288,
+    "sha256": "77591dbab2657dcd06c6fbe1732924a776193a221827a89f7b6d7b9e03995a36",
+    "dimensions": [
+      1024,
+      477
+    ]
   },
   "evergreen": {
     "file": "evergreen.svg",
@@ -89,14 +105,14 @@
     "sha256": "f296d73808113b86e48380355928653a1c953e49bc57f228459830e78faf3204"
   },
   "oocl": {
-    "file": "oocl.webp",
-    "source": "https://iconlogovector.com/uploads/images/2024/11/lg-6732b01955fbf-OOCL.webp",
-    "reference": "https://iconlogovector.com/logo/oocl",
-    "bytes": 21622,
-    "sha256": "19c42860c8388cab58a7938a64c88e8150a233f380176cadbe18864d66ac4fd1",
+    "file": "oocl.png",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.oocl.com",
+    "bytes": 7986,
+    "sha256": "afdc39c26ebfabb9aa75219e1edc838c879ea84ce71cf9cfc73a14974ba37f58",
     "dimensions": [
-      750,
-      750
+      261,
+      94
     ]
   },
   "matson": {
@@ -248,10 +264,15 @@
     "sha256": "eafeefdbaf8b7ccaa087606e46e26b67567c8a4daa119408ac1e626ff8856de2"
   },
   "pil": {
-    "file": "pil.svg",
-    "source": "https://upload.wikimedia.org/wikipedia/en/8/8f/Pacific_International_Lines_logo.svg",
-    "bytes": 1329,
-    "sha256": "17ae5a1bb3e8270a9bc83070fc0c006b7fb3945768daf250b9209076b463227c"
+    "file": "pil.webp",
+    "source": "workspace-provided official shipping line logo",
+    "reference": "https://www.pilship.com",
+    "bytes": 24376,
+    "sha256": "7ad77788d03c07addc5773f3f254253a4427e2c9f15d3e230bcf7aff6955d676",
+    "dimensions": [
+      1024,
+      322
+    ]
   },
   "sitc": {
     "file": "sitc.jpg",

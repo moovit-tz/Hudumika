@@ -1479,7 +1479,7 @@ export interface SealGateOcrScansTable {
   tenant_id: string;
   compartment_id: string;
   camera_source: Generated<string>;
-  image_url: string;
+  image_url: string | null;
   candidate_number: string;
   confidence_score: string;
   check_digit_valid: Generated<boolean>;

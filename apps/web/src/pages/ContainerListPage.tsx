@@ -171,7 +171,7 @@ function ContainerRow({ container, onClick }: { container: TrackedContainer; onC
       onClick={onClick}
       style={{
         display: 'grid',
-        gridTemplateColumns: '44px 1fr auto',
+        gridTemplateColumns: 'auto 1fr auto',
         gap: 14,
         alignItems: 'center',
         padding: "var(--action-py) var(--space-md)",
@@ -193,7 +193,7 @@ function ContainerRow({ container, onClick }: { container: TrackedContainer; onC
         e.currentTarget.style.boxShadow = 'none';
       }}
     >
-      <CarrierLogo carrier={container.carrier_name} containerNumber={container.container_number} size="lg" variant="mark" />
+      <CarrierLogo carrier={container.carrier_name} containerNumber={container.container_number} size="md" variant="mark" />
 
       {/* Main info */}
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>

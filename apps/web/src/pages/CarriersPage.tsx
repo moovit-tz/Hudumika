@@ -1,5 +1,5 @@
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
-import { SHIPPING_LINES } from '../components/container/shippingLines.js';
+import { SHIPPING_LINES, detectShippingLine } from '../components/container/shippingLines.js';
 import { CARRIER_ASSETS } from '../components/container/carrierAssets.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../components/PageHeader.js';
@@ -145,7 +145,10 @@ export function CarriersPage() {
   const carrierColumns: TableColumn<Carrier>[] = [
     {
       key: 'name', header: 'Name', sortable: true,
-      render: carrier => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={carrier.name} size={32} />{carrier.name}</span>,
+      render: carrier => {
+        const matched = detectShippingLine(carrier.name) ?? detectShippingLine(carrier.scac_or_iata ?? undefined);
+        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={matched ?? carrier.name} size={30} />{carrier.name}</span>;
+      },
     },
     { key: 'mode', header: 'Mode', render: carrier => MODES.find(mode => mode.value === carrier.mode)?.label || carrier.mode, sortable: true },
     { key: 'code', header: 'Code', render: carrier => carrier.scac_or_iata || '—' },
@@ -220,9 +223,14 @@ export function CarriersPage() {
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, maxHeight: 420, overflowY: 'auto', paddingRight: 2 }}>
               {dirResults.map(d => {
                 const already = ownNames.has(`${d.name.toLowerCase()}__${d.mode}`);
+                const matchedLine = d.mode === 'OCEAN' ? (detectShippingLine(d.name) ?? detectShippingLine(d.scac_or_iata ?? undefined)) : null;
                 return (
                   <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--r)', border: '1px solid var(--border)', background: 'var(--bg)' }}>
-                    <FeaturedIcon variant="gray" size="sm" shape="circle"><Icon name={MODE_ICON[d.mode] ?? 'ship'} size={14} /></FeaturedIcon>
+                    {matchedLine ? (
+                      <CarrierLogo carrier={matchedLine} size={28} />
+                    ) : (
+                      <FeaturedIcon variant="gray" size="sm" shape="circle"><Icon name={MODE_ICON[d.mode] ?? 'ship'} size={14} /></FeaturedIcon>
+                    )}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</div>
                       <div style={{ fontSize: 11, color: 'var(--ink3)', display: 'flex', gap: 6, alignItems: 'center', marginTop: 1 }}>

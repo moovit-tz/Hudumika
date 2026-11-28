@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button.js';
 import { SectionLoading } from '../../components/ui/spinner.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../../components/ui/date-picker.js';
-import { CompanyAvatar } from '../../components/PersonAvatar.js';
+import { CarrierLogo } from '../../components/container/CarrierLogo.js';
 import { Icon } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
@@ -45,7 +45,7 @@ export function SealEmptyStockReport({ compartmentId }: { compartmentId: string 
             <tbody>
               {report.lines.map(l => (
                 <tr key={`${l.ownerId}-${l.size}`}>
-                  <td><span className="sk-row"><CompanyAvatar name={l.line} size={22} />{l.line}</span></td>
+                  <td><span className="sk-row"><CarrierLogo carrier={l.line} size={22} />{l.line}</span></td>
                   <td className="sk-mono">{l.size}</td>
                   <td className="sk-num">{l.opening}</td><td className="sk-num">{l.in}</td><td className="sk-num">{l.out}</td><td className="sk-num"><strong>{l.closing}</strong></td>
                   <td className="sk-num"><Button variant="ghost" size="sm" onClick={() => copy(l)}><Icon name="copy" size={14} /><span>Copy</span></Button></td>

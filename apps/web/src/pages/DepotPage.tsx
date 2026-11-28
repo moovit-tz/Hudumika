@@ -1,6 +1,9 @@
 import './FreightOperations.css';
 import { ResponsiveTable } from '../components/ui/responsive-table.js';
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { ContainerIdentity } from '../components/container/ContainerIdentity.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
@@ -54,7 +57,7 @@ const CONDITION_VARIANT: Record<string, 'success' | 'error' | 'warning'> = { GOO
 
 export function DepotPage() {
   usePageSEO('Container Depot', 'Equipment sitting at a depot, and a real Equipment Interchange Receipt for every gate movement — not a print-and-forget popup.');
-  const [sealContainers, setSealContainers] = useState<{id:string;container_number:string;container_size:string}[]>([]);
+  const [sealContainers, setSealContainers] = useState<{ id: string; container_number: string; container_size: string }[]>([]);
   const [sealId, setSealId] = useState('');
   const [sealError, setSealError] = useState('');
   useEffect(() => { apiFetch('/v1/depot/seal-containers').then(setSealContainers).catch(e => setSealError(e.message)); }, []);
@@ -195,6 +198,7 @@ export function DepotPage() {
                   <Input value={eqForm.ownerCarrier} onChange={e => setEqForm(p => ({ ...p, ownerCarrier: e.target.value }))} aria-label="Owner carrier" />
                 </div>
               </div>
+              <ContainerIdentity number={eqForm.equipmentNumber} carrier={eqForm.ownerCarrier} />
               {error && <div style={{ color: 'var(--red)', fontSize: 12.5, marginBottom: 12 }}>{error}</div>}
               <Button disabled={saving} onClick={submitEquipment}>{saving ? 'Saving…' : 'Add equipment'}</Button>
             </SectionCard>
@@ -217,11 +221,23 @@ export function DepotPage() {
                 <tbody>
                   {equipment.map(e => (
                     <tr key={e.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '12px 16px', fontSize: 12.5, fontFamily: 'var(--font)', fontWeight: 700, color: 'var(--ink)' }}>{e.equipment_number}</td>
+                      <td style={{ padding: '12px 16px', fontSize: 12.5, fontFamily: 'var(--font)', fontWeight: 700, color: 'var(--ink)' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          {detectShippingLine(e.equipment_number) && <CarrierLogo containerNumber={e.equipment_number} size={20} />}
+                          <span>{e.equipment_number}</span>
+                        </span>
+                      </td>
                       <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--ink2)' }}>{EQUIPMENT_TYPES.find(t => t.value === e.equipment_type)?.label ?? e.equipment_type}</td>
                       <td style={{ padding: '12px 16px' }}><Badge variant={CONDITION_VARIANT[e.condition] ?? 'gray' as any}>{e.condition}</Badge></td>
                       <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--ink2)' }}>{e.location || '—'}</td>
-                      <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--ink2)' }}>{e.owner_carrier || '—'}</td>
+                      <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--ink2)' }}>
+                        {e.owner_carrier ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <CarrierLogo carrier={e.owner_carrier} containerNumber={e.equipment_number} size={20} />
+                            <span>{e.owner_carrier}</span>
+                          </span>
+                        ) : '—'}
+                      </td>
                       <td style={{ padding: '12px 16px' }}>
                         <Select value={e.status} onValueChange={v => updateStatus(e.id, v)} disabled={statusSavingId === e.id}>
                           <SelectTrigger className="input-field" style={{ width: 140, minHeight: 'var(--ctl-h-xs)' }}>
@@ -248,7 +264,7 @@ export function DepotPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {showRcForm && (
             <SectionCard title="Record interchange" collapsible={false}>
-              <label className="freight-field">SEAL container (optional)<Combobox value={sealId} onChange={value => { setSealId(value); const container=sealContainers.find(c=>c.id===value); if(container) setRcForm(p=>({...p,equipmentNumber:container.container_number})); }} options={[{value:'',label:'Depot equipment / ad hoc'},...sealContainers.map(c=>({value:c.id,label:c.container_number,sublabel:c.container_size}))]} /></label>{sealError && <p className="freight-note">SEAL containers unavailable: {sealError}</p>}
+              <label className="freight-field">SEAL container (optional)<Combobox value={sealId} onChange={value => { setSealId(value); const container = sealContainers.find(c => c.id === value); if (container) setRcForm(p => ({ ...p, equipmentNumber: container.container_number })); }} options={[{ value: '', label: 'Depot equipment / ad hoc' }, ...sealContainers.map(c => ({ value: c.id, label: c.container_number, sublabel: c.container_size }))]} /></label>{sealError && <p className="freight-note">SEAL containers unavailable: {sealError}</p>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 16, marginBottom: 16 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Equipment number *</label>

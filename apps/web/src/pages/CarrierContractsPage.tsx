@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Icon } from '../components/Icon.js';
@@ -9,7 +9,7 @@ import { Combobox } from '../components/ui/combobox.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { apiFetch } from '../lib/api.js';
-import { CompanyAvatar } from '../components/PersonAvatar.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 
 /**
@@ -121,7 +121,7 @@ export function CarrierContractsPage() {
   }
 
   const contractColumns: TableColumn<Contract>[] = [
-    { key: 'carrier', header: 'Carrier', sortable: true, render: contract => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CompanyAvatar name={contract.carrier_name || 'Carrier'} size={26} shape="square" /><span>{contract.carrier_name || '—'}{contract.contract_reference && <small style={{ display: 'block', color: 'var(--ink3)', fontWeight: 400 }}>{contract.contract_reference}</small>}</span></span> },
+    { key: 'carrier', header: 'Carrier', sortable: true, render: contract => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={contract.carrier_name || 'Carrier'} size={26} /><span>{contract.carrier_name || '—'}{contract.contract_reference && <small style={{ display: 'block', color: 'var(--ink3)', fontWeight: 400 }}>{contract.contract_reference}</small>}</span></span> },
     { key: 'mode', header: 'Mode', sortable: true, render: contract => MODES.find(mode => mode.value === contract.mode)?.label || contract.mode },
     { key: 'lane', header: 'Lane', render: contract => `${contract.origin_port} → ${contract.destination_port}` },
     { key: 'rate', header: 'Buy rate', render: contract => <strong>{contract.currency} {Number(contract.buy_rate).toFixed(2)}</strong> },
@@ -174,7 +174,7 @@ export function CarrierContractsPage() {
                   {shopResults.map((r, i) => (
                     <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 'var(--r)', background: i === 0 ? 'var(--teal-l)' : 'var(--bg)', border: i === 0 ? '1px solid var(--teal-m)' : '1px solid var(--border)' }}>
                       {i === 0 && <Badge variant="brand">Cheapest</Badge>}
-                      <CompanyAvatar name={r.carrier_name || 'Carrier'} size={22} shape="square" />
+                      <CarrierLogo carrier={r.carrier_name || 'Carrier'} size={22} />
                       <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{r.carrier_name}</span>
                       <span style={{ fontFamily: 'var(--font)', color: 'var(--ink)', fontWeight: 700 }}>{r.currency} {Number(r.buy_rate).toFixed(2)}</span>
                       {r.transit_days != null && <span style={{ fontSize: 12, color: 'var(--ink3)' }}>{r.transit_days} days transit</span>}

@@ -14,6 +14,8 @@ import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter } from '../components/ui/dialog.js';
 import { Icon } from '../components/Icon.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 import { apiFetch } from '../lib/api.js';
 import { useSessionDraft, clearSessionDrafts } from '../hooks/useSessionDraft.js';
 import { showAlert } from '../lib/alert.js';
@@ -296,10 +298,14 @@ export function FreightQuoteGeneratorPage() {
               { name: 'TransEast Hauliers', delta: 120, daysOff: 0, scac: 'TEH' },
             ]
           : [
-              { name: 'Maersk Line (MSK)', delta: 0, daysOff: 0, scac: 'MSKU' },
+              { name: 'Maersk Line', delta: 0, daysOff: 0, scac: 'MAEU' },
               { name: 'MSC Mediterranean Shipping', delta: -110, daysOff: 2, scac: 'MSCU' },
-              { name: 'CMA CGM Group', delta: 90, daysOff: -1, scac: 'CMDU' },
-              { name: 'COSCO Shipping', delta: -180, daysOff: 3, scac: 'COSU' },
+              { name: 'CMA CGM', delta: 90, daysOff: -1, scac: 'CMDU' },
+              { name: 'COSCO SHIPPING', delta: -180, daysOff: 3, scac: 'COSU' },
+              { name: 'Hapag-Lloyd', delta: 140, daysOff: -1, scac: 'HLCU' },
+              { name: 'Ocean Network Express (ONE)', delta: -60, daysOff: 1, scac: 'ONEY' },
+              { name: 'Pacific International Lines (PIL)', delta: -140, daysOff: 2, scac: 'PCIU' },
+              { name: 'Orient Overseas Container Line (OOCL)', delta: 40, daysOff: 0, scac: 'OOLU' },
             ];
 
       benchmarkCarriers.forEach((b, idx) => {
@@ -772,10 +778,16 @@ export function FreightQuoteGeneratorPage() {
                       <div key={q.id} className="fq-quote-card" data-featured={isLowest ? 'true' : 'false'}>
                         <div>
                           <div className="fq-qc-head">
-                            <div>
-                              <div className="fq-carrier-name">{q.carrier_name}</div>
-                              <div style={{ fontSize: 11, color: 'var(--ink3)', marginTop: 2 }}>
-                                {q.scac_or_iata ? `Carrier Code: ${q.scac_or_iata}` : 'Verified Freight Carrier'}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                              <CarrierLogo
+                                carrier={detectShippingLine(q.carrier_name) ?? detectShippingLine(q.scac_or_iata) ?? q.carrier_name}
+                                size={28}
+                              />
+                              <div style={{ minWidth: 0 }}>
+                                <div className="fq-carrier-name">{q.carrier_name}</div>
+                                <div style={{ fontSize: 11, color: 'var(--ink3)', marginTop: 2 }}>
+                                  {q.scac_or_iata ? `Carrier Code: ${q.scac_or_iata}` : 'Verified Freight Carrier'}
+                                </div>
                               </div>
                             </div>
                             {isLowest ? (

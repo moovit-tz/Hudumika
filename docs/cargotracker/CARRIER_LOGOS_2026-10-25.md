@@ -35,18 +35,18 @@ Some references show military, humanitarian, rail, manufacturer and ambiguous th
 
 | Registry ID | Local file | Native format / size | Source |
 |---|---|---|---|
-| msc | msc.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/b/b3/Mediterranean_Shipping_Company_logo.svg) |
-| maersk | maersk.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/e/e6/Maersk_Group_Logo.svg) |
-| cma_cgm | cma_cgm.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/d/d1/CMA_CGM_logo.svg) |
-| cosco | cosco.webp | 750 × 750 | [source](https://iconlogovector.com/uploads/images/2024/11/lg-6732afccd1f15-COSCO-SHIPPING.webp) |
-| hapag_lloyd | hapag_lloyd.webp | 750 × 750 | [source](https://iconlogovector.com/uploads/images/2024/11/lg-6732afe2c32a3-Hapag-Lloyd.webp) |
-| one | one.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/4/45/Ocean_Network_Express_logo.svg) |
+| msc | msc.webp | 300 × 275 | Workspace-provided official shipping line logo |
+| maersk | maersk.webp | 137 × 30 | Workspace-provided official shipping line logo |
+| cma_cgm | cma_cgm.webp | 450 × 231 | Workspace-provided official shipping line logo |
+| cosco | cosco.webp | 269 × 186 | Workspace-provided official shipping line logo |
+| hapag_lloyd | hapag_lloyd.webp | 1024 × 242 | Workspace-provided official shipping line logo |
+| one | one.webp | 1024 × 477 | Workspace-provided official shipping line logo |
 | evergreen | evergreen.svg | Vector | [source](https://www.evergreen-marine.com/emc/common/images/logo/emc_logo.svg) |
 | hmm | hmm.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/5/56/HMM_Logo_Basic_Form.svg) |
 | yang_ming | yang_ming.svg | Vector | [source](https://companieslogo.com/img/orig/2609.TW_BIG-133819e4.svg?t=1746286847&download=true) |
 | zim | zim.webp | 750 × 750 | [source](https://iconlogovector.com/uploads/images/2024/11/lg-673306257ba36-ZIM.webp) |
 | wan_hai | wan_hai.svg | Vector | [source](https://companieslogo.com/img/orig/2615.TW_BIG-d9a6ec47.svg?t=1730742803&download=true) |
-| oocl | oocl.webp | 750 × 750 | [source](https://iconlogovector.com/uploads/images/2024/11/lg-6732b01955fbf-OOCL.webp) |
+| oocl | oocl.png | 261 × 94 | Workspace-provided official shipping line logo |
 | matson | matson.png | 280 × 82 | [source](https://www.matson.com/wp-content/themes/matson_2021/public/images/matson_logo.png) |
 | k_line | k_line.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/9/9e/K_line_logo.svg) |
 | mol | mol.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/commons/2/22/Mitsui_O.S.K._Lines_logo.svg) |
@@ -64,7 +64,7 @@ Some references show military, humanitarian, rail, manufacturer and ambiguous th
 | royal_arctic | royal_arctic.svg | Vector | [source](https://www.ral.gl/wp-content/uploads/2025/03/royal-artic-logo-white.svg) |
 | sea_box | sea_box.png | 270 × 99 | [source](https://www.seabox.com/files/SBI-Logo_Est1983.png) |
 | linfox | linfox.svg | Vector | [source](https://www.linfox.com/wp-content/themes/linfox/dist/images/logo.svg) |
-| pil | pil.svg | Vector | [source](https://upload.wikimedia.org/wikipedia/en/8/8f/Pacific_International_Lines_logo.svg) |
+| pil | pil.webp | 1024 × 322 | Workspace-provided official shipping line logo |
 | sitc | sitc.jpg | 1170 × 60 | [source](https://www.sitc.com/logo3.jpg) |
 | messina | messina.svg | Vector | [source](https://messinaline.it/wp-content/uploads/sites/6/2025/12/messina-line.svg) |
 | arkas | arkas.png | 1920 × 500 | [source](https://arkasline.com.tr/wp-content/uploads/2021/05/Logo.png) |

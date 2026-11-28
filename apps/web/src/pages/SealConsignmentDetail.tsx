@@ -17,6 +17,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
 import { SealDocumentPanel } from '../components/SealDocumentPanel.js';
 import { ContainerTrackerCard } from '../components/container/ContainerTrackerCard.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 import type { ContainerDetails } from '../components/container/containerTypes.js';
 import { apiFetch } from '../lib/api.js';
 import { showAlert } from '../lib/alert.js';
@@ -204,7 +206,10 @@ export function SealConsignmentDetail() {
       <Card className="sk-box">
         <div className="sk-box-head">
           <div className="sk-stack">
-            <span className="sk-mono sk-box-number">{c.container_number}</span>
+            <span className="sk-row">
+              {detectShippingLine(c.container_number) && <CarrierLogo containerNumber={c.container_number} size={20} />}
+              <span className="sk-mono sk-box-number">{c.container_number}</span>
+            </span>
             <span className="sk-sub">{c.container_size} · {c.load_status === 'empty' ? 'Empty' : 'Full'}{c.seal_number ? ` · seal ${c.seal_number}` : ''}{slot ? ` · ${slot.code}` : ''}</span>
           </div>
           <div className="sk-row-wrap">

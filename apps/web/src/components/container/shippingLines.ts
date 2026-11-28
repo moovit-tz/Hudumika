@@ -26,6 +26,13 @@ export interface ShippingLine {
 export const SHIPPING_LINES: ShippingLine[] = [
   {
     id: 'msc',
+    aliases: [
+      'Mediterranean Shipping Company',
+      'Mediterranean Shipping Company (MSC)',
+      'MSC Mediterranean Shipping',
+      'MSC Mediterranean Shipping Company',
+      'MSC Line',
+    ],
     rank: 1,
     code: 'MSCU',
     name: 'Mediterranean Shipping Company S.A. (MSC)',
@@ -44,6 +51,16 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'maersk',
+    aliases: [
+      'Maersk Line',
+      'Maersk Line (MSK)',
+      'Maersk Group',
+      'A.P. Moller - Maersk',
+      'AP Moller Maersk',
+      'MSK',
+      'Sealand',
+      'Sealand — A Maersk Company',
+    ],
     rank: 2,
     code: 'MAEU',
     name: 'A.P. Møller – Mærsk A/S',
@@ -62,12 +79,12 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'cma_cgm',
-    aliases: ['CMA-CGM'],
+    aliases: ['CMA-CGM', 'CMA CGM Group', 'CMA CGM Line', 'CMDU', 'Australia National Line (ANL)', 'ANL'],
     rank: 3,
     code: 'CMAU',
     name: 'CMA CGM S.A.',
     shortName: 'CMA CGM',
-    bicPrefixes: ['CMAU', 'ANLU', 'CGMU', 'ECMU', 'FSCU'],
+    bicPrefixes: ['CMAU', 'CMDU', 'ANLU', 'CGMU', 'ECMU', 'FSCU'],
     colorHex: '#1e3a8a', // CMA CGM Royal Navy
     darkHex: '#0f1f4b',
     lightHex: '#3b82f6',
@@ -81,7 +98,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'cosco',
-    aliases: ['COSCO', 'COSCO Shipping Lines'],
+    aliases: ['COSCO', 'COSCO Shipping', 'COSCO Shipping Lines', 'COSCO Container Lines', 'China COSCO Shipping'],
     rank: 4,
     code: 'COSU',
     name: 'COSCO SHIPPING Lines Co., Ltd.',
@@ -100,6 +117,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'hapag_lloyd',
+    aliases: ['Hapag Lloyd', 'Hapag-Lloyd Line', 'Hapag-Lloyd Lines', 'HLCU'],
     rank: 5,
     code: 'HLXU',
     name: 'Hapag-Lloyd AG',
@@ -118,12 +136,12 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'one',
-    aliases: ['ONE', 'ONEY', 'Ocean Network Express'],
+    aliases: ['ONE', 'ONEY', 'Ocean Network Express', 'Ocean Network Express (ONE)', 'ONE Line'],
     rank: 6,
     code: 'ONEY',
     name: 'Ocean Network Express (ONE)',
     shortName: 'ONE',
-    bicPrefixes: ['ONEU'],
+    bicPrefixes: ['ONEU', 'ONEY'],
     colorHex: '#db2777', // ONE Cherry Magenta
     darkHex: '#831843',
     lightHex: '#f472b6',
@@ -137,11 +155,12 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'evergreen',
+    aliases: ['Evergreen Line', 'Evergreen Marine', 'Evergreen Lines', 'EMC', 'EGLV'],
     rank: 7,
     code: 'EGLU',
     name: 'Evergreen Marine Corporation',
     shortName: 'Evergreen',
-    bicPrefixes: ['EGLU', 'EMCU', 'EISU', 'UGMU', 'EGSU'],
+    bicPrefixes: ['EGLU', 'EGLV', 'EMCU', 'EISU', 'UGMU', 'EGSU'],
     colorHex: '#15803d', // Evergreen Forest Jade
     darkHex: '#14532d',
     lightHex: '#4ade80',
@@ -155,6 +174,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'hmm',
+    aliases: ['Hyundai Merchant Marine', 'Hyundai Merchant Marine (HMM)', 'HMM Line'],
     rank: 8,
     code: 'HMMU',
     name: 'HMM Co., Ltd. (Hyundai Merchant Marine)',
@@ -173,6 +193,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'yang_ming',
+    aliases: ['Yang Ming Line', 'Yang Ming Marine', 'Yang Ming Lines'],
     rank: 9,
     code: 'YMLU',
     name: 'Yang Ming Marine Transport Corp.',
@@ -191,6 +212,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'zim',
+    aliases: ['ZIM Integrated Shipping', 'ZIM Lines', 'ZIM Line'],
     rank: 10,
     code: 'ZIMU',
     name: 'ZIM Integrated Shipping Services Ltd.',
@@ -209,6 +231,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'wan_hai',
+    aliases: ['Wan Hai Lines', 'Wan Hai Line', '22AA'],
     rank: 11,
     code: 'WHLU',
     name: 'Wan Hai Lines Ltd.',
@@ -227,6 +250,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'pil',
+    aliases: ['Pacific International Lines', 'Pacific International Lines (PIL)', 'PIL Line', 'PIL Lines', 'PCIU'],
     rank: 12,
     code: 'PILU',
     name: 'Pacific International Lines (Pte) Ltd',
@@ -245,6 +269,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'oocl',
+    aliases: ['Orient Overseas Container Line', 'Orient Overseas Container Line (OOCL)', 'OOCL Line', 'OOCL Lines'],
     rank: 13,
     code: 'OOLU',
     name: 'Orient Overseas Container Line (OOCL)',
@@ -263,6 +288,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'kmtc',
+    aliases: ['Korea Marine Transport', 'Korea Marine Transport (KMTC)', 'KMTC Line'],
     rank: 14,
     code: 'KMTU',
     name: 'Korea Marine Transport Co., Ltd. (KMTC)',
@@ -281,6 +307,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'sitc',
+    aliases: ['SITC Container Lines', 'SITC International', '12PD'],
     rank: 15,
     code: 'SITU',
     name: 'SITC International Holdings Co., Ltd.',
@@ -299,6 +326,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'matson',
+    aliases: ['Matson Navigation', 'Matson Line', 'MATS'],
     rank: 16,
     code: 'MATU',
     name: 'Matson Navigation Company',
@@ -317,6 +345,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'messina',
+    aliases: ['Ignazio Messina', 'Messina'],
     rank: 17,
     code: 'MSFU',
     name: 'Ignazio Messina & C. S.p.A.',
@@ -335,6 +364,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'grimaldi',
+    aliases: ['Grimaldi', 'Grimaldi Deep Sea', 'Atlantic Container Line', 'Atlantic Container Line (ACL)', 'ACL', 'GRIU'],
     rank: 18,
     code: 'GMNU',
     name: 'Grimaldi Group / Atlantic Container Line (ACL)',
@@ -353,6 +383,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'arkas',
+    aliases: ['Arkas', 'Arkas Container Transport'],
     rank: 19,
     code: 'ARKU',
     name: 'Arkas Container Transport S.A. (Arkas Line)',
@@ -363,7 +394,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
     lightHex: '#38bdf8',
     textColor: '#ffffff',
     accentBadge: '#ffffff',
-    country: 'Turkey',
+    country: ' Turkey'.trim(),
     headquarters: 'Izmir & Istanbul, Turkey',
     alliance: 'Independent',
     trackingUrl: 'https://www.arkasline.com.tr/',
@@ -371,6 +402,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'swire',
+    aliases: ['Swire', 'China Navigation Company', 'China Navigation Company (Swire Shipping)', 'CHVW'],
     rank: 20,
     code: 'SWIU',
     name: 'Swire Shipping Pte. Ltd. (The China Navigation Co.)',
@@ -389,6 +421,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'sinokor',
+    aliases: ['Sinokor Merchant Marine', 'Sinokor Line'],
     rank: 21,
     code: 'SKLU',
     name: 'Sinokor Merchant Marine Co., Ltd.',
@@ -407,6 +440,7 @@ export const SHIPPING_LINES: ShippingLine[] = [
   },
   {
     id: 'ts_lines',
+    aliases: ['T.S. Lines', 'TS Line', '13DF'],
     rank: 22,
     code: 'TSLU',
     name: 'T.S. Lines Ltd.',
@@ -478,26 +512,26 @@ export const SHIPPING_LINES: ShippingLine[] = [
 
 // Prefixes identify equipment ownership, not the carrier on a particular voyage.
 export const EQUIPMENT_COMPANIES: ShippingLine[] = [
-  ['triton','TRIU','Triton International',['TRIU','TRLU','TCLU','TCNU','TCKU','TTNU'],'container_owner'],
-  ['textainer','TGHU','Textainer',['TGHU','TGBU','TEXU','TEMU'],'container_owner'],
-  ['cai','CAIU','CAI International',['CAIU','CAXU'],'container_owner'],
-  ['seaco','SEGU','Seaco',['SEGU','GESU'],'container_owner'],
-  ['k_line','KKFU','K Line',['KKFU','KLFU'],'legacy'],
-  ['mol','MOLU','MOL',['MOLU'],'legacy'],
-  ['nyk','NYKU','NYK Line',['NYKU'],'legacy'],
-  ['apl','APLU','APL',['APLU'],'shipping_line'],
-  ['hanjin','HJCU','Hanjin Shipping',['HJCU','HJSU'],'legacy'],
-  ['china_shipping','CSNU','China Shipping',['CSNU'],'legacy'],
-  ['uasc','UACU','UASC',['UACU'],'legacy'],
-  ['nedlloyd','PONU','P&O Nedlloyd',['PONU'],'legacy'],
-  ['hamburg_sud','SUDU','Hamburg Süd',['SUDU','HASU'],'legacy'],
-  ['royal_arctic','RALU','Royal Arctic Line',['RALU'],'shipping_line'],
-  ['sea_box','SBIU','Sea Box',[],'container_owner'],
-  ['linfox','LFOX','Linfox',[],'container_owner'],
-].map(([id,code,name,bicPrefixes,kind]) => ({
+  ['triton', 'TRIU', 'Triton International', ['TRIU', 'TRLU', 'TCLU', 'TCNU', 'TCKU', 'TTNU'], 'container_owner', []],
+  ['textainer', 'TGHU', 'Textainer', ['TGHU', 'TGBU', 'TEXU', 'TEMU'], 'container_owner', []],
+  ['cai', 'CAIU', 'CAI International', ['CAIU', 'CAXU'], 'container_owner', ['CAI']],
+  ['seaco', 'SEGU', 'Seaco', ['SEGU', 'GESU'], 'container_owner', ['Seaco Global']],
+  ['k_line', 'KKFU', 'K Line', ['KKFU', 'KLFU', 'KKLU'], 'legacy', ['Kawasaki Kisen Kaisha', 'Kawasaki Kisen Kaisha (K Line)']],
+  ['mol', 'MOLU', 'MOL', ['MOLU'], 'legacy', ['Mitsui O.S.K. Lines', 'Mitsui O.S.K. Lines (MOL)']],
+  ['nyk', 'NYKU', 'NYK Line', ['NYKU', 'NYKS'], 'legacy', ['Nippon Yusen Kaisha', 'Nippon Yusen Kaisha (NYK Line)', 'NYK']],
+  ['apl', 'APLU', 'APL', ['APLU'], 'shipping_line', ['American President Lines', 'American President Lines (APL)']],
+  ['hanjin', 'HJCU', 'Hanjin Shipping', ['HJCU', 'HJSU'], 'legacy', ['Hanjin']],
+  ['china_shipping', 'CSNU', 'China Shipping', ['CSNU'], 'legacy', ['CSCL']],
+  ['uasc', 'UACU', 'UASC', ['UACU'], 'legacy', ['United Arab Shipping Company']],
+  ['nedlloyd', 'PONU', 'P&O Nedlloyd', ['PONU'], 'legacy', ['Nedlloyd']],
+  ['hamburg_sud', 'SUDU', 'Hamburg Süd', ['SUDU', 'HASU'], 'legacy', ['Hamburg Sud', 'Hamburg Süd Line']],
+  ['royal_arctic', 'RALU', 'Royal Arctic Line', ['RALU'], 'shipping_line', []],
+  ['sea_box', 'SBIU', 'Sea Box', [], 'container_owner', []],
+  ['linfox', 'LFOX', 'Linfox', [], 'container_owner', []],
+].map(([id, code, name, bicPrefixes, kind, aliases]) => ({
   id: id as string, code: code as string, name: name as string, shortName: name as string,
-  bicPrefixes: bicPrefixes as string[], kind: kind as ShippingLine['kind'],
-  colorHex:'#64748b', darkHex:'#334155', lightHex:'#cbd5e1', textColor:'#ffffff', accentBadge:'#ffffff',country:'',
+  bicPrefixes: bicPrefixes as string[], kind: kind as ShippingLine['kind'], aliases: aliases as string[],
+  colorHex: '#64748b', darkHex: '#334155', lightHex: '#cbd5e1', textColor: '#ffffff', accentBadge: '#ffffff', country: '',
 }));
 SHIPPING_LINES.push(...EQUIPMENT_COMPANIES);
 
@@ -508,11 +542,16 @@ export function detectShippingLine(input?: string): ShippingLine | null {
   if (!input?.trim()) return null;
   const raw = normalize(input);
   if (raw.length < 3) return null;
-  // Container-like input must never fall through to substring/name guessing.
-  if (/^[A-Z]{4}[0-9]*$/.test(raw)) {
-    return SHIPPING_LINES.find(line => line.bicPrefixes.includes(raw.slice(0,4))) ?? (raw.length === 4 ? SHIPPING_LINES.find(line => [line.code,...(line.aliases ?? [])].some(name => normalize(name) === raw)) ?? null : null);
+  // Container-like or ocean B/L-like input must never fall through to substring/name guessing.
+  if (/^[A-Z]{4}[0-9]+$/.test(raw) || (/^[A-Z]{4}[A-Z0-9]{4,}$/.test(raw) && /[0-9]/.test(raw))) {
+    return SHIPPING_LINES.find(line => line.bicPrefixes.includes(raw.slice(0, 4))) ?? null;
   }
-  return SHIPPING_LINES.find(line => [line.id,line.code,line.name,line.shortName,...(line.aliases ?? [])]
+  if (/^[A-Z]{4}$/.test(raw)) {
+    return SHIPPING_LINES.find(line => line.bicPrefixes.includes(raw))
+      ?? SHIPPING_LINES.find(line => [line.id, line.code, line.name, line.shortName, ...(line.aliases ?? [])].some(name => normalize(name) === raw))
+      ?? null;
+  }
+  return SHIPPING_LINES.find(line => [line.id, line.code, line.name, line.shortName, ...(line.aliases ?? [])]
     .some(name => normalize(name) === raw)) ?? null;
 }
 

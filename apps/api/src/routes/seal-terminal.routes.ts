@@ -99,7 +99,7 @@ export async function sealTerminalRoutes(fastify: FastifyInstance) {
     const schema = z.object({
       compartmentId: uuid,
       cameraSource: z.string().optional(),
-      imageUrl: z.string().min(5),
+      imageUrl: z.string().url().max(2000).nullable().optional(),
       candidateNumber: z.string().min(4).max(15),
       confidenceScore: z.number().min(0).max(100),
     });
@@ -382,8 +382,8 @@ export async function sealTerminalRoutes(fastify: FastifyInstance) {
   fastify.post('/handling-units', async (request: any, reply) => {
     const schema = z.object({
       compartmentId: uuid,
-      unitCode: z.string().min(2).max(100),
-      unitType: z.enum(['PALLET', 'CRATE', 'BUNDLE', 'DRUM', 'COIL', 'BAG', 'RORO_VEHICLE']),
+      unitCode: z.string().trim().min(2).max(50),
+      unitType: z.enum(['PALLET', 'CRATE', 'BUNDLE', 'DRUM', 'COIL', 'BAG', 'VEHICLE_RORO', 'OVERSIZED_OOG']),
       lotId: uuid.nullable().optional(),
       sourceContainerId: uuid.nullable().optional(),
       ownerId: uuid.nullable().optional(),
@@ -421,7 +421,7 @@ export async function sealTerminalRoutes(fastify: FastifyInstance) {
     if (!uuid.safeParse(request.params.id).success) return reply.status(404).send({ error: 'Handling unit not found.' });
     const schema = z.object({
       splits: z.array(z.object({
-        unitCode: z.string().min(2).max(100),
+        unitCode: z.string().trim().min(2).max(50),
         unitType: z.enum(['PALLET', 'CRATE', 'BUNDLE', 'DRUM', 'COIL', 'BAG']),
         quantity: z.number().positive(),
         uom: z.string().min(1).max(20),

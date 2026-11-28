@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { Spinner } from '../components/ui/spinner.js';
+import { CarrierLogo } from '../components/container/CarrierLogo.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 
 const BRAND = '#0b1e3a';
 const NAVY  = '#0e1f3d';
@@ -118,12 +120,17 @@ export const TrackingShared: React.FC = () => {
 
               {/* Top row: number + status */}
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,.45)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>
-                    {snap.tracking_type === 'AWB' ? 'Air Waybill' : 'Bill of Lading'} · {snap.carrier ?? 'Carrier unknown'}
-                  </div>
-                  <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: '-.02em', fontFamily: 'monospace', color: '#fff' }}>
-                    {snap.tracking_number}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  {snap.tracking_type !== 'AWB' && (detectShippingLine(snap.carrier ?? undefined) || detectShippingLine(snap.tracking_number)) && (
+                    <CarrierLogo carrier={snap.carrier} containerNumber={snap.tracking_number} size={34} />
+                  )}
+                  <div>
+                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,.45)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>
+                      {snap.tracking_type === 'AWB' ? 'Air Waybill' : 'Bill of Lading'} · {snap.carrier ?? 'Carrier unknown'}
+                    </div>
+                    <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: '-.02em', fontFamily: 'monospace', color: '#fff' }}>
+                      {snap.tracking_number}
+                    </div>
                   </div>
                 </div>
                 <div style={{ background: sc.bg, color: sc.fg, borderRadius: 'var(--r)', padding: '5px 13px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>

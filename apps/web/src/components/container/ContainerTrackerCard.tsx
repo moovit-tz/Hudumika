@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { ContainerDetails, ContainerRepair } from './containerTypes.js';
 import { IsometricContainerIllustration } from './IsometricContainerIllustration.js';
 import { CarrierLogo } from './CarrierLogo.js';
+import { CARRIER_ASSETS } from './carrierAssets.js';
 import { detectShippingLine } from './shippingLines.js';
 import { Icon } from '../Icon.js';
 import { Badge } from '../ui/badge.js';
@@ -43,6 +44,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
   const handlePrintSurveyReport = () => {
     if (!container.survey_report?.last_survey_date || !container.survey_report?.grade) { showAlert('Record a survey before printing a report'); return; }
     const printable = escapePrintData(container);
+    const matchedLine = detectShippingLine(container.carrier) ?? detectShippingLine(container.container_number);
+    const carrierAsset = matchedLine ? CARRIER_ASSETS[matchedLine.id] : undefined;
+    const carrierLogoUrl = carrierAsset ? `${window.location.origin}/carriers/${carrierAsset}` : null;
     const w = window.open('', '_blank');
     if (!w) return;
 
@@ -79,8 +83,11 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
     </div>
   </div>
 
-  <div style="font-size:18px;font-weight:900;font-family:monospace;letter-spacing:1px;margin-bottom:6px;">
-    ${printable.container_number} <span style="font-size:13px;font-weight:600;color:#64748b;">(${printable.size_type} · ISO: ${printable.iso_code})</span>
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+    ${carrierLogoUrl ? `<img src="${carrierLogoUrl}" alt="${matchedLine?.shortName || 'Carrier'}" style="height:28px;max-width:88px;object-fit:contain;background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 6px;" />` : ''}
+    <div style="font-size:18px;font-weight:900;font-family:monospace;letter-spacing:1px;">
+      ${printable.container_number} <span style="font-size:13px;font-weight:600;color:#64748b;">(${printable.size_type} · ISO: ${printable.iso_code}${matchedLine ? ` · ${matchedLine.shortName}` : ''})</span>
+    </div>
   </div>
 
   <div class="grid-2">
@@ -170,6 +177,7 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                 <div className="md:col-span-7 flex justify-center">
                   <IsometricContainerIllustration maxGrossWeightKg={container.max_gross_weight_kg} tareWeightKg={container.tare_weight_kg}
                     containerNumber={container.container_number}
+                    carrierName={container.carrier}
                     isoCode={container.iso_code}
                     height={container.dimensions?.height_m || 2.5}
                     width={container.dimensions?.width_m || 2.5}
@@ -488,6 +496,7 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                 <div className="md:col-span-7 flex justify-center">
                   <IsometricContainerIllustration maxGrossWeightKg={container.max_gross_weight_kg} tareWeightKg={container.tare_weight_kg}
                     containerNumber={container.container_number}
+                    carrierName={container.carrier}
                     isoCode={container.iso_code}
                     height={container.dimensions?.height_m || 2.5}
                     width={container.dimensions?.width_m || 2.5}
@@ -496,9 +505,12 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                 </div>
 
                 <div className="md:col-span-5 space-y-3.5">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
-                    {statusLabel}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
+                      {statusLabel}
+                    </div>
+                    <CarrierLogo carrier={container.carrier} containerNumber={container.container_number} size="xs" variant="badge" />
                   </div>
 
                   <div>
