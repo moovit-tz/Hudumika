@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
+import { Banner } from '../components/ui/alert.js';
 import { Tip } from '../components/ui/tooltip.js';
 import {
   Sheet,
@@ -364,6 +365,23 @@ export function BlissNotifications() {
           </div>
         </div>
       </div>
+
+      {tab === 'announcement' && (
+        <Banner
+          variant="brand"
+          icon="volume2"
+          action={
+            <Link
+              to="/bliss/announcements"
+              style={{ color: 'var(--teal)', fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' }}
+            >
+              Open Announcements →
+            </Link>
+          }
+        >
+          Post company news, customer release notes, read confirmations, and team comments in the dedicated Bliss Announcements workspace.
+        </Banner>
+      )}
 
       {/* ── Notification Feed Stream ── */}
       {loading ? (

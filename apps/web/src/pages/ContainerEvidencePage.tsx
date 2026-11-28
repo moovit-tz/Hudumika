@@ -8,7 +8,9 @@ import { Textarea } from '../components/ui/textarea.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { apiFetch } from '../lib/api.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 export function ContainerEvidencePage() {
+  const appName = useCargoAppName();
  const { number, kind } = useParams(); const navigate = useNavigate(); const survey = kind === 'survey'; const stage = kind === 'stage'; const [params]=useSearchParams(); const [location,setLocation]=useState('');
  const [grade,setGrade]=useState(''); const [surveyor,setSurveyor]=useState(''); const [date,setDate]=useState('');
  const [notes,setNotes]=useState(''); const [photos,setPhotos]=useState(''); const [saving,setSaving]=useState(false); const [error,setError]=useState('');
@@ -19,7 +21,7 @@ export function ContainerEvidencePage() {
    navigate(`/cargotracker/containers/${number}`);
   } catch(err:any) {setError(err.message || 'Could not save evidence');} finally {setSaving(false);}
  }
- return <><PageHeader crumbs={['Safetracker','Containers',number || '']} titlePlain="Record" titleEm={stage?'movement':survey?'survey':'repair'} subtitle="Record observations from an actual inspection. Saved reports do not independently certify regulatory compliance." />
+ return <><PageHeader crumbs={[{ label: appName, to: '/cargotracker' },'Containers',number || '']} titlePlain="Record" titleEm={stage?'movement':survey?'survey':'repair'} subtitle="Record observations from an actual inspection. Saved reports do not independently certify regulatory compliance." />
  <SectionCard title={number || 'Container'}><form onSubmit={save} className="grid gap-4 max-w-2xl">
  {survey&&<><label className="grid gap-2">Inspection grade<Input required value={grade} onChange={e=>setGrade(e.target.value)} maxLength={100}/></label><label className="grid gap-2">Surveyor name<Input required value={surveyor} onChange={e=>setSurveyor(e.target.value)} maxLength={200}/></label></>}
  {stage&&<label className="grid gap-2">Actual location<Input required value={location} onChange={e=>setLocation(e.target.value)} maxLength={300}/></label>}

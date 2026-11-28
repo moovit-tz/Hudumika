@@ -55,9 +55,15 @@ export function drawDocumentHeader(doc: PDFKit.PDFDocument, brand: DocumentBrand
   doc.font('Document-Bold').fontSize(14).fillColor(compact ? '#ffffff' : '#0b1220').text(company.name, nameX, y + inset, {width: textWidth});
   doc.font('Document-Regular').fontSize(8.5).fillColor(compact ? '#dfe3e8' : '#5b6472').text(company.address, nameX, doc.y + 4, {width: textWidth});
   const metaX = x + companyWidth + 16;
-  doc.font('Document-Bold').fontSize(18).fillColor(brand.accent).text(title, metaX, y, {width: width - companyWidth - 16, align: 'right'});
-  doc.font('Document-Regular').fontSize(9).fillColor('#5b6472').text(number, metaX, doc.y + 4, {width: width - companyWidth - 16, align: 'right'});
-  return Math.max(y + height, doc.y) + (brand.layout === 'modern' ? 24 : 12);
+  const signature = brand.layout === 'signature';
+  const heading = signature ? title.charAt(0) + title.slice(1).toLowerCase() : title;
+  doc.font('Document-Bold').fontSize(signature ? 28 : 18).fillColor(signature ? '#0b1220' : brand.accent).text(heading, metaX, y, {width: width - companyWidth - 16, align: 'right'});
+  doc.font(signature ? 'Document-Bold' : 'Document-Regular').fontSize(9).fillColor('#5b6472').text(signature ? `#${number}` : number, metaX, doc.y + 4, {width: width - companyWidth - 16, align: 'right'});
+  const bottom = Math.max(y + height, doc.y) + (brand.layout === 'modern' ? 24 : 12);
+  if (!signature) return bottom;
+  // The Signature layout closes its header with a heavy ink rule instead of the thin divider.
+  doc.moveTo(x, bottom + 4).lineTo(x + width, bottom + 4).strokeColor('#0b1220').lineWidth(2).stroke();
+  return bottom + 18;
 }
 
 export function drawDocumentPageNumbers(doc: PDFKit.PDFDocument, number: string) {
@@ -74,4 +80,14 @@ export function drawDocumentPageNumbers(doc: PDFKit.PDFDocument, number: string)
 
 export function documentCompanyIdentity(company: {name?:string;address?:string;city?:string;country?:string;email?:string;phone?:string;taxId?:string;tax_id?:string}, fallback: string) {
  return {name:company.name || fallback,address:[company.address,[company.city,company.country].filter(Boolean).join(', '),company.email,company.phone,(company.taxId || company.tax_id)?`Tax ID: ${company.taxId || company.tax_id}`:''].filter(Boolean).join(' · ')};
+}
+
+export interface DocumentBankDetails { bankName?: string; accountName?: string; accountNo?: string; branch?: string; swiftCode?: string; instructions?: string }
+/** The tenant's own Bank Transfer details (Settings > Finance > Payment gateways), read from whichever save path wrote them. */
+export function documentBankDetails(settings: any): DocumentBankDetails | null {
+  const raw = settings?.['gw-bank'] ?? settings?.['payment-gateways']?.['gw-bank'];
+  if (!raw || typeof raw !== 'object') return null;
+  const pick = (key: string) => typeof raw[key] === 'string' && raw[key].trim() ? raw[key].trim() as string : undefined;
+  const details = { bankName: pick('bankName'), accountName: pick('accountName'), accountNo: pick('accountNo'), branch: pick('branch'), swiftCode: pick('swiftCode'), instructions: pick('instructions') };
+  return Object.values(details).some(Boolean) ? details : null;
 }

@@ -408,6 +408,7 @@ import { ContainerDetailView } from './ContainerDetailPage.js';
 import { getContainerDetails } from '../components/container/containerData.js';
 import type { ContainerDetails, DelayStatus } from '../components/container/containerTypes.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 function containerTimeline(result: TrackingResult): ContainerDetails['timeline'] {
   return [...result.events].reverse().map(event => ({
     location: event.location || result.current_location || 'Location pending',
@@ -476,6 +477,7 @@ function TrackerPagination({ label, page, count, loading, hasNext, onPrevious, o
 }
 
 export const Tracker: React.FC = () => {
+  const appName = useCargoAppName();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
 
@@ -809,9 +811,9 @@ export const Tracker: React.FC = () => {
 
       {/* ── Header ── */}
       <PageHeader
-        crumbs={['Cargo Tracker', 'Shipment Tracker']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Shipment tracker']}
         titlePlain="Shipment"
-        titleEm="Tracker"
+        titleEm="tracker"
         subtitle="Track containers, ocean bills of lading, and air waybills across carrier schedules, port calls, and customs milestones."
         actions={
           <div className="flex items-center gap-2">

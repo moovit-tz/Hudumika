@@ -12,6 +12,7 @@ import { Textarea } from '../components/ui/textarea.js';
 import { Button } from '../components/ui/button.js';
 import { Banner } from '../components/ui/alert.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 interface Customer { id: string; name: string; }
 
 const MODES = [
@@ -24,6 +25,7 @@ const MODES = [
 ];
 
 export function CreateFreightBookingPage() {
+  const appName = useCargoAppName();
   const navigate = useNavigate();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [saving, setSaving] = useState(false);
@@ -67,30 +69,30 @@ export function CreateFreightBookingPage() {
 
   return (
     <div style={{ flex: 1, overflowY: 'auto' }}>
-      <PageHeader crumbs={['CargoTracker', 'Freight Booking', 'New']} titlePlain="New booking" titleEm="request" subtitle="Vessel, voyage and BL/AWB are entered later once the carrier confirms — this just captures what the customer wants shipped." />
+      <PageHeader crumbs={[{ label: appName, to: '/cargotracker' }, 'Freight Booking', 'New']} titlePlain="New booking" titleEm="request" subtitle="Vessel, voyage and BL/AWB are entered later once the carrier confirms — this just captures what the customer wants shipped." />
 
       <div style={{ maxWidth: 720 }}>
       <SectionCard>
         {customersError && <Banner variant="error" onDismiss={() => setCustomersError(null)}>{customersError}</Banner>}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+        <div className="mb-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Customer *</label>
-            <Combobox options={customers.map(c => ({ value: c.id, label: c.name }))} value={form.customer_id} onChange={v => setForm(p => ({ ...p, customer_id: v }))} placeholder="Choose customer…" />
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }} id="bk-customer-label">Customer *</label>
+            <Combobox aria-labelledby="bk-customer-label" options={customers.map(c => ({ value: c.id, label: c.name }))} value={form.customer_id} onChange={v => setForm(p => ({ ...p, customer_id: v }))} placeholder="Choose customer…" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Mode *</label>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }} htmlFor="bk-mode">Mode *</label>
             <Select value={form.mode} onValueChange={v => setForm(p => ({ ...p, mode: v }))}>
-              <SelectTrigger className="input-field" style={{ width: '100%' }}><SelectValue /></SelectTrigger>
+              <SelectTrigger id="bk-mode" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Origin port *</label>
-            <Input value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }} htmlFor="bk-origin">Origin port *</label>
+            <Input id="bk-origin" value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Destination port *</label>
-            <Input value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }} htmlFor="bk-dest">Destination port *</label>
+            <Input id="bk-dest" value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
           </div>
           <div>
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Quantity</label>

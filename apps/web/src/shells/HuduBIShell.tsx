@@ -44,7 +44,7 @@ function buildNav(isSuperAdmin: boolean): SidebarSection[] {
       title: 'DASHBOARD',
       items: [
         { label: 'Executive Dashboard', icon: 'grid', path: '/hudubi', exact: true },
-        { label: 'Dashboard Builder', icon: 'columns', path: '/hudubi/builder' },
+        { label: 'BI Board', icon: 'layoutDashboard', path: '/hudubi/board' },
         { label: 'AI Overview', icon: 'zap', path: '/hudubi/analytics' },
       ],
     },
@@ -120,6 +120,7 @@ export function HuduBIShell() {
             <Routes>
               <Route element={<PageLayout />}>
                 <Route index element={<HuduBIDashboard />} />
+                <Route path="board" element={<HuduBIDashboardBuilder />} />
                 <Route path="builder" element={<HuduBIDashboardBuilder />} />
                 <Route path="analytics" element={<HuduBIAnalytics />} />
                 <Route path="metrics" element={<HuduBIMetricExplorer />} />

@@ -12,6 +12,8 @@ import { apiFetch } from '../lib/api.js';
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
+import { freightModeLabel } from '../lib/freightModes.js';
 /**
  * Carrier buy-rate contract storage + rate shopping (ClearOS M7) —
  * distinct from FreightRateCardsPage's bundled cost+sell rate cards. A
@@ -42,6 +44,7 @@ const MODES = [
 ];
 
 export function CarrierContractsPage() {
+  const appName = useCargoAppName();
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [carriers, setCarriers] = useState<Carrier[]>([]);
   const [nextCursor,setNextCursor] = useState<string>();
@@ -122,18 +125,24 @@ export function CarrierContractsPage() {
 
   const contractColumns: TableColumn<Contract>[] = [
     { key: 'carrier', header: 'Carrier', sortable: true, render: contract => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={contract.carrier_name || 'Carrier'} size={26} /><span>{contract.carrier_name || '—'}{contract.contract_reference && <small style={{ display: 'block', color: 'var(--ink3)', fontWeight: 400 }}>{contract.contract_reference}</small>}</span></span> },
-    { key: 'mode', header: 'Mode', sortable: true, render: contract => MODES.find(mode => mode.value === contract.mode)?.label || contract.mode },
+    { key: 'mode', header: 'Mode', sortable: true, render: contract => freightModeLabel(contract.mode, MODES) },
     { key: 'lane', header: 'Lane', render: contract => `${contract.origin_port} → ${contract.destination_port}` },
     { key: 'rate', header: 'Buy rate', render: contract => <strong>{contract.currency} {Number(contract.buy_rate).toFixed(2)}</strong> },
     { key: 'transit', header: 'Transit', render: contract => contract.transit_days != null ? `${contract.transit_days}d` : '—' },
-    { key: 'validity', header: 'Validity', render: contract => `${contract.valid_from ? new Date(contract.valid_from).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'} – ${contract.valid_to ? new Date(contract.valid_to).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}` },
+    { key: 'validity', header: 'Validity', render: contract => {
+      const d = (v: string) => new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      if (contract.valid_from && contract.valid_to) return `${d(contract.valid_from)} – ${d(contract.valid_to)}`;
+      if (contract.valid_to) return `Until ${d(contract.valid_to)}`;
+      if (contract.valid_from) return `From ${d(contract.valid_from)}`;
+      return <span style={{ color: 'var(--ink3)' }}>Open-ended</span>;
+    } },
     { key: 'status', header: 'Status', render: contract => <Badge variant={contract.active ? 'success' : 'gray'}>{contract.active ? 'Active' : 'Inactive'}</Badge> },
   ];
 
   return (
     <div style={{ flex: 1, overflowY: 'auto' }}>
       <PageHeader
-        crumbs={['CargoTracker', 'Freight Booking', 'Carrier Contracts']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Freight Booking', 'Carrier Contracts']}
         titlePlain="Carrier"
         titleEm="contracts"
         subtitle="Real buy-side carrier rates — several contracts can cover the same lane, so you can actually shop between them."
@@ -150,7 +159,7 @@ export function CarrierContractsPage() {
             <div>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Mode</label>
               <Select value={shop.mode} onValueChange={v => setShop(p => ({ ...p, mode: v }))}>
-                <SelectTrigger className="input-field" style={{ width: 160 }}><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Mode" className="input-field" style={{ width: 160 }}><SelectValue /></SelectTrigger>
                 <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -201,17 +210,17 @@ export function CarrierContractsPage() {
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Mode</label>
                 <Select value={form.mode} onValueChange={v => setForm(p => ({ ...p, mode: v }))}>
-                  <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Mode" className="input-field"><SelectValue /></SelectTrigger>
                   <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Origin port *</label>
-                <Input value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
+                <Input aria-label="Origin port" value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Destination port *</label>
-                <Input value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
+                <Input aria-label="Destination port" value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Transit days</label>
@@ -219,7 +228,7 @@ export function CarrierContractsPage() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Buy rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(carrier charges you)</span></label>
-                <Input type="number" min="0" value={form.buy_rate} onChange={e => setForm(p => ({ ...p, buy_rate: e.target.value }))} />
+                <Input aria-label="Buy rate" type="number" min="0" value={form.buy_rate} onChange={e => setForm(p => ({ ...p, buy_rate: e.target.value }))} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Currency</label>

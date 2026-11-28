@@ -13,6 +13,7 @@ import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { detectShippingLine } from '../components/container/shippingLines.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 interface Summary {
   shipments: number;
   containers: number;
@@ -83,6 +84,7 @@ function EmptyPanel({ icon, title, sub }: { icon: any; title: string; sub: strin
 const panelSubStyle: React.CSSProperties = { fontSize: 12, color: 'var(--ink3)', marginBottom: 14 };
 
 export function CargoDashboard() {
+  const appName = useCargoAppName();
   const navigate = useNavigate();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [carriers, setCarriers] = useState<CarrierRow[]>([]);
@@ -153,7 +155,7 @@ export function CargoDashboard() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
-        crumbs={['CargoTracker', 'Dashboard']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Dashboard']}
         titlePlain="Cargo"
         titleEm="overview"
         subtitle="Shipments, containers, carrier ETA changes and demurrage — across every lane you track."

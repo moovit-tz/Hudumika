@@ -13,6 +13,8 @@ import { Tip } from '../components/ui/tooltip.js';
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { detectShippingLine } from '../components/container/shippingLines.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
+import { freightModeLabel } from '../lib/freightModes.js';
 interface Booking {
   id: string; booking_number: string; customer_id: string; customer_name: string | null;
   carrier_id: string | null; carrier_name: string | null; mode: string;
@@ -34,6 +36,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function FreightBookingsPage() {
+  const appName = useCargoAppName();
   const deepLinkedBookingRef = useRef<string | null>(new URLSearchParams(window.location.search).get('booking'));
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [rateCards, setRateCards] = useState<RateCard[]>([]);
@@ -139,7 +142,7 @@ export function FreightBookingsPage() {
   return (
     <div style={{ flex: 1, overflowY: 'auto' }}>
       <PageHeader
-        crumbs={['CargoTracker', 'Freight Booking', 'Bookings']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Freight Booking', 'Bookings']}
         titlePlain="Freight"
         titleEm="bookings"
         subtitle="Request a rate, confirm the booking, and it becomes a real clearance case automatically"
@@ -171,7 +174,7 @@ export function FreightBookingsPage() {
                       <Badge variant={STATUS_VARIANT[b.status]}>{STATUS_LABEL[b.status]}</Badge>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--ink3)', marginTop: 2 }}>
-                      {b.customer_name || 'Unknown customer'} · {b.origin_port} → {b.destination_port} · {b.mode}
+                      {b.customer_name || 'Unknown customer'} · {b.origin_port} → {b.destination_port} · {freightModeLabel(b.mode)}
                       {b.carrier_name && ` · ${b.carrier_name}`}
                     </div>
                   </div>

@@ -1,8 +1,19 @@
 import { registerSuperadminGuard } from '../services/platform-admin-access.js';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { withTenant, dbPlatform } from '../db/client.js';
 import { requireRole } from '../middleware/rbac.js';
 import { requireRoleOrOrgPermission, ORG_PERMISSIONS } from '../lib/org-rbac.js';
+import {
+  listBlissAnnouncements,
+  createBlissAnnouncement,
+  updateBlissAnnouncement,
+  deleteBlissAnnouncement,
+  markBlissAnnouncementRead,
+  acknowledgeBlissAnnouncement,
+  addBlissAnnouncementComment,
+  deleteBlissAnnouncementComment,
+} from '../services/bliss-announcements.service.js';
 
 /**
  * Announcements for the header pill.
@@ -64,6 +75,147 @@ export async function announcementRoutes(fastify: FastifyInstance) {
       .onConflict(oc => oc.columns(['announcement_id', 'user_id']).doNothing())
       .execute());
     return reply.status(204).send();
+  });
+
+  // ── Bliss Announcements Hub (read feed, acknowledgments, comments & authoring) ──
+  const manageGuard = requireRoleOrOrgPermission(
+    ORG_PERMISSIONS.TEAM_MANAGE,
+    'SUPER_ADMIN',
+    'ADMIN',
+    'TENANT_ADMIN',
+    'MANAGER',
+  );
+
+  fastify.get('/feed', async (request) => {
+    const user = request.user;
+    return listBlissAnnouncements(user.tenant_id, user.sub, user.role);
+  });
+
+  fastify.post<{ Params: { id: string } }>('/:id/read', async (request, reply) => {
+    const user = request.user;
+    if (!isUuid(request.params.id)) return reply.status(404).send({ error: 'Not found' });
+    return markBlissAnnouncementRead(user.tenant_id, request.params.id, user.sub);
+  });
+
+  fastify.post<{ Params: { id: string } }>('/:id/acknowledge', async (request, reply) => {
+    const user = request.user;
+    if (!isUuid(request.params.id)) return reply.status(404).send({ error: 'Not found' });
+    try {
+      return await acknowledgeBlissAnnouncement(
+        user.tenant_id,
+        request.params.id,
+        user.sub,
+        user.name || user.email || 'Workspace member',
+      );
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({ error: err.message });
+    }
+  });
+
+  fastify.post<{ Params: { id: string } }>('/:id/comments', async (request, reply) => {
+    const user = request.user;
+    if (!isUuid(request.params.id)) return reply.status(404).send({ error: 'Not found' });
+    const body = z.object({ body: z.string().trim().min(1).max(2000) }).parse(request.body);
+    try {
+      const comment = await addBlissAnnouncementComment(
+        user.tenant_id,
+        request.params.id,
+        user.sub,
+        user.name || user.email || 'Workspace member',
+        body.body,
+      );
+      return reply.status(201).send(comment);
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({ error: err.message });
+    }
+  });
+
+  fastify.delete<{ Params: { id: string; commentId: string } }>(
+    '/:id/comments/:commentId',
+    async (request, reply) => {
+      const user = request.user;
+      if (!isUuid(request.params.id)) return reply.status(404).send({ error: 'Not found' });
+      try {
+        return await deleteBlissAnnouncementComment(
+          user.tenant_id,
+          request.params.id,
+          request.params.commentId,
+          user.sub,
+          user.role,
+        );
+      } catch (err: any) {
+        return reply.status(err.statusCode || 400).send({ error: err.message });
+      }
+    },
+  );
+
+  fastify.post('/posts', { preHandler: manageGuard }, async (request, reply) => {
+    const user = request.user;
+    const body = z.object({
+      title: z.string().trim().min(1).max(120),
+      body: z.string().max(10000).nullable().optional(),
+      link: z.string().max(300).nullable().optional(),
+      badge: z.string().max(24).optional(),
+      when: z.enum(['now', 'later', 'draft']).optional(),
+      scheduledAt: z.string().nullable().optional(),
+      endsAt: z.string().nullable().optional(),
+      audience: z.enum(['all', 'teams', 'customers']).optional(),
+      teams: z.array(z.string().max(60)).max(20).optional(),
+      customerSegments: z.array(z.string().max(60)).max(20).optional(),
+      pinned: z.boolean().optional(),
+      requireAck: z.boolean().optional(),
+      allowComments: z.boolean().optional(),
+      showInTicker: z.boolean().optional(),
+    }).parse(request.body);
+
+    if (!validLink(body.link)) {
+      return reply.status(400).send({ error: 'Announcement links must be relative application paths (e.g. /bliss/inbox).' });
+    }
+
+    const created = await createBlissAnnouncement(user.tenant_id, user.sub, body);
+    return reply.status(201).send(created);
+  });
+
+  fastify.patch<{ Params: { id: string } }>('/posts/:id', { preHandler: manageGuard }, async (request, reply) => {
+    const user = request.user;
+    if (!isUuid(request.params.id)) return reply.status(404).send({ error: 'Not found' });
+    const body = z.object({
+      title: z.string().trim().min(1).max(120).optional(),
+      body: z.string().max(10000).nullable().optional(),
+      link: z.string().max(300).nullable().optional(),
+      badge: z.string().max(24).optional(),
+      status: z.enum(['live', 'draft', 'archived']).optional(),
+      scheduledAt: z.string().nullable().optional(),
+      endsAt: z.string().nullable().optional(),
+      audience: z.enum(['all', 'teams', 'customers']).optional(),
+      teams: z.array(z.string().max(60)).max(20).optional(),
+      customerSegments: z.array(z.string().max(60)).max(20).optional(),
+      pinned: z.boolean().optional(),
+      requireAck: z.boolean().optional(),
+      allowComments: z.boolean().optional(),
+      showInTicker: z.boolean().optional(),
+    }).parse(request.body);
+
+    if (body.link !== undefined && !validLink(body.link)) {
+      return reply.status(400).send({ error: 'Announcement links must be relative application paths (e.g. /bliss/inbox).' });
+    }
+
+    try {
+      return await updateBlissAnnouncement(user.tenant_id, request.params.id, body);
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({ error: err.message });
+    }
+  });
+
+  fastify.delete<{ Params: { id: string } }>('/posts/:id', { preHandler: manageGuard }, async (request, reply) => {
+    const user = request.user;
+    if (!isUuid(request.params.id)) return reply.status(404).send({ error: 'Not found' });
+    try {
+      await deleteBlissAnnouncement(user.tenant_id, request.params.id);
+      return reply.status(204).send();
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({ error: err.message });
+    }
   });
 }
 

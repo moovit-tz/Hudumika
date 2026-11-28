@@ -612,7 +612,7 @@ export const Billing: React.FC = () => {
       </>
       )}
 
-      {mode==='view' && selectedInvoice && <PageHeader crumbs={[{label:'Finance',to:'/finance'},{label:'Invoices',to:'/finance/invoices'}]} titleEm={selectedInvoice.id} subtitle="Sales invoice"/>}
+      {mode==='view' && selectedInvoice && <PageHeader crumbs={[{label:'Finance',to:'/finance'},{label:'Invoices',to:'/finance/invoices'}]} titleEm={selectedInvoice.id} backTo="/finance/invoices" backLabel="Back to invoices"/>}
       {/* While viewing, split layout shows detail panel */}
       <div className={`inv-body${isSplit ? ' inv-body--split' : ''}${selectedInvoice ? ' inv-body--has-selection' : ''}${mode === 'view' ? ' inv-body--form' : ''}`}>
         {/* List panel */}
@@ -787,7 +787,7 @@ export const Billing: React.FC = () => {
                             <Icon name="fileText" size={13} />
                           </span>
                           <Link
-                            className="inv-cell-id font-mono text-[12.5px] font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                            className="inv-cell-id font-mono text-[12.5px] font-semibold text-primary hover:underline"
                             to={`/finance/invoices/${inv._dbId}`}
                             onClick={e => e.stopPropagation()}
                           >
@@ -796,6 +796,7 @@ export const Billing: React.FC = () => {
                           <Tip label={isCopied ? "Copied!" : "Copy invoice #"}>
                             <button data-ui-native-button=""
                               type="button"
+                              aria-label={`Copy invoice number ${inv.id}`}
                               className="inv-copy-btn opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-0.5 text-muted-foreground hover:text-foreground rounded"
                               onClick={e => {
                                 e.stopPropagation();
@@ -972,7 +973,7 @@ export const Billing: React.FC = () => {
                     data-ui-native-button=""
                   >
                     <div className="inv-board-card-top flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-mono text-[13px] font-semibold text-teal-700 dark:text-teal-300">
+                      <div className="flex items-center gap-1.5 font-mono text-[13px] font-semibold text-primary">
                         <Icon name="fileText" size={13} className="opacity-70" />
                         <span>{invoice.id}</span>
                       </div>
@@ -995,9 +996,13 @@ export const Billing: React.FC = () => {
                       <span className="font-mono text-[11px] truncate max-w-[140px]">
                         {invoice.blNumber || 'No BL / AWB'}
                       </span>
-                      <strong className="text-sm font-semibold tabular-nums text-foreground">
-                        {formatAmount(totalValue, invoice.documentCurrency || 'TZS')}
-                      </strong>
+                      <div className="text-right">
+                        <span className="block text-xs text-muted-foreground">Balance due</span>
+                        <strong className="text-base font-semibold tabular-nums text-foreground">
+                          {formatAmount(Math.max(0, totalValue - invoice.received), invoice.documentCurrency || 'TZS')}
+                        </strong>
+                        <span className="block text-xs text-muted-foreground">Total {formatAmount(totalValue, invoice.documentCurrency || 'TZS')}</span>
+                      </div>
                     </div>
 
                     <div className="inv-board-card-meta flex items-center justify-between text-xs pt-1 border-t border-border/60">

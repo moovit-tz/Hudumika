@@ -22,6 +22,8 @@ import type { Invoice, LineItem, ChargeGroup, Currency, InvoiceDraft, EditItem }
 export type { EditItem };
 import { fmtTZS, fmtUSD, fmtAmt, genRefCode, UNIT_OPTIONS, saveInvoiceDraft, takeInvoiceDraft } from './shared.js';
 import { getCompany } from '../../data/companyStore.js';
+import { InvoiceDocument } from './document.js';
+import { DOCUMENT_TEMPLATES, useInvoiceTemplate } from '../../lib/documentTemplates.js';
 
 /* ── Small helpers ── */
 function FormField({ label, value, onChange, placeholder, disabled, mono }: { label: string; value: string; onChange?: (v: string) => void; placeholder?: string; disabled?: boolean; mono?: boolean }) {
@@ -619,6 +621,20 @@ export function InvoiceEditor({ initial, nextId, onSave, onCancel, isMobile = fa
 
   const computedGrandTotal = Math.round((totalSub + totalTax) * 100) / 100;
 
+  // The live preview is the real invoice document drawn from the form as it stands.
+  const invoiceTemplate = useInvoiceTemplate();
+  const previewRef = useRef<HTMLElement>(null);
+  const previewInvoice: Invoice = {
+    documentCurrency, id: initial?.id ?? '', client, customerId: customer?.id || undefined,
+    shipmentRef: includeShipment ? shipment?.id || undefined : undefined,
+    clientAddress: addr.split('\n').filter(Boolean),
+    blNumber: includeShipment ? blNo : '', origin: includeShipment ? origin : '', destination: includeShipment ? dest : '', mode,
+    billDate, dueDate: dueDate || null, saleAgent: agent, terms, items: allItems,
+    exchangeRate: Number.isFinite(exRateNum) && exRateNum > 0 ? exRateNum : 1,
+    refCode: initial?.refCode ?? '', version, status: initial?.status ?? 'Draft', received: initial?.received ?? 0,
+    payments: initial?.payments,
+  };
+
   return (
     <FormPage
       title={initial ? `Edit ${initial.id}` : 'New invoice'}
@@ -627,6 +643,10 @@ export function InvoiceEditor({ initial, nextId, onSave, onCancel, isMobile = fa
       onCancel={() => { if (!saveInFlight.current) onCancel(); }}
       actions={
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="2xl:hidden" onClick={() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            <Icon name="eye" size={14} />
+            <span>Preview</span>
+          </Button>
           <Button variant="outline" size="sm" disabled={saving} onClick={() => void handleSave(true)}>
             <Icon name="bookmark" size={14} />
             <span>Save draft</span>
@@ -638,6 +658,7 @@ export function InvoiceEditor({ initial, nextId, onSave, onCancel, isMobile = fa
         </div>
       }
     >
+      <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,40rem)]">
       <div className="min-w-0 space-y-6">
         {saveError && (
           <div role="alert" className="rounded-[var(--r)] border border-destructive bg-destructive/10 p-4 text-sm font-medium text-destructive">
@@ -646,7 +667,7 @@ export function InvoiceEditor({ initial, nextId, onSave, onCancel, isMobile = fa
         )}
 
         {/* Top 2-Column: Customer and Invoice Details */}
-        <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-2 2xl:grid-cols-1">
           {/* Card 1: Customer */}
           <Card className="rounded-[var(--r)] border border-[var(--border)] bg-[var(--card-bg,var(--white))] shadow-xs">
             <CardHeader className="border-b border-[var(--border)] px-5 py-3.5 bg-[var(--card-bg,var(--white))] rounded-t-[var(--r)]">
@@ -936,7 +957,7 @@ export function InvoiceEditor({ initial, nextId, onSave, onCancel, isMobile = fa
         )}
 
         {/* Bottom 2-Column: Terms and Summary */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-1">
           {/* Terms Card */}
           <Card className="rounded-[var(--r)] border border-[var(--border)] bg-[var(--card-bg,var(--white))] shadow-xs">
             <CardHeader className="border-b border-[var(--border)] px-5 py-3.5 bg-[var(--card-bg,var(--white))] rounded-t-[var(--r)]">
@@ -993,6 +1014,20 @@ export function InvoiceEditor({ initial, nextId, onSave, onCancel, isMobile = fa
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      <section ref={previewRef} aria-labelledby="invoice-preview-title" className="min-w-0 scroll-mt-4 2xl:sticky 2xl:top-4 2xl:max-h-[calc(100vh-2rem)] 2xl:overflow-y-auto">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="invoice-preview-title" className="text-sm font-semibold">Preview</h2>
+          <p className="text-xs text-muted-foreground">
+            Updates as you type · {DOCUMENT_TEMPLATES.find(t => t.id === invoiceTemplate)?.name} template ·{' '}
+            <a href="/store?cat=document-templates" className="font-medium text-[var(--teal)] hover:underline" onClick={event => { event.preventDefault(); navigate('/store?cat=document-templates'); }}>Change</a>
+          </p>
+        </div>
+        <div className="rounded-[var(--r)] bg-muted/40 p-2 sm:p-4" aria-live="off">
+          <InvoiceDocument inv={previewInvoice} />
+        </div>
+      </section>
       </div>
     </FormPage>
   );

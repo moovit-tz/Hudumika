@@ -1,0 +1,515 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   HuduBIBoard.css — Interactive Widget Board built on Hudumika Design Tokens
+   Uses shared tokens only (--teal, --card-bg, --card-border, --card-radius,
+   --card-shadow, --r, --r-sm, --content-gap, --ctl-h-xs, --primary).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.bi-board-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--content-gap);
+  padding-bottom: var(--space-xl);
+}
+
+/* ── Board Tabs Toolbar ─────────────────────────────────────────────────── */
+.bi-board-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.bi-board-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 0 6px;
+  min-height: var(--badge-min-h-sm, 18px);
+  border-radius: var(--badge-radius);
+  background: var(--bg);
+  color: var(--ink2);
+  font-size: var(--badge-fs-sm, 11px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-state="active"] .bi-board-tab-count {
+  background: var(--teal-l);
+  color: var(--teal);
+}
+
+/* ── Edit Mode Instruction & Save Banner ────────────────────────────────── */
+.bi-edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: var(--card-bg, var(--white));
+  border: 1px dashed var(--teal-m, var(--border));
+  border-radius: var(--r);
+}
+
+.bi-edit-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink2);
+  font-size: var(--text-sm, 13px);
+  line-height: 1.45;
+  min-width: 0;
+  flex: 1;
+}
+
+.bi-edit-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ── Stretching 12-Unit Row Packing Grid ────────────────────────────────── */
+.bi-board-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--content-gap);
+}
+
+.bi-board-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--content-gap);
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .bi-board-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* ── Widget Card ────────────────────────────────────────────────────────── */
+.bi-widget-card {
+  flex: var(--bi-col-grow, 4) 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--card-bg, var(--white));
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  position: relative;
+  transition: border-color var(--dur, 150ms) var(--ease, ease), box-shadow var(--dur, 150ms) var(--ease, ease);
+}
+
+@media (max-width: 1024px) {
+  .bi-widget-card {
+    flex: 1 1 calc(50% - var(--content-gap));
+  }
+  .bi-widget-card[data-size="Full"],
+  .bi-widget-card[data-size="Half"] {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .bi-widget-card {
+    flex: 1 1 100%;
+  }
+}
+
+.bi-widget-card.is-featured {
+  background: linear-gradient(180deg, var(--teal-l) 0%, var(--card-bg, var(--white)) 96px);
+}
+
+.bi-widget-card.is-editing {
+  outline: 1px dashed var(--border);
+  outline-offset: -4px;
+}
+
+.bi-widget-card.is-dragging {
+  opacity: 0.55;
+}
+
+.bi-widget-card.is-drop-target {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+  box-shadow: var(--elev);
+}
+
+.bi-widget-inner {
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.bi-widget-card.has-sparkline .bi-widget-inner {
+  padding-bottom: 10px;
+}
+
+/* ── Widget Header ──────────────────────────────────────────────────────── */
+.bi-widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bi-widget-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bi-widget-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Widget Edit Controls (Handle + Arrows + Size Segmented Pill) ───────── */
+.bi-widget-edit-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bi-widget-edit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bi-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--ink3);
+  cursor: grab;
+}
+
+.bi-drag-handle:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.bi-drag-handle:active {
+  cursor: grabbing;
+}
+
+.bi-widget-ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bi-widget-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--ink2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.bi-widget-icon-btn:hover:not(:disabled) {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.bi-widget-icon-btn.is-danger:hover:not(:disabled) {
+  background: var(--red-l);
+  color: var(--red);
+}
+
+.bi-widget-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.bi-size-pill-group {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--badge-radius);
+}
+
+.bi-size-pill-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink2);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  min-height: 24px;
+  border-radius: var(--badge-radius);
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.bi-size-pill-btn:hover:not(.is-active) {
+  color: var(--ink);
+}
+
+.bi-size-pill-btn.is-active {
+  background: var(--card-bg, var(--white));
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: var(--elev-sm);
+}
+
+/* ── Scalar KPI Content & Bottom Edge-to-Edge Sparkline ─────────────────── */
+.bi-kpi-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.bi-kpi-value {
+  font-family: var(--font);
+  font-size: clamp(24px, 2.1vw, 31px);
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+
+.bi-kpi-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.bi-kpi-delta[data-sentiment="positive"] {
+  color: var(--green);
+}
+
+.bi-kpi-delta[data-sentiment="negative"] {
+  color: var(--red);
+}
+
+.bi-kpi-delta[data-sentiment="neutral"] {
+  color: var(--ink3);
+}
+
+.bi-sparkline-wrap {
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.bi-sparkline-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Chart & Table Widget Bodies ────────────────────────────────────────── */
+.bi-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.bi-bar-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+
+.bi-bar-label {
+  color: var(--ink2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bi-bar-val {
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.bi-bar-track {
+  height: 7px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bi-bar-fill {
+  height: 100%;
+  border-radius: var(--r-sm);
+  background: var(--teal);
+  transition: width var(--dur, 150ms) var(--ease, ease);
+}
+
+.bi-line-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bi-line-svg {
+  width: 100%;
+  height: 168px;
+  display: block;
+}
+
+.bi-line-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink3);
+}
+
+/* ── Add Widget Catalog Modal ───────────────────────────────────────────── */
+.bi-catalog-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bi-domain-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bi-domain-pill {
+  padding: 5px 12px;
+  border-radius: var(--badge-radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: var(--ctl-h-xs, 28px);
+}
+
+.bi-domain-pill.is-active {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+}
+
+.bi-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.bi-catalog-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card-bg, var(--white));
+  text-align: left;
+  cursor: pointer;
+}
+
+.bi-catalog-tile:hover {
+  border-color: var(--teal);
+}
+
+.bi-catalog-tile.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-l);
+}
+
+.bi-catalog-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.bi-catalog-tile-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.bi-catalog-tile-desc {
+  font-size: 11.5px;
+  color: var(--ink3);
+  line-height: 1.4;
+}
+
+.bi-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .bi-config-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bi-choice-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}

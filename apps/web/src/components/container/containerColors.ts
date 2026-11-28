@@ -263,6 +263,9 @@ export function getContainerColor(
   carrierName?: string,
   customColorHex?: string
 ): ContainerColorPalette {
+  // A saved colour that is a carrier's own paint is that carrier, not a custom paint job.
+  const known = customColorHex ? Object.values(CARRIER_CONTAINER_COLORS).find(p => p.primary.toLowerCase() === customColorHex.toLowerCase()) : undefined;
+  if (known) return known;
   if (customColorHex) {
     return {
       id: 'custom',

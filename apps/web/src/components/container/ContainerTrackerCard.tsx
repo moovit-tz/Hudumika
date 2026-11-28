@@ -93,13 +93,13 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
   <div class="grid-2">
     <div class="card">
       <div class="card-title">Technical Specifications</div>
-      <div class="spec-row"><span>Max Gross Weight:</span><strong>${printable.max_gross_weight_kg?.toLocaleString()} Kg</strong></div>
-      <div class="spec-row"><span>Tare Weight:</span><strong>${printable.tare_weight_kg?.toLocaleString()} Kg</strong></div>
-      <div class="spec-row"><span>Payload Capacity:</span><strong>${printable.payload_capacity_kg?.toLocaleString()} Kg</strong></div>
+      <div class="spec-row"><span>Max Gross Weight:</span><strong>${printable.max_gross_weight_kg ? printable.max_gross_weight_kg.toLocaleString() + ' kg' : '—'}</strong></div>
+      <div class="spec-row"><span>Tare Weight:</span><strong>${printable.tare_weight_kg ? printable.tare_weight_kg.toLocaleString() + ' kg' : '—'}</strong></div>
+      <div class="spec-row"><span>Payload Capacity:</span><strong>${printable.payload_capacity_kg ? printable.payload_capacity_kg.toLocaleString() + ' kg' : '—'}</strong></div>
       <div class="spec-row"><span>Cubic Capacity:</span><strong>${printable.cubic_capacity_cbm} m³</strong></div>
       <div class="spec-row"><span>Floor Type:</span><strong>${printable.floor_type}</strong></div>
       <div class="spec-row"><span>Manufacturer:</span><strong>${printable.manufacturer} (${printable.manufacture_year})</strong></div>
-      <div class="spec-row"><span>Design Validity:</span><strong>${printable.design_validity_years} Years</strong></div>
+      <div class="spec-row"><span>Design Validity:</span><strong>${printable.design_validity_years ? printable.design_validity_years + ' years' : '—'}</strong></div>
     </div>
 
     <div class="card">
@@ -108,7 +108,7 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
       <div class="spec-row"><span>CSC Expiry Date:</span><strong>${printable.compliance?.csc_expiry_date || '—'}</strong></div>
       <div class="spec-row"><span>ACEP / CCEP:</span><strong>${printable.compliance?.acep_ccep || 'N/A'}</strong></div>
       <div class="spec-row"><span>Customs Seal No:</span><strong>${printable.compliance?.customs_seal_no || 'N/A'}</strong></div>
-      <div class="spec-row"><span>Current Depot:</span><strong>${printable.current_depot?.name} (${printable.current_depot?.code})</strong></div>
+      <div class="spec-row"><span>Current Depot:</span><strong>${printable.current_depot?.name ? printable.current_depot.name + (printable.current_depot.code ? ' (' + printable.current_depot.code + ')' : '') : '—'}</strong></div>
       <div class="spec-row"><span>Status:</span><strong>${printable.current_depot?.state}</strong></div>
     </div>
   </div>
@@ -227,11 +227,10 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                     <Icon name="package" size={17} color="var(--teal)" />
                   </div>
                   <div>
-                    <div className="text-xs font-semibold text-[var(--ink3)]">Max</div>
                     <div className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
-                      {container.max_gross_weight_kg ? container.max_gross_weight_kg.toLocaleString() : '—'} Kg
+                      {container.max_gross_weight_kg ? `${container.max_gross_weight_kg.toLocaleString()} kg` : '—'}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--ink3)]">Gross Weight</div>
+                    <div className="text-[11px] font-medium text-[var(--ink3)]">Max gross weight</div>
                   </div>
                 </div>
 
@@ -242,9 +241,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                   </div>
                   <div>
                     <div className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
-                      {container.tare_weight_kg ? container.tare_weight_kg.toLocaleString() : '—'} Kg
+                      {container.tare_weight_kg ? `${container.tare_weight_kg.toLocaleString()} kg` : '—'}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--ink3)]">Tare Weight</div>
+                    <div className="text-[11px] font-medium text-[var(--ink3)]">Tare weight</div>
                   </div>
                 </div>
 
@@ -255,9 +254,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                   </div>
                   <div>
                     <div className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
-                      {container.floor_type}
+                      {container.floor_type || '—'}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--ink3)]">Floor Type</div>
+                    <div className="text-[11px] font-medium text-[var(--ink3)]">Floor type</div>
                   </div>
                 </div>
 
@@ -268,9 +267,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                   </div>
                   <div>
                     <div className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
-                      {container.cubic_capacity_cbm} m³
+                      {container.cubic_capacity_cbm ? `${container.cubic_capacity_cbm} m³` : '—'}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--ink3)]">Cubic Capacity</div>
+                    <div className="text-[11px] font-medium text-[var(--ink3)]">Cubic capacity</div>
                   </div>
                 </div>
 
@@ -280,11 +279,10 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                     <Icon name="building" size={17} color="var(--teal)" />
                   </div>
                   <div>
-                    <div className="text-xs font-semibold text-[var(--ink3)]">Year ({container.manufacture_year})</div>
                     <div className="text-xs sm:text-sm font-bold text-[var(--ink)] line-clamp-1">
-                      {container.manufacturer}
+                      {container.manufacturer || '—'}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--ink3)]">Manufacture</div>
+                    <div className="text-[11px] font-medium text-[var(--ink3)]">{container.manufacture_year ? `Built ${container.manufacture_year}` : 'Manufacturer'}</div>
                   </div>
                 </div>
 
@@ -295,9 +293,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                   </div>
                   <div>
                     <div className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
-                      {container.design_validity_years} Years
+                      {container.design_validity_years ? `${container.design_validity_years} years` : '—'}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--ink3)]">Validity</div>
+                    <div className="text-[11px] font-medium text-[var(--ink3)]">Design life</div>
                   </div>
                 </div>
               </div>
@@ -305,17 +303,19 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
 
             {/* Location Info Card */}
             <div className="cnt-depot-card space-y-2">
-              <h3 className="text-sm font-bold text-[var(--ink)] tracking-tight">Location Info</h3>
+              <h3 className="text-sm font-bold text-[var(--ink)] tracking-tight">Location</h3>
               <div className="flex items-center justify-between flex-wrap gap-4 pt-1">
                 <div className="flex items-center gap-3.5">
-                  <div className="cnt-calendar-badge">
-                    <span className="cal-day">{container.current_depot?.date?.split(' ')[0] || '—'}</span>
-                    <span className="cal-month">{container.current_depot?.date?.split(' ')[1] || '—'}</span>
-                  </div>
+                  {container.current_depot?.date && (
+                    <div className="cnt-calendar-badge">
+                      <span className="cal-day">{container.current_depot.date.split(' ')[0]}</span>
+                      <span className="cal-month">{container.current_depot.date.split(' ')[1]}</span>
+                    </div>
+                  )}
                   <div>
-                    <div className="text-xs font-semibold text-[var(--ink3)]">Current Depot</div>
+                    <div className="text-xs font-semibold text-[var(--ink3)]">Current depot</div>
                     <div className="text-sm font-bold text-[var(--ink)]">
-                      {container.current_depot?.name}
+                      {container.current_depot?.name || 'Not recorded'}
                     </div>
                     <div className="text-xs font-mono font-semibold" style={{ color: 'var(--gold, #b45309)' }}>
                       {container.current_depot?.code}
@@ -323,9 +323,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                   </div>
                 </div>
 
-                <Badge variant="warning">
+                <Badge variant={container.current_depot?.state ? 'warning' : 'gray'}>
                   <Icon name="package" size={13} color="currentColor" />
-                  {container.current_depot?.state || 'Unknown'}
+                  {container.current_depot?.state || 'Storage state not recorded'}
                 </Badge>
               </div>
             </div>
@@ -339,8 +339,9 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
 
               <div className="space-y-3 pt-1 text-xs">
                 <div className="flex items-center flex-wrap gap-2">
-                  <span className="text-[var(--ink3)] font-medium min-w-24">Cargo Types:</span>
+                  <span className="text-[var(--ink3)] font-medium min-w-24">Cargo types</span>
                   <div className="flex flex-wrap gap-1.5">
+                    {!(container.classification?.cargo_types || []).length && <span className="text-[var(--ink3)]">None recorded</span>}
                     {(container.classification?.cargo_types || []).map((tag) => (
                       <span
                         key={tag}
@@ -353,15 +354,11 @@ export const ContainerTrackerCard: React.FC<ContainerTrackerCardProps> = ({
                 </div>
 
                 <div className="flex items-center flex-wrap gap-2">
-                  <span className="text-[var(--ink3)] font-medium min-w-24">Certifications:</span>
+                  <span className="text-[var(--ink3)] font-medium min-w-24">Certifications</span>
                   <div className="flex flex-wrap gap-1.5">
+                    {!(container.classification?.certifications || []).length && <span className="text-[var(--ink3)]">None recorded</span>}
                     {(container.classification?.certifications || []).map((cert) => (
-                      <span
-                        key={cert}
-                        className="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 font-bold text-[11px]"
-                      >
-                        {cert}
-                      </span>
+                      <Badge key={cert} variant="info">{cert}</Badge>
                     ))}
                   </div>
                 </div>

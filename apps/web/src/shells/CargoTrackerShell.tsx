@@ -1,5 +1,6 @@
 import { ContainerEvidencePage } from '../pages/ContainerEvidencePage.js';
 import { DemurrageTariffPage } from '../pages/DemurrageTariffPage.js';
+import { DemurrageContainerWizardPage } from '../pages/DemurrageContainerWizardPage.js';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
@@ -69,6 +70,8 @@ export function CargoTrackerShell() {
                 <Route path="containers/:number/evidence/:kind" element={<RequireRoles roles={OPS_ROLES}><ContainerEvidencePage /></RequireRoles>} />
                 <Route path="demurrage/tariffs/new" element={<RequireRoles roles={MGMT_ROLES}><DemurrageTariffPage /></RequireRoles>} />
                 <Route path="demurrage/tariffs/:id/edit" element={<RequireRoles roles={MGMT_ROLES}><DemurrageTariffPage /></RequireRoles>} />
+                <Route path="demurrage/containers/new" element={<RequireRoles roles={OPS_ROLES}><DemurrageContainerWizardPage /></RequireRoles>} />
+                <Route path="demurrage/containers/:id/edit" element={<RequireRoles roles={OPS_ROLES}><DemurrageContainerWizardPage /></RequireRoles>} />
                 <Route path="containers/:number/edit" element={<RecordContainerPage />} />
                 <Route path="demurrage" element={<Demurrage />} />
                 <Route path="carriers" element={<CarriersPage />} />

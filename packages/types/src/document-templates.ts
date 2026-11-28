@@ -14,6 +14,7 @@ export const DOCUMENT_TEMPLATES = [
   { id: 'modern', name: 'Modern', description: 'Spacious layout with a stacked logo and clear document details.' },
   { id: 'compact', name: 'Compact', description: 'Compact company block on a dark background.' },
   { id: 'classic', name: 'Classic', description: 'Clean business layout with a horizontal logo.' },
+  { id: 'signature', name: 'Signature', description: 'Bold title, billed-to and terms side by side, a dark balance-due bar, payment details and a signed sign-off.' },
 ] as const;
 export type DocumentTemplateId = typeof DOCUMENT_TEMPLATES[number]['id'];
 export function templateId(value: unknown, fallback: DocumentTemplateId = 'modern'): DocumentTemplateId {

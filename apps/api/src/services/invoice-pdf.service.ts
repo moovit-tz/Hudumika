@@ -9,7 +9,7 @@
 //
 import PDFDocument from 'pdfkit';
 import { FINANCE_INDUSTRIES } from '@hudumika/types';
-import { documentBranding, documentCompanyIdentity, drawDocumentPageNumbers, drawDocumentHeader } from './document-branding.service.js';
+import { documentBankDetails, documentBranding, documentCompanyIdentity, drawDocumentPageNumbers, drawDocumentHeader } from './document-branding.service.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from './invoice-totals.js';
 import { withTenant } from '../db/client.js';
 
@@ -66,7 +66,7 @@ export async function renderInvoicePdf(tenantId: string, invoiceId: string): Pro
 
       y = drawDocumentHeader(doc, brand, documentCompanyIdentity(company,companyName), 'INVOICE', inv.invoice_number, M, y, W);
 
-      doc.moveTo(M, y).lineTo(M + W, y).strokeColor(BORDER).lineWidth(1).stroke();
+      if (brand.layout !== 'signature') doc.moveTo(M, y).lineTo(M + W, y).strokeColor(BORDER).lineWidth(1).stroke();
       y += 16;
 
       // Bill-to + meta
@@ -183,7 +183,32 @@ export async function renderInvoicePdf(tenantId: string, invoiceId: string): Pro
       doc.moveTo(totalsX, y).lineTo(M + W, y).strokeColor(BORDER).lineWidth(0.5).stroke();
       y += 8;
       totalRow('Grand Total', `${currency} ${money(grandTotal)}`, true);
-      totalRow(inv.status === 'Paid' ? 'Fully Paid' : 'Balance Due', `${currency} ${money(balance)}`);
+      if (brand.layout === 'signature') {
+        totalRow('Paid', `${currency} ${money(Number(inv.received) || 0)}`);
+        // Balance due sits on a dark bar, as on the web document.
+        y += 6;
+        if (y + 34 > 780) { doc.addPage(); y = M; }
+        doc.roundedRect(totalsX, y, totalsW, 32, 6).fill('#132238');
+        doc.font('Document-Bold').fontSize(10.5).fillColor('#ffffff').text(inv.status === 'Paid' ? 'Fully paid' : 'Balance due', totalsX + 12, y + 10, { width: totalsW * 0.4 });
+        fitText(`${currency} ${money(balance)}`, totalsX + totalsW * 0.4, y + 9, totalsW * 0.6 - 12, { font: 'Document-Bold', maxFs: 13, align: 'right' });
+        y += 44;
+        const bank = documentBankDetails(settings);
+        if (bank) {
+          const rows = ([['Bank', bank.bankName], ['Account name', bank.accountName], ['Account number', bank.accountNo], ['Branch', bank.branch], ['SWIFT', bank.swiftCode]] as const).filter(([, v]) => v);
+          if (y + 30 + rows.length * 14 > 780) { doc.addPage(); y = M; }
+          y += 10;
+          doc.font('Document-Bold').fontSize(9).fillColor(MUTED).text('HOW TO PAY', M, y);
+          y = doc.y + 6;
+          for (const [label, value] of rows) {
+            doc.font('Document-Regular').fontSize(9).fillColor(MUTED).text(label, M, y, { width: 100 });
+            doc.font('Document-Bold').fontSize(9).fillColor(INK).text(String(value), M + 104, y, { width: W - 104 });
+            y = doc.y + 4;
+          }
+          if (bank.instructions) { doc.font('Document-Regular').fontSize(9).fillColor(INK).text(bank.instructions, M, y + 2, { width: W }); y = doc.y; }
+        }
+      } else {
+        totalRow(inv.status === 'Paid' ? 'Fully Paid' : 'Balance Due', `${currency} ${money(balance)}`);
+      }
 
       if (inv.payment_terms) {
         y += 20;

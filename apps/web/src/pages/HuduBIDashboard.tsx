@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../lib/api.js';
 import { Icon, IconName } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
@@ -49,6 +50,7 @@ function BarList({ rows }: { rows: { label: string; value: number }[] }) {
 }
 
 export function HuduBIDashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [explain, setExplain] = useState<any | null>(null);
@@ -84,9 +86,14 @@ export function HuduBIDashboard() {
         titleEm="overview"
         subtitle="Live figures aggregated directly from your operational and finance data — no forecasts, no invented numbers."
         actions={
-          <Button type="button" variant="outline" size="sm" onClick={openExplain}>
-            <Icon name="info" size={14} /> How this is computed
-          </Button>
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={openExplain}>
+              <Icon name="info" size={14} /> How this is computed
+            </Button>
+            <Button type="button" size="sm" onClick={() => navigate('/hudubi/board')}>
+              <Icon name="layoutDashboard" size={14} /> BI Board
+            </Button>
+          </>
         }
       />
 

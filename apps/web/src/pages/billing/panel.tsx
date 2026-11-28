@@ -4,6 +4,9 @@ import { canCollectInvoicePayment } from '../../lib/invoice-payment-actions.js';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon.js';
 import { Banner } from '../../components/ui/alert.js';
+import { Card, CardContent } from '../../components/ui/card.js';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs.js';
+import { CompanyAvatar } from '../../components/PersonAvatar.js';
 import { Badge } from '../../components/ui/badge.js';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../../components/ui/dropdown-menu.js';
 import { getCompany, subscribeCompany } from '../../data/companyStore.js';
@@ -482,32 +485,32 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
   }
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--white)', overflow: 'hidden', minWidth: 0 }}>
+    <div className="inv-detail-workspace">
       {paymentLink&&<Dialog open onOpenChange={open=>{if(!open)setPaymentLink(null);}}><DialogContent size="sm"><DialogHeader><DialogTitle>Invoice payment link</DialogTitle></DialogHeader><DialogBody className="space-y-4"><p className="text-sm text-muted-foreground">The customer must sign in to view this invoice and download its PDF. Online payments await Selcom or Azam Pay integration.</p><Input aria-label="Invoice payment link" readOnly value={paymentLink}/></DialogBody><DialogFooter><Button variant="outline" onClick={()=>setPaymentLink(null)}>Close</Button><Button onClick={copyPaymentLink}>{linkCopied?'Copied':'Copy link'}</Button></DialogFooter></DialogContent></Dialog>}
       {tab !== 'invoice'  && <div className="hidden"><InvoiceDocument inv={inv}/></div>}
 
-      {dbId && <div className="px-4 py-3"><FinanceDocumentActions kind="invoice" id={dbId} label={inv.id}/></div>}
-      {/* Action bar */}
-      <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 shrink-0">
-        {tab !== 'invoice' && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setTab('invoice')}>
-            <Icon name="arrowLeft" size={14} /> Invoice
-          </Button>
-        )}
-        {tab === 'invoice' && (
-          <Badge variant={st.variant as any} style={{ fontSize: 'var(--badge-fs, 11px)', padding: '3px 10px' }}>
-            <Icon name={inv.status === 'Overdue' ? 'alertTriangle' : inv.status === 'Paid' ? 'checkCircle' : inv.status === 'Partial' ? 'clock' : inv.status === 'Credited' ? 'minusCircle' : 'file'} size={12} />
-            {st.label}
-          </Badge>
-        )}
-        {tab !== 'invoice' && (
-          <span className="text-sm font-semibold text-foreground">
-            {tab === 'activity' ? 'Activity Log' : tab === 'tasks' ? 'Tasks' : tab === 'reminders' ? 'Reminders' : 'Notes'}
-          </span>
-        )}
-
+      <Card className="inv-payment-summary">
+        <CardContent className="flex flex-wrap items-center justify-between gap-5 p-4 sm:p-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <CompanyAvatar id={inv.customerId} name={inv.client || 'Unassigned'} size={40} shape="square" />
+            <div className="min-w-0">
+              <div className="break-words font-semibold">{inv.client || 'Unassigned'}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <Badge variant={st.variant as any}>{st.label}</Badge>
+                {inv.dueDate ? `Due ${inv.dueDate}` : 'Due upon receipt'}
+              </div>
+            </div>
+          </div>
+          <div className="min-w-0 sm:text-right">
+            <div className="text-sm text-muted-foreground">Balance due</div>
+            <strong className="block break-words text-2xl tabular-nums">{formatAmount(Math.max(0, due), paymentCurrency)}</strong>
+            <div className="text-sm text-muted-foreground">{formatAmount(inv.received, paymentCurrency)} paid of {formatAmount(T.documentTotal, paymentCurrency)}</div>
+          </div>
+        </CardContent>
+      </Card>
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+        {dbId && <FinanceDocumentActions kind="invoice" id={dbId} label={inv.id} />}
         <div className="flex-1" />
-
         <Tip label="Edit invoice"><Button type="button" size="icon" variant="outline" onClick={onEdit} aria-label={`Edit invoice ${inv.id}`}><Icon name="edit" size={13} /></Button></Tip>
         <Tip label="Duplicate"><Button type="button" size="icon" variant="outline" onClick={onCopy} aria-label="Duplicate"><Icon name="copy" size={13} /></Button></Tip>
 
@@ -516,11 +519,6 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
             <Button type="button" variant="outline" size="sm">More <Icon name="chevronDown" size={10} /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setTab('activity')}><Icon name="activity" size={14} /> Activity Log</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setTab('tasks')}><Icon name="checkCircle" size={14} /> Tasks</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setTab('notes')}><Icon name="file" size={14} /> Notes</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => { setTab('reminders'); setShowRemForm(true); }}><Icon name="bell" size={14} /> Reminders</DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleIssueCreditNote}><Icon name="minusCircle" size={14} /> Issue Credit Note</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Icon name="trash" size={14} /> Delete Invoice</DropdownMenuItem>
@@ -582,17 +580,14 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
           )
         )}
 
+        {canCollectPayment && <Button size="sm" onClick={() => { setShowPayment(true); setPayAmt(String(paymentDue)); }}>Record payment</Button>}
         {canCollectPayment && <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" size="sm" className="px-4">
-              <Icon name="dollarSign" size={13} /> Payment <Icon name="chevronDown" size={10} />
+            <Button type="button" size="sm" variant="outline">
+              Payment options <Icon name="chevronDown" size={10} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => { setShowPayment(true); setPayAmt(String(paymentDue)); }}>
-              <Icon name="edit" size={14} /> Record Manual Payment
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!dbId || linkBusy || ['Draft', 'Credited'].includes(inv.status)} onClick={createPaymentLink}>
               <Icon name="link" size={14} /> {linkBusy ? 'Creating…' : 'Generate Payment Link'}
             </DropdownMenuItem>
@@ -663,9 +658,41 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
         />
       )}
 
-      {/* Tab content */}
+      <Tabs value={tab} onValueChange={value => setTab(value as DetailTab)}>
+        <TabsList wrap aria-label="Invoice sections" className="mx-4 my-3">
+          <TabsTrigger value="invoice">Invoice</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks</TabsTrigger>
+          <TabsTrigger value="reminders">Reminders</TabsTrigger>
+          <TabsTrigger value="notes">Notes</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab}>
       {tab === 'invoice' ? (
-        <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6"><InvoiceDocument inv={inv}/></div>
+        <div className="@container p-4 sm:p-6">
+          <div className="mx-auto grid max-w-7xl items-start gap-5 @min-[60rem]:grid-cols-[minmax(0,1fr)_16rem]">
+            <div className="min-w-0"><InvoiceDocument inv={inv}/></div>
+            <aside aria-label="Invoice workspace" className="grid min-w-0 gap-4 print:hidden">
+              <Card><CardContent className="space-y-4 p-5">
+                <h3 className="font-semibold">Recent activity</h3>
+                {activity.length ? <ol className="space-y-4">{activity.slice(0, 3).map(event => (
+                  <li key={event.id} className="border-l-2 border-primary/30 pl-3">
+                    <div className="break-words text-sm font-medium capitalize">{event.action.replace(/_/g, ' ')}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{[event.actor_name, new Date(event.created_at).toLocaleDateString('en-GB')].filter(Boolean).join(' · ')}</div>
+                  </li>
+                ))}</ol> : <p className="text-sm text-muted-foreground">No recent activity to show.</p>}
+                {activity.length > 3 && <Button variant="link" size="sm" onClick={() => setTab('activity')}>View all activity</Button>}
+              </CardContent></Card>
+              <Card><CardContent className="space-y-2 p-5">
+                <h3 className="mb-3 font-semibold">Follow-up</h3>
+                {([{ key: 'tasks', label: 'Open tasks', count: tasks.filter(t => !t.done).length }, { key: 'reminders', label: 'Pending reminders', count: reminders.filter(r => !r.done).length }, { key: 'notes', label: 'Notes', count: notes.length }] as const).map(section => (
+                  <Button key={section.key} variant="ghost" className="w-full justify-between" onClick={() => setTab(section.key)}>
+                    {section.label}<span className="tabular-nums text-muted-foreground">{section.count}</span>
+                  </Button>
+                ))}
+              </CardContent></Card>
+            </aside>
+          </div>
+        </div>
       ) : tab === 'notes' ? (
         <div className="inv-tab-panel">
           <div className="inv-tab-compose">
@@ -788,6 +815,8 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
           </div>
         </div>
       ) : null}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

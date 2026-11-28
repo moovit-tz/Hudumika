@@ -16,6 +16,7 @@ import { SupportTeam }     from '../pages/SupportTeam.js';
 import { SupportKB }       from '../pages/SupportKB.js';
 import { SupportSettings } from '../pages/SupportSettings.js';
 import { BlissNotifications } from '../pages/BlissNotifications.js';
+import { BlissAnnouncements } from '../pages/bliss/BlissAnnouncements.js';
 import { Calls }           from '../pages/Calls.js';
 import { MeetingCenter }   from '../pages/calls/MeetingCenter.js';
 import { MeetingSession }  from '../pages/calls/MeetingSession.js';
@@ -56,10 +57,11 @@ const NAV: SidebarSection[] = [
       },
       {
         // Team Chat is /bliss/inbox?view=team — not a separate nav entry.
-        label: 'Comms', icon: 'phone', path: '/bliss/calls',
+        label: 'Comms', icon: 'phone', path: '/bliss/announcements',
         children: [
-          { label: 'Call Center',    icon: 'phone',  path: '/bliss/calls'    },
-          { label: 'Meeting Center', icon: 'camera', path: '/bliss/meetings' },
+          { label: 'Announcements',  icon: 'volume2', path: '/bliss/announcements' },
+          { label: 'Call Center',    icon: 'phone',   path: '/bliss/calls'         },
+          { label: 'Meeting Center', icon: 'camera',  path: '/bliss/meetings'      },
         ],
       },
       {
@@ -129,6 +131,8 @@ export function BlissShell() {
                 <Route path="reports/sla-compliance"   element={<SLAComplianceReport />} />
                 <Route path="reports/traffic"          element={<SupportTrafficReport />} />
                 <Route path="kb"                        element={<SupportKB />} />
+                <Route path="announcements"             element={<BlissAnnouncements />} />
+                <Route path="announcements/:id"         element={<BlissAnnouncements />} />
                 <Route path="notifications"             element={<BlissNotifications />} />
                 <Route path="calls"                     element={<Calls />} />
                 <Route path="calls/reports"             element={<Navigate to="/bliss/calls" replace />} />

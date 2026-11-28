@@ -1,4 +1,4 @@
-/* ── AI Freight Quote Generator Page ── */
+/* ── Freight quote generator ── */
 .fq-page-container {
   display: flex;
   flex-direction: column;
@@ -106,7 +106,7 @@
 }
 
 /* ── Right Column: Generator Information Form ── */
-.fq-form-card {
+.fq-form {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -324,8 +324,10 @@
 
 .fq-qc-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
+  margin-top: 14px;
 }
 
 /* ── Document Upload Modal ── */
@@ -385,3 +387,29 @@
   background: color-mix(in srgb, var(--border) 20%, var(--card-bg));
 }
 
+
+/* ── Additions: real-rate pricing ── */
+.fq-main-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.fq-mode-options { margin-top: 14px; }
+.fq-mode-card:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.fq-sublabel { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.04em; }
+.fq-label-hint { font-weight: 400; color: var(--ink3); }
+.fq-port-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fq-port-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--ink2); font: inherit; font-size: 11.5px; font-family: var(--font-mono, ui-monospace, monospace); cursor: pointer; }
+.fq-port-chip:hover { border-color: var(--teal); color: var(--teal); }
+.fq-port-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.fq-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink3); }
+.fq-link { color: var(--teal); font-weight: 600; text-decoration: none; }
+.fq-link:hover { text-decoration: underline; }
+.fq-results-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--ink3); }
+.fq-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fq-qc-carrier { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fq-qc-carrier-text { min-width: 0; }
+.fq-qc-sub { margin-top: 2px; font-size: 11px; color: var(--ink3); }
+.fq-qc-meta { margin-top: 12px; }
+.fq-dropzone { width: 100%; font: inherit; color: inherit; cursor: pointer; gap: 6px; }
+.fq-dropzone:disabled { cursor: progress; opacity: 0.8; }
+.fq-dropzone:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.fq-dropzone-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+.fq-dropzone-sub { font-size: 12px; color: var(--ink3); }
+.fq-dropzone-msg { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--teal); }

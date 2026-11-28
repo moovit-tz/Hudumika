@@ -19,6 +19,7 @@ import { validateContainerNumber } from '@hudumika/types';
 import { showAlert } from '../lib/alert.js';
 import { apiFetch } from '../lib/api.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 // ISO Code Standard Technical Specs Reference
 const ISO_TECHNICAL_SPECS: Record<
   string,
@@ -65,7 +66,17 @@ const ISO_TECHNICAL_SPECS: Record<
     cbm: 76.4,
   },
   '45G1': {
-    desc: '45ft High Cube Dry',
+    desc: '40ft High Cube Dry (ISO 45G1)',
+    len_m: 12.19,
+    ht_m: 2.89,
+    wd_m: 2.44,
+    tare_kg: 3900,
+    max_gross_kg: 32500,
+    payload_kg: 28600,
+    cbm: 76.4,
+  },
+  'L5G1': {
+    desc: '45ft High Cube Dry (ISO L5G1)',
     len_m: 13.72,
     ht_m: 2.89,
     wd_m: 2.44,
@@ -160,6 +171,7 @@ function formatDate(d?: Date): string {
 }
 
 export const RecordContainerPage: React.FC = () => {
+  const appName = useCargoAppName();
   const { number } = useParams<{ number?: string }>();
   const navigate = useNavigate();
 
@@ -250,7 +262,7 @@ export const RecordContainerPage: React.FC = () => {
         }),
       });
 
-      showAlert(`Container ${formData.container_number} recorded successfully.`);
+      showAlert(`Container ${formData.container_number} ${isEdit ? 'saved' : 'recorded'}.`, { variant: 'success' });
       navigate(`/cargotracker/containers/${formData.container_number}`);
     } catch (err: any) {
       showAlert(err.message || 'Failed to save container specifications.');
@@ -264,10 +276,10 @@ export const RecordContainerPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        crumbs={['Cargo Tracker', 'Containers', isEdit ? `Edit ${number}` : 'Record New']}
-        titlePlain={isEdit ? 'Edit' : 'Record New'}
-        titleEm="Container"
-        subtitle="Configure container specifications, ISO classification, CSC safety compliance, and an illustrative shipping line model."
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Containers', isEdit ? `Edit ${number}` : 'Record']}
+        titlePlain={isEdit ? 'Edit' : 'Record a'}
+        titleEm="container"
+        subtitle="The box's identity, ISO type, weights and dimensions, and its CSC safety plate."
         actions={
           <Button
             variant="outline"
@@ -305,12 +317,12 @@ export const RecordContainerPage: React.FC = () => {
               {/* Label + Title */}
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-(--ink3) mb-0.5">
-                  3D Live Model Preview
+                  Preview
                 </p>
                 <h3 className="text-[15px] font-black text-(--ink) leading-tight">
                   {isIdentified && identifiedCarrier
                     ? `${identifiedCarrier.shortName} Container`
-                    : 'Unbranded Container Mockup'}
+                    : 'Container'}
                 </h3>
               </div>
 
@@ -334,10 +346,10 @@ export const RecordContainerPage: React.FC = () => {
                 <div className="p-3 bg-(--white) border border-(--border) space-y-1" style={{ borderRadius: 'var(--r-sm)' }}>
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-(--ink2)">
                     <Icon name="info" size={12} color="var(--teal)" />
-                    Clean Unbranded Mockup
+                    No line identified yet
                   </div>
                   <p className="text-[11px] text-(--ink3) leading-relaxed">
-                    Type a number (<span className="font-mono font-bold text-(--ink)">MSCU…</span> <span className="font-mono font-bold text-(--ink)">MAEU…</span> <span className="font-mono font-bold text-(--ink)">ONEY…</span>) or pick a carrier below to paint the 3D model.
+                    Type a number (<span className="font-mono font-bold text-(--ink)">MSCU…</span> <span className="font-mono font-bold text-(--ink)">MAEU…</span> <span className="font-mono font-bold text-(--ink)">ONEY…</span>) or pick a carrier below to show its colours.
                   </p>
                 </div>
               )}
@@ -347,19 +359,19 @@ export const RecordContainerPage: React.FC = () => {
                 {[
                   {
                     label: 'Length',
-                    value: `${formData.dimensions?.length_m ?? 6.06}m`,
-                    sub: (formData.dimensions?.length_m ?? 6.06) > 10
-                      ? ((formData.dimensions?.length_m ?? 6.06) > 13 ? '45 ft' : '40 ft')
+                    value: formData.dimensions?.length_m ? `${formData.dimensions.length_m} m` : '—',
+                    sub: !formData.dimensions?.length_m ? 'Choose an ISO type' : formData.dimensions.length_m > 10
+                      ? (formData.dimensions.length_m > 13 ? '45 ft' : '40 ft')
                       : '20 ft',
                   },
                   {
                     label: 'Height',
-                    value: `${formData.dimensions?.height_m ?? 2.59}m`,
-                    sub: (formData.dimensions?.height_m ?? 2.59) > 2.7 ? '9\'6″ HC' : '8\'6″ STD',
+                    value: formData.dimensions?.height_m ? `${formData.dimensions.height_m} m` : '—',
+                    sub: !formData.dimensions?.height_m ? '' : formData.dimensions.height_m > 2.7 ? '9\'6″ high cube' : '8\'6″ standard',
                   },
                   {
                     label: 'Volume',
-                    value: `${formData.cubic_capacity_cbm ?? 33.2}m³`,
+                    value: formData.cubic_capacity_cbm ? `${formData.cubic_capacity_cbm} m³` : '—',
                     sub: 'Capacity',
                   },
                 ].map(({ label, value, sub }) => (
@@ -413,9 +425,9 @@ export const RecordContainerPage: React.FC = () => {
             {/* ISO code + auto-fills dimensions, weights, volume */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-(--ink2) block">ISO Code &amp; Type</label>
-              <Select value={formData.iso_code} onValueChange={handleIsoChange}>
-                <SelectTrigger>
-                  <SelectValue />
+              <Select value={formData.iso_code || undefined} onValueChange={handleIsoChange}>
+                <SelectTrigger aria-label="ISO code and type">
+                  <SelectValue placeholder="Choose the ISO type" />
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(ISO_TECHNICAL_SPECS).map(([code, spec]) => (
@@ -433,11 +445,11 @@ export const RecordContainerPage: React.FC = () => {
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-(--ink2) block">Ownership</label>
               <Select
-                value={formData.ownership}
+                value={formData.ownership || undefined}
                 onValueChange={(val) => setFormData((prev) => ({ ...prev, ownership: val as ContainerOwnership }))}
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger aria-label="Ownership">
+                  <SelectValue placeholder="Choose" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="CARRIER_OWNED">Carrier Owned (COC)</SelectItem>
@@ -488,6 +500,7 @@ export const RecordContainerPage: React.FC = () => {
                 <div key={field} className="space-y-1.5">
                   <label className="text-xs font-bold text-(--ink2) block">{label}</label>
                   <Input
+                    aria-label={label}
                     type="number"
                     step={step}
                     value={value || ''}
@@ -504,9 +517,10 @@ export const RecordContainerPage: React.FC = () => {
                 <label className="text-xs font-bold text-(--ink2) block">Length (m)</label>
                 <Input
                   type="number" step="0.01"
-                  value={formData.dimensions?.length_m ?? 6.06}
+                  value={formData.dimensions?.length_m || ''}
+                  aria-label="Length (m)"
                   onChange={(e) => setFormData((p) => ({
-                    ...p, dimensions: { ...p.dimensions, length_m: parseFloat(e.target.value) || 6.06 },
+                    ...p, dimensions: { ...p.dimensions, length_m: Number(e.target.value) || 0 },
                   }))}
                   className="font-mono text-xs"
                 />
@@ -515,9 +529,10 @@ export const RecordContainerPage: React.FC = () => {
                 <label className="text-xs font-bold text-(--ink2) block">Height (m)</label>
                 <Input
                   type="number" step="0.01"
-                  value={formData.dimensions?.height_m ?? 2.59}
+                  value={formData.dimensions?.height_m || ''}
+                  aria-label="Height (m)"
                   onChange={(e) => setFormData((p) => ({
-                    ...p, dimensions: { ...p.dimensions, height_m: parseFloat(e.target.value) || 2.59 },
+                    ...p, dimensions: { ...p.dimensions, height_m: Number(e.target.value) || 0 },
                   }))}
                   className="font-mono text-xs"
                 />
@@ -526,9 +541,10 @@ export const RecordContainerPage: React.FC = () => {
                 <label className="text-xs font-bold text-(--ink2) block">Width (m)</label>
                 <Input
                   type="number" step="0.01"
-                  value={formData.dimensions?.width_m ?? 2.44}
+                  value={formData.dimensions?.width_m || ''}
+                  aria-label="Width (m)"
                   onChange={(e) => setFormData((p) => ({
-                    ...p, dimensions: { ...p.dimensions, width_m: parseFloat(e.target.value) || 2.44 },
+                    ...p, dimensions: { ...p.dimensions, width_m: Number(e.target.value) || 0 },
                   }))}
                   className="font-mono text-xs"
                 />
@@ -572,10 +588,10 @@ export const RecordContainerPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-(--ink2) block">Physical Condition</label>
                 <Select
-                  value={formData.condition}
+                  value={formData.condition || undefined}
                   onValueChange={(val) => setFormData((p) => ({ ...p, condition: val as ContainerCondition }))}
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Physical condition"><SelectValue placeholder="Choose a grade" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="EXCELLENT">Grade A — Excellent</SelectItem>
                     <SelectItem value="GOOD">Grade B — Good</SelectItem>
@@ -610,7 +626,7 @@ export const RecordContainerPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-(--ink2) block">ACEP / CCEP Number</label>
-              <Input
+              <Input aria-label="ACEP / CCEP Number"
                 value={formData.compliance?.acep_ccep || ''}
                 onChange={(e) => setFormData((p) => ({ ...p, compliance: { ...p.compliance, acep_ccep: e.target.value } }))}
                 placeholder="e.g. ACEP/CH/2026/889"
@@ -620,7 +636,7 @@ export const RecordContainerPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-(--ink2) block">Customs Bolt Seal No.</label>
-              <Input
+              <Input aria-label="Customs Bolt Seal No."
                 value={formData.compliance?.customs_seal_no || ''}
                 onChange={(e) => setFormData((p) => ({ ...p, compliance: { ...p.compliance, customs_seal_no: e.target.value } }))}
                 placeholder="e.g. SEAL-889123"
@@ -630,7 +646,7 @@ export const RecordContainerPage: React.FC = () => {
 
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-xs font-bold text-(--ink2) block">Current Depot &amp; Terminal</label>
-              <Input
+              <Input aria-label="Current depot and terminal"
                 value={formData.current_depot?.name || ''}
                 onChange={(e) => setFormData((p) => ({ ...p, current_depot: { ...p.current_depot, name: e.target.value } }))}
                 placeholder="e.g. Mombasa Container Terminal (KEMBA)"
@@ -640,7 +656,7 @@ export const RecordContainerPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-(--ink2) block">Depot UN/LOCODE</label>
-              <Input
+              <Input aria-label="Depot UN/LOCODE"
                 value={formData.current_depot?.code || ''}
                 onChange={(e) => setFormData((p) => ({ ...p, current_depot: { ...p.current_depot, code: e.target.value } }))}
                 placeholder="e.g. KEMBA-01"
@@ -679,12 +695,12 @@ export const RecordContainerPage: React.FC = () => {
             {saving ? (
               <>
                 <ButtonSpinner />
-                Saving Container...
+                Saving…
               </>
             ) : (
               <>
                 <Icon name="check" size={14} />
-                {isEdit ? 'Save Changes' : 'Record Container'}
+                {isEdit ? 'Save changes' : 'Record container'}
               </>
             )}
           </Button>

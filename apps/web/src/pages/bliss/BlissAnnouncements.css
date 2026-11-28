@@ -1,0 +1,532 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   BlissAnnouncements.css — Basalt Announcements adapted to Hudumika Tokens
+   Uses shared tokens only (--teal, --card-bg, --card-border, --card-radius,
+   --card-shadow, --r, --r-sm, --content-gap, --primary, --red).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.ba-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--content-gap);
+  padding-bottom: var(--space-xl);
+}
+
+/* ── Posts Card & Toolbar ───────────────────────────────────────────────── */
+.ba-posts-card {
+  background: var(--card-bg, var(--white));
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.ba-posts-head {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ba-posts-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ba-posts-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.ba-posts-summary {
+  font-size: 12.5px;
+  color: var(--ink3);
+  margin: 0;
+}
+
+.ba-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ba-search-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.ba-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--ink3);
+}
+
+.ba-search-input {
+  padding-left: 34px !important;
+  padding-right: 34px !important;
+}
+
+.ba-search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink3);
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  pointer-events: none;
+}
+
+.ba-toolbar-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ba-filter-select {
+  width: 158px;
+}
+
+/* ── Announcements Table ────────────────────────────────────────────────── */
+.ba-table-wrap {
+  overflow-x: auto;
+}
+
+.ba-row {
+  cursor: pointer;
+  transition: background-color var(--dur, 150ms) var(--ease, ease);
+}
+
+.ba-row:hover {
+  background: var(--bg);
+}
+
+.ba-row.is-pinned {
+  background: var(--teal-l);
+}
+
+.ba-row.is-pinned:hover {
+  background: var(--teal-l);
+}
+
+.ba-post-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 260px;
+}
+
+.ba-post-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ba-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  flex-shrink: 0;
+}
+
+.ba-post-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.ba-post-excerpt {
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ba-post-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--ink3);
+  margin-top: 2px;
+}
+
+.ba-author-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink2);
+  font-weight: 600;
+}
+
+.ba-read-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 124px;
+}
+
+.ba-read-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ba-read-bar {
+  height: 6px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.ba-read-fill {
+  height: 100%;
+  border-radius: var(--r-sm);
+  background: var(--teal);
+}
+
+.ba-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.ba-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+
+/* ── Formatted Post Body, Ack Box & Comments ────────────────────────────── */
+.ba-prose {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ba-prose p {
+  margin: 0;
+}
+
+.ba-prose ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ba-prose a {
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.ba-ack-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: var(--r);
+  border: 1px solid var(--teal-m, var(--border));
+  background: var(--teal-l);
+}
+
+.ba-ack-box.is-done {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.ba-readers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.ba-reader-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.ba-reader-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ba-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ba-comment-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ba-comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ba-comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+/* ── Composer Modal ─────────────────────────────────────────────────────── */
+.ba-compose-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ba-field-note {
+  font-size: 11.5px;
+  color: var(--ink3);
+  margin-top: 5px;
+}
+
+.ba-aud-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .ba-aud-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ba-aud-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card-bg, var(--white));
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ba-aud-btn.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-l);
+  color: var(--teal);
+}
+
+.ba-tag-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.ba-tag-pill {
+  padding: 4px 10px;
+  border-radius: var(--badge-radius);
+  border: 1px solid var(--border);
+  background: var(--card-bg, var(--white));
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ba-tag-pill.is-selected {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+}
+
+.ba-editor-box {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--card-bg, var(--white));
+  overflow: hidden;
+}
+
+.ba-editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ba-editor-fmt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
+}
+
+.ba-editor-fmt-btn:hover {
+  background: var(--card-bg, var(--white));
+  color: var(--ink);
+}
+
+.ba-when-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ba-when-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.ba-when-btn.is-active {
+  background: var(--card-bg, var(--white));
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: var(--elev-sm);
+}
+
+/* ── Hold-to-Delete Button & Keyboard Shortcuts List ────────────────────── */
+.ba-hold-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--ctl-h);
+  padding: var(--ds-btn-py) 16px;
+  border-radius: var(--r-sm);
+  border: none;
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ba-hold-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.24);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.ba-keys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ba-keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.ba-keys-row:last-child {
+  border-bottom: none;
+}
+
+.ba-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  font-weight: 700;
+}

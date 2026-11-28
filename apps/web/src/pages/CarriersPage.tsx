@@ -17,6 +17,8 @@ import { Input } from '../components/ui/input.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
+import { freightModeLabel } from '../lib/freightModes.js';
 interface Carrier {
   id: string;
   name: string;
@@ -49,6 +51,7 @@ const MODE_ICON: Record<string, any> = { OCEAN: 'anchor', AIR: 'compass', ROAD: 
 const fieldLabel: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 };
 
 export function CarriersPage() {
+  const appName = useCargoAppName();
   const isMobile = useIsMobile();
   const [carriers, setCarriers] = useState<Carrier[]>([]);
   const [nextCursor,setNextCursor] = useState<string>();
@@ -150,7 +153,7 @@ export function CarriersPage() {
         return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={matched ?? carrier.name} size={30} />{carrier.name}</span>;
       },
     },
-    { key: 'mode', header: 'Mode', render: carrier => MODES.find(mode => mode.value === carrier.mode)?.label || carrier.mode, sortable: true },
+    { key: 'mode', header: 'Mode', render: carrier => freightModeLabel(carrier.mode, MODES), sortable: true },
     { key: 'code', header: 'Code', render: carrier => carrier.scac_or_iata || '—' },
     { key: 'contact', header: 'Contact', render: carrier => carrier.contact_name || carrier.contact_email || '—' },
     {
@@ -166,7 +169,7 @@ export function CarriersPage() {
   return (
     <div style={{ padding: '0 0 24px', flex: 1, overflowY: 'auto' }}>
       <PageHeader
-        crumbs={['CargoTracker', 'Freight Booking', 'Carriers']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Freight Booking', 'Carriers']}
         titlePlain="Carrier"
         titleEm="directory"
         subtitle="Shipping lines, airlines, road and rail carriers used for rate cards and bookings"
@@ -268,12 +271,12 @@ export function CarriersPage() {
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 16, marginBottom: 16 }}>
             <div>
               <label style={fieldLabel}>Name *</label>
-              <Input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Maersk Line" />
+              <Input aria-label="Name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Maersk Line" />
             </div>
             <div>
               <label style={fieldLabel}>Mode</label>
               <Select value={form.mode} onValueChange={v => setForm(p => ({ ...p, mode: v }))}>
-                <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Mode" className="input-field"><SelectValue /></SelectTrigger>
                 <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>

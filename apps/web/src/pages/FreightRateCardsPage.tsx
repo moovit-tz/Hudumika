@@ -10,6 +10,8 @@ import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
+import { freightModeLabel } from '../lib/freightModes.js';
 interface Carrier { id: string; name: string; active?: boolean; }
 interface RateCard {
   id: string; carrier_id: string; carrier_name: string | null; mode: string;
@@ -32,6 +34,7 @@ const MODES = [
 ];
 
 export function FreightRateCardsPage() {
+  const appName = useCargoAppName();
   const [cards, setCards] = useState<RateCard[]>([]);
   const [carriers, setCarriers] = useState<Carrier[]>([]);
   const [nextCursor, setNextCursor] = useState<string>();
@@ -86,7 +89,7 @@ export function FreightRateCardsPage() {
 
   const columns: TableColumn<RateCard>[] = [
     { key: 'carrier', header: 'Carrier', sortable: true, render: card => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><CarrierLogo carrier={card.carrier_name || 'Carrier'} size={26} />{card.carrier_name || '—'}</span> },
-    { key: 'mode', header: 'Mode', sortable: true, render: card => MODES.find(mode => mode.value === card.mode)?.label || card.mode },
+    { key: 'mode', header: 'Mode', sortable: true, render: card => freightModeLabel(card.mode, MODES) },
     { key: 'lane', header: 'Lane', render: card => `${card.origin_port} → ${card.destination_port}` },
     { key: 'cost', header: 'Cost', render: card => `${card.currency} ${Number(card.cost_rate).toFixed(2)}` },
     { key: 'sell', header: 'Sell', render: card => `${card.currency} ${Number(card.sell_rate).toFixed(2)}` },
@@ -96,7 +99,7 @@ export function FreightRateCardsPage() {
   return (
     <div style={{ flex: 1, overflowY: 'auto' }}>
       <PageHeader
-        crumbs={['CargoTracker', 'Freight Booking', 'Freight Rate Cards']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Freight Booking', 'Freight Rate Cards']}
         titlePlain="Freight rate"
         titleEm="cards"
         subtitle="Carrier cost vs. customer sell rate by lane — the margin on every booking comes from here"
@@ -126,7 +129,7 @@ export function FreightRateCardsPage() {
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Mode</label>
                 <Select value={form.mode} onValueChange={v => setForm(p => ({ ...p, mode: v }))}>
-                  <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Mode" className="input-field"><SelectValue /></SelectTrigger>
                   <SelectContent>{MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -136,20 +139,20 @@ export function FreightRateCardsPage() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Origin port *</label>
-                <Input value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
+                <Input aria-label="Origin port" value={form.origin_port} onChange={e => setForm(p => ({ ...p, origin_port: e.target.value }))} placeholder="e.g. Shanghai" />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Destination port *</label>
-                <Input value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
+                <Input aria-label="Destination port" value={form.destination_port} onChange={e => setForm(p => ({ ...p, destination_port: e.target.value }))} placeholder="e.g. Dar es Salaam" />
               </div>
               <div />
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Cost rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(carrier charges you)</span></label>
-                <Input type="number" min="0" value={form.cost_rate} onChange={e => setForm(p => ({ ...p, cost_rate: e.target.value }))} />
+                <Input aria-label="Cost rate" type="number" min="0" value={form.cost_rate} onChange={e => setForm(p => ({ ...p, cost_rate: e.target.value }))} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Sell rate * <span style={{ fontWeight: 400, color: 'var(--ink3)' }}>(you charge customer)</span></label>
-                <Input type="number" min="0" value={form.sell_rate} onChange={e => setForm(p => ({ ...p, sell_rate: e.target.value }))} />
+                <Input aria-label="Sell rate" type="number" min="0" value={form.sell_rate} onChange={e => setForm(p => ({ ...p, sell_rate: e.target.value }))} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Margin</label>

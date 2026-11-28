@@ -19,6 +19,7 @@ import { showAlert } from '../lib/alert.js';
 import { showConfirm } from '../lib/confirm.js';
 import '../components/container/ContainerTracker.css';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 export type LifecycleStage =
   | 'AVAILABLE_AT_DEPOT'
   | 'DEPOT_ALLOCATED'     // 1. Depot (Origin Depot Allocation) — Auto API
@@ -209,6 +210,7 @@ export const ContainerDetailView: React.FC<{
   number?: string;
   providedContainer?: ContainerDetails;
 }> = ({ number, providedContainer }) => {
+  const appName = useCargoAppName();
   const navigate = useNavigate();
 
   const [container, setContainer] = useState<ContainerDetails | null>(null);
@@ -311,17 +313,25 @@ export const ContainerDetailView: React.FC<{
 
   if (!container) {
     return (
-      <div className="p-8 text-center space-y-4">
-        <h2 className="text-xl font-bold text-[var(--ink)]">Container Not Found</h2>
-        <p className="text-xs text-[var(--ink3)]">The requested container record could not be loaded.</p>
-        <Button size="sm" onClick={() => navigate('/cargotracker/track')}>
-          Back to Cargo Tracker
-        </Button>
-      </div>
+      <>
+        <PageHeader crumbs={[{ label: appName, to: '/cargotracker' }, { label: 'Containers', to: '/cargotracker/containers' }, number ?? '']}
+          titlePlain="Container not" titleEm="found" backTo="/cargotracker/containers" backLabel="Containers" />
+        <SectionCard collapsible={false}>
+          <div className="ds-empty-state">
+            <div className="ds-empty-state-icon"><Icon name="container" size={24} /></div>
+            <h3>{number ? `${number} is not in your container register` : 'No container number given'}</h3>
+            <p>It may be tracked on the Demurrage page only, or the number may be mistyped. Record it here to follow its lifecycle.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => navigate('/cargotracker/containers')}>All containers</Button>
+              <Button onClick={() => navigate('/cargotracker/containers/new')}>Record container</Button>
+            </div>
+          </div>
+        </SectionCard>
+      </>
     );
   }
 
-  const palette = getContainerColor(container.container_number, container.voyage?.vessel_name, customColorHex || undefined);
+  const palette = getContainerColor(container.container_number, container.carrier || undefined, customColorHex || undefined);
   const currentStageIndex = LIFECYCLE_STAGES.findIndex((stage) => stage.key === currentStage);
   const currentStageDef = LIFECYCLE_STAGES[currentStageIndex] || { ...LIFECYCLE_STAGES[0], label: 'Available at depot', short: 'Available' };
   const lifecycleProgress = Math.round(((currentStageIndex + 1) / LIFECYCLE_STAGES.length) * 100);
@@ -335,7 +345,7 @@ export const ContainerDetailView: React.FC<{
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* ── Header ── */}
       <PageHeader
-        crumbs={['Cargo Tracker', 'Containers', container.container_number]}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Containers', container.container_number]}
         titlePlain={container.container_number}
         titleEm="details"
         subtitle={`${container.size_type} · ISO: ${container.iso_code} · Carrier Signature: ${palette.carrier}`}
@@ -723,7 +733,6 @@ export const ContainerDetailView: React.FC<{
       <ContainerTrackerCard
         container={{
           ...container,
-          ...(customColorHex ? { floor_type: `${container.floor_type} (${palette.name})` } : {}),
         }}
         initialTab="details"
         onEdit={() => navigate(`/cargotracker/containers/${container.container_number}/edit`)}

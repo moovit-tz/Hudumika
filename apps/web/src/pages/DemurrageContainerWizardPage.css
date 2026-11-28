@@ -1,0 +1,532 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   DemurrageContainerWizardPage.css — Dedicated Step-by-Step Container Wizard
+   Uses platform design tokens only (--teal, --r, --r-sm, --border, --white).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.dcw-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .dcw-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dcw-main-card { overflow: hidden; }
+.dcw-steps { margin: 16px 16px 0; }
+.dcw-pill-row [aria-pressed="true"] { background: var(--teal-l); color: var(--teal); border-color: var(--teal); }
+
+/* ── Step Body & Footer ─────────────────────────────────────────────────── */
+.dcw-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@media (max-width: 640px) {
+  .dcw-body {
+    padding: 16px;
+  }
+}
+
+.dcw-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dcw-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dcw-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dcw-req {
+  color: var(--red);
+  margin-left: 2px;
+}
+
+.dcw-hint {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+.dcw-field-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .dcw-field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dcw-check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+/* ── Visual Size Tile Grid (Replaces Size Dropdown) ─────────────────────── */
+.dcw-size-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 10px;
+}
+
+.dcw-size-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.dcw-size-tile:hover {
+  border-color: color-mix(in srgb, var(--teal) 50%, var(--border));
+  background: var(--bg);
+}
+
+.dcw-size-tile.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-l);
+}
+
+.dcw-size-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+
+.dcw-size-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.dcw-size-tile.is-selected .dcw-size-code {
+  color: var(--teal);
+}
+
+.dcw-size-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+  line-height: 1.25;
+}
+
+.dcw-size-dim {
+  font-size: 11px;
+  color: var(--ink3);
+}
+
+.dcw-tile-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--teal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── Carrier Visual Logo Grid (Replaces Carrier Dropdown) ───────────────── */
+.dcw-carrier-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dcw-detected-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--teal-m, var(--teal));
+  background: var(--teal-l);
+  color: var(--ink);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dcw-detected-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dcw-detected-sub {
+  color: var(--ink2);
+}
+
+.dcw-detected-action {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teal);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.dcw-carrier-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dcw-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+
+.dcw-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.dcw-search-input {
+  padding-left: 34px !important;
+  padding-right: 32px !important;
+}
+
+.dcw-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--ink3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dcw-carrier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 10px;
+}
+
+.dcw-carrier-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+  min-height: 88px;
+}
+
+.dcw-carrier-tile:hover {
+  border-color: color-mix(in srgb, var(--teal) 50%, var(--border));
+  background: var(--bg);
+}
+
+.dcw-carrier-tile.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-l);
+}
+
+.dcw-carrier-tile--custom {
+  border-style: dashed;
+  border-color: var(--teal);
+}
+
+.dcw-carrier-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.dcw-carrier-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dcw-carrier-tile-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dcw-carrier-tile.is-selected .dcw-carrier-tile-name {
+  color: var(--teal);
+}
+
+.dcw-carrier-tile-meta {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dcw-custom-plus {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--teal-l);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dcw-carrier-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* ── Inline Shipment List (Replaces Shipment Combobox Dropdown) ─────────── */
+.dcw-shipment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.dcw-shipment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.dcw-shipment-card:hover {
+  border-color: color-mix(in srgb, var(--teal) 50%, var(--border));
+  background: var(--bg);
+}
+
+.dcw-shipment-card.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-l);
+}
+
+.dcw-shipment-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dcw-shipment-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dcw-shipment-ref {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.dcw-shipment-bl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.dcw-shipment-sub {
+  font-size: 12px;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Quick Preset Pills (Dates & Free Days) ─────────────────────────────── */
+.dcw-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* ── Review & Cost Summary Box ──────────────────────────────────────────── */
+.dcw-calc-card {
+  padding: 16px 18px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dcw-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .dcw-calc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dcw-calc-stat {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+}
+
+.dcw-calc-stat-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink3);
+}
+
+.dcw-calc-stat-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-top: 3px;
+}
+
+/* ── Footer Bar ─────────────────────────────────────────────────────────── */
+.dcw-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+
+.dcw-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ── Sticky Right Preview Column ────────────────────────────────────────── */
+.dcw-preview-rail {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dcw-preview-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px 10px 8px;
+  background: var(--bg);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.dcw-spec-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+
+.dcw-spec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.dcw-spec-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.dcw-spec-key {
+  color: var(--ink3);
+  flex-shrink: 0;
+}
+
+.dcw-spec-val {
+  font-weight: 700;
+  color: var(--ink);
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

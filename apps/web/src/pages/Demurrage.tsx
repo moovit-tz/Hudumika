@@ -13,18 +13,17 @@ import { Badge } from '../components/ui/badge.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog.js';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { Combobox } from '../components/ui/combobox.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { showAlert } from '../lib/alert.js';
 import { showConfirm } from '../lib/confirm.js';
 import { ContainerTrackerCard } from '../components/container/ContainerTrackerCard.js';
-import { CarrierSelect } from '../components/container/CarrierSelect.js';
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
-import { getContainerDetails } from '../components/container/containerData.js';
+import { detectShippingLine } from '../components/container/shippingLines.js';
 import type { ContainerDetails } from '../components/container/containerTypes.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 interface Tariff {
   id: string;
   carrier_name: string;
@@ -78,6 +77,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export const Demurrage: React.FC = () => {
+  const appName = useCargoAppName();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const bill = searchParams.get('bl') || '';
@@ -166,68 +166,13 @@ export const Demurrage: React.FC = () => {
     }
   };
 
-  // ── Container CRUD (inline form — no popups) ──
-  const emptyCForm = { container_number: '', container_size: '40HC', carrier_name: '', discharge_date: '', free_days: 7, shipment_id: '' };
-  const [showCForm, setShowCForm] = useState(false);
-  const [editCId, setEditCId] = useState<string | null>(null);
-  const [cForm, setCForm] = useState({ ...emptyCForm });
-  const [shipments, setShipments] = useState<any[]>([]);
-
-  useEffect(() => {
-    apiFetch('/v1/shipments').then((d: any) => setShipments(d?.data ?? d ?? [])).catch(() => {});
-  }, []);
-
-  const startAddC = () => { setEditCId(null); setCForm({ ...emptyCForm }); setShowCForm(true); };
-
-  const startEditC = (c: ContainerTrack) => {
-    setEditCId(c.id);
-    setCForm({
-      container_number: c.container_number,
-      container_size: c.container_size,
-      carrier_name: c.carrier_name ?? '',
-      discharge_date: c.discharge_date ? String(c.discharge_date).slice(0, 10) : '',
-      free_days: c.free_days,
-      shipment_id: c.shipment_id ?? '',
-    });
-    setShowCForm(true);
+  // ── Container CRUD (dedicated full-page wizard — no inline dropdown form) ──
+  const startAddC = () => {
+    navigate(`/cargotracker/demurrage/containers/new${bill ? `?bl=${encodeURIComponent(bill)}` : ''}`);
   };
 
-  const submitCForm = async () => {
-    if (!cForm.container_number.trim()) { showAlert('Container number is required'); return; }
-    try {
-      if (editCId) {
-        await apiFetch(`/v1/demurrage/containers/${editCId}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            container_number: cForm.container_number.trim(),
-            container_size: cForm.container_size,
-            carrier_name: cForm.carrier_name.trim() || null,
-            discharge_date: cForm.discharge_date || null,
-            free_days: Number(cForm.free_days) || 7,
-            shipment_id: cForm.shipment_id || null,
-          }),
-        });
-      } else {
-        if (!cForm.shipment_id) { showAlert('Select the shipment (BL) this container belongs to'); return; }
-        await apiFetch('/v1/demurrage/containers', {
-          method: 'POST',
-          body: JSON.stringify({
-            shipment_id: cForm.shipment_id,
-            container_number: cForm.container_number.trim(),
-            container_size: cForm.container_size,
-            carrier_name: cForm.carrier_name.trim() || undefined,
-            discharge_date: cForm.discharge_date || undefined,
-            free_days: Number(cForm.free_days) || 7,
-          }),
-        });
-      }
-      setShowCForm(false);
-      setEditCId(null);
-      setCForm({ ...emptyCForm });
-      await fetchData();
-    } catch (err: any) {
-      showAlert(err.message);
-    }
+  const startEditC = (c: ContainerTrack) => {
+    navigate(`/cargotracker/demurrage/containers/${c.id}/edit${bill ? `?bl=${encodeURIComponent(bill)}` : ''}`);
   };
 
   const deleteContainer = async (id: string) => {
@@ -247,7 +192,7 @@ export const Demurrage: React.FC = () => {
   return (
     <div style={{ padding: '0 0 24px', flex: 1, overflowY: 'auto' }}>
       <PageHeader
-        crumbs={['CargoTracker', 'Demurrage & Detention']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Demurrage & Detention']}
         titlePlain="Demurrage &"
         titleEm="detention"
         subtitle="Estimate storage and carrier charges by bill of lading, track container returns, and review the rates used."
@@ -291,70 +236,6 @@ export const Demurrage: React.FC = () => {
               <span>{containers.filter(container => container.status === 'COMPLETED').length} returned</span>
               <span>{containers.filter(container => container.status === 'ACTIVE' && container.demurrage_days > 0 && !container.tariff_snapshot).length} awaiting a tariff</span>
             </div>
-
-            {/* Inline add/edit form — full-width section, not a popup */}
-            {showCForm && (
-              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', background: 'var(--white)' }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', marginBottom: 12 }}>
-                  {editCId ? 'Edit Container' : 'Track New Container'}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12 }}>
-                  <label style={label}>
-                    Container Number *
-                    <input data-ui-field="input" value={cForm.container_number} onChange={e => setCForm(f => ({ ...f, container_number: e.target.value.toUpperCase() }))} placeholder="MSKU1234567"
-                      style={{ ...fieldInput, fontFamily: 'var(--font)' }} />
-                  </label>
-                  <label style={label}>
-                    Size
-                    <Select value={cForm.container_size} onValueChange={v => setCForm(f => ({ ...f, container_size: v }))}>
-                      <SelectTrigger style={{ width: '100%', boxSizing: 'border-box', marginTop: 4 }}><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {['20GP', '40GP', '40HC', '20RF', '40RF', '20OT', '40OT'].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </label>
-                  <div>
-                    <CarrierSelect
-                      label="Carrier (Shipping Line)"
-                      containerNumber={cForm.container_number}
-                      value={cForm.carrier_name}
-                      onChange={(name) => setCForm(f => ({ ...f, carrier_name: name }))}
-                      placeholder="Select carrier..."
-                      size="sm"
-                    />
-                  </div>
-                  <label style={label}>
-                    Shipment (BL) {editCId ? '' : '*'}
-                    <div style={{ marginTop: 4 }}>
-                      <Combobox
-                        options={shipments.slice(0, 100).map((s: any) => ({ value: s.id, label: `${s.ref_number}${s.bl_number ? ` — ${s.bl_number}` : ''}` }))}
-                        value={cForm.shipment_id} onChange={v => setCForm(f => ({ ...f, shipment_id: v }))}
-                        placeholder="Select shipment…"
-                      />
-                    </div>
-                  </label>
-                  <label style={label}>
-                    Discharge Date
-                    <div style={{ marginTop: 4 }}>
-                      <DatePicker date={parseDateOnly(cForm.discharge_date)} onChange={d => setCForm(f => ({ ...f, discharge_date: toDateOnlyString(d) }))} />
-                    </div>
-                  </label>
-                  <label style={label}>
-                    Free Days
-                    <input data-ui-field="input" type="number" min={0} value={cForm.free_days} onChange={e => setCForm(f => ({ ...f, free_days: Number(e.target.value) }))}
-                      style={fieldInput} />
-                  </label>
-                </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-                  <Button variant="outline" size="sm" type="button" onClick={() => { setShowCForm(false); setEditCId(null); }}>
-                    Cancel
-                  </Button>
-                  <Button size="sm" type="button" onClick={submitCForm}>
-                    {editCId ? 'Save Changes' : 'Start Tracking'}
-                  </Button>
-                </div>
-              </div>
-            )}
             {containers.length === 0 ? (
               !loading && !containerError && <EmptyState icon="container" title="No containers being tracked" sub="Add a container to record its charges and empty return." />
             ) : (
@@ -389,8 +270,8 @@ export const Demurrage: React.FC = () => {
                         </td>
                         <td style={{ padding: '10px 14px', color: 'var(--ink2)' }}>{c.container_size}</td>
                         <td style={{ padding: '10px 14px' }}>
-                          {c.carrier_name ? (
-                            <CarrierLogo carrier={c.carrier_name} size="xs" variant="badge" />
+                          {c.carrier_name || detectShippingLine(c.container_number) ? (
+                            <CarrierLogo carrier={c.carrier_name || undefined} containerNumber={c.container_number} size="xs" variant="badge" />
                           ) : (
                             <span style={{ color: 'var(--ink3)' }}>—</span>
                           )}

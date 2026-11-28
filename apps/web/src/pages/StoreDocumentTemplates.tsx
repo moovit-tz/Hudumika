@@ -80,7 +80,7 @@ export function StoreDocumentTemplates() {
     <PageHeader crumbs={['Store', 'Templates']} titlePlain="Document" titleEm="templates" subtitle="Preview and choose a layout for each workspace document type. Financial amounts and payment records stay the same." />
     <div className="max-w-sm"><Select value={kind} onValueChange={v => setKind(v as DocumentKind)} disabled={!!saving}><SelectTrigger aria-label="Document type"><SelectValue /></SelectTrigger><SelectContent>{DOCUMENT_KINDS.map(d => <SelectItem key={d.id} value={d.id}>{d.label}</SelectItem>)}</SelectContent></Select></div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <div className="grid gap-6 md:grid-cols-3">{DOCUMENT_TEMPLATES.map(t => <Card key={t.id}>
+    <div className="grid gap-6 md:grid-cols-2 2xl:grid-cols-4">{DOCUMENT_TEMPLATES.map(t => <Card key={t.id}>
       <CardHeader><CardTitle>{t.name}</CardTitle><CardDescription>{t.description}</CardDescription></CardHeader>
       <CardContent><button type="button" className="sdt-card-preview" onClick={() => setPreview(t.id)} aria-label={`Preview ${t.name} ${kindLabel}`} data-ui-native-button=""><DocumentPreview kind={kind} layout={t.id} mode="mobile"/><span><Icon name="eye" size={14}/>Open preview</span></button></CardContent>
       <CardFooter className="flex flex-wrap gap-3"><Button variant="outline" onClick={() => setPreview(t.id)}><Icon name="eye" size={14}/>Preview</Button>{selected === t.id ? <Badge variant="success">Selected</Badge> : <Button disabled={!canSave || !!saving} onClick={() => choose(t.id)}>{saving === t.id ? 'Saving…' : 'Use template'}</Button>}</CardFooter>

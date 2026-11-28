@@ -226,7 +226,7 @@ export async function settingsRoutes(fastify: FastifyInstance) {
       const choices = updates.documentTemplates;
       if (!choices || typeof choices !== 'object' || Array.isArray(choices) ||
           Object.entries(choices).some(([kind, layout]) => !DOCUMENT_KINDS.some(doc => doc.id === kind) || !DOCUMENT_TEMPLATES.some(template => template.id === layout))) {
-        return reply.status(400).send({ error: 'Choose a supported document type and template: modern, compact or classic.' });
+        return reply.status(400).send({ error: 'Choose a supported document type and template: modern, compact, classic or signature.' });
       }
     }
 

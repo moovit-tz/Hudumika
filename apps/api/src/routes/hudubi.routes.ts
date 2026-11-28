@@ -7,6 +7,9 @@ import { callAI } from './ai.routes.js';
 import {
   HUDUBI_METRICS, runHuduBIMetric, listWidgets, createWidget, updateWidget, deleteWidget, getWidgetData,
 } from '../services/hudubi-widgets.service.js';
+import {
+  loadTenantBiBoards, previewBiMetric, saveTenantBiBoard, resetTenantBiBoard,
+} from '../services/hudubi-board.service.js';
 import { resolveCustomerAcrossApps } from '../services/hudubi-entity.service.js';
 
 /**
@@ -287,6 +290,51 @@ export async function hudubiRoutes(fastify: FastifyInstance) {
     } catch (err: any) {
       return reply.status(404).send({ error: err.message });
     }
+  });
+
+  // ── Interactive BI Board (multi-board presets, sizes, drag order & sparklines) ──
+  const boardWidgetSchema = z.object({
+    id: z.string().trim().min(1).max(80),
+    metricKey: z.string().trim().min(1).max(80),
+    title: z.string().trim().min(1).max(160),
+    chartType: z.enum(['number', 'bar', 'line', 'table']),
+    size: z.enum(['S', 'M', 'Half', 'Full', 'Featured']),
+    dateFrom: z.string().optional(),
+    dateTo: z.string().optional(),
+  });
+
+  fastify.get('/boards', async (req: any) => {
+    return loadTenantBiBoards(req.user.tenant_id, req.user.role);
+  });
+
+  fastify.get('/boards/preview/:metricKey', async (req: any, reply) => {
+    const { metricKey } = req.params as { metricKey: string };
+    const { date_from, date_to } = req.query as { date_from?: string; date_to?: string };
+    try {
+      return await previewBiMetric(req.user.tenant_id, req.user.role, metricKey, date_from, date_to);
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({ error: err.message });
+    }
+  });
+
+  fastify.put('/boards/:boardId', async (req: any, reply) => {
+    const { boardId } = req.params as { boardId: string };
+    if (!/^[a-z0-9_-]{1,50}$/i.test(boardId)) {
+      return reply.status(400).send({ error: 'Invalid board identifier' });
+    }
+    const body = z.object({
+      name: z.string().trim().min(1).max(80).optional(),
+      widgets: z.array(boardWidgetSchema).max(40),
+    }).parse(req.body);
+    return saveTenantBiBoard(req.user.tenant_id, req.user.role, boardId, body);
+  });
+
+  fastify.delete('/boards/:boardId', async (req: any, reply) => {
+    const { boardId } = req.params as { boardId: string };
+    if (!/^[a-z0-9_-]{1,50}$/i.test(boardId)) {
+      return reply.status(400).send({ error: 'Invalid board identifier' });
+    }
+    return resetTenantBiBoard(req.user.tenant_id, req.user.role, boardId);
   });
 
   // ── Semantic entity resolution (Phase M5) — the one real cross-app join

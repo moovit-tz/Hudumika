@@ -12,6 +12,7 @@ import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 function readHistory(key: string): string[] {
   try {
     const values: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -22,6 +23,7 @@ function readHistory(key: string): string[] {
 }
 
 export function CustomsTracker() {
+  const appName = useCargoAppName();
   const { user } = useAuth();
   const historyKey = user ? `hudumika_customs_history:${user.tenant_id}:${user.id}` : '';
   const [history, setHistory] = useState<string[]>(() => historyKey ? readHistory(historyKey) : []);
@@ -87,9 +89,9 @@ export function CustomsTracker() {
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
       <PageHeader
-        crumbs={['Cargo Tracker', 'Customs Tracker']}
-        titlePlain="Customs & Port"
-        titleEm="Tracker"
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Customs tracker']}
+        titlePlain="Customs & port"
+        titleEm="tracker"
         subtitle="Track Tanzania customs clearance, ICD transfers, and gate-out records."
       />
 

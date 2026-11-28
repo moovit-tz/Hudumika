@@ -1,0 +1,28 @@
+/* Shipping-line picker. Trigger and panel come from the ui/combobox styling; only the extras live here. */
+.carrier-select { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.carrier-select-label { font-size: 12px; font-weight: 600; color: var(--ink2); }
+.carrier-select-req { color: var(--red); }
+
+.carrier-select-detected { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--teal-m, var(--teal)); background: var(--teal-l); color: var(--teal); font: inherit; font-size: 11px; cursor: pointer; }
+.carrier-select-detected:hover { background: color-mix(in srgb, var(--teal) 14%, transparent); }
+.carrier-select-detected:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.carrier-select-apply { font-weight: 700; text-decoration: underline; }
+
+.carrier-select-control { position: relative; min-width: 0; }
+.carrier-select-value { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; text-align: left; }
+/* The clear button sits just left of the chevron; reserve room so long names truncate before it. */
+.carrier-select-control:has(.carrier-select-clear) .carrier-select-value { padding-right: 28px; }
+.carrier-select-clear { position: absolute; top: 50%; right: 34px; transform: translateY(-50%); display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink3); cursor: pointer; }
+.carrier-select-clear:hover { color: var(--red); background: var(--red-l); }
+.carrier-select-clear:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+
+/* Wider than a narrow trigger so names and prefixes fit; never wider than the screen. */
+div[data-radix-popper-content-wrapper]:has(> .carrier-select-panel),
+.search-results-panel.carrier-select-panel {
+  width: max(var(--radix-popover-trigger-width), 340px) !important;
+  min-width: max(var(--radix-popover-trigger-width), 340px) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+.carrier-select-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.carrier-select-code { flex-shrink: 0; padding: 0 6px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg); color: var(--ink3); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px; font-weight: 500; }
+.carrier-select-custom { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--r-sm); border: 1px dashed var(--border); color: var(--ink3); font-weight: 700; }

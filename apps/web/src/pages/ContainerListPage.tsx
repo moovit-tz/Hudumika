@@ -15,6 +15,7 @@ import { apiFetch } from '../lib/api.js';
 import { LIFECYCLE_STAGES, normalizeLifecycleStage, type LifecycleStage } from './ContainerDetailPage.js';
 import '../components/container/ContainerTracker.css';
 
+import { useCargoAppName } from '../hooks/useCargoAppName.js';
 interface TrackedContainer {
   id: string;
   container_number: string;
@@ -42,6 +43,7 @@ function stageBadgeVariant(stage: LifecycleStage): 'brand' | 'success' | 'warnin
 }
 
 export const ContainerListPage: React.FC = () => {
+  const appName = useCargoAppName();
   const navigate = useNavigate();
   const [containers, setContainers] = useState<TrackedContainer[]>([]);
   const [cursor,setCursor] = useState<string>();
@@ -106,7 +108,7 @@ export const ContainerListPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <PageHeader
-        crumbs={['Cargo Tracker', 'Containers']}
+        crumbs={[{ label: appName, to: '/cargotracker' }, 'Containers']}
         titlePlain="Container"
         titleEm="directory"
         subtitle="Every container and parcel tracked across your logistics operations — lifecycle, carrier and customer at a glance."
@@ -123,7 +125,7 @@ export const ContainerListPage: React.FC = () => {
       {/* Toolbar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <Select value={stageFilter} onValueChange={(v) => setStageFilter(v as StageFilter)}>
-          <SelectTrigger style={{ minWidth: 180, maxWidth: 220 }}>
+          <SelectTrigger aria-label="Stage" style={{ minWidth: 180, maxWidth: 220 }}>
             <SelectValue placeholder="All stages" />
           </SelectTrigger>
           <SelectContent>
