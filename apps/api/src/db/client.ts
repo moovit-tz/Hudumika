@@ -910,6 +910,16 @@ export interface SealCompartmentsTable {
   handling_fee_flat: Generated<string>;
   storage_fee_per_cbm_per_day: Generated<string>;
   billing_method: Generated<string>;
+  free_days: Generated<number>;
+  storage_rate_bands: unknown | null;
+  lift_fee: Generated<string>;
+  functions: Generated<string[]>;
+  custody_scope: Generated<string>;
+  keeper_owner_id: string | null;
+  warehousing_period_days: Generated<number>;
+  rewarehouse_period_days: Generated<number>;
+  temporary_storage_days: Generated<number>;
+  approved_capacity_teu: number | null;
   geofence_id: string | null;
   logo_url: string | null;
   created_at: Generated<Date>;
@@ -964,6 +974,7 @@ export interface SealLotsTable {
   compartment_id: string;
   owner_id: string;
   shipment_case_id: string | null;
+  source_container_id: string | null;
   description: string;
   hs_code: string | null;
   country_of_origin: string | null;
@@ -995,6 +1006,24 @@ export interface SealLotsTable {
   gross_weight_kg: string | null;
   destination_label: string | null;
   product_id: string | null;
+  rewarehouse_count: Generated<number>;
+  rewarehouse_reference: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealFacilityLicencesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  authority: string;
+  category: string;
+  licence_number: string | null;
+  issued_on: DateOnlyNull;
+  expires_on: DateOnlyNull;
+  conditions: string | null;
+  document_id: string | null;
+  created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -1078,7 +1107,16 @@ export interface SealContainersTable {
   gate_out_at: Date | null;
   eir_reference: string | null;
   yard_slot_id: string | null;
+  yard_tier: number | null;
+  position_confirmed_at: Date | null;
+  storage_billed_through: Date | null;
   vehicle_id: string | null;
+  load_status: Generated<string>;
+  release_reference: string | null;
+  gate_out_vehicle_reg: string | null;
+  gate_out_driver_name: string | null;
+  gate_out_seal_number: string | null;
+  gate_out_by: string | null;
   created_at: Generated<Date>;
 }
 
@@ -1094,6 +1132,15 @@ export interface SealAppointmentsTable {
   scheduled_at: Date;
   status: Generated<string>;
   reference: string | null;
+  time_window_start: Date | null;
+  time_window_end: Date | null;
+  lane_number: number | null;
+  dispatcher_decision: Generated<string | null>;
+  arrived_at: Date | null;
+  gate_out_at: Date | null;
+  expected_container_number: string | null;
+  actual_container_id: string | null;
+  is_unexpected: Generated<boolean>;
   created_at: Generated<Date>;
 }
 
@@ -1200,6 +1247,7 @@ export interface SealStockAccountLinesTable {
   closing_customs_status: string | null;
   duty_at_risk: Generated<string>;
   tax_at_risk: Generated<string>;
+  valuation_basis: Generated<string>;
 }
 
 export interface SealDgSegregationRulesTable {
@@ -1286,6 +1334,406 @@ export interface SealYardSlotsTable {
   code: string;
   capacity_teu: Generated<number>;
   active: Generated<boolean>;
+  block: string | null;
+  row_no: number | null;
+  max_tier: Generated<number>;
+}
+
+export interface SealCustomerTariffsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  owner_id: string;
+  name: string;
+  billing_method: Generated<string>;
+  free_days: Generated<number>;
+  rate_bands: unknown;
+  handling_fee_flat: Generated<string>;
+  lift_fee: Generated<string>;
+  currency: string;
+  effective_from: Generated<Date>;
+  effective_to: Date | null;
+  version: Generated<number>;
+  active: Generated<boolean>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  contract_ref: string | null;
+  payment_terms_days: number | null;
+  min_containers_per_month: number | null;
+  notice_days_before_eta: number | null;
+  notes: string | null;
+}
+
+export interface SealTariffChargesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  tariff_id: string;
+  code: string;
+  name: string;
+  trigger: string;
+  unit: Generated<string>;
+  rate_20: string;
+  rate_40: string | null;
+  currency: string;
+  sort_order: Generated<number>;
+}
+
+export interface SealConsignmentChargesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  consignment_id: string;
+  container_id: string | null;
+  charge_id: string;
+  qty: Generated<string>;
+  note: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SealBilledEventsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  source_type: string;
+  source_id: string;
+  invoice_id: string;
+  tariff_id: string | null;
+  tariff_version: number | null;
+  amount: string;
+  currency: string;
+  created_at: Generated<Date>;
+  charge_code: Generated<string>;
+  container_id: string | null;
+}
+
+export interface SealYardMovesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  container_id: string;
+  move_type: string;
+  from_slot_id: string | null;
+  from_tier: number | null;
+  to_slot_id: string | null;
+  to_tier: number | null;
+  equipment_id: string | null;
+  status: Generated<string>;
+  priority: Generated<string>;
+  note: string | null;
+  requested_by: string | null;
+  assigned_to: string | null;
+  accepted_at: Date | null;
+  completed_by: string | null;
+  completed_at: Date | null;
+  aborted_at: Date | null;
+  abort_reason: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealContainerAssetsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  container_number: string;
+  iso_type: Generated<string>;
+  fleet_type: Generated<string>;
+  owner_carrier: string | null;
+  custody_status: Generated<string>;
+  current_compartment_id: string | null;
+  current_visit_id: string | null;
+  tare_weight_kg: Generated<string>;
+  max_gross_weight_kg: Generated<string>;
+  payload_capacity_kg: Generated<string>;
+  manufacture_year: number | null;
+  csc_plate_cert_date: Date | null;
+  csc_plate_expiry_date: Date | null;
+  lease_contract_ref: string | null;
+  on_hire_date: Date | null;
+  off_hire_date: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealContainerTransfersTable {
+  id: Generated<string>;
+  tenant_id: string;
+  container_asset_id: string;
+  container_number: string;
+  from_compartment_id: string;
+  to_compartment_id: string;
+  transfer_status: Generated<string>;
+  carrier_name: string | null;
+  vehicle_plate: string | null;
+  driver_name: string | null;
+  transfer_notes: string | null;
+  dispatched_at: Date | null;
+  dispatched_by: string | null;
+  received_at: Date | null;
+  received_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealGateOcrScansTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  camera_source: Generated<string>;
+  image_url: string;
+  candidate_number: string;
+  confidence_score: string;
+  check_digit_valid: Generated<boolean>;
+  review_status: Generated<string>;
+  corrected_number: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  review_notes: string | null;
+  linked_container_id: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SealContainerSurveysTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  container_id: string;
+  container_number: string;
+  survey_type: Generated<string>;
+  inspector_name: string | null;
+  survey_date: Generated<Date>;
+  overall_condition: Generated<string>;
+  csc_plate_valid: Generated<boolean>;
+  survey_notes: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealContainerDamageItemsTable {
+  id: Generated<string>;
+  survey_id: string;
+  tenant_id: string;
+  face: string;
+  component: string;
+  damage_type: string;
+  length_cm: string | null;
+  width_cm: string | null;
+  depth_mm: string | null;
+  cedex_code: string | null;
+  photo_url: string | null;
+  repair_method: string | null;
+  notes: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SealContainerRepairEstimatesTable {
+  id: Generated<string>;
+  survey_id: string;
+  tenant_id: string;
+  estimate_version: Generated<number>;
+  currency: Generated<string>;
+  labor_hours: Generated<string>;
+  labor_rate_per_hour: Generated<string>;
+  labor_cost: Generated<string>;
+  material_cost: Generated<string>;
+  total_estimate_amount: Generated<string>;
+  estimate_status: Generated<string>;
+  approval_status: Generated<string | null>;
+  approved_by_name: string | null;
+  approved_at: Date | null;
+  approval_notes: string | null;
+  work_order_status: Generated<string>;
+  technician_name: string | null;
+  completed_at: Date | null;
+  completion_notes: string | null;
+  billed_event_id: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealContainerServicesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  container_id: string;
+  container_number: string;
+  service_type: string;
+  performed_by_user_id: string | null;
+  performed_by_name: string | null;
+  equipment_id: string | null;
+  started_at: Date | null;
+  completed_at: Generated<Date>;
+  evidence_url: string | null;
+  service_fee: Generated<string>;
+  currency: Generated<string>;
+  billed_event_id: string | null;
+  notes: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface SealReeferPlugsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  plug_code: string;
+  block_name: string | null;
+  voltage: Generated<string | null>;
+  is_active: Generated<boolean>;
+  current_container_id: string | null;
+  plugged_in_at: Date | null;
+  created_at: Generated<Date>;
+}
+
+export interface SealReeferTelemetryTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  container_id: string;
+  container_number: string;
+  plug_id: string | null;
+  setpoint_c: string;
+  supply_air_c: string;
+  return_air_c: string;
+  ambient_c: string | null;
+  power_status: Generated<string>;
+  defrost_status: Generated<string>;
+  compressor_status: Generated<string>;
+  alarm_codes: Generated<unknown>;
+  recorded_at: Generated<Date>;
+  created_at: Generated<Date>;
+}
+
+export interface SealReeferAlertsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  container_id: string;
+  container_number: string;
+  alert_type: string;
+  severity: Generated<string>;
+  message: string;
+  alert_status: Generated<string>;
+  acknowledged_by: string | null;
+  acknowledged_at: Date | null;
+  ack_notes: string | null;
+  resolved_by: string | null;
+  resolved_at: Date | null;
+  resolution_notes: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealRailTracksTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  track_code: string;
+  name: string;
+  length_meters: Generated<string>;
+  max_wagons: Generated<number>;
+  is_electrified: Generated<boolean>;
+  active: Generated<boolean>;
+  created_at: Generated<Date>;
+}
+
+export interface SealRailTrainsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  track_id: string | null;
+  train_number: string;
+  carrier_operator: string | null;
+  direction: Generated<string>;
+  eta: Date | null;
+  arrival_at: Date | null;
+  etd: Date | null;
+  departure_at: Date | null;
+  train_status: Generated<string>;
+  notes: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealRailWagonsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  train_id: string | null;
+  wagon_number: string;
+  sequence_in_consist: Generated<number>;
+  wagon_type: Generated<string>;
+  tare_weight_tons: Generated<string>;
+  max_payload_tons: Generated<string>;
+  capacity_teu: Generated<number>;
+  created_at: Generated<Date>;
+}
+
+export interface SealRailLoadPlansTable {
+  id: Generated<string>;
+  tenant_id: string;
+  train_id: string;
+  wagon_id: string;
+  position_on_wagon: Generated<string>;
+  container_id: string | null;
+  container_number: string;
+  container_size: Generated<string>;
+  plan_action: Generated<string>;
+  plan_status: Generated<string>;
+  invalidation_reason: string | null;
+  executed_at: Date | null;
+  executed_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealHandlingUnitsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  compartment_id: string;
+  unit_code: string;
+  unit_type: Generated<string>;
+  parent_unit_id: string | null;
+  lot_id: string | null;
+  source_container_id: string | null;
+  owner_id: string | null;
+  quantity: Generated<string>;
+  uom: Generated<string>;
+  length_cm: string | null;
+  width_cm: string | null;
+  height_cm: string | null;
+  gross_weight_kg: string | null;
+  net_weight_kg: string | null;
+  vin_number: string | null;
+  make_model: string | null;
+  color: string | null;
+  parking_bay: string | null;
+  customs_status: Generated<string>;
+  notes: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface SealEdiMessagesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  message_type: string;
+  message_version: Generated<string>;
+  direction: Generated<string>;
+  interchange_control_ref: string;
+  partner_code: string;
+  container_number: string;
+  event_type: string;
+  transmission_status: Generated<string>;
+  payload_edi: string;
+  partner_ack_ref: string | null;
+  partner_response_code: string | null;
+  error_detail: string | null;
+  is_test: Generated<boolean>;
+  original_message_id: string | null;
+  transmitted_at: Date | null;
+  acknowledged_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export interface SealLedgerAnchorsTable {
@@ -6812,9 +7260,14 @@ export interface Database {
   workflow_comm_queue: WorkflowCommQueueTable;
   workflow_step_runs: WorkflowStepRunsTable;
   seal_compartments: SealCompartmentsTable;
+  seal_customer_tariffs: SealCustomerTariffsTable;
+  seal_billed_events: SealBilledEventsTable;
+  seal_tariff_charges: SealTariffChargesTable;
+  seal_consignment_charges: SealConsignmentChargesTable;
   seal_zones: SealZonesTable;
   seal_locations: SealLocationsTable;
   seal_lots: SealLotsTable;
+  seal_facility_licences: SealFacilityLicencesTable;
   seal_lot_revisions: SealLotRevisionsTable;
   seal_movements: SealMovementsTable;
   seal_guarantees: SealGuaranteesTable;
@@ -6835,6 +7288,23 @@ export interface Database {
   seal_stock_transfers: SealStockTransfersTable;
   seal_transfer_lines: SealTransferLinesTable;
   seal_yard_slots: SealYardSlotsTable;
+  seal_yard_moves: SealYardMovesTable;
+  seal_container_assets: SealContainerAssetsTable;
+  seal_container_transfers: SealContainerTransfersTable;
+  seal_gate_ocr_scans: SealGateOcrScansTable;
+  seal_container_surveys: SealContainerSurveysTable;
+  seal_container_damage_items: SealContainerDamageItemsTable;
+  seal_container_repair_estimates: SealContainerRepairEstimatesTable;
+  seal_container_services: SealContainerServicesTable;
+  seal_reefer_plugs: SealReeferPlugsTable;
+  seal_reefer_telemetry: SealReeferTelemetryTable;
+  seal_reefer_alerts: SealReeferAlertsTable;
+  seal_rail_tracks: SealRailTracksTable;
+  seal_rail_trains: SealRailTrainsTable;
+  seal_rail_wagons: SealRailWagonsTable;
+  seal_rail_load_plans: SealRailLoadPlansTable;
+  seal_handling_units: SealHandlingUnitsTable;
+  seal_edi_messages: SealEdiMessagesTable;
   seal_ledger_anchors: SealLedgerAnchorsTable;
   domain_events: DomainEventsTable;
   studio_event_outbox: StudioEventOutboxTable;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from './Icon.js';
 import { CompanyAvatar } from './PersonAvatar.js';
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover.js';
@@ -17,23 +17,10 @@ interface Props {
   collapsed?: boolean;
 }
 
-// "All Compartments" (compartment === null) isn't a real entity — it has no
-// name/logo to key an avatar off, so it keeps its own SEAL-teal grid icon.
-// A real compartment goes through CompanyAvatar like every other logo in the
-// app, rather than a hand-rolled <img>/initials pair with SEAL-specific
-// colors that only this dropdown used.
+// "All facilities" is not a real entity, so it has no logo to show; it keeps
+// a grid icon. A real facility goes through CompanyAvatar like every other logo.
 function CompartmentAvatar({ compartment, size = 26 }: { compartment: Compartment | null; size?: number }) {
-  if (!compartment) {
-    return (
-      <div style={{
-        width: size, height: size, borderRadius: '50%', flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontSize: 10, fontWeight: 800,
-      }}>
-        <Icon name="grid" size={size * 0.5} />
-      </div>
-    );
-  }
+  if (!compartment) return <span className="seal-switcher-all" data-size={size} aria-hidden="true"><Icon name="grid" size={size * 0.5} /></span>;
   return <CompanyAvatar name={compartment.name} logoUrl={compartment.logo_url} size={size} shape="circle" />;
 }
 
@@ -76,43 +63,22 @@ export function SealCompartmentSwitcher({ collapsed }: Props) {
   const currentCompartment = compartments.find(c => c.id === compartmentId) ?? null;
 
   const dropdownList = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 280, overflowY: 'auto' }}>
-      <button
-        type="button"
-        onClick={() => { setCompartmentId(null); setIsOpen(false); }}
-        className="seal-switcher-item"
-        data-selected={compartmentId === null}
-       data-ui-native-button="">
+    <div className="seal-switcher-list" role="listbox" aria-label="Facility">
+      <button type="button" role="option" aria-selected={compartmentId === null} onClick={() => { setCompartmentId(null); setIsOpen(false); }}
+        className="seal-switcher-item" data-selected={compartmentId === null} data-ui-native-button="">
         <CompartmentAvatar compartment={null} />
-        <span style={{ fontSize: 13, fontWeight: compartmentId === null ? 700 : 500, flex: 1, textAlign: 'left' }}>
-          All Compartments
-        </span>
-        {compartmentId === null && <Icon name="check" size={14} style={{ color: 'var(--seal)' }} />}
+        <span className="seal-switcher-name">All facilities</span>
+        {compartmentId === null && <Icon name="check" size={14} className="seal-switcher-check" />}
       </button>
-
       {compartments.map(c => {
         const selected = compartmentId === c.id;
         return (
-          <button
-            type="button"
-            key={c.id}
-            onClick={() => { setCompartmentId(c.id); setIsOpen(false); }}
-            className="seal-switcher-item"
-            data-selected={selected}
-           data-ui-native-button="">
+          <button type="button" role="option" aria-selected={selected} key={c.id} onClick={() => { setCompartmentId(c.id); setIsOpen(false); }}
+            className="seal-switcher-item" data-selected={selected} data-ui-native-button="">
             <CompartmentAvatar compartment={c} />
-            <span style={{
-              fontSize: 13, fontWeight: selected ? 700 : 500, flex: 1, textAlign: 'left',
-              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>
-              {c.name}
-            </span>
-            {c.code && (
-              <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink3)', background: 'var(--bg)', padding: '2px 6px', borderRadius: 'var(--r-sm)' }}>
-                {c.code}
-              </span>
-            )}
-            {selected && <Icon name="check" size={14} style={{ color: 'var(--seal)', marginLeft: 4 }} />}
+            <span className="seal-switcher-name">{c.name}</span>
+            {c.code && <span className="seal-switcher-code">{c.code}</span>}
+            {selected && <Icon name="check" size={14} className="seal-switcher-check" />}
           </button>
         );
       })}
@@ -121,24 +87,15 @@ export function SealCompartmentSwitcher({ collapsed }: Props) {
 
   if (collapsed) {
     return (
-      <div style={{ padding: '12px 0', display: 'flex', justifyContent: 'center' }}>
+      <div className="seal-switcher-collapsed">
         <Popover open={isOpen} onOpenChange={setIsOpen}>
           <PopoverTrigger asChild>
-            <button
-              type="button"
-              style={{
-                background: isOpen ? 'var(--teal-l)' : 'none', border: 'none', borderRadius: 'var(--r)',
-                cursor: 'pointer', padding: "var(--action-py) var(--space-md)", display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}
-              title="Warehouse Selection Menu"
-             data-ui-native-button="">
-              <Icon name="menu" size={18} style={{ color: 'var(--seal)' }} />
+            <button type="button" className="seal-switcher-icon" aria-label={`Facility: ${currentCompartment?.name ?? 'All facilities'}`} data-ui-native-button="">
+              <Icon name="warehouse" size={18} />
             </button>
           </PopoverTrigger>
           <PopoverContent side="right" align="start" className="w-60 p-2">
-            <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink3)', padding: '4px 8px 6px 8px', borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
-              Select Warehouse
-            </div>
+            <div className="seal-switcher-popover-title">Facility</div>
             {dropdownList}
           </PopoverContent>
         </Popover>
@@ -147,36 +104,22 @@ export function SealCompartmentSwitcher({ collapsed }: Props) {
   }
 
   return (
-    <div style={{ padding: '16px 16px 18px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg)' }}>
-      <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink3)' }}>
-          Warehouse
-        </span>
-        <span style={{ fontSize: 10, fontWeight: 700, background: 'var(--bg)', color: 'var(--ink3)', padding: '1px 6px', borderRadius: 'var(--r)', border: '1px solid var(--border)' }}>
-          {compartments.length} Available
-        </span>
+    <div className="seal-switcher">
+      <div className="seal-switcher-head">
+        <span className="seal-switcher-label" id="seal-switcher-label">Facility</span>
+        <span className="seal-switcher-count">{compartments.length}</span>
       </div>
-
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            style={{
-              width: '100%', height: "var(--action-h)", padding: '0 12px', fontSize: "var(--text-base)", fontWeight: 600,
-              background: 'var(--white)', border: isOpen ? '1.5px solid var(--seal)' : '1px solid var(--border)',
-              borderRadius: 'var(--r)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer',
-            }}
-           data-ui-native-button="">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, overflow: 'hidden' }}>
+          <button type="button" className="seal-switcher-trigger" aria-labelledby="seal-switcher-label seal-switcher-current" data-ui-native-button="">
+            <span className="sk-row">
               <CompartmentAvatar compartment={currentCompartment} size={24} />
-              <span style={{ color: 'var(--ink)', fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {currentCompartment ? currentCompartment.name : 'All Compartments'}
-              </span>
-            </div>
-            <Icon name="chevronDown" size={14} style={{ color: 'var(--ink3)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+              <span className="seal-switcher-name" id="seal-switcher-current">{currentCompartment ? currentCompartment.name : 'All facilities'}</span>
+            </span>
+            <Icon name="chevronDown" size={14} className="seal-switcher-chev" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="p-2" style={{ width: 'var(--radix-popover-trigger-width)' }}>
+        <PopoverContent align="start" className="p-2 seal-switcher-pop">
           {dropdownList}
         </PopoverContent>
       </Popover>

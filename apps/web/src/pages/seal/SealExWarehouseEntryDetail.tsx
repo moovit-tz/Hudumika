@@ -1,327 +1,199 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { SEAL_DECLARATION_STATUS_LABELS, SEAL_DECLARATION_PROCEDURE_LABELS, type SealDeclarationStatus } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
-import { Icon } from '../../components/Icon.js';
-import { SectionLoading } from '../../components/ui/spinner.js';
 import { Badge } from '../../components/ui/badge.js';
+import { Banner } from '../../components/ui/alert.js';
+import { Button } from '../../components/ui/button.js';
+import { Input } from '../../components/ui/input.js';
+import { PageLoading } from '../../components/ui/spinner.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../components/ui/select.js';
-import { apiFetch } from '../../lib/api.js';
-import { showAlert } from '../../lib/alert.js';
+import { Icon } from '../../components/Icon.js';
+import { PersonAvatar } from '../../components/PersonAvatar.js';
 import { SealDocumentPanel } from '../../components/SealDocumentPanel.js';
 import { RaiseSealTicketButton } from '../../components/RaiseSealTicketButton.js';
-import { SEAL_DECLARATION_STATUS_LABELS, SEAL_DECLARATION_PROCEDURE_LABELS, type SealDeclarationStatus } from '@hudumika/types';
-import '../Seal.css';
-import { Button } from '../../components/ui/button.js';
+import { apiFetch } from '../../lib/api.js';
+import { showAlert } from '../../lib/alert.js';
+import { showConfirm } from '../../lib/confirm.js';
+import { DECLARATION_TONE } from './SealExWarehouseEntries.js';
+import { SealPage, SealSection, SealDetail, SealSideCard, SealFacts, SealField, SealFormGrid, SealFormActions, SealNote, sealDate } from './SealKit.js';
 
-const STATUS_VARIANT: Record<SealDeclarationStatus, 'brand' | 'success' | 'warning' | 'error' | 'info' | 'gray'> = {
-  DRAFT: 'gray', SUBMITTED: 'info', QUERIED: 'warning', ASSESSED: 'brand', PAID: 'success', RELEASED: 'success', CANCELLED: 'error',
-};
-
-interface DutyLineItem { code: string; label: string; base: number; ratePct: number; amount: number; }
-interface Computation {
-  hsCodeDescription: string; cifValueLocal: number; lineItems: DutyLineItem[];
-  totalDuty: number; totalTax: number; totalPayableLocal: number; computedAt: string;
-}
+interface DutyLineItem { code: string; label: string; base: number; ratePct: number; amount: number }
+interface Computation { hsCodeDescription: string; cifValueLocal: number; lineItems: DutyLineItem[]; totalDuty: number; totalTax: number; totalPayableLocal: number; computedAt: string }
 interface Declaration {
-  id: string; lotId: string; lotDescription?: string; lotOwnerId?: string; lotOwnerName?: string; procedureCode: string;
-  declarationDate: string; hsCode: string; countryOfOrigin: string | null;
-  invoiceValue: number; freight: number; insurance: number; currency: string; fxRate: number;
-  computation: Computation | null; status: SealDeclarationStatus;
-  submissionReference: string | null; paymentReference: string | null; createdAt: string;
-  legalNextStatuses: SealDeclarationStatus[];
+  id: string; lotId: string; lotDescription?: string; lotOwnerId?: string; lotOwnerName?: string; procedureCode: string; declarationDate: string; hsCode: string;
+  countryOfOrigin: string | null; invoiceValue: number; freight: number; insurance: number; currency: string; fxRate: number; computation: Computation | null;
+  status: SealDeclarationStatus; submissionReference: string | null; paymentReference: string | null; createdAt: string; legalNextStatuses: SealDeclarationStatus[];
 }
-interface Examination {
-  id: string; selectivityChannel: string; examinationType: string; status: string;
-  outcome: string | null; findings: string | null;
-}
+interface Examination { id: string; selectivityChannel: string; examinationType: string; status: string; outcome: string | null; findings: string | null }
+const FLOW: SealDeclarationStatus[] = ['DRAFT', 'SUBMITTED', 'ASSESSED', 'PAID', 'RELEASED'];
+const CHANNEL: Record<string, { label: string; tone: 'success' | 'warning' | 'error' }> = { GREEN: { label: 'Green: no examination', tone: 'success' }, YELLOW: { label: 'Yellow: document check', tone: 'warning' }, RED: { label: 'Red: physical examination', tone: 'error' } };
+const num = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
+/** One ex-warehouse entry, from draft through filing, assessment and payment to the lot's release from bond. */
 export function SealExWarehouseEntryDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const [entry, setEntry] = useState<Declaration | null>(null);
+  const [exams, setExams] = useState<Examination[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [examinations, setExaminations] = useState<Examination[]>([]);
-
-  const [submissionReference, setSubmissionReference] = useState('');
-  const [selectivityChannel, setSelectivityChannel] = useState<'GREEN' | 'YELLOW' | 'RED' | ''>('');
-  const [showSubmit, setShowSubmit] = useState(false);
-  const [paymentReference, setPaymentReference] = useState('');
-  const [showPay, setShowPay] = useState(false);
-  const [recomputeResult, setRecomputeResult] = useState<{ matches: boolean } | null>(null);
-  const [examOutcome, setExamOutcome] = useState('CLEARED');
-  const [examFindings, setExamFindings] = useState('');
-  const [completingExamId, setCompletingExamId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [filing, setFiling] = useState({ ref: '', channel: '' });
+  const [payRef, setPayRef] = useState('');
+  const [recompute, setRecompute] = useState<boolean | null>(null);
+  const [exam, setExam] = useState<{ id: string; outcome: string; findings: string } | null>(null);
 
   const load = useCallback(() => {
     if (!id) return;
     setLoading(true);
-    apiFetch(`/v1/seal/customs-entries/${id}`).then(setEntry).finally(() => setLoading(false));
-    apiFetch(`/v1/seal/examinations?customs_entry_id=${id}`).then(setExaminations);
+    apiFetch<Declaration>(`/v1/seal/customs-entries/${id}`).then(r => { setEntry(r); setError(null); }).catch(e => setError(e.message)).finally(() => setLoading(false));
+    apiFetch<Examination[]>(`/v1/seal/examinations?customs_entry_id=${id}`).then(setExams).catch(() => setExams([]));
   }, [id]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(load, [load]);
 
-  async function handleSubmitDeclaration() {
-    if (!id || !submissionReference.trim() || !selectivityChannel) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/v1/seal/customs-entries/${id}/submit`, {
-        method: 'POST',
-        body: JSON.stringify({ submissionReference: submissionReference.trim(), selectivityChannel }),
-      });
-      setShowSubmit(false); setSubmissionReference(''); setSelectivityChannel(''); load();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to submit declaration.');
-    } finally { setBusy(false); }
+  async function call(key: string, path: string, body?: object, method = 'POST') {
+    setBusy(key);
+    try { await apiFetch(path, { method, body: body ? JSON.stringify(body) : undefined }); load(); return true; }
+    catch (err: any) { showAlert(err.message || 'That step was not accepted.'); return false; }
+    finally { setBusy(null); }
   }
+  const advance = (to: SealDeclarationStatus, reference?: string) => call(to, `/v1/seal/customs-entries/${id}/advance`, { to, reference: reference ?? null });
 
-  async function handleAdvance(to: SealDeclarationStatus, reference?: string) {
-    if (!id) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/v1/seal/customs-entries/${id}/advance`, { method: 'POST', body: JSON.stringify({ to, reference: reference ?? null }) });
-      setShowPay(false); setPaymentReference(''); load();
-    } catch (err: any) {
-      showAlert(err.message || `Failed to move this declaration to ${to}.`);
-    } finally { setBusy(false); }
-  }
-
-  async function handleRelease() {
-    if (!id) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/v1/seal/customs-entries/${id}/release`, { method: 'POST' });
-      load();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to release this declaration — the lot may not be in a state that permits this transition.');
-    } finally { setBusy(false); }
-  }
-
-  async function handleRecompute() {
-    if (!id) return;
-    setBusy(true);
-    try {
-      const res = await apiFetch(`/v1/seal/customs-entries/${id}/recompute`);
-      setRecomputeResult({ matches: res.matches });
-    } catch (err: any) {
-      showAlert(err.message || 'Recompute failed.');
-    } finally { setBusy(false); }
-  }
-
-  async function handleCompleteExamination(examId: string) {
-    setBusy(true);
-    try {
-      await apiFetch(`/v1/seal/examinations/${examId}`, { method: 'PATCH', body: JSON.stringify({ status: 'COMPLETED', outcome: examOutcome, findings: examFindings.trim() || null }) });
-      setCompletingExamId(null); setExamFindings(''); load();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to complete examination.');
-    } finally { setBusy(false); }
-  }
-
-  if (loading || !entry) return <SectionLoading />;
-  const c = entry.computation;
-
-  return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={['SEAL', 'Ex-Warehouse']}
-        titlePlain={entry.lotDescription ?? 'Ex-warehouse'}
-        titleEm="entry"
-        subtitle={`${SEAL_DECLARATION_PROCEDURE_LABELS[entry.procedureCode] ?? entry.procedureCode} · HS ${entry.hsCode}`}
-        actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Button variant="outline" type="button" onClick={() => navigate('/seal/ex-warehouse')}>
-              <Icon name="arrowLeft" size={13} /> Back
-            </Button>
-            <Badge variant={STATUS_VARIANT[entry.status]}>{SEAL_DECLARATION_STATUS_LABELS[entry.status]}</Badge>
-          </div>
-        }
-      />
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'flex-start', marginTop: 16 }}>
-        <div style={{ background: 'var(--card-bg, var(--white))', border: '1px solid var(--border)', borderRadius: 'var(--card-radius)', padding: 24, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13.5 }}>
-          <Row label="Declaration Date" value={new Date(entry.declarationDate).toLocaleDateString()} />
-          <Row label="Country of Origin" value={entry.countryOfOrigin ?? '—'} />
-          <Row label="Invoice Value" value={`${entry.invoiceValue.toLocaleString()} ${entry.currency}`} />
-          <Row label="Freight / Insurance" value={`${entry.freight.toLocaleString()} / ${entry.insurance.toLocaleString()} ${entry.currency}`} />
-          <Row label="FX Rate" value={String(entry.fxRate)} />
-          <Row label="Submission Reference" value={entry.submissionReference ?? '—'} mono />
-          <Row label="Payment Reference" value={entry.paymentReference ?? '—'} mono />
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--border)', paddingTop: 14, marginTop: 4 }}>
-            {entry.status === 'DRAFT' && (
-              <>
-                <Button variant="outline" type="button" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={handleRecompute}>
-                  <Icon name="calculator" size={13} /> Verify Reproducibility
-                </Button>
-                {recomputeResult && (
-                  <div style={{ fontSize: 12.5, color: recomputeResult.matches ? 'var(--green)' : 'var(--red)' }}>
-                    {recomputeResult.matches ? '✓ Recomputing from stored inputs gives the identical result.' : '✗ Recomputed result differs from stored computation.'}
-                  </div>
-                )}
-                {showSubmit ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ fontSize: 12, color: 'var(--ink3)' }}>
-                      Both fields come from the same real TANESW/TANCIS submission — this records what the portal returned, it does not assign either one.
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                      <input data-ui-field="input" type="text" className="input-field" style={{ width: 220 }} value={submissionReference} onChange={e => setSubmissionReference(e.target.value)} placeholder="Submission reference (from TANESW)" />
-                      <Select value={selectivityChannel || '__none__'} onValueChange={v => setSelectivityChannel((v === '__none__' ? '' : v) as any)}>
-                        <SelectTrigger style={{ width: 200 }}><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">Selectivity channel…</SelectItem>
-                          <SelectItem value="GREEN">GREEN — no examination</SelectItem>
-                          <SelectItem value="YELLOW">YELLOW — document check</SelectItem>
-                          <SelectItem value="RED">RED — physical exam</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button type="button" onClick={handleSubmitDeclaration} loading={busy} disabled={!submissionReference.trim() || !selectivityChannel} loadingText="Submitting…">Confirm Submission</Button>
-                      <Button variant="outline" type="button" onClick={() => setShowSubmit(false)}>Cancel</Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setShowSubmit(true)}>
-                    <Icon name="send" size={13} /> Submit Declaration
-                  </Button>
-                )}
-              </>
-            )}
-
-            {(entry.status === 'SUBMITTED' || entry.status === 'QUERIED') && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {entry.legalNextStatuses.includes('ASSESSED') && (
-                  <Button type="button" disabled={busy} onClick={() => handleAdvance('ASSESSED')}>
-                    <Icon name="checkCircle" size={13} /> Mark Assessed
-                  </Button>
-                )}
-                {entry.legalNextStatuses.includes('QUERIED') && (
-                  <Button variant="outline" type="button" disabled={busy} onClick={() => handleAdvance('QUERIED')}>Query</Button>
-                )}
-              </div>
-            )}
-
-            {entry.status === 'ASSESSED' && (
-              showPay ? (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                  <input data-ui-field="input" type="text" className="input-field" style={{ width: 220 }} value={paymentReference} onChange={e => setPaymentReference(e.target.value)} placeholder="Payment reference" />
-                  <Button type="button" onClick={() => handleAdvance('PAID', paymentReference.trim())} loading={busy} disabled={!paymentReference.trim()} loadingText="Recording…">Confirm Payment</Button>
-                  <Button variant="outline" type="button" onClick={() => setShowPay(false)}>Cancel</Button>
-                </div>
-              ) : (
-                <Button type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setShowPay(true)}>
-                  <Icon name="creditCard" size={13} /> Record Payment
-                </Button>
-              )
-            )}
-
-            {entry.status === 'PAID' && (
-              <Button type="button" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={handleRelease}>
-                <Icon name="unlock" size={13} /> {busy ? 'Releasing…' : 'Release Lot'}
-              </Button>
-            )}
-
-            {['DRAFT', 'SUBMITTED', 'QUERIED', 'ASSESSED'].includes(entry.status) && entry.legalNextStatuses.includes('CANCELLED') && (
-              <Button variant="outline" type="button" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => handleAdvance('CANCELLED')}>Cancel Declaration</Button>
-            )}
-
-            {entry.status === 'RELEASED' && (
-              <div style={{ fontSize: 12.5, color: 'var(--green)' }}>
-                <Icon name="checkCircle" size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                Duty settled and the SEAL lot's customs status has been advanced through the ledger.
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--card-bg, var(--white))', border: '1px solid var(--border)', borderRadius: 'var(--card-radius)', padding: 24 }}>
-          <h2 style={{ fontSize: 14, fontWeight: 800, margin: '0 0 14px' }}>Duty Computation</h2>
-          {!c ? (
-            <div style={{ color: 'var(--ink3)' }}>No computation stored.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 12.5, color: 'var(--ink3)' }}>{c.hsCodeDescription}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink3)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>CIF Value (local)</span><span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>{c.cifValueLocal.toLocaleString()}</span>
-              </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 4 }}>
-                <thead><tr><th style={{ textAlign: 'left', fontSize: 11, color: 'var(--ink3)' }}>Line</th><th style={{ textAlign: 'left', fontSize: 11, color: 'var(--ink3)' }}>Base</th><th style={{ textAlign: 'left', fontSize: 11, color: 'var(--ink3)' }}>Rate</th><th style={{ textAlign: 'left', fontSize: 11, color: 'var(--ink3)' }}>Amount</th></tr></thead>
-                <tbody>
-                  {c.lineItems.map(li => (
-                    <tr key={li.code} style={{ borderTop: '1px solid var(--border)' }}>
-                      <td style={{ padding: '6px 0' }}>{li.label}</td>
-                      <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>{li.base.toLocaleString()}</td>
-                      <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>{li.ratePct}%</td>
-                      <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>{li.amount.toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 15, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
-                <span>Total Payable</span><span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>{c.totalPayableLocal.toLocaleString()}</span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {examinations.length > 0 && (
-        <div style={{ background: 'var(--card-bg, var(--white))', border: '1px solid var(--border)', borderRadius: 'var(--card-radius)', padding: 24, marginTop: 20 }}>
-          <h2 style={{ fontSize: 14, fontWeight: 800, margin: '0 0 14px' }}>Customs Examination</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {examinations.map(ex => (
-              <div key={ex.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px solid var(--border)', borderRadius: 'var(--r)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <Badge variant={ex.selectivityChannel === 'GREEN' ? 'success' : ex.selectivityChannel === 'YELLOW' ? 'warning' : 'error'}>{ex.selectivityChannel} channel</Badge>
-                  <Badge variant={ex.status === 'COMPLETED' || ex.status === 'WAIVED' ? 'gray' : 'brand'}>{ex.status}</Badge>
-                  <span style={{ fontSize: 12, color: 'var(--ink3)' }}>{ex.examinationType.toLowerCase()} examination</span>
-                </div>
-                {ex.outcome && <div style={{ fontSize: 13 }}>Outcome: <strong>{ex.outcome.replace(/_/g, ' ')}</strong></div>}
-                {ex.findings && <div style={{ fontSize: 12.5, color: 'var(--ink3)' }}>{ex.findings}</div>}
-                {(ex.outcome === 'DISCREPANCY_FOUND' || ex.outcome === 'SEIZURE_RECOMMENDED') && entry.lotOwnerId && (
-                  <RaiseSealTicketButton
-                    customerId={entry.lotOwnerId}
-                    defaultSubject={`Customs examination — ${ex.outcome.replace(/_/g, ' ').toLowerCase()} on ${entry.lotDescription ?? 'declaration'}`}
-                    contextNote={`${ex.selectivityChannel} channel examination on declaration ${entry.id} (lot: ${entry.lotDescription ?? entry.lotId}, owner: ${entry.lotOwnerName ?? entry.lotOwnerId}). Outcome: ${ex.outcome}. Findings: ${ex.findings ?? 'none recorded'}.`}
-                    defaultPriority={ex.outcome === 'SEIZURE_RECOMMENDED' ? 'URGENT' : 'HIGH'}
-                  />
-                )}
-                {['REQUESTED', 'SCHEDULED', 'IN_PROGRESS'].includes(ex.status) && (
-                  completingExamId === ex.id ? (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                      <Select value={examOutcome} onValueChange={setExamOutcome}>
-                        <SelectTrigger className="input-field" style={{ width: 180 }}><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="CLEARED">Cleared</SelectItem>
-                          <SelectItem value="DISCREPANCY_FOUND">Discrepancy Found</SelectItem>
-                          <SelectItem value="SEIZURE_RECOMMENDED">Seizure Recommended</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <input data-ui-field="input" type="text" className="input-field" style={{ width: 240 }} value={examFindings} onChange={e => setExamFindings(e.target.value)} placeholder="Officer's notes" />
-                      <Button type="button" onClick={() => handleCompleteExamination(ex.id)} loading={busy} loadingText="Recording…">Complete Examination</Button>
-                      <Button variant="outline" type="button" onClick={() => setCompletingExamId(null)}>Cancel</Button>
-                    </div>
-                  ) : (
-                    <Button variant="outline" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setCompletingExamId(ex.id)}>Complete Examination</Button>
-                  )
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div style={{ marginTop: 20 }}>
-        <SealDocumentPanel entityType="customs_entry" entityId={entry.id} />
-      </div>
-    </div>
+  if (loading && !entry) return <SealPage><PageLoading /></SealPage>;
+  if (!entry) return (
+    <SealPage>
+      <PageHeader crumbs={['SEAL', { label: 'Bonded releases', to: '/seal/ex-warehouse' }]} titlePlain="Ex-warehouse" titleEm="entry" backTo="/seal/ex-warehouse" />
+      <Banner variant="error"><span>{error ?? 'This entry was not found.'}</span><Button variant="outline" size="sm" onClick={load}>Try again</Button></Banner>
+    </SealPage>
   );
-}
 
-function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  const c = entry.computation;
+  const step = entry.status === 'QUERIED' ? 1 : FLOW.indexOf(entry.status);
+  const canCancel = ['DRAFT', 'SUBMITTED', 'QUERIED', 'ASSESSED'].includes(entry.status) && entry.legalNextStatuses.includes('CANCELLED');
+
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-      <span style={{ color: 'var(--ink3)' }}>{label}</span>
-      <span style={{ fontWeight: 600, color: 'var(--ink)', textAlign: 'right', ...(mono ? { fontFamily: 'ui-monospace, monospace', fontSize: 12.5 } : {}) }}>{value}</span>
-    </div>
+    <SealPage>
+      <PageHeader crumbs={['SEAL', { label: 'Bonded releases', to: '/seal/ex-warehouse' }, entry.lotDescription ?? 'Entry']} titlePlain="Ex-warehouse" titleEm="entry"
+        backTo="/seal/ex-warehouse" backLabel="Bonded releases"
+        subtitle={<>{entry.lotDescription ?? 'Lot'} · {SEAL_DECLARATION_PROCEDURE_LABELS[entry.procedureCode] ?? entry.procedureCode} · HS {entry.hsCode}</>}
+        actions={<>
+          <Badge variant={DECLARATION_TONE[entry.status]}>{SEAL_DECLARATION_STATUS_LABELS[entry.status]}</Badge>
+          {canCancel && <Button variant="outline" loading={busy === 'CANCELLED'} onClick={async () => { if (await showConfirm('Cancel this entry? The goods stay under bond.', { title: 'Cancel entry', confirmLabel: 'Cancel entry', variant: 'danger' })) advance('CANCELLED'); }}>Cancel entry</Button>}
+        </>} />
+      <SealDetail
+        main={<>
+          <SealSection title="Next step" description={<ol className="sk-steps" aria-label="Entry steps">{['Draft', 'Filed', 'Assessed', 'Paid', 'Released'].map((s, i) => <li key={s} data-state={entry.status === 'CANCELLED' ? 'todo' : i < step ? 'done' : i === step ? 'current' : 'todo'}>{s}</li>)}</ol>}>
+            {entry.status === 'DRAFT' && (
+              <div className="sk-form">
+                <SealNote>Lodge the entry on TANCIS or TANESW first. Then record the reference and the selectivity channel the portal returned. SEAL does not assign either.</SealNote>
+                <SealFormGrid columns={2}>
+                  <SealField label="Submission reference" htmlFor="ex-sub" required><Input id="ex-sub" value={filing.ref} onChange={e => setFiling({ ...filing, ref: e.target.value })} placeholder="From the portal" /></SealField>
+                  <SealField label="Selectivity channel" htmlFor="ex-chan" required>
+                    <Select value={filing.channel || '__none__'} onValueChange={v => setFiling({ ...filing, channel: v === '__none__' ? '' : v })}>
+                      <SelectTrigger id="ex-chan" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="__none__">Choose channel</SelectItem>{Object.entries(CHANNEL).map(([v, x]) => <SelectItem key={v} value={v}>{x.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </SealField>
+                </SealFormGrid>
+                <SealFormActions>
+                  <Button variant="outline" loading={busy === 'recompute'} onClick={async () => { setBusy('recompute'); try { const r = await apiFetch<any>(`/v1/seal/customs-entries/${id}/recompute`); setRecompute(!!r.matches); } catch (err: any) { showAlert(err.message || 'The check failed.'); } finally { setBusy(null); } }}>
+                    <Icon name="refresh" size={14} /><span>Check the duty figures</span>
+                  </Button>
+                  <Button loading={busy === 'submit'} disabled={!filing.ref.trim() || !filing.channel}
+                    onClick={() => call('submit', `/v1/seal/customs-entries/${id}/submit`, { submissionReference: filing.ref.trim(), selectivityChannel: filing.channel })}>Record filing</Button>
+                </SealFormActions>
+                {recompute !== null && <SealNote tone={recompute ? 'success' : 'error'}>{recompute ? 'Recomputing from the stored values gives exactly the same duty.' : 'Recomputing gives a different result from the stored figures. Check the tariff rate before filing.'}</SealNote>}
+              </div>
+            )}
+            {(entry.status === 'SUBMITTED' || entry.status === 'QUERIED') && (
+              <div className="sk-form">
+                <p className="sk-sub">{entry.status === 'QUERIED' ? 'Customs raised a query. Once it is answered, record the assessment.' : 'Waiting for the customs assessment.'}</p>
+                <SealFormActions>
+                  {entry.legalNextStatuses.includes('QUERIED') && <Button variant="outline" loading={busy === 'QUERIED'} onClick={() => advance('QUERIED')}>Customs raised a query</Button>}
+                  {entry.legalNextStatuses.includes('ASSESSED') && <Button loading={busy === 'ASSESSED'} onClick={() => advance('ASSESSED')}><Icon name="checkCircle" size={14} /><span>Mark assessed</span></Button>}
+                </SealFormActions>
+              </div>
+            )}
+            {entry.status === 'ASSESSED' && (
+              <div className="sk-form">
+                <SealFormGrid columns={2}><SealField label="Payment reference" htmlFor="ex-pay" required hint="The bank or portal receipt for the duty paid."><Input id="ex-pay" value={payRef} onChange={e => setPayRef(e.target.value)} /></SealField></SealFormGrid>
+                <SealFormActions><Button loading={busy === 'PAID'} disabled={!payRef.trim()} onClick={() => advance('PAID', payRef.trim())}><Icon name="creditCard" size={14} /><span>Record payment</span></Button></SealFormActions>
+              </div>
+            )}
+            {entry.status === 'PAID' && (
+              <div className="sk-form">
+                <p className="sk-sub">Duty is paid. Releasing moves the lot out of bond and writes the change to its ledger.</p>
+                <SealFormActions><Button loading={busy === 'release'} onClick={() => call('release', `/v1/seal/customs-entries/${id}/release`)}><Icon name="unlock" size={14} /><span>Release the goods</span></Button></SealFormActions>
+              </div>
+            )}
+            {entry.status === 'RELEASED' && <SealNote tone="success">Released. The duty is settled and the lot's customs status has moved on its ledger. <Link className="sk-link" to={`/seal/lots/${entry.lotId}`}>Open the lot</Link></SealNote>}
+            {entry.status === 'CANCELLED' && <SealNote tone="warning">This entry was cancelled. The goods remain under bond.</SealNote>}
+          </SealSection>
+
+          <SealSection title="Duty and taxes" flush>
+            {!c ? <div className="sk-section-body"><p className="sk-sub">No computation stored.</p></div> : (
+              <div className="sk-scroll">
+                <table className="settings-table">
+                  <thead><tr><th>Item</th><th className="sk-num">Base</th><th className="sk-num">Rate</th><th className="sk-num">Amount</th></tr></thead>
+                  <tbody>
+                    <tr><td>Customs value (CIF)</td><td className="sk-num" /><td className="sk-num" /><td className="sk-num">{num(c.cifValueLocal)}</td></tr>
+                    {c.lineItems.map(li => <tr key={li.code}><td>{li.label}</td><td className="sk-num">{num(li.base)}</td><td className="sk-num">{li.ratePct}%</td><td className="sk-num">{num(li.amount)}</td></tr>)}
+                    <tr><td><strong>Total payable</strong></td><td /><td /><td className="sk-num"><strong>{num(c.totalPayableLocal)}</strong></td></tr>
+                  </tbody>
+                </table>
+                <div className="sk-section-body"><p className="sk-sub">{c.hsCodeDescription} · worked out {sealDate(c.computedAt, true)} from saved tariff rates.</p></div>
+              </div>
+            )}
+          </SealSection>
+
+          {exams.length > 0 && (
+            <SealSection title="Customs examination">
+              {exams.map(ex => (
+                <div key={ex.id} className="sk-box-panel">
+                  <div className="sk-row-wrap">
+                    <Badge variant={CHANNEL[ex.selectivityChannel]?.tone ?? 'gray'}>{CHANNEL[ex.selectivityChannel]?.label ?? `${ex.selectivityChannel} channel`}</Badge>
+                    <Badge variant={['COMPLETED', 'WAIVED'].includes(ex.status) ? 'gray' : 'brand'}>{ex.status.replace(/_/g, ' ').toLowerCase()}</Badge>
+                    <span className="sk-sub">{ex.examinationType.toLowerCase()} examination</span>
+                  </div>
+                  {ex.outcome && <p className="sk-sub">Outcome: <strong>{ex.outcome.replace(/_/g, ' ').toLowerCase()}</strong>{ex.findings ? ` · ${ex.findings}` : ''}</p>}
+                  {(ex.outcome === 'DISCREPANCY_FOUND' || ex.outcome === 'SEIZURE_RECOMMENDED') && entry.lotOwnerId && (
+                    <RaiseSealTicketButton customerId={entry.lotOwnerId} defaultSubject={`Customs examination: ${ex.outcome.replace(/_/g, ' ').toLowerCase()} on ${entry.lotDescription ?? 'entry'}`}
+                      contextNote={`${ex.selectivityChannel} channel examination on entry ${entry.id} (lot ${entry.lotDescription ?? entry.lotId}, owner ${entry.lotOwnerName ?? entry.lotOwnerId}). Outcome: ${ex.outcome}. Findings: ${ex.findings ?? 'none recorded'}.`}
+                      defaultPriority={ex.outcome === 'SEIZURE_RECOMMENDED' ? 'URGENT' : 'HIGH'} />
+                  )}
+                  {['REQUESTED', 'SCHEDULED', 'IN_PROGRESS'].includes(ex.status) && (exam?.id === ex.id ? (
+                    <div className="sk-form">
+                      <SealFormGrid columns={2}>
+                        <SealField label="Outcome" htmlFor={`eo-${ex.id}`}>
+                          <Select value={exam.outcome} onValueChange={v => setExam({ ...exam, outcome: v })}><SelectTrigger id={`eo-${ex.id}`} className="w-full"><SelectValue /></SelectTrigger>
+                            <SelectContent><SelectItem value="CLEARED">Cleared</SelectItem><SelectItem value="DISCREPANCY_FOUND">Discrepancy found</SelectItem><SelectItem value="SEIZURE_RECOMMENDED">Seizure recommended</SelectItem></SelectContent></Select>
+                        </SealField>
+                        <SealField label="Officer's notes" htmlFor={`ef-${ex.id}`}><Input id={`ef-${ex.id}`} value={exam.findings} onChange={e => setExam({ ...exam, findings: e.target.value })} /></SealField>
+                      </SealFormGrid>
+                      <SealFormActions><Button variant="outline" onClick={() => setExam(null)}>Cancel</Button>
+                        <Button loading={busy === ex.id} onClick={async () => { if (await call(ex.id, `/v1/seal/examinations/${ex.id}`, { status: 'COMPLETED', outcome: exam.outcome, findings: exam.findings.trim() || null }, 'PATCH')) setExam(null); }}>Record outcome</Button></SealFormActions>
+                    </div>
+                  ) : <div><Button variant="outline" onClick={() => setExam({ id: ex.id, outcome: 'CLEARED', findings: '' })}>Record outcome</Button></div>)}
+                </div>
+              ))}
+            </SealSection>
+          )}
+        </>}
+        side={<>
+          <SealSideCard title="Entry">
+            <SealFacts columns={1} items={[
+              { label: 'Goods', value: <Link className="sk-link" to={`/seal/lots/${entry.lotId}`}>{entry.lotDescription ?? 'Lot'}</Link> },
+              { label: 'Owner', value: entry.lotOwnerName ? <span className="sk-row"><PersonAvatar userId={entry.lotOwnerId} kind="customers" name={entry.lotOwnerName} size={22} />{entry.lotOwnerName}</span> : null },
+              { label: 'Entry date', value: sealDate(entry.declarationDate) },
+              { label: 'Country of origin', value: entry.countryOfOrigin },
+              { label: 'Invoice value', value: `${num(entry.invoiceValue)} ${entry.currency}`, sub: `Freight ${num(entry.freight)} · insurance ${num(entry.insurance)}` },
+              { label: 'Exchange rate', value: num(entry.fxRate) },
+              { label: 'Submission reference', value: entry.submissionReference ? <span className="sk-mono">{entry.submissionReference}</span> : null },
+              { label: 'Payment reference', value: entry.paymentReference ? <span className="sk-mono">{entry.paymentReference}</span> : null },
+            ]} />
+          </SealSideCard>
+          <SealDocumentPanel entityType="customs_entry" entityId={entry.id} />
+        </>} />
+    </SealPage>
   );
 }

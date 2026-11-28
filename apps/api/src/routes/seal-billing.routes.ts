@@ -47,7 +47,7 @@ export async function sealBillingRoutes(fastify: FastifyInstance) {
       return await withTenant(request.user.tenant_id, async trx => {
         const invoices = await trx.selectFrom('sales_invoices').leftJoin('customers', join => join.onRef('customers.id', '=', 'sales_invoices.customer_id').on('customers.tenant_id', '=', request.user.tenant_id))
           .select(['sales_invoices.id', 'sales_invoices.invoice_number', 'sales_invoices.status', 'sales_invoices.bill_date', 'sales_invoices.notes', 'customers.name as customer_name'])
-          .where('sales_invoices.tenant_id', '=', request.user.tenant_id).where('sales_invoices.invoice_number', 'like', 'SEAL-STG-%')
+          .where('sales_invoices.tenant_id', '=', request.user.tenant_id).where(eb => eb.or([eb('sales_invoices.invoice_number', 'like', 'SEAL-STG-%'), eb('sales_invoices.invoice_number', 'like', 'SEAL-SVC-%')]))
           .orderBy('sales_invoices.bill_date', 'desc').execute();
         const lines = invoices.length ? await trx.selectFrom('sales_invoice_lines')
           .innerJoin('sales_invoices', 'sales_invoices.id', 'sales_invoice_lines.invoice_id')

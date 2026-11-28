@@ -1,162 +1,78 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader.js';
+import { MetricsRow } from '../components/MetricCard.js';
 import { Badge } from '../components/ui/badge.js';
-import { SectionLoading } from '../components/ui/spinner.js';
-import { Icon } from '../components/Icon.js';
-import { SearchToolbar, SingleSelectFilter } from '../components/ui/filter-dropdown.js';
+import { Banner } from '../components/ui/alert.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
+import { SearchToolbar } from '../components/ui/filter-dropdown.js';
+import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { apiFetch } from '../lib/api.js';
-import './Seal.css';
+import { SealPage, SealSection, sealDate } from './seal/SealKit.js';
 
 interface Examination {
-  id: string;
-  customs_entry_id: string;
-  lot_description?: string;
-  selectivity_channel: string;
-  examination_type: string;
-  status: string;
-  outcome: string | null;
-  created_at: string;
-  scheduled_at?: string | null;
+  id: string; customs_entry_id: string; lot_description?: string; selectivity_channel: string; examination_type: string;
+  status: string; outcome: string | null; created_at: string; scheduled_at?: string | null;
 }
-
-const STATUS_OPTIONS = [
-  { value: '__all__', label: 'All statuses' },
-  { value: 'REQUESTED',   label: 'Requested' },
-  { value: 'SCHEDULED',   label: 'Scheduled' },
-  { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'COMPLETED',   label: 'Completed' },
-  { value: 'WAIVED',      label: 'Waived (Green)' },
-];
-
-const CHANNEL_VARIANT: Record<string, 'success' | 'warning' | 'error' | 'gray'> = {
-  GREEN: 'success', YELLOW: 'warning', RED: 'error',
+const CHANNEL: Record<string, { label: string; tone: 'success' | 'warning' | 'error' }> = { GREEN: { label: 'Green', tone: 'success' }, YELLOW: { label: 'Yellow', tone: 'warning' }, RED: { label: 'Red', tone: 'error' } };
+const STATUS: Record<string, { label: string; tone: 'gray' | 'info' | 'brand' | 'success' }> = {
+  REQUESTED: { label: 'Requested', tone: 'info' }, SCHEDULED: { label: 'Scheduled', tone: 'info' }, IN_PROGRESS: { label: 'Under way', tone: 'brand' },
+  COMPLETED: { label: 'Completed', tone: 'success' }, WAIVED: { label: 'Waived', tone: 'gray' },
 };
+const OUTCOME: Record<string, string> = { CLEARED: 'Cleared', DISCREPANCY_FOUND: 'Discrepancy found', SEIZURE_RECOMMENDED: 'Seizure recommended' };
+const TABS = { open: ['REQUESTED', 'SCHEDULED', 'IN_PROGRESS'], done: ['COMPLETED', 'WAIVED'], all: null as string[] | null };
 
+/** Customs examinations: yellow and red channel entries must be examined before goods are released. */
 export function SealExaminations() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<Examination[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('REQUESTED');
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<keyof typeof TABS>('open');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (statusFilter !== '__all__') params.set('status', statusFilter);
-    apiFetch(`/v1/seal/examinations?${params}`)
-      .then((r: any) => setRows(Array.isArray(r) ? r : r.data ?? []))
-      .finally(() => setLoading(false));
-  }, [statusFilter]);
+    apiFetch<any>('/v1/seal/examinations').then(r => { setRows(Array.isArray(r) ? r : r.data ?? []); setError(null); }).catch(e => setError(e.message)).finally(() => setLoading(false));
+  }, []);
 
-  // KPI
-  const pending   = rows.filter(r => ['REQUESTED', 'SCHEDULED'].includes(r.status)).length;
-  const active    = rows.filter(r => r.status === 'IN_PROGRESS').length;
-  const completed = rows.filter(r => r.status === 'COMPLETED').length;
-  const redChannel = rows.filter(r => r.selectivity_channel === 'RED').length;
-
-  const filtered = rows.filter(r => {
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return (r.lot_description ?? '').toLowerCase().includes(q) ||
-      r.selectivity_channel.toLowerCase().includes(q) ||
-      r.examination_type.toLowerCase().includes(q);
-  });
+  const q = search.toLowerCase();
+  const inTab = (r: Examination) => !TABS[tab] || TABS[tab]!.includes(r.status);
+  const filtered = rows.filter(r => inTab(r) && (!q || `${r.lot_description ?? ''} ${r.selectivity_channel} ${r.examination_type}`.toLowerCase().includes(q)));
+  const open = rows.filter(r => TABS.open.includes(r.status));
+  const columns: TableColumn<Examination>[] = [
+    { key: 'lot', header: 'Goods', render: r => <Link className="sk-link" to={`/seal/ex-warehouse/${r.customs_entry_id}`} onClick={e => e.stopPropagation()}>{r.lot_description ?? 'Ex-warehouse entry'}</Link> },
+    { key: 'channel', header: 'Channel', render: r => <Badge variant={CHANNEL[r.selectivity_channel]?.tone ?? 'gray'}>{CHANNEL[r.selectivity_channel]?.label ?? r.selectivity_channel}</Badge> },
+    { key: 'type', header: 'Examination', hideAt: 'sm', render: r => { const t = r.examination_type.toLowerCase().replace(/_/g, ' '); return t[0].toUpperCase() + t.slice(1); } },
+    { key: 'when', header: 'Scheduled', sortable: true, sortValue: r => r.scheduled_at ?? r.created_at, hideAt: 'md', render: r => r.scheduled_at ? sealDate(r.scheduled_at) : <span className="sk-muted">Not scheduled</span> },
+    { key: 'status', header: 'Status', render: r => <Badge variant={STATUS[r.status]?.tone ?? 'gray'}>{STATUS[r.status]?.label ?? r.status}</Badge> },
+    { key: 'outcome', header: 'Outcome', hideAt: 'sm', render: r => r.outcome ? OUTCOME[r.outcome] ?? r.outcome : <span className="sk-muted">—</span> },
+  ];
 
   return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={['SEAL', 'Customs', 'Examinations']}
-        titlePlain="Customs"
-        titleEm="examinations"
-        subtitle="Review flagged entries. Yellow and red entries need an examination before release."
-      />
-
-      {/* KPI strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))', gap: 12, marginBottom: 20 }}>
-        {[
-          { label: 'Pending',    value: pending,   color: 'var(--gold)',  icon: 'clock' },
-          { label: 'In Progress',value: active,    color: 'var(--blue)',  icon: 'search' },
-          { label: 'Completed',  value: completed, color: 'var(--green)', icon: 'checkCircle' },
-          { label: 'RED Channel',value: redChannel,color: 'var(--red)',   icon: 'alertCircle' },
-        ].map(k => (
-          <div key={k.label} className="seal-card" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ color: k.color, opacity: 0.75, flexShrink: 0 }}><Icon name={k.icon as any} size={20} /></div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 20, fontWeight: 700, color: k.color, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{k.value}</div>
-              <div style={{ fontSize: 10, color: 'var(--ink3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', marginTop: 3, whiteSpace: 'nowrap' }}>{k.label}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Toolbar */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, alignItems: 'center' }}>
-        <SingleSelectFilter
-          label="Status"
-          value={statusFilter}
-          options={STATUS_OPTIONS}
-          onChange={v => setStatusFilter(v ?? '__all__')}
-        />
-        <div style={{ flex: 1 }}>
-          <SearchToolbar
-            search={search}
-            onSearch={setSearch}
-            placeholder="Search lot, channel, or exam type…"
-            activeFilterCount={statusFilter !== '__all__' ? 1 : 0}
-          />
+    <SealPage>
+      <PageHeader crumbs={['SEAL', 'Customs', 'Inspections']} titlePlain="Customs" titleEm="inspections"
+        subtitle="Entries the portal flagged yellow or red. They need an examination outcome before the goods can be released." />
+      {error && <Banner variant="error">{error}</Banner>}
+      <MetricsRow cards={[
+        { title: 'Waiting', value: String(open.filter(r => r.status !== 'IN_PROGRESS').length), icon: 'clock', emphasis: 'primary', onClick: () => setTab('open') },
+        { title: 'Under way', value: String(open.filter(r => r.status === 'IN_PROGRESS').length), icon: 'search', onClick: () => setTab('open') },
+        { title: 'Red channel, open', value: String(open.filter(r => r.selectivity_channel === 'RED').length), icon: 'alertTriangle', comparisonLabel: 'Physical examination' },
+        { title: 'Completed', value: String(rows.filter(r => r.status === 'COMPLETED').length), icon: 'checkCircle', onClick: () => setTab('done') },
+      ]} />
+      <SealSection flush>
+        <div className="sk-section-body">
+          <Tabs value={tab} onValueChange={v => setTab(v as keyof typeof TABS)}>
+            <TabsList><TabsTrigger value="open"><span>Open</span><Badge variant="warning">{open.length}</Badge></TabsTrigger><TabsTrigger value="done">Done</TabsTrigger><TabsTrigger value="all">All</TabsTrigger></TabsList>
+          </Tabs>
+          <SearchToolbar search={search} onSearch={setSearch} placeholder="Search goods, channel or examination" />
         </div>
-      </div>
-
-      <div className="seal-card">
-        <div className="seal-card-body">
-          {loading ? <SectionLoading /> : filtered.length === 0 ? (
-            <div className="seal-empty">No examinations match this filter.</div>
-          ) : (
-            <table className="seal-table">
-              <thead>
-                <tr>
-                  <th>Lot</th>
-                  <th>Channel</th>
-                  <th>Type</th>
-                  <th>Scheduled</th>
-                  <th>Status</th>
-                  <th>Outcome</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(ex => (
-                  <tr key={ex.id} className="seal-table-row-clickable"
-                    onClick={() => navigate(`/seal/ex-warehouse/${ex.customs_entry_id}`)}>
-                    <td style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 13 }}>
-                      {ex.lot_description ?? 'Entry ' + ex.customs_entry_id.slice(0, 8)}
-                    </td>
-                    <td>
-                      <Badge variant={CHANNEL_VARIANT[ex.selectivity_channel] ?? 'gray'}>
-                        {ex.selectivity_channel}
-                      </Badge>
-                    </td>
-                    <td style={{ fontSize: 12, color: 'var(--ink2)', textTransform: 'capitalize' }}>
-                      {ex.examination_type.toLowerCase().replace(/_/g, ' ')}
-                    </td>
-                    <td style={{ fontSize: 12, color: 'var(--ink3)' }}>
-                      {ex.scheduled_at ? new Date(ex.scheduled_at).toLocaleDateString() : '—'}
-                    </td>
-                    <td>
-                      <Badge variant={['COMPLETED','WAIVED'].includes(ex.status) ? 'success' : ex.status === 'IN_PROGRESS' ? 'brand' : 'gray'}>
-                        {ex.status.replace(/_/g, ' ')}
-                      </Badge>
-                    </td>
-                    <td style={{ fontSize: 12, color: 'var(--ink3)' }}>
-                      {ex.outcome ? ex.outcome.replace(/_/g, ' ') : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-    </div>
+        <DataTable columns={columns} rows={filtered} idKey="id" loading={loading} pageSize={25} defaultSortKey="when"
+          empty={!loading && filtered.length === 0 && !search} emptyIcon="search" emptyTitle={tab === 'open' ? 'No examinations waiting' : 'No examinations'}
+          emptyMessage="Examinations are created when a filed entry comes back yellow or red."
+          filteredEmpty={!loading && filtered.length === 0 && !!search} filteredEmptyMessage="Nothing matches the search."
+          onRowClick={r => navigate(`/seal/ex-warehouse/${r.customs_entry_id}`)} />
+      </SealSection>
+    </SealPage>
   );
 }

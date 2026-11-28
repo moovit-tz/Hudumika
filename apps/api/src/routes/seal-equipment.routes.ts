@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { withTenant } from '../db/client.js';
 
 // Real values — 116_seal_equipment.sql's CHECK constraints.
-const EQUIPMENT_TYPES = ['forklift', 'pallet_jack', 'reach_truck', 'scanner', 'racking', 'conveyor', 'reefer_unit', 'generator', 'hvac', 'scale', 'other'] as const;
+const EQUIPMENT_TYPES = ['forklift', 'pallet_jack', 'reach_truck', 'scanner', 'racking', 'conveyor', 'reefer_unit', 'generator', 'hvac', 'scale', 'reachstacker', 'empty_handler', 'straddle_carrier', 'terminal_tractor', 'gantry_crane', 'other'] as const;
 const EQUIPMENT_STATUSES = ['operational', 'under_maintenance', 'out_of_service', 'retired'] as const;
 const EQUIPMENT_CONDITIONS = ['good', 'fair', 'poor'] as const;
 const MAINTENANCE_TYPES = ['inspection', 'repair', 'service', 'calibration'] as const;

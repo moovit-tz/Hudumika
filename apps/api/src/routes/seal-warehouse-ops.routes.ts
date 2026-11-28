@@ -3,6 +3,8 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { withTenant } from '../db/client.js';
+import { sql } from 'kysely';
+import { directMove, YardMoveError } from '../services/seal-yard.service.js';
 
 // Reefer monitoring + yard slotting (spec, deferred from Increment 2).
 // Dangerous-goods segregation itself lives in seal.service.ts
@@ -20,8 +22,14 @@ const yardSlotCreateSchema = z.object({
   compartmentId: z.string().min(1),
   code: z.string().trim().min(1).max(50),
   capacityTeu: z.number().int().positive().optional(),
+  block: z.string().trim().max(20).nullable().optional(),
+  rowNo: z.number().int().positive().nullable().optional(),
+  maxTier: z.number().int().min(1).max(9).optional(),
 });
-const yardSlotAssignSchema = z.object({ yardSlotId: z.string().nullable().optional() });
+const yardSlotAssignSchema = z.object({
+  yardSlotId: z.string().uuid().nullable().optional(),
+  yardTier: z.number().int().min(1).max(9).nullable().optional(),
+});
 const vehicleAssignSchema = z.object({ vehicleId: z.string().nullable().optional() });
 
 export async function sealWarehouseOpsRoutes(fastify: FastifyInstance) {
@@ -82,12 +90,16 @@ export async function sealWarehouseOpsRoutes(fastify: FastifyInstance) {
     try {
       const { compartment_id } = request.query as { compartment_id?: string };
       const rows = await withTenant(request.user.tenant_id, trx => {
+        // Occupancy counts only boxes still in the yard (a gated-out box keeps
+        // its last slot id as history) and in TEU, so a 40 ft box fills 2.
         let q = trx.selectFrom('seal_yard_slots')
-          .leftJoin('seal_containers', 'seal_containers.yard_slot_id', 'seal_yard_slots.id')
+          .leftJoin('seal_containers', (j: any) => j.onRef('seal_containers.yard_slot_id', '=', 'seal_yard_slots.id').on('seal_containers.gate_out_at', 'is', null))
           .select(({ fn }) => [
             'seal_yard_slots.id', 'seal_yard_slots.compartment_id', 'seal_yard_slots.code',
             'seal_yard_slots.capacity_teu', 'seal_yard_slots.active',
+            'seal_yard_slots.block', 'seal_yard_slots.row_no', 'seal_yard_slots.max_tier',
             fn.count<number>('seal_containers.id').as('occupied_count'),
+            sql<string>`coalesce(sum(case when seal_containers.id is null then 0 when seal_containers.container_size like '20%' then 1 else 2 end), 0)`.as('occupied_teu'),
           ])
           .where('seal_yard_slots.tenant_id', '=', request.user.tenant_id)
           .where('seal_yard_slots.active', '=', true)
@@ -97,7 +109,8 @@ export async function sealWarehouseOpsRoutes(fastify: FastifyInstance) {
       });
       return rows.map(r => ({
         id: r.id, compartmentId: r.compartment_id, code: r.code, capacityTeu: r.capacity_teu,
-        active: r.active, occupiedCount: Number(r.occupied_count),
+        active: r.active, occupiedCount: Number(r.occupied_count), occupiedTeu: Number(r.occupied_teu),
+        block: r.block, rowNo: r.row_no, maxTier: r.max_tier,
       }));
     } catch (err: any) {
       return reply.status(500).send({ error: err.message });
@@ -111,6 +124,7 @@ export async function sealWarehouseOpsRoutes(fastify: FastifyInstance) {
         trx.insertInto('seal_yard_slots').values({
           tenant_id: request.user.tenant_id, compartment_id: b.compartmentId,
           code: b.code, capacity_teu: b.capacityTeu ?? 1,
+          block: b.block ?? null, row_no: b.rowNo ?? null, max_tier: b.maxTier ?? 1,
         }).returningAll().executeTakeFirstOrThrow()
       );
       return row;
@@ -124,16 +138,20 @@ export async function sealWarehouseOpsRoutes(fastify: FastifyInstance) {
   // id crashes instead of 404ing" pattern, found by hand while tracing this
   // file's own golden path.
   fastify.patch('/containers/:id/yard-slot', async (request: any, reply) => {
-    const b = yardSlotAssignSchema.parse(request.body);
+    // Direct placement by a clerk: recorded as a done move (migration 924),
+    // with the same slot, capacity and tier checks as the operator queue.
+    const parsed = yardSlotAssignSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.status(400).send({ error: 'Choose a valid yard slot.' });
+    if (!z.string().uuid().safeParse(request.params.id).success) return reply.status(404).send({ error: 'Container not found' });
+    const b = parsed.data;
     try {
-      const row = await withTenant(request.user.tenant_id, trx =>
-        trx.updateTable('seal_containers').set({ yard_slot_id: b.yardSlotId ?? null })
-          .where('id', '=', request.params.id).where('tenant_id', '=', request.user.tenant_id)
-          .returningAll().executeTakeFirst()
-      );
-      if (!row) return reply.status(404).send({ error: 'Container not found' });
-      return row;
+      return await withTenant(request.user.tenant_id, async trx => {
+        await directMove(trx, request.user.tenant_id, request.user.sub, request.params.id, b.yardSlotId ?? null, b.yardTier ?? null);
+        return trx.selectFrom('seal_containers').selectAll()
+          .where('id', '=', request.params.id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirstOrThrow();
+      });
     } catch (err: any) {
+      if (err instanceof YardMoveError) return reply.status(err.httpStatus).send({ error: err.message });
       return reply.status(500).send({ error: err.message });
     }
   });

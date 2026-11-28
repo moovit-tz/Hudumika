@@ -1,200 +1,138 @@
-import React, { useEffect, useState } from 'react';
-import { Icon } from '../components/Icon.js';
+import React, { useCallback, useEffect, useState } from 'react';
+import { PageHeader } from '../components/PageHeader.js';
+import { MetricsRow } from '../components/MetricCard.js';
 import { Badge } from '../components/ui/badge.js';
+import { Banner } from '../components/ui/alert.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { Combobox } from '../components/ui/combobox.js';
 import { DatePicker, toDateOnlyString } from '../components/ui/date-picker.js';
+import { KanbanBoard, type KanbanColumn, type KanbanCardData } from '../components/ui/kanban-board.js';
+import { PersonAvatar } from '../components/PersonAvatar.js';
+import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { showAlert } from '../lib/alert.js';
 import { useSealCompartmentId } from '../hooks/useSealCompartment.js';
-import './Seal.css';
-import { PageHeader } from '../components/PageHeader.js';
-import { PersonAvatar } from '../components/PersonAvatar.js';
-import { KanbanBoard, type KanbanColumn, type KanbanCardData } from '../components/ui/kanban-board.js';
+import { SealPage, SealSection, SealField, SealFormGrid, SealFormActions, sealDate } from './seal/SealKit.js';
 
 interface Task {
   id: string; compartmentId: string | null; lotId: string | null; title: string;
   status: 'open' | 'in_progress' | 'complete' | 'blocked'; priority: 'low' | 'medium' | 'high' | 'urgent';
-  assignedTo: string | null; assigneeName?: string; dueDate: string | null; note: string | null;
-  compartmentName?: string; lotDescription?: string;
+  assignedTo: string | null; assigneeName?: string; dueDate: string | null; note: string | null; compartmentName?: string; lotDescription?: string;
 }
-interface Staff { id: string; name: string; }
-interface Compartment { id: string; code: string; name: string; }
-
 const COLUMNS: KanbanColumn<Task['status']>[] = [
-  { id: 'open', label: 'Open', color: 'var(--ink2)' },
-  { id: 'in_progress', label: 'In Progress', color: 'var(--blue)' },
+  { id: 'open', label: 'To do', color: 'var(--ink2)' },
+  { id: 'in_progress', label: 'Doing', color: 'var(--blue)' },
   { id: 'blocked', label: 'Blocked', color: 'var(--red)' },
-  { id: 'complete', label: 'Complete', color: 'var(--green)' },
+  { id: 'complete', label: 'Done', color: 'var(--green)' },
 ];
-
-const PRIORITY_VARIANT: Record<Task['priority'], 'gray' | 'info' | 'warning' | 'error'> = {
-  low: 'gray', medium: 'info', high: 'warning', urgent: 'error',
+const PRIORITY: Record<Task['priority'], { label: string; tone: 'gray' | 'info' | 'warning' | 'error' }> = {
+  low: { label: 'Low', tone: 'gray' }, medium: { label: 'Medium', tone: 'info' }, high: { label: 'High', tone: 'warning' }, urgent: { label: 'Urgent', tone: 'error' },
 };
 
+/** Warehouse jobs on a board. They also show in the Tasks app. */
 export function SealTasks() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [staff, setStaff] = useState<Staff[]>([]);
-  const [loading, setLoading] = useState(true);
   const [compartmentId] = useSealCompartmentId();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [staff, setStaff] = useState<{ id: string; name: string }[]>([]);
+  const [compartments, setCompartments] = useState<{ id: string; name: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [title, setTitle] = useState('');
+  const [priority, setPriority] = useState<Task['priority']>('medium');
+  const [assignee, setAssignee] = useState('');
+  const [due, setDue] = useState<Date | undefined>(undefined);
+  const [facility, setFacility] = useState(compartmentId ?? '');
 
-  const [newTitle, setNewTitle] = useState('');
-  const [newPriority, setNewPriority] = useState<Task['priority']>('medium');
-  const [newAssignee, setNewAssignee] = useState('');
-  const [newDue, setNewDue] = useState<Date | undefined>(undefined);
-  const [newCompartmentId, setNewCompartmentId] = useState('');
-  const [compartments, setCompartments] = useState<Compartment[]>([]);
-
-  function reload() {
+  const load = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (compartmentId) params.set('compartment_id', compartmentId);
-    apiFetch(`/v1/seal/tasks?${params.toString()}`).then(setTasks).finally(() => setLoading(false));
-  }
-  useEffect(() => { reload(); }, [compartmentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    apiFetch('/v1/hr/staff').then((res: any) => setStaff(Array.isArray(res) ? res : res.data || res.staff || []));
-    apiFetch('/v1/seal/compartments').then(setCompartments);
-  }, []);
-  useEffect(() => {
-    if (compartmentId) setNewCompartmentId(compartmentId);
+    apiFetch<Task[]>(`/v1/seal/tasks${compartmentId ? `?compartment_id=${compartmentId}` : ''}`).then(r => { setTasks(r); setError(null); }).catch(e => setError(e.message)).finally(() => setLoading(false));
   }, [compartmentId]);
+  useEffect(load, [load]);
+  useEffect(() => {
+    apiFetch<any>('/v1/hr/staff').then(r => setStaff(Array.isArray(r) ? r : r.data || r.staff || [])).catch(() => setStaff([]));
+    apiFetch<any[]>('/v1/seal/compartments').then(setCompartments).catch(() => setCompartments([]));
+  }, []);
+  useEffect(() => { if (compartmentId) setFacility(compartmentId); }, [compartmentId]);
 
-  async function handleCreate(e: React.FormEvent) {
+  async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!title.trim()) return;
     setSaving(true);
     try {
-      await apiFetch('/v1/seal/tasks', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: newTitle.trim(), priority: newPriority, assignedTo: newAssignee || null,
-          dueDate: newDue ? toDateOnlyString(newDue) : null, compartmentId: newCompartmentId || null,
-        }),
-      });
-      setNewTitle(''); setNewAssignee(''); setNewDue(undefined); setShowNew(false);
-      reload();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to create this task.');
-    } finally {
-      setSaving(false);
-    }
+      await apiFetch('/v1/seal/tasks', { method: 'POST', body: JSON.stringify({ title: title.trim(), priority, assignedTo: assignee || null, dueDate: due ? toDateOnlyString(due) : null, compartmentId: facility || null }) });
+      setTitle(''); setAssignee(''); setDue(undefined); setShowNew(false);
+      load();
+    } catch (err: any) { showAlert(err.message || 'The task could not be created.'); } finally { setSaving(false); }
+  }
+  async function move(t: Task, status: Task['status']) {
+    setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status } : x));
+    try { await apiFetch(`/v1/seal/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); }
+    catch (err: any) { showAlert(err.message || 'The task could not be moved.'); load(); }
   }
 
-  async function handleMove(task: Task, status: Task['status']) {
-    try {
-      await apiFetch(`/v1/seal/tasks/${task.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      reload();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to update this task.');
-    }
-  }
-
+  const overdue = tasks.filter(t => t.dueDate && t.status !== 'complete' && new Date(t.dueDate) < new Date(new Date().toDateString())).length;
   return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={['SEAL', 'Warehouse Activities']}
-        titlePlain="Warehouse"
-        titleEm="activities"
-        subtitle="Assign and track warehouse work. Tasks also appear in the Tasks app."
-      />
-      <div className="seal-page-hdr">
-        <Button type="button" onClick={() => setShowNew(v => !v)}>
-          <Icon name="plus" size={14} /><span>New Task</span>
-        </Button>
-      </div>
-
+    <SealPage>
+      <PageHeader crumbs={['SEAL', 'Operations', 'Tasks']} titlePlain="Warehouse" titleEm="tasks" subtitle="Assign and track warehouse jobs. Drag a card to change its status. Tasks also appear in the Tasks app."
+        actions={<>
+          <Button variant="outline" size="icon" aria-label="Refresh" onClick={load}><Icon name="refresh" size={14} /></Button>
+          <Button onClick={() => setShowNew(v => !v)} aria-expanded={showNew}><Icon name="plus" size={14} /><span>New task</span></Button>
+        </>} />
+      {error && <Banner variant="error">{error}</Banner>}
       {showNew && (
-        <form onSubmit={handleCreate} className="seal-card" style={{ marginBottom: 20 }}>
-          <div className="seal-form-grid-2">
-            <div className="seal-field-row" style={{ gridColumn: '1 / -1' }}>
-              <label className="seal-field-label">Title</label>
-              <Input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="e.g. Re-stack Rack B-04 after inspection" aria-label="Title" />
-            </div>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Compartment</label>
-              <Select value={newCompartmentId} onValueChange={setNewCompartmentId}>
-                <SelectTrigger className="input-field" aria-label="Compartment"><SelectValue placeholder="Any / not compartment-specific" /></SelectTrigger>
-                <SelectContent>{compartments.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Priority</label>
-              <Select value={newPriority} onValueChange={v => setNewPriority(v as Task['priority'])}>
-                <SelectTrigger className="input-field"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="urgent">Urgent</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Assign To</label>
-              <Combobox
-                options={staff.map(s => ({ value: s.id, label: s.name }))}
-                value={newAssignee}
-                onChange={setNewAssignee}
-                placeholder="Unassigned"
-                searchPlaceholder="Search staff…"
-                emptyText="No matching staff." aria-label="Assign To" />
-            </div>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Due Date</label>
-              <DatePicker date={newDue} onChange={setNewDue} aria-label="Due Date" />
-            </div>
-          </div>
-          <div style={{ padding: '0 20px 20px' }}>
-            <Button type="submit" loading={saving} disabled={!newTitle.trim()} loadingText="Creating…">Create Task</Button>
-          </div>
-        </form>
+        <SealSection title="New task">
+          <form onSubmit={create} className="sk-form">
+            <SealFormGrid columns={4}>
+              <SealField label="What needs doing" htmlFor="tk-title" required wide><Input id="tk-title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Re-stack rack B-04 after inspection" /></SealField>
+              <SealField label="Facility" htmlFor="tk-fac">
+                <Select value={facility || '__none__'} onValueChange={v => setFacility(v === '__none__' ? '' : v)}>
+                  <SelectTrigger id="tk-fac" className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="__none__">Any facility</SelectItem>{compartments.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </SealField>
+              <SealField label="Priority" htmlFor="tk-pri">
+                <Select value={priority} onValueChange={v => setPriority(v as Task['priority'])}>
+                  <SelectTrigger id="tk-pri" className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>{(Object.keys(PRIORITY) as Task['priority'][]).map(p => <SelectItem key={p} value={p}>{PRIORITY[p].label}</SelectItem>)}</SelectContent>
+                </Select>
+              </SealField>
+              <SealField label="Assign to"><Combobox options={staff.map(s => ({ value: s.id, label: s.name }))} value={assignee} onChange={setAssignee} placeholder="Unassigned" emptyText="No matching staff." aria-label="Assign to" /></SealField>
+              <SealField label="Due"><DatePicker date={due} onChange={setDue} triggerClassName="w-full" placeholder="No date" aria-label="Due" /></SealField>
+            </SealFormGrid>
+            <SealFormActions><Button type="button" variant="outline" onClick={() => setShowNew(false)}>Cancel</Button><Button type="submit" loading={saving} disabled={!title.trim()}>Create task</Button></SealFormActions>
+          </form>
+        </SealSection>
       )}
-
-      {loading ? (
-        <SectionLoading />
-      ) : (
+      <MetricsRow cards={[
+        { title: 'To do', value: String(tasks.filter(t => t.status === 'open').length), icon: 'clipboardList' },
+        { title: 'Doing', value: String(tasks.filter(t => t.status === 'in_progress').length), icon: 'activity', emphasis: 'primary' },
+        { title: 'Blocked', value: String(tasks.filter(t => t.status === 'blocked').length), icon: 'alertTriangle' },
+        { title: 'Overdue', value: String(overdue), icon: 'clock', comparisonLabel: 'Past due and not done' },
+      ]} />
+      {loading ? <SectionLoading label="Loading tasks…" /> : (
         <KanbanBoard<KanbanCardData & { task: Task }, Task['status']>
-          columns={COLUMNS}
-          items={tasks.map(t => ({ id: t.id, columnId: t.status, task: t }))}
-          emptyMessage="Nothing here"
-          onDrop={(itemId, _from, toCol) => {
-            const t = tasks.find(x => x.id === itemId);
-            if (t) handleMove(t, toCol as Task['status']);
-          }}
-          renderCard={(item) => {
+          columns={COLUMNS} items={tasks.map(t => ({ id: t.id, columnId: t.status, task: t }))} emptyMessage="Nothing here"
+          onDrop={(itemId, _from, to) => { const t = tasks.find(x => x.id === itemId); if (t && t.status !== to) void move(t, to as Task['status']); }}
+          renderCard={item => {
             const t = item.task;
+            const late = t.dueDate && t.status !== 'complete' && new Date(t.dueDate) < new Date(new Date().toDateString());
             return (
-              <div>
-                <div className="kb-card-topline">
-                  <span className="kb-card-title" style={{ marginBottom: 0, flex: 1 }}>{t.title}</span>
-                  <Badge variant={PRIORITY_VARIANT[t.priority]}>{t.priority}</Badge>
-                </div>
-                {(t.compartmentName || t.lotDescription) && (
-                  <div className="kb-card-subtitle">{[t.compartmentName, t.lotDescription].filter(Boolean).join(' · ')}</div>
-                )}
-                <div className="kb-card-meta">
-                  <span className="kb-meta-item">
-                    {t.assigneeName && <PersonAvatar userId={t.assignedTo} name={t.assigneeName} size={16} />}
-                    {t.assigneeName ?? 'Unassigned'}
-                  </span>
-                  {t.dueDate && (
-                    <span className="kb-meta-item" style={{ marginLeft: 'auto' }}>
-                      <Icon name="calendar" size={11} color="var(--ink3)" />
-                      {new Date(t.dueDate).toLocaleDateString()}
-                    </span>
-                  )}
+              <div className="sk-task">
+                <div className="sk-row sk-between sk-top"><span className="sk-task-title">{t.title}</span><Badge variant={PRIORITY[t.priority].tone}>{PRIORITY[t.priority].label}</Badge></div>
+                {(t.compartmentName || t.lotDescription) && <span className="sk-sub">{[t.compartmentName, t.lotDescription].filter(Boolean).join(' · ')}</span>}
+                <div className="sk-row sk-between">
+                  <span className="sk-row sk-sub">{t.assigneeName ? <><PersonAvatar userId={t.assignedTo} name={t.assigneeName} size={18} />{t.assigneeName}</> : 'Unassigned'}</span>
+                  {t.dueDate && <span className={late ? 'sk-sub sk-out-of-range' : 'sk-sub'}>{late ? 'Overdue · ' : ''}{sealDate(t.dueDate)}</span>}
                 </div>
               </div>
             );
-          }}
-        />
+          }} />
       )}
-    </div>
+    </SealPage>
   );
 }

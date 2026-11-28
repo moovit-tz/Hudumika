@@ -30,6 +30,8 @@ interface Card {
   id: string; ref: string; kind: Kind; title: string; status: string;
   severity: string; confidence: Confidence; waiting_on: string | null;
   area_name: string | null; links: Link[];
+  created_at?: string; updated_at?: string;
+  assignee_id?: string | null; assignee_name?: string | null;
 }
 interface Column { id: string; name: string; status: string; wip_limit: number | null; items: Card[]; count: number; over_wip: boolean }
 
@@ -123,54 +125,14 @@ function renderConfidenceTag(confidence: Confidence) {
 }
 
 function renderLensColumnHeader(col: { id: string; label: string; color?: string }, count: number) {
-  let iconSvg: React.ReactNode;
-  switch (col.id) {
-    case 'OPEN':
-      iconSvg = (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--ink3)" strokeWidth="2">
-          <circle cx="8" cy="8" r="6" strokeDasharray="3.5 2.5" />
-        </svg>
-      );
-      break;
-    case 'IN_PROGRESS':
-      iconSvg = (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--teal)" strokeWidth="2">
-          <circle cx="8" cy="8" r="6" />
-          <path d="M8 2a6 6 0 0 1 6 6h-6V2z" fill="var(--teal)" />
-        </svg>
-      );
-      break;
-    case 'BLOCKED':
-      iconSvg = (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-          <polygon points="5,2 11,2 14,5 14,11 11,14 5,14 2,11 2,5" fill="var(--red-l)" stroke="var(--red)" strokeWidth="1.5" />
-          <line x1="5.5" y1="8" x2="10.5" y2="8" stroke="var(--red)" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      );
-      break;
-    case 'DONE':
-      iconSvg = (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="6.5" fill="var(--green)" />
-          <path d="M5 8.2l2 2 4.2-4.4" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-      break;
-    default:
-      iconSvg = (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--ink3)" strokeWidth="2">
-          <circle cx="8" cy="8" r="6" />
-        </svg>
-      );
-  }
-
+  const dotColor = STATUS_DOT_COLORS[col.id] || col.color || 'var(--ink3)';
   return (
     <div className="lens-col-header-custom">
       <div className="lens-col-title-wrap">
-        <span className="lens-col-icon">{iconSvg}</span>
-        <span className="lens-col-name">{col.label}</span>
+        <span className="kb-col-ring" style={{ color: dotColor }} />
+        <span className="kb-col-label">{col.label}</span>
       </div>
-      <span className="lens-col-badge">{count}</span>
+      <span className="kb-col-count">{count}</span>
     </div>
   );
 }
@@ -536,60 +498,75 @@ export function Lens() {
                   }}
                   boardStyle={
                     activeCol !== 'all'
-                      ? { display: 'grid', gridTemplateColumns: '1fr', width: '100%', gap: 12 }
+                      ? { display: 'grid', gridTemplateColumns: '1fr', width: '100%', gap: 14 }
                       : isMobile
                         ? undefined
                         : {
                           display: 'grid',
-                          gridTemplateColumns: `repeat(${displayedColumns.length}, minmax(280px, 1fr))`,
+                          gridTemplateColumns: `repeat(${displayedColumns.length}, minmax(290px, 1fr))`,
                           minWidth: 'fit-content',
                           width: '100%',
-                          gap: 12,
+                          gap: 14,
                         }
                   }
                   renderCard={(item) => (
-                    <div onClick={() => open(item.ref)} style={{ cursor: 'pointer' }}>
-                      <div className="lens-card-header">
-                        <div className="lens-card-id-wrap">
-                          <span className="lens-card-ref">{item.ref}</span>
-                          {renderKindTag(item.kind)}
-                        </div>
+                    <div onClick={() => open(item.ref)} className="lens-card-inner" style={{ cursor: 'pointer' }}>
+                      {/* Topline: Monospace Ref + Kind Badge + Priority Indicator + Area Tag */}
+                      <div className="lens-card-topline">
+                        <span className="lens-card-ref">{item.ref}</span>
+                        {renderKindTag(item.kind)}
                         {renderPriorityBadge(item.severity)}
+                        {item.area_name && (
+                          <span className="lens-area-tag" title={`Area: ${item.area_name}`}>
+                            #{item.area_name}
+                          </span>
+                        )}
                       </div>
 
-                      <div className="lens-card-title">{item.title}</div>
+                      {/* Title: 2-line clamp, legible, bold, dark ink */}
+                      <div className="lens-card-title" title={item.title}>
+                        {item.title}
+                      </div>
 
+                      {/* Waiting On / Blocker callout */}
                       {item.waiting_on && (
                         <div className="lens-card-waiting">
                           <Icon name="clock" size={11} style={{ flexShrink: 0, marginTop: 1, color: 'var(--gold-d, #b45309)' }} />
-                          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.waiting_on}</span>
+                          <span className="lens-card-waiting-text">{item.waiting_on}</span>
                         </div>
                       )}
 
-                      <div className="lens-card-footer">
-                        {item.area_name ? (
-                          <span className="lens-area-tag">#{item.area_name}</span>
-                        ) : <span />}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
-                          {renderConfidenceTag(item.confidence)}
-                          {item.links && item.links.length > 0 && (
-                            <div className="lens-card-links">
-                              {item.links.map((l: any) => (
-                                <a
-                                  key={`${l.provider}-${l.external_id}`}
-                                  href={l.url ?? '#'}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={e => e.stopPropagation()}
-                                  title={`${l.provider}: ${l.external_id}${l.external_status ? ` (${l.external_status})` : ''}`}
-                                  className="lens-card-link-item"
-                                >
-                                  <Icon name={(PROVIDER_ICON[l.provider] ?? 'link') as any} size={11} />
-                                </a>
-                              ))}
-                            </div>
-                          )}
-                        </div>
+                      {/* Footer / Meta row: Date + Confidence + Provider Links + Assignee Avatar */}
+                      <div className="lens-card-meta">
+                        {item.created_at && (
+                          <span className="lens-meta-item" title={`Created ${new Date(item.created_at).toLocaleDateString()}`}>
+                            <Icon name="calendar" size={11} color="var(--ink3)" strokeWidth={1.75} />
+                            {new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          </span>
+                        )}
+                        {renderConfidenceTag(item.confidence)}
+                        {item.links && item.links.length > 0 && (
+                          <div className="lens-card-links">
+                            {item.links.map((l: any) => (
+                              <a
+                                key={`${l.provider}-${l.external_id}`}
+                                href={l.url ?? '#'}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={e => e.stopPropagation()}
+                                title={`${l.provider}: ${l.external_id}${l.external_status ? ` (${l.external_status})` : ''}`}
+                                className="lens-card-link-item"
+                              >
+                                <Icon name={(PROVIDER_ICON[l.provider] ?? 'link') as any} size={11} />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                        {item.assignee_name && (
+                          <div className="lens-card-avatar" title={`Assigned to ${item.assignee_name}`}>
+                            <PersonAvatar userId={item.assignee_id || item.assignee_name} name={item.assignee_name} size={20} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

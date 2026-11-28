@@ -9,12 +9,13 @@ import { toDateParam } from '../utils/dates.js';
 // seal_movements ledger, never hand-entered — same "never a bare total"
 // principle the duty engine follows (spec §5.7).
 //
-// Known simplification: duty_at_risk/tax_at_risk are taken from the lot's
-// *current* value, not reconstructed historically. seal_movements has
-// duty_delta/tax_delta columns for exactly this purpose, but nothing in the
-// codebase populates them yet (confirmed: no writer exists) — reconstructing
-// a true historical duty-at-risk time series is future work, not silently
-// faked here.
+// Duty/tax at risk on each line is reconstructed from the movement ledger
+// (seal_movements.duty_delta/tax_delta, summed up to the period end) when the
+// lot's receipt recorded its opening values, so a period regenerated after a
+// release or reassessment shows what was at risk then. Lots received before
+// movements carried deltas fall back to the lot's value at generation time,
+// and the line says so (valuation_basis 'current_value', migration 923) rather
+// than presenting that figure as historical.
 
 export class StockAccountPeriodExists extends Error {
   constructor(message: string) {
@@ -28,6 +29,18 @@ interface LotMovement {
   movement_type: string;
   occurred_at: Date;
   to_customs_status: string | null;
+  duty_delta: string | null;
+  tax_delta: string | null;
+}
+
+/** Exposure at the period end from the ledger, or null when the lot's history has no opening values. */
+export function ledgerExposure(movements: LotMovement[]): { duty: number; tax: number } | null {
+  const receipt = movements.find(m => m.movement_type === 'receipt');
+  if (!receipt || (receipt.duty_delta == null && receipt.tax_delta == null)) return null;
+  return {
+    duty: movements.reduce((s, m) => s + Number(m.duty_delta ?? 0), 0),
+    tax: movements.reduce((s, m) => s + Number(m.tax_delta ?? 0), 0),
+  };
 }
 
 function sumDeltas(movements: LotMovement[]): number {
@@ -66,7 +79,7 @@ export class SealStockAccountService {
 
     for (const lot of lots) {
       const movements = await trx.selectFrom('seal_movements')
-        .select(['qty_delta', 'movement_type', 'occurred_at', 'to_customs_status'])
+        .select(['qty_delta', 'movement_type', 'occurred_at', 'to_customs_status', 'duty_delta', 'tax_delta'])
         .where('lot_id', '=', lot.id)
         .where('occurred_at', '<', periodEndExclusive)
         .orderBy('occurred_at', 'asc')
@@ -88,11 +101,15 @@ export class SealStockAccountService {
 
       if (openingQty === 0 && closingQty === 0 && receivedQty === 0 && releasedQty === 0 && adjustedQty === 0) continue;
 
+      const fromLedger = ledgerExposure(movements);
+      const lineDuty = closingQty > 0 ? (fromLedger ? fromLedger.duty : Number(lot.duty_at_risk)) : 0;
+      const lineTax = closingQty > 0 ? (fromLedger ? fromLedger.tax : Number(lot.tax_at_risk)) : 0;
+
       if (openingQty > 0) openingLotCount++;
       if (closingQty > 0) {
         closingLotCount++;
-        totalDutyAtRisk += Number(lot.duty_at_risk);
-        totalTaxAtRisk += Number(lot.tax_at_risk);
+        totalDutyAtRisk += lineDuty;
+        totalTaxAtRisk += lineTax;
       }
 
       await trx.insertInto('seal_stock_account_lines').values({
@@ -100,8 +117,9 @@ export class SealStockAccountService {
         opening_qty: String(openingQty), received_qty: String(receivedQty),
         released_qty: String(releasedQty), adjusted_qty: String(adjustedQty),
         closing_qty: String(closingQty), closing_customs_status: closingStatus,
-        duty_at_risk: closingQty > 0 ? lot.duty_at_risk : '0',
-        tax_at_risk: closingQty > 0 ? lot.tax_at_risk : '0',
+        duty_at_risk: String(lineDuty),
+        tax_at_risk: String(lineTax),
+        valuation_basis: fromLedger ? 'ledger' : 'current_value',
       }).execute();
     }
 

@@ -7,6 +7,8 @@ import {
   type CustomsStatus, type SealMovementType,
 } from '@hudumika/types';
 
+import { loadFacility, checkLotReceipt, checkLotTransferIn } from './seal-facility.service.js';
+
 export class IllegalCustomsTransition extends Error {
   constructor(public from: CustomsStatus, public to: CustomsStatus) {
     super(`Illegal customs transition: ${from} → ${to}`);
@@ -67,6 +69,15 @@ interface RecordMovementInput {
   entryReference?: string | null;
   reasonCode?: string | null;
   reference?: string | null;
+  /**
+   * Change to the lot's duty/tax at risk caused by this movement (migration
+   * 106's duty_delta/tax_delta). Receipt passes the opening values; leaving
+   * FOREIGN_DUTY_SUSPENDED is filled in automatically. Summing a lot's deltas
+   * up to a date gives its exposure on that date, which the stock account
+   * needs to reproduce an earlier period after the lot has moved on.
+   */
+  dutyDelta?: number | null;
+  taxDelta?: number | null;
 }
 
 export class InvalidSealMovement extends Error {}
@@ -95,6 +106,13 @@ export class SealService {
     if (input.toCompartmentId) {
       const target = await trx.selectFrom('seal_compartments').select('id').where('tenant_id', '=', tenantId).where('id', '=', input.toCompartmentId).executeTakeFirst();
       if (!target) throw new Error('Destination warehouse not found.');
+      if (input.toCompartmentId !== lot.compartment_id) {
+        const full = await trx.selectFrom('seal_lots').select(['customs_status', 'owner_id', 'is_dangerous_goods', 'hs_code'])
+          .where('tenant_id', '=', tenantId).where('id', '=', lot.id).executeTakeFirstOrThrow();
+        checkLotTransferIn(await loadFacility(trx, tenantId, input.toCompartmentId), {
+          ...full, customs_status: input.toCustomsStatus ?? full.customs_status,
+        });
+      }
       if (input.toCompartmentId !== lot.compartment_id && lot.customs_status === 'FOREIGN_DUTY_SUSPENDED') {
         await SealService.checkHeadroom(trx, tenantId, input.toCompartmentId, Number(lot.duty_at_risk) + Number(lot.tax_at_risk));
       }
@@ -153,7 +171,19 @@ export class SealService {
       .executeTakeFirst();
     const prevHash = last?.hash ?? null;
 
-    const payload = {
+    // Duty stops being at risk once the lot leaves the suspended regime, on
+    // every release path (declaration, fulfilment, subscriber, Studio), not
+    // only the ones that remembered to zero it themselves.
+    let dutyDelta = input.dutyDelta ?? null;
+    let taxDelta = input.taxDelta ?? null;
+    const leavesSuspension = !!toStatus && fromStatus === 'FOREIGN_DUTY_SUSPENDED' && toStatus !== 'FOREIGN_DUTY_SUSPENDED';
+    if (dutyDelta == null && taxDelta == null && leavesSuspension && (Number(lot.duty_at_risk) !== 0 || Number(lot.tax_at_risk) !== 0)) {
+      dutyDelta = -Number(lot.duty_at_risk);
+      taxDelta = -Number(lot.tax_at_risk);
+    }
+    const hasFiscalDelta = dutyDelta != null || taxDelta != null;
+
+    const payload: Record<string, unknown> = {
       tenant_id: tenantId,
       movement_type: input.movementType,
       lot_id: input.lotId,
@@ -166,6 +196,9 @@ export class SealService {
       reason_code: input.reasonCode ?? null,
       reference: input.reference ?? null,
     };
+    // Only hashed when present, so every movement written before deltas
+    // existed still verifies against its stored hash.
+    if (hasFiscalDelta) { payload.duty_delta = dutyDelta ?? 0; payload.tax_delta = taxDelta ?? 0; }
     const hash = computeMovementHash(prevHash, payload, occurredAtIso, input.actorId);
 
     const movement = await trx.insertInto('seal_movements')
@@ -176,14 +209,16 @@ export class SealService {
         actor_type: input.actorType ?? 'user',
         movement_type: input.movementType,
         lot_id: input.lotId,
-        from_location_id: payload.from_location_id,
-        to_location_id: payload.to_location_id,
+        from_location_id: payload.from_location_id as string | null,
+        to_location_id: payload.to_location_id as string | null,
         qty_delta: String(qtyDelta),
-        from_customs_status: payload.from_customs_status,
+        from_customs_status: payload.from_customs_status as string | null,
         to_customs_status: toStatus,
         entry_reference: input.entryReference ?? null,
         reason_code: input.reasonCode ?? null,
         reference: input.reference ?? null,
+        duty_delta: hasFiscalDelta ? String(dutyDelta ?? 0) : null,
+        tax_delta: hasFiscalDelta ? String(taxDelta ?? 0) : null,
         prev_hash: prevHash,
         hash,
       })
@@ -193,7 +228,8 @@ export class SealService {
     // Apply the movement's effect to the lot projection.
     await trx.updateTable('seal_lots')
       .set({
-        current_location_id: payload.to_location_id,
+        current_location_id: payload.to_location_id as string | null,
+        ...(leavesSuspension && input.dutyDelta == null && input.taxDelta == null ? { duty_at_risk: '0', tax_at_risk: '0' } : {}),
         ...(input.toCompartmentId ? { compartment_id: input.toCompartmentId } : {}),
         qty_on_hand: String(Number(lot.qty_on_hand) + qtyDelta),
         ...(toStatus ? { customs_status: toStatus } : {}),
@@ -294,6 +330,8 @@ export class SealService {
     // never presented as an authoritative computation, see the UI copy.
     dutyAtRisk?: number | null; taxAtRisk?: number | null;
     bondOverrideReason?: string | null;
+    /** The seal_containers visit this lot was tallied out of (migration 922). */
+    sourceContainerId?: string | null;
     isDangerousGoods?: boolean; unNumber?: string | null; imdgClass?: string | null;
     requiresReefer?: boolean; reeferSetpointC?: number | null;
     stackTier?: number;
@@ -310,6 +348,14 @@ export class SealService {
     const owner = await trx.selectFrom('customers').select('id')
       .where('tenant_id', '=', tenantId).where('id', '=', input.ownerId).executeTakeFirst();
     if (!compartment || !owner) throw new Error('Warehouse or owner not found in this workspace.');
+    // Facility rules (migration 928): what this kind of facility may hold,
+    // and the deadline the goods start with (bonded period or uncleared limit).
+    const warehousedOn = input.warehousedOn ? new Date(input.warehousedOn) : new Date();
+    const facility = await loadFacility(trx, tenantId, input.compartmentId);
+    const expiresOn = checkLotReceipt(facility, {
+      customsStatus: input.customsStatus, ownerId: input.ownerId, hsCode: input.hsCode,
+      isDangerousGoods: input.isDangerousGoods, warehousedOn, expiresOn: input.expiresOn,
+    });
     if (input.locationId) {
       const location = await trx.selectFrom('seal_locations').select('id')
         .where('tenant_id', '=', tenantId).where('compartment_id', '=', input.compartmentId)
@@ -343,6 +389,7 @@ export class SealService {
         tenant_id: tenantId,
         compartment_id: input.compartmentId,
         owner_id: input.ownerId,
+        source_container_id: input.sourceContainerId ?? null,
         description: input.description,
         product_id: input.productId ?? null,
         hs_code: input.hsCode ?? null,
@@ -356,8 +403,8 @@ export class SealService {
         currency: input.currency ?? null,
         duty_at_risk: String(dutyAtRisk),
         tax_at_risk: String(taxAtRisk),
-        warehoused_on: input.warehousedOn ? new Date(input.warehousedOn) : new Date(),
-        expires_on: input.expiresOn ? new Date(input.expiresOn) : null,
+        warehoused_on: warehousedOn,
+        expires_on: expiresOn,
         batch: input.batch ?? null,
         is_dangerous_goods: input.isDangerousGoods ?? false,
         un_number: input.unNumber ?? null,
@@ -382,6 +429,8 @@ export class SealService {
       toCustomsStatus: input.customsStatus,
       entryReference: input.entryReference ?? null,
       reasonCode: 'INITIAL_RECEIPT',
+      dutyDelta: Number(dutyAtRisk),
+      taxDelta: Number(taxAtRisk),
     });
 
     // Cargo has physically landed in the warehouse — the point every
@@ -432,6 +481,10 @@ export class SealService {
         reason_code: m.reason_code,
         reference: m.reference,
       };
+      if (m.duty_delta != null || m.tax_delta != null) {
+        (payload as Record<string, unknown>).duty_delta = Number(m.duty_delta ?? 0);
+        (payload as Record<string, unknown>).tax_delta = Number(m.tax_delta ?? 0);
+      }
       const expected = computeMovementHash(prevHash, payload, new Date(m.occurred_at as any).toISOString(), m.actor_id);
       if (expected !== m.hash || (m.prev_hash ?? null) !== prevHash) {
         return { valid: false, brokenAtMovementId: String(m.id), checked: movements.length };

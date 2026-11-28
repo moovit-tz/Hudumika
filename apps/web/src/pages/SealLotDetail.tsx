@@ -1,550 +1,303 @@
-import { Link } from 'react-router-dom';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.js';
+import { useEffect, useState, useCallback } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import {
+  CUSTOMS_STATUS_TRANSITIONS, CUSTOMS_STATUS_LABELS, type CustomsStatus, type SealLot, type SealMovement, type SealLotRevision,
+} from '@hudumika/types';
 import { Banner } from '../components/ui/alert.js';
-import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Icon } from '../components/Icon.js';
-import { PersonAvatar } from '../components/PersonAvatar.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { PageLoading } from '../components/ui/spinner.js';
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
-import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
-} from '../components/ui/dropdown-menu.js';
-import { apiFetch } from '../lib/api.js';
-import { showAlert } from '../lib/alert.js';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs.js';
+import { Combobox } from '../components/ui/combobox.js';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../components/ui/dropdown-menu.js';
+import { Icon } from '../components/Icon.js';
+import { PersonAvatar } from '../components/PersonAvatar.js';
+import { PageHeader } from '../components/PageHeader.js';
 import { SealDocumentPanel } from '../components/SealDocumentPanel.js';
 import { RaiseSealTicketButton } from '../components/RaiseSealTicketButton.js';
-import { CUSTOMS_STATUS_VARIANT, CUSTOMS_STATUS_COLOR_VAR } from '../lib/sealStatus.js';
-import {
-  CUSTOMS_STATUS_TRANSITIONS, CUSTOMS_STATUS_LABELS, type CustomsStatus, type SealLot, type SealMovement, type SealLotRevision,
-} from '@hudumika/types';
-import './Seal.css';
-import { PageHeader } from '../components/PageHeader.js';
+import { apiFetch } from '../lib/api.js';
+import { showAlert } from '../lib/alert.js';
+import { CUSTOMS_STATUS_VARIANT } from '../lib/sealStatus.js';
+import { SealPage, SealSection, SealDetail, SealSideCard, SealFacts, SealField, SealFormGrid, SealFormActions, SealEmpty, SealNote, sealDate } from './seal/SealKit.js';
 
-interface Location { id: string; code: string; location_type: string; }
-interface ReeferReading { id: string; recordedAt: string; temperatureC: number; withinRange: boolean; note: string | null; }
+interface Location { id: string; code: string; location_type: string }
+interface ReeferReading { id: string; recordedAt: string; temperatureC: number; withinRange: boolean; note: string | null }
 interface StorageAccrual {
   fromDate: string; toDate: string; days: number; billingMethod: 'flat_per_lot' | 'per_cbm';
   storageFeePerDay: number; volumeCbm: number | null; storageFeeCurrency: string;
   storageAmount: number; handlingFeeFlat: number; includesHandling: boolean; totalAmount: number;
 }
+type LotView = SealLot & { legalNextStatuses: CustomsStatus[]; rewarehouseCount?: number };
 
 const ACTION_LABELS: Record<CustomsStatus, string> = {
-  FOREIGN_DUTY_SUSPENDED: 'Confirm Arrival Under Bond',
-  FOREIGN_DUTY_PAID: 'Release for Home Use',
-  TRANSIT: 'Declare Transit',
-  TEMPORARY_ADMISSION: 'Temporary Admission',
-  INWARD_PROCESSING: 'Begin Inward Processing',
-  OUTWARD_PROCESSING: 'Begin Outward Processing',
-  EXPORT_DECLARED: 'Declare for Export',
-  EXPORTED: 'Confirm Departure',
-  DOMESTIC: 'Mark Domestic',
-  ZONE_RESTRICTED: 'Move to Zone-Restricted',
-  ABANDONED: 'Mark Abandoned',
-  SEIZED: 'Record Customs Seizure',
-  DESTROYED: 'Destroy Under Supervision',
+  FOREIGN_DUTY_SUSPENDED: 'Confirm arrival under bond', FOREIGN_DUTY_PAID: 'Release for home use', TRANSIT: 'Declare transit',
+  TEMPORARY_ADMISSION: 'Temporary admission', INWARD_PROCESSING: 'Start inward processing', OUTWARD_PROCESSING: 'Start outward processing',
+  EXPORT_DECLARED: 'Declare for export', EXPORTED: 'Confirm export', DOMESTIC: 'Mark as local goods', ZONE_RESTRICTED: 'Move to restricted zone',
+  ABANDONED: 'Mark abandoned', SEIZED: 'Record seizure', DESTROYED: 'Destroy under supervision',
 };
+const MOVE_LABEL: Record<string, string> = { receipt: 'Received', putaway: 'Put away', pick: 'Picked', transfer: 'Moved', adjust: 'Adjusted', release: 'Released', destroy: 'Destroyed', status_change: 'Customs status changed', return: 'Returned' };
 
+/** One lot: who owns it, its customs state and clock, where it is, and everything that happened to it. */
 export function SealLotDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [auxiliaryError, setAuxiliaryError] = useState<string | null>(null);
-  const [revisions, setRevisions] = useState<SealLotRevision[]>([]);
-  const [lot, setLot] = useState<(SealLot & { legalNextStatuses: CustomsStatus[] }) | null>(null);
+  const [lot, setLot] = useState<LotView | null>(null);
   const [movements, setMovements] = useState<SealMovement[]>([]);
+  const [revisions, setRevisions] = useState<SealLotRevision[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [reference, setReference] = useState('');
-  const [acting, setActing] = useState<string | null>(null);
-  const [transferTo, setTransferTo] = useState<string>('');
-  const [returnQty, setReturnQty] = useState('');
-  const [returnReference, setReturnReference] = useState('');
-  const [verifyResult, setVerifyResult] = useState<{ valid: boolean; checked: number } | null>(null);
-  const [reeferReadings, setReeferReadings] = useState<ReeferReading[]>([]);
-  const [newReading, setNewReading] = useState('');
-  const [loggingReading, setLoggingReading] = useState(false);
+  const [readings, setReadings] = useState<ReeferReading[]>([]);
   const [accrual, setAccrual] = useState<StorageAccrual | null>(null);
   const [accrualError, setAccrualError] = useState<string | null>(null);
-  const [generatingInvoice, setGeneratingInvoice] = useState(false);
-  const [opsTab, setOpsTab] = useState<'customs' | 'move' | 'return'>('customs');
-  const [recordTab, setRecordTab] = useState<'history' | 'documents' | 'changes'>('history');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
+  const [moveTo, setMoveTo] = useState('');
+  const [returnQty, setReturnQty] = useState('');
+  const [returnRef, setReturnRef] = useState('');
+  const [reading, setReading] = useState('');
+  const [rewarehouseRef, setRewarehouseRef] = useState('');
+  const [verify, setVerify] = useState<{ valid: boolean; checked: number } | null>(null);
+  const [ops, setOps] = useState('customs');
+  const [records, setRecords] = useState('history');
 
+  const loadAccrual = useCallback(() => {
+    if (!id) return;
+    apiFetch<StorageAccrual>(`/v1/seal/lots/${id}/storage-accrual`).then(a => { setAccrual(a); setAccrualError(null); }).catch(err => { setAccrual(null); setAccrualError(err.message || null); });
+  }, [id]);
   const load = useCallback(() => {
     if (!id) return;
     setLoading(true);
-    setLoadError(null);
-    setAuxiliaryError(null);
-    Promise.all([
-      apiFetch(`/v1/seal/lots/${id}`),
-      apiFetch(`/v1/seal/lots/${id}/movements`),
-      apiFetch(`/v1/seal/lots/${id}/revisions`),
-    ]).then(([l, m, changes]) => {
-      setLot(l);
-      setMovements(m);
-      setRevisions(changes);
-      apiFetch(`/v1/seal/locations?compartment_id=${l.compartmentId}`).then(setLocations).catch(e => setAuxiliaryError(e.message));
-      if (l.requiresReefer) apiFetch(`/v1/seal/lots/${id}/reefer-readings`).then(setReeferReadings).catch(e => setAuxiliaryError(e.message));
-    }).catch(e => { setLot(null); setLoadError(e.message); }).finally(() => setLoading(false));
-    apiFetch(`/v1/seal/lots/${id}/storage-accrual`).then(a => { setAccrual(a); setAccrualError(null); }).catch(err => { setAccrual(null); setAccrualError(err.message || null); });
-  }, [id]);
-
+    Promise.all([apiFetch<LotView>(`/v1/seal/lots/${id}`), apiFetch<SealMovement[]>(`/v1/seal/lots/${id}/movements`), apiFetch<SealLotRevision[]>(`/v1/seal/lots/${id}/revisions`)])
+      .then(([l, m, r]) => {
+        setLot(l); setMovements(m); setRevisions(r); setLoadError(null);
+        apiFetch<Location[]>(`/v1/seal/locations?compartment_id=${l.compartmentId}`).then(setLocations).catch(() => setLocations([]));
+        if (l.requiresReefer) apiFetch<ReeferReading[]>(`/v1/seal/lots/${id}/reefer-readings`).then(setReadings).catch(() => setReadings([]));
+      }).catch(e => { setLot(null); setLoadError(e.message); }).finally(() => setLoading(false));
+    loadAccrual();
+  }, [id, loadAccrual]);
   useEffect(() => { load(); }, [load]);
 
-  async function handleAction(to: CustomsStatus) {
-    if (!id) return;
-    setActing(to);
+  async function act(key: string, fn: () => Promise<unknown>, after?: () => void) {
+    setBusy(key);
+    try { await fn(); after?.(); load(); } catch (err: any) { showAlert(err.message || 'That did not work.'); } finally { setBusy(null); }
+  }
+  const post = (body: object) => apiFetch(`/v1/seal/lots/${id}/movements`, { method: 'POST', body: JSON.stringify(body) });
+
+  async function invoice() {
+    setBusy('invoice');
     try {
-      await apiFetch(`/v1/seal/lots/${id}/movements`, {
-        method: 'POST',
-        body: JSON.stringify({ movementType: 'status_change', toCustomsStatus: to, entryReference: reference || null, reasonCode: 'MANUAL_ACTION' }),
-      });
-      setReference('');
-      load();
-    } catch (err: any) {
-      showAlert(err.message || 'That transition was rejected.', { title: 'Illegal Customs Transition' });
-    } finally {
-      setActing(null);
-    }
+      const res = await apiFetch<any>(`/v1/seal/lots/${id}/generate-storage-invoice`, { method: 'POST' });
+      showAlert(`Draft invoice ${res.invoice.invoice_number} created for ${res.accrual.totalAmount.toLocaleString()} ${res.accrual.storageFeeCurrency}. Review and send it from FinOps.`, { title: 'Storage invoice created', variant: 'success' });
+      loadAccrual();
+    } catch (err: any) { showAlert(err.message || 'The storage invoice could not be created.'); } finally { setBusy(null); }
+  }
+  async function verifyChain() {
+    setRecords('history');
+    try { setVerify(await apiFetch(`/v1/seal/lots/${id}/verify-chain`)); } catch (err: any) { showAlert(err.message || 'The movement chain could not be checked.'); }
   }
 
-  async function handleTransfer() {
-    if (!id || !transferTo) return;
-    setActing('transfer');
-    try {
-      await apiFetch(`/v1/seal/lots/${id}/movements`, {
-        method: 'POST',
-        body: JSON.stringify({ movementType: 'transfer', toLocationId: transferTo, qtyDelta: 0, reasonCode: 'RE_SLOT' }),
-      });
-      setTransferTo('');
-      load();
-    } catch (err: any) {
-      showAlert(err.message || 'Transfer failed.');
-    } finally {
-      setActing(null);
-    }
-  }
+  if (loading && !lot) return <SealPage><PageLoading /></SealPage>;
+  if (!lot) return (
+    <SealPage>
+      <PageHeader crumbs={['SEAL', { label: 'Lots', to: '/seal/lots' }]} titlePlain="Lot" titleEm="details" backTo="/seal/lots" />
+      <Banner variant="error"><span>{loadError ?? 'This lot was not found.'}</span><Button variant="outline" size="sm" onClick={load}>Try again</Button></Banner>
+    </SealPage>
+  );
 
-  async function handleReturn() {
-    if (!id || !returnQty || Number(returnQty) <= 0) return;
-    setActing('return');
-    try {
-      await apiFetch(`/v1/seal/lots/${id}/movements`, {
-        method: 'POST',
-        body: JSON.stringify({
-          movementType: 'return', qtyDelta: Number(returnQty),
-          reasonCode: 'customer_return', reference: returnReference.trim() || null,
-        }),
-      });
-      setReturnQty(''); setReturnReference('');
-      load();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to process this return.');
-    } finally {
-      setActing(null);
-    }
-  }
-
-  async function handleVerifyChain() {
-    if (!id) return;
-    try {
-      const res = await apiFetch(`/v1/seal/lots/${id}/verify-chain`);
-      setVerifyResult(res);
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to verify movement chain.');
-    }
-  }
-
-  async function handleLogReading() {
-    if (!id || !newReading) return;
-    setLoggingReading(true);
-    try {
-      await apiFetch(`/v1/seal/lots/${id}/reefer-readings`, {
-        method: 'POST', body: JSON.stringify({ temperatureC: Number(newReading) }),
-      });
-      setNewReading('');
-      apiFetch(`/v1/seal/lots/${id}/reefer-readings`).then(setReeferReadings).catch(e => setAuxiliaryError(e.message));
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to log reading.');
-    } finally {
-      setLoggingReading(false);
-    }
-  }
-
-  async function handleGenerateInvoice() {
-    if (!id) return;
-    setGeneratingInvoice(true);
-    try {
-      const res = await apiFetch(`/v1/seal/lots/${id}/generate-storage-invoice`, { method: 'POST' });
-      showAlert(`Draft invoice ${res.invoice.invoice_number} created for ${res.accrual.totalAmount.toLocaleString()} ${res.accrual.storageFeeCurrency} — review and send it from FinOps.`, { title: 'Storage Invoice Generated', variant: 'success' });
-      apiFetch(`/v1/seal/lots/${id}/storage-accrual`).then(a => { setAccrual(a); setAccrualError(null); }).catch(err => { setAccrual(null); setAccrualError(err.message || null); });
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to generate storage invoice.');
-    } finally {
-      setGeneratingInvoice(false);
-    }
-  }
-
-  if (loading) return <div className="seal-page"><PageLoading /></div>;
-  if (!lot) return <div className="seal-page"><PageHeader crumbs={['SEAL','Lots']} titlePlain="Lot" titleEm="details" backTo="/seal/lots" /><Banner variant="error">{loadError ?? 'Lot not found.'}</Banner><Button variant="outline" onClick={load}>Try again</Button></div>;
-
-  const titleWords = lot.description.trim().split(/\s+/);
-  const titleEm = titleWords.pop() || 'Lot';
-
-  const runwayPct = lot.daysRemaining == null ? null : Math.max(0, Math.min(100, (lot.daysRemaining / 180) * 100));
-  const legalActions = CUSTOMS_STATUS_TRANSITIONS[lot.customsStatus] ?? [];
-  const clockColor = lot.daysRemaining == null ? 'var(--teal)'
-    : lot.daysRemaining < 0 ? 'var(--red)' : lot.daysRemaining <= 30 ? 'var(--gold)' : 'var(--teal)';
-  const canInvoice = !!accrual && accrual.days > 0 && accrual.totalAmount > 0 && !generatingInvoice;
-  const outstandingReturns = Math.max(0,-movements.filter(m=>['pick','release','return'].includes(m.movementType)).reduce((sum,m)=>sum+m.qtyDelta,0));
-
-  // One dense facts grid replaces the old separate Fiscal + Commercial panels:
-  // same eight fields, a quarter of the vertical space.
-  const facts: { label: string; value: React.ReactNode }[] = [
-    { label: 'Customs Status', value: CUSTOMS_STATUS_LABELS[lot.customsStatus] },
-    { label: 'Entry Reference', value: <span className="seal-mono">{lot.entryReference ?? '—'}</span> },
-    { label: 'Location', value: <span className="seal-mono">{lot.currentLocationCode ?? 'Awaiting putaway'}</span> },
-    { label: 'HS Code / Origin', value: <span className="seal-mono">{lot.hsCode ?? '—'}{lot.countryOfOrigin ? ` · ${lot.countryOfOrigin}` : ''}</span> },
-    { label: 'Customs Value', value: lot.customsValue != null ? `${lot.customsValue.toLocaleString()} ${lot.currency ?? ''}` : '—' },
-    {
-      label: 'Duty / Tax at Risk',
-      value: lot.dutyAtRisk || lot.taxAtRisk ? `${(lot.dutyAtRisk + lot.taxAtRisk).toLocaleString()} ${lot.currency ?? ''}` : 'Not yet computed',
-    },
-    { label: 'Quantity on Hand', value: `${lot.qtyOnHand.toLocaleString()} ${lot.uom}` },
-    {
-      label: 'Storage Clock',
-      value: lot.daysRemaining == null ? '—' : (
-        <div className="seal-lot-clock">
-          <span style={{ color: lot.daysRemaining < 0 ? 'var(--red)' : 'var(--ink)' }}>
-            {lot.daysRemaining < 0 ? `Expired ${Math.abs(lot.daysRemaining)}d ago` : `${lot.daysRemaining} days left`}
-          </span>
-          <div className="seal-runway seal-lot-runway">
-            <div className="seal-runway-fill" style={{ width: `${runwayPct}%`, background: clockColor }} />
-          </div>
-        </div>
-      ),
-    },
-  ];
+  const words = lot.description.trim().split(/\s+/);
+  const titleEm = words.length > 1 ? words.pop()! : lot.description;
+  const legal = CUSTOMS_STATUS_TRANSITIONS[lot.customsStatus] ?? [];
+  const customsGoods = lot.customsStatus !== 'DOMESTIC';
+  const returnable = Math.max(0, -movements.filter(m => ['pick', 'release', 'return'].includes(m.movementType)).reduce((s, m) => s + m.qtyDelta, 0));
+  const canInvoice = !!accrual && accrual.days > 0 && accrual.totalAmount > 0;
+  const days = lot.daysRemaining;
+  const limitTone = days == null ? 'gray' : days < 0 ? 'error' : days <= 30 ? 'warning' : 'success';
 
   return (
-    <div className="seal-page">
-      {auxiliaryError && <Banner variant="error">{auxiliaryError}</Banner>}
-      <PageHeader
-        crumbs={[{ label: 'SEAL', to: '/seal' }, { label: 'Lots', to: '/seal/lots' }, lot.description]}
-        titlePlain={titleWords.join(' ')}
-        titleEm={titleEm}
-        subtitle="Ownership, fiscal state and the storage clock on this lot."
-        backTo="/seal/lots"
-        backLabel="All Lots"
-        actions={
-          <div className="seal-lot-actions">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/seal/lots/${lot.id}/edit`)}>Edit Lot</Button>
-            <Button size="sm" disabled={!canInvoice} onClick={handleGenerateInvoice}>
-              <Icon name="dollarSign" size={14} />
-              <span>{generatingInvoice ? 'Generating…' : 'Generate Invoice'}</span>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Lot actions">
-                  <Icon name="moreHorizontal" size={15} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="seal-lot-dropdown">
-                <DropdownMenuItem onClick={() => { setRecordTab('history'); handleVerifyChain(); }}>
-                  <Icon name="shield" size={14} /> Verify Movement Chain
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setOpsTab('move')}>
-                  <Icon name="arrowRight" size={14} /> Move to Location
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setOpsTab('return')}>
-                  <Icon name="package" size={14} /> Process Return
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
-      />
+    <SealPage>
+      <PageHeader crumbs={[{ label: 'SEAL', to: '/seal' }, { label: 'Lots', to: '/seal/lots' }, lot.description]}
+        titlePlain={words.join(' ')} titleEm={titleEm} backTo="/seal/lots" backLabel="Lots"
+        subtitle={<>{lot.ownerName ?? 'Owner not recorded'} · {lot.qtyOnHand.toLocaleString()} {lot.uom} on hand{lot.currentLocationCode ? ` · ${lot.currentLocationCode}` : ' · awaiting putaway'}</>}
+        actions={<>
+          <Badge variant={CUSTOMS_STATUS_VARIANT[lot.customsStatus]}>{CUSTOMS_STATUS_LABELS[lot.customsStatus]}</Badge>
+          <Button variant="outline" onClick={() => navigate(`/seal/lots/${lot.id}/edit`)}><Icon name="edit" size={14} /><span>Edit</span></Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More lot actions"><Icon name="moreHorizontal" size={15} /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={verifyChain}><Icon name="shield" size={14} /><span>Check movement chain</span></DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setOps('move')}><Icon name="arrowRight" size={14} /><span>Move to a location</span></DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setOps('return')}><Icon name="package" size={14} /><span>Record a return</span></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>} />
 
-      {/* Identity + key facts */}
-      <div className="seal-card seal-lot-card--mb">
-        <div className="seal-lot-identity">
-          <div className="seal-lot-identity-left">
-            <span className="seal-strip seal-lot-strip" style={{ background: `var(${CUSTOMS_STATUS_COLOR_VAR[lot.customsStatus]})` }} />
-            <div className="seal-lot-identity-name">
-              <h2 className="seal-entity-title seal-lot-entity-title">{lot.description}</h2>
-              <div className="seal-lot-owner">
-                <PersonAvatar userId={lot.ownerId} kind="customers" name={lot.ownerName ?? 'Unknown owner'} size={18} />
-                <span>{lot.ownerName ?? 'Unknown owner'}</span>
-              </div>
-            </div>
-          </div>
-          <div className="seal-lot-badges">
-            {lot.isDangerousGoods && <Badge variant="warning">DG Class {lot.imdgClass ?? '?'}</Badge>}
-            {lot.requiresReefer && <Badge variant="gray">Reefer</Badge>}
-            <Badge variant={CUSTOMS_STATUS_VARIANT[lot.customsStatus]}>{CUSTOMS_STATUS_LABELS[lot.customsStatus]}</Badge>
-          </div>
-        </div>
-        <div className="seal-lot-facts">
-          {facts.map(f => (
-            <div key={f.label} className="seal-field-row">
-              <span className="seal-field-label">{f.label}</span>
-              <span className="seal-field-value seal-lot-field-val">{f.value}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <SealDetail
+        main={<>
+          <SealSection title="Goods">
+            <SealFacts columns={3} hideEmpty items={[
+              { label: 'HS code', value: lot.hsCode ? <span className="sk-mono">{lot.hsCode}</span> : null, sub: lot.countryOfOrigin ? `Origin ${lot.countryOfOrigin}` : undefined },
+              { label: 'Entry reference', value: lot.entryReference ? <span className="sk-mono">{lot.entryReference}</span> : null },
+              { label: 'Customs value', value: lot.customsValue != null ? `${lot.customsValue.toLocaleString()} ${lot.currency ?? ''}` : null },
+              { label: 'Duty and tax at stake', value: lot.dutyAtRisk || lot.taxAtRisk ? `${(lot.dutyAtRisk + lot.taxAtRisk).toLocaleString()} ${lot.currency ?? ''}` : null, sub: 'Estimate entered at receipt', hidden: !customsGoods },
+              { label: 'Batch', value: lot.batch },
+              { label: 'Serial number', value: lot.serial },
+              { label: 'Product expiry', value: lot.expiryDate ? sealDate(lot.expiryDate) : null },
+              { label: 'Volume', value: lot.volumeCbm != null ? `${lot.volumeCbm.toLocaleString()} m³` : null },
+              { label: 'Gross weight', value: lot.grossWeightKg != null ? `${lot.grossWeightKg.toLocaleString()} kg` : null },
+              { label: 'Marks and numbers', value: lot.marksAndNumbers },
+              { label: 'Destination', value: lot.destinationLabel },
+              { label: 'Dangerous goods', value: lot.isDangerousGoods ? `Class ${lot.imdgClass ?? 'not set'}${lot.unNumber ? ` · UN ${lot.unNumber}` : ''}` : null, hidden: !lot.isDangerousGoods },
+              { label: 'Catalogue item', value: lot.productId ? <Link className="sk-link" to="/seal/items">Linked</Link> : null },
+            ]} />
+          </SealSection>
 
-      <div className="seal-lot-layout">
-        {/* Main column */}
-        <div className="seal-lot-col">
-          <Card>
-            <CardHeader><CardTitle>Lot details</CardTitle></CardHeader>
-            <CardContent><dl className="grid gap-4 sm:grid-cols-2">
-              {[
-                ['Batch',lot.batch??'Not set'],['Serial number',lot.serial??'Not set'],
-                ['Product expiry',lot.expiryDate?new Date(lot.expiryDate).toLocaleDateString():'Not set'],
-                ['Storage deadline',lot.expiresOn?new Date(lot.expiresOn).toLocaleDateString():'Not set'],
-                ['Volume',lot.volumeCbm==null?'Not set':`${lot.volumeCbm.toLocaleString()} m³`],
-                ['Gross weight',lot.grossWeightKg==null?'Not set':`${lot.grossWeightKg.toLocaleString()} kg`],
-                ['Destination',lot.destinationLabel??'Not set'],['Marks and numbers',lot.marksAndNumbers??'Not set'],
-                ['UN number',lot.unNumber??'Not set'],
-              ].map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm font-medium break-words mt-1">{value}</dd></div>)}
-              <div><dt className="text-xs text-muted-foreground">Catalogue product</dt><dd className="text-sm mt-1">{lot.productId?<Link className="underline" to="/seal/items">Catalogue linked</Link>:'Not linked'}</dd></div>
-            </dl></CardContent>
-          </Card>
-
-          <div className="seal-card">
-            <div className="seal-card-hdr seal-lot-card-hdr--wrap">
-              <h2 className="seal-card-title">Operations</h2>
-              <Tabs value={opsTab} onValueChange={v => setOpsTab(v as typeof opsTab)}>
-                <TabsList>
-                  <TabsTrigger value="customs">Customs Status</TabsTrigger>
-                  <TabsTrigger value="move">Move</TabsTrigger>
-                  <TabsTrigger value="return">Return</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-            <div className="seal-lot-pad">
-              {opsTab === 'customs' && (legalActions.length === 0 ? (
-                <div className="seal-lot-terminal">
-                  This lot's status is terminal — no further customs transitions apply.
-                </div>
-              ) : (
-                <div className="seal-lot-form">
-                  <div>
-                    <label className="seal-field-label seal-lot-field-block">Reference</label>
-                    <Input value={reference} onChange={e => setReference(e.target.value)} placeholder="Entry no., certificate no., etc." aria-label="Reference" />
-                  </div>
-                  <div className="seal-lot-action-btns">
-                    {legalActions.map((a, i) => (
-                      <Button
-                        key={a.to}
-                        size="sm"
-                        variant={i === 0 ? 'default' : 'outline'}
-                        disabled={acting !== null || !reference.trim()}
-                        title={`Requires: ${a.evidenceHint}`}
-                        onClick={() => handleAction(a.to)}
-                      >
-                        {acting === a.to ? 'Recording…' : ACTION_LABELS[a.to]}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              {opsTab === 'move' && (locations.length === 0 ? (
-                <div className="seal-lot-terminal">
-                  No locations defined in this compartment yet — add rack/slot locations in Compartment setup before moving lots.
-                </div>
-              ) : (
-                <div className="seal-lot-ops-row">
-                  <div className="seal-lot-ops-field">
-                    <label className="seal-field-label seal-lot-field-block">Destination Location</label>
-                    <Select value={transferTo} onValueChange={setTransferTo}>
-                      <SelectTrigger aria-label="Destination Location"><SelectValue placeholder="Select location…" /></SelectTrigger>
-                      <SelectContent>
-                        {locations.map(loc => <SelectItem key={loc.id} value={loc.id}>{loc.code}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button size="sm" disabled={!transferTo || acting !== null} onClick={handleTransfer}>
-                    {acting === 'transfer' ? 'Moving…' : 'Move Lot'}
-                  </Button>
-                  <div className="seal-lot-ops-hint">
-                    Re-slotting only — no fiscal or customs effect.
-                  </div>
-                </div>
-              ))}
-
-              {opsTab === 'return' && (
-                <div className="seal-lot-ops-row">
-                  <p className="text-sm text-muted-foreground w-full">Up to {outstandingReturns} {lot.uom} can be returned against recorded issues.</p>
-                  <div className="seal-lot-ops-field--qty">
-                    <label className="seal-field-label seal-lot-field-block">Qty ({lot.uom})</label>
-                    <Input type="number" min="0" max={outstandingReturns} step="any" value={returnQty} onChange={e => setReturnQty(e.target.value)} placeholder="0" />
-                  </div>
-                  <div className="seal-lot-ops-field--ref">
-                    <label className="seal-field-label seal-lot-field-block">Return Reference</label>
-                    <Input value={returnReference} onChange={e => setReturnReference(e.target.value)} placeholder="RMA / return reference" aria-label="Return Reference" />
-                  </div>
-                  <Button size="sm" disabled={!returnQty || Number(returnQty) <= 0 || Number(returnQty)>outstandingReturns || !returnReference.trim() || acting !== null} onClick={handleReturn}>
-                    {acting === 'return' ? 'Processing…' : 'Process Return'}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Records */}
-          <div className="seal-card">
-            <div className="seal-card-hdr seal-lot-card-hdr--wrap">
-              <Tabs value={recordTab} onValueChange={v => setRecordTab(v as typeof recordTab)}>
-                <TabsList>
-                  <TabsTrigger value="history">Movement History ({movements.length})</TabsTrigger>
-                  <TabsTrigger value="documents">Documents</TabsTrigger>
-                  <TabsTrigger value="changes">Edit History ({revisions.length})</TabsTrigger>
-                </TabsList>
-              </Tabs>
-              {recordTab === 'history' && (
-                <Button variant="outline" size="sm" onClick={handleVerifyChain}>
-                  <Icon name="shield" size={14} /><span>Verify Chain</span>
-                </Button>
-              )}
-            </div>
-
-            {recordTab === 'history' && (
-              <>
-                {verifyResult && (
-                  <div className={`seal-lot-verify ${verifyResult.valid ? 'seal-lot-verify--ok' : 'seal-lot-verify--fail'}`}>
-                    {verifyResult.valid
-                      ? `✓ Hash chain verified across ${verifyResult.checked} movement(s).`
-                      : '✗ Hash chain broken — this record has been tampered with.'}
-                  </div>
-                )}
-                <div className="seal-lot-history-scroll">
-                  {movements.length === 0 ? (
-                    <div className="seal-empty">No movements recorded.</div>
-                  ) : (
-                    <div className="seal-timeline">
-                      {movements.map(m => (
-                        <div key={m.id} className="seal-timeline-row">
-                          <div className="seal-timeline-dot" />
-                          <div className="seal-timeline-body">
-                            <div className="seal-lot-timeline-header">
-                              <div className="seal-timeline-text">
-                                <strong className="seal-lot-movement-type">{m.movementType.replace(/_/g, ' ')}</strong>
-                                {m.toCustomsStatus && m.fromCustomsStatus !== m.toCustomsStatus && (
-                                  <> — {CUSTOMS_STATUS_LABELS[m.fromCustomsStatus as CustomsStatus] ?? m.fromCustomsStatus ?? 'new'} → {CUSTOMS_STATUS_LABELS[m.toCustomsStatus as CustomsStatus] ?? m.toCustomsStatus}</>
-                                )}
-                                {m.qtyDelta !== 0 && <> · qty {m.qtyDelta > 0 ? '+' : ''}{m.qtyDelta}</>}
-                                {m.reference && <> · ref {m.reference}</>}
-                                {m.entryReference && <> · entry {m.entryReference}</>}
-                              </div>
-                              <span className="seal-timeline-time">{new Date(m.occurredAt).toLocaleString()}</span>
-                            </div>
-                            <div className="seal-timeline-hash seal-mono">hash {m.hash.slice(0, 16)}…</div>
-                          </div>
-                        </div>
+          <SealSection title="Work on this lot">
+            <Tabs value={ops} onValueChange={setOps}>
+              <TabsList>
+                {customsGoods && <TabsTrigger value="customs">Customs status</TabsTrigger>}
+                <TabsTrigger value="move">Move</TabsTrigger>
+                <TabsTrigger value="return">Return</TabsTrigger>
+              </TabsList>
+              {customsGoods && (
+                <TabsContent value="customs" className="sk-form">
+                  {legal.length === 0 ? <SealNote>{CUSTOMS_STATUS_LABELS[lot.customsStatus]} is a final status. No further customs step applies.</SealNote> : <>
+                    <SealField label="Reference" htmlFor="cs-ref" required hint={`Each step needs its evidence, for example: ${legal[0].evidenceHint.toLowerCase()}.`}>
+                      <Input id="cs-ref" value={reference} onChange={e => setReference(e.target.value)} placeholder="Entry, release or certificate number" />
+                    </SealField>
+                    <div className="sk-row-wrap">
+                      {legal.map((a, i) => (
+                        <Button key={a.to} variant={i === 0 ? 'default' : 'outline'} disabled={!reference.trim() || (busy !== null && busy !== a.to)} loading={busy === a.to} title={`Needs: ${a.evidenceHint}`}
+                          onClick={() => act(a.to, () => post({ movementType: 'status_change', toCustomsStatus: a.to, entryReference: reference || null, reasonCode: 'MANUAL_ACTION' }), () => setReference(''))}>
+                          {ACTION_LABELS[a.to]}
+                        </Button>
                       ))}
                     </div>
-                  )}
-                </div>
-              </>
-            )}
-
-            {recordTab === 'changes' && <div className="seal-lot-pad-sm space-y-4">
-              {!revisions.length && <p className="text-sm text-muted-foreground">No lot corrections recorded.</p>}
-              {revisions.map(revision => <div key={revision.id} className="border-b pb-4 space-y-2">
-                <div className="flex items-center gap-2"><PersonAvatar userId={revision.actorId ?? undefined} name={revision.actorName ?? 'Staff'} size={24}/><span className="font-medium">{revision.actorName ?? 'Staff'}</span><span className="text-xs text-muted-foreground">{new Date(revision.createdAt).toLocaleString()}</span></div>
-                <p>{revision.reason}</p><dl>{Object.entries(revision.changes).map(([field,change])=><div key={field} className="text-sm py-1"><dt className="font-medium inline">{field.replace(/([A-Z])/g,' $1')}: </dt><dd className="inline break-words">{String(change.before ?? 'Not set')} → {String(change.after ?? 'Not set')}</dd></div>)}</dl>
-              </div>)}
-            </div>}
-
-            {recordTab === 'documents' && (
-              <div className="seal-lot-pad-sm">
-                <SealDocumentPanel entityType="lot" entityId={lot.id} />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Side column */}
-        <div className="seal-lot-col">
-          <div className="seal-card">
-            <div className="seal-card-hdr"><h2 className="seal-card-title">Storage Billing</h2></div>
-            <div className="seal-lot-billing-body">
-              {accrualError ? (
-                <>
-                  <Badge variant="warning">Cannot bill</Badge>
-                  <div className="seal-lot-billing-error">{accrualError}</div>
-                </>
-              ) : !accrual ? (
-                <span className="seal-lot-muted">Calculating accrual…</span>
-              ) : accrual.days > 0 ? (
-                <div className="seal-lot-billing-stack">
-                  <div className="seal-lot-billing-amount">
-                    {accrual.totalAmount.toLocaleString()} <span className="seal-lot-billing-currency">{accrual.storageFeeCurrency}</span>
-                  </div>
-                  <div className="seal-lot-billing-meta">
-                    {accrual.days} day(s) · {accrual.fromDate} → {accrual.toDate}<br />
-                    {accrual.storageFeePerDay}/day
-                    {accrual.billingMethod === 'per_cbm' && accrual.volumeCbm != null && <> · {accrual.volumeCbm} m³</>}
-                    {accrual.includesHandling && accrual.handlingFeeFlat > 0 && <> · +{accrual.handlingFeeFlat} handling</>}
-                  </div>
-                </div>
-              ) : (
-                <span className="seal-lot-muted">Already billed through today — nothing new has accrued.</span>
+                  </>}
+                </TabsContent>
               )}
-            </div>
-          </div>
+              <TabsContent value="move" className="sk-form">
+                {locations.length === 0 ? <SealNote>This facility has no storage locations yet. Add them under Setup → Facilities.</SealNote> : <>
+                  <SealField label="Move to" hint="Changes where the lot sits only. No customs or billing effect.">
+                    <Combobox options={locations.filter(l => l.code !== lot.currentLocationCode).map(l => ({ value: l.id, label: l.code, sublabel: l.location_type.replace(/_/g, ' ') }))} value={moveTo} onChange={setMoveTo} placeholder="Choose a location" emptyText="No locations." aria-label="Move to" />
+                  </SealField>
+                  <SealFormActions><Button disabled={!moveTo} loading={busy === 'move'} onClick={() => act('move', () => post({ movementType: 'transfer', toLocationId: moveTo, qtyDelta: 0, reasonCode: 'RE_SLOT' }), () => setMoveTo(''))}>Move lot</Button></SealFormActions>
+                </>}
+              </TabsContent>
+              <TabsContent value="return" className="sk-form">
+                <p className="sk-sub">Up to {returnable.toLocaleString()} {lot.uom} can come back against what was issued from this lot.</p>
+                <SealFormGrid columns={2}>
+                  <SealField label={`Quantity (${lot.uom})`} htmlFor="rt-qty"><Input id="rt-qty" type="number" min="0" max={returnable} step="any" value={returnQty} onChange={e => setReturnQty(e.target.value)} /></SealField>
+                  <SealField label="Return reference" htmlFor="rt-ref" required><Input id="rt-ref" value={returnRef} onChange={e => setReturnRef(e.target.value)} placeholder="RMA or return note" /></SealField>
+                </SealFormGrid>
+                <SealFormActions><Button disabled={!returnQty || Number(returnQty) <= 0 || Number(returnQty) > returnable || !returnRef.trim()} loading={busy === 'return'}
+                  onClick={() => act('return', () => post({ movementType: 'return', qtyDelta: Number(returnQty), reasonCode: 'customer_return', reference: returnRef.trim() || null }), () => { setReturnQty(''); setReturnRef(''); })}>Record return</Button></SealFormActions>
+              </TabsContent>
+            </Tabs>
+          </SealSection>
 
-          {lot.requiresReefer && (
-            <div className="seal-card">
-              <div className="seal-card-hdr">
-                <h2 className="seal-card-title">Reefer Log</h2>
-                <span className="seal-lot-reefer-setpoint">Setpoint {lot.reeferSetpointC ?? '—'}°C ±2</span>
+          <SealSection flush>
+            <Tabs value={records} onValueChange={setRecords}>
+              <div className="sk-section-head">
+                <TabsList>
+                  <TabsTrigger value="history">Movements ({movements.length})</TabsTrigger>
+                  <TabsTrigger value="changes">Corrections ({revisions.length})</TabsTrigger>
+                  <TabsTrigger value="documents">Documents</TabsTrigger>
+                </TabsList>
+                {records === 'history' && <Button variant="outline" size="sm" onClick={verifyChain}><Icon name="shield" size={14} /><span>Check chain</span></Button>}
               </div>
-              <div className="seal-lot-reefer-body">
-                <div className="seal-lot-reefer-input">
-                  <Input type="number" step="any" placeholder="°C reading" value={newReading} onChange={e => setNewReading(e.target.value)} />
-                  <Button size="sm" disabled={!newReading || loggingReading} onClick={handleLogReading}>
-                    {loggingReading ? 'Logging…' : 'Log'}
+              <TabsContent value="history">
+                {verify && <div className="sk-section-body"><SealNote tone={verify.valid ? 'success' : 'error'}>{verify.valid ? `The movement record is intact: ${verify.checked} entries checked against their hashes.` : 'The movement record has been altered. An entry no longer matches its hash.'}</SealNote></div>}
+                {movements.length === 0 ? <SealEmpty icon="clipboard" title="No movements yet" compact /> : (
+                  <ol className="detail-timeline sk-timeline">
+                    {movements.map(m => (
+                      <li key={m.id} className="detail-timeline-item">
+                        <span className="detail-timeline-dot" />
+                        <div className="detail-timeline-content">
+                          <div className="detail-timeline-title">{MOVE_LABEL[m.movementType] ?? m.movementType}
+                            {m.toCustomsStatus && m.fromCustomsStatus !== m.toCustomsStatus && <> · {CUSTOMS_STATUS_LABELS[m.fromCustomsStatus as CustomsStatus] ?? 'new'} → {CUSTOMS_STATUS_LABELS[m.toCustomsStatus as CustomsStatus] ?? m.toCustomsStatus}</>}
+                            {m.qtyDelta !== 0 && <> · {m.qtyDelta > 0 ? '+' : ''}{m.qtyDelta.toLocaleString()} {lot.uom}</>}
+                          </div>
+                          <div className="detail-timeline-meta">{sealDate(m.occurredAt, true)}{m.reference ? ` · ref ${m.reference}` : ''}{m.entryReference ? ` · entry ${m.entryReference}` : ''} · <span className="sk-mono" title={m.hash}>{m.hash.slice(0, 12)}</span></div>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </TabsContent>
+              <TabsContent value="changes">
+                {revisions.length === 0 ? <SealEmpty icon="edit" title="No corrections" message="Edits to this lot's details are listed here with who made them and why." compact /> : (
+                  <ul className="sk-list">
+                    {revisions.map(r => (
+                      <li key={r.id} className="sk-revision">
+                        <div className="sk-row-wrap"><PersonAvatar userId={r.actorId ?? undefined} name={r.actorName ?? 'Staff'} size={24} /><strong>{r.actorName ?? 'Staff'}</strong><span className="sk-sub">{sealDate(r.createdAt, true)}</span></div>
+                        <p className="sk-revision-reason">{r.reason}</p>
+                        <dl className="sk-revision-changes">{Object.entries(r.changes).map(([f, c]) => <div key={f}><dt>{f.replace(/([A-Z])/g, ' $1').toLowerCase()}</dt><dd>{String(c.before ?? 'not set')} → {String(c.after ?? 'not set')}</dd></div>)}</dl>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TabsContent>
+              <TabsContent value="documents"><div className="sk-section-body"><SealDocumentPanel entityType="lot" entityId={lot.id} /></div></TabsContent>
+            </Tabs>
+          </SealSection>
+        </>}
+        side={<>
+          <SealSideCard title="Owner">
+            <span className="sk-row"><PersonAvatar userId={lot.ownerId} kind="customers" name={lot.ownerName ?? 'Unknown owner'} size={32} /><span className="sk-stack"><strong>{lot.ownerName ?? 'Unknown owner'}</strong><span className="sk-sub">Received {sealDate(lot.warehousedOn)}</span></span></span>
+          </SealSideCard>
+          <SealSideCard title={customsGoods ? 'Customs limit' : 'Storage limit'}>
+            <div className="sk-stack sk-gap">
+              <Badge variant={limitTone}>{days == null ? 'No limit set' : days < 0 ? `${-days} days over` : `${days} days left`}</Badge>
+              {lot.expiresOn && <span className="sk-sub">Until {sealDate(lot.expiresOn)}{lot.rewarehouseCount ? ` · re-warehoused ${lot.rewarehouseCount}×` : ''}</span>}
+              {lot.customsStatus === 'FOREIGN_DUTY_SUSPENDED' && days != null && days <= 30 && (
+                <div className="sk-form">
+                  <SealField label="Re-warehouse" htmlFor="rw-ref" hint="One further 3-month period with written customs permission.">
+                    <Input id="rw-ref" value={rewarehouseRef} onChange={e => setRewarehouseRef(e.target.value)} placeholder="Approval reference" />
+                  </SealField>
+                  <Button variant="outline" disabled={rewarehouseRef.trim().length < 3} loading={busy === 'rewarehouse'}
+                    onClick={() => act('rewarehouse', () => apiFetch(`/v1/seal/lots/${lot.id}/rewarehouse`, { method: 'POST', body: JSON.stringify({ approvalReference: rewarehouseRef.trim() }) }), () => { setRewarehouseRef(''); showAlert('Warehousing period extended.', { variant: 'success' }); })}>
+                    Extend period
                   </Button>
                 </div>
-                {reeferReadings.length === 0 ? (
-                  <div className="seal-lot-reefer-empty">No readings logged yet.</div>
-                ) : (
-                  <div className="seal-lot-reefer-list">
-                    {reeferReadings.slice(0, 6).map(r => (
-                      <div key={r.id} className="seal-lot-reefer-row">
-                        <span className="seal-lot-reefer-time">{new Date(r.recordedAt).toLocaleString()}</span>
-                        <span className="seal-mono seal-lot-reefer-val" style={{ color: r.withinRange ? 'var(--ink)' : 'var(--red)' }}>
-                          {r.temperatureC}°C{!r.withinRange && ' ⚠'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+              )}
+            </div>
+          </SealSideCard>
+          <SealSideCard title="Storage billing">
+            {accrualError ? <SealNote tone="warning">{accrualError}</SealNote>
+              : !accrual ? <span className="sk-sub">Working out charges…</span>
+              : accrual.days > 0 ? (
+                <div className="sk-stack sk-gap">
+                  <span className="sk-amount">{accrual.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} <span className="sk-unit">{accrual.storageFeeCurrency}</span></span>
+                  <span className="sk-sub">{accrual.days} days · {sealDate(accrual.fromDate)} to {sealDate(accrual.toDate)}</span>
+                  <span className="sk-sub">{accrual.storageFeePerDay}/day{accrual.billingMethod === 'per_cbm' && accrual.volumeCbm != null ? ` × ${accrual.volumeCbm} m³` : ''}{accrual.includesHandling && accrual.handlingFeeFlat > 0 ? ` + ${accrual.handlingFeeFlat} handling` : ''}</span>
+                  <Button disabled={!canInvoice} loading={busy === 'invoice'} onClick={invoice}><Icon name="fileText" size={14} /><span>Create draft invoice</span></Button>
+                </div>
+              ) : <span className="sk-sub">Billed up to today. Nothing new has built up.</span>}
+          </SealSideCard>
+          {lot.requiresReefer && (
+            <SealSideCard title="Reefer readings">
+              <div className="sk-stack sk-gap">
+                <span className="sk-sub">Set point {lot.reeferSetpointC ?? 'not set'} °C, ±2 °C allowed</span>
+                <div className="sk-row">
+                  <Input type="number" step="any" placeholder="°C" value={reading} onChange={e => setReading(e.target.value)} aria-label="Temperature reading in °C" />
+                  <Button disabled={!reading} loading={busy === 'reading'} onClick={() => act('reading', () => apiFetch(`/v1/seal/lots/${lot.id}/reefer-readings`, { method: 'POST', body: JSON.stringify({ temperatureC: Number(reading) }) }), () => setReading(''))}>Log</Button>
+                </div>
+                {readings.length === 0 ? <span className="sk-sub">No readings yet.</span> : (
+                  <ul className="sk-readings">
+                    {readings.slice(0, 6).map(r => <li key={r.id}><span className="sk-sub">{sealDate(r.recordedAt, true)}</span><span className={r.withinRange ? 'sk-strong' : 'sk-out-of-range'}>{r.temperatureC} °C{!r.withinRange && ' · out of range'}</span></li>)}
+                  </ul>
                 )}
               </div>
-            </div>
+            </SealSideCard>
           )}
-
-          <div className="seal-card">
-            <div className="seal-card-hdr"><h2 className="seal-card-title">Support</h2></div>
-            <div className="seal-lot-pad-sm">
-              <RaiseSealTicketButton
-                customerId={lot.ownerId}
-                defaultSubject={`Warehouse issue — ${lot.description}`}
-                contextNote={`Raised from SEAL lot "${lot.description}" (${lot.id}), status ${lot.customsStatus}, owner ${lot.ownerName ?? lot.ownerId}.`}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          <SealSideCard title="Support">
+            <RaiseSealTicketButton customerId={lot.ownerId} defaultSubject={`Warehouse issue: ${lot.description}`}
+              contextNote={`Raised from SEAL lot "${lot.description}" (${lot.id}), status ${lot.customsStatus}, owner ${lot.ownerName ?? lot.ownerId}.`} />
+          </SealSideCard>
+        </>}
+      />
+    </SealPage>
   );
 }

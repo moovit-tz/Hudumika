@@ -1,3 +1,4 @@
+import { chargeDayRange } from '../lib/tiered-rate.js';
 import { z } from 'zod';
 import { validateTrackerReferences } from './tracker-integrity.js';
 import { withTenant } from '../db/client.js';
@@ -29,27 +30,9 @@ interface RateTier {
 export function calculateDemurrageCost(demurrageDays: number, rateTiers: RateTier[]): number {
   const validated = tiersSchema.parse(rateTiers);
   if (demurrageDays <= 0) return 0;
-  
-  let cost = 0;
-  let remainingDays = demurrageDays;
-  
-  // Sort tiers by from_day ascending
-  const sorted = [...validated].sort((a, b) => a.from_day - b.from_day);
-  
-  for (const tier of sorted) {
-    if (remainingDays <= 0) break;
-    const tierRange = tier.to_day - tier.from_day + 1;
-    const daysInTier = Math.min(remainingDays, tierRange);
-    cost += daysInTier * tier.daily_rate;
-    remainingDays -= daysInTier;
-  }
-  
-  // If there are remaining days beyond the last tier, use the last tier's rate
-  if (remainingDays > 0 && sorted.length > 0) {
-    cost += remainingDays * sorted[sorted.length - 1].daily_rate;
-  }
-  
-  return Math.round(cost * 100) / 100;
+  // Shared with SEAL storage tariffs (lib/tiered-rate.ts): days past the last
+  // tier keep the last tier's rate, exactly as this function always did.
+  return chargeDayRange(1, demurrageDays, 0, validated).amount;
 }
 
 /**

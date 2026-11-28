@@ -1,68 +1,56 @@
-import { Banner } from './ui/alert.js';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon.js';
-import { SectionLoading } from './ui/spinner.js';
 import { Badge } from './ui/badge.js';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select.js';
-import { apiFetch } from '../lib/api.js';
-import { showAlert } from '../lib/alert.js';
 import { Button } from './ui/button.js';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select.js';
+import { DataTable, type TableColumn, type RowAction } from './ui/DataTable.js';
+import { apiFetch, apiViewBlob } from '../lib/api.js';
+import { showAlert } from '../lib/alert.js';
+import { showConfirm } from '../lib/confirm.js';
+import { SealSection, SealNote, sealDate } from '../pages/seal/SealKit.js';
 
-interface SealDoc {
-  id: string; doc_type: string; filename: string; size_bytes: number | null;
-  status: string; notes: string | null; created_at: string;
-}
+interface SealDoc { id: string; doc_type: string; filename: string; size_bytes: number | null; status: string; notes: string | null; created_at: string }
 
-const DOC_TYPES = [
-  'bill_of_lading', 'commercial_invoice', 'packing_list', 'certificate_of_origin',
-  'import_permit', 'phytosanitary_certificate', 'warehousing_entry',
-  'customs_declaration', 'examination_report', 'stock_account_report', 'other',
-];
 const DOC_TYPE_LABELS: Record<string, string> = {
-  bill_of_lading: 'Bill of Lading', commercial_invoice: 'Commercial Invoice', packing_list: 'Packing List',
-  certificate_of_origin: 'Certificate of Origin', import_permit: 'Import Permit',
-  phytosanitary_certificate: 'Phytosanitary Certificate', warehousing_entry: 'Warehousing Entry',
-  customs_declaration: 'Customs Declaration', examination_report: 'Examination Report',
-  stock_account_report: 'Stock-Account Report', other: 'Other',
+  bill_of_lading: 'Bill of lading', commercial_invoice: 'Commercial invoice', packing_list: 'Packing list',
+  certificate_of_origin: 'Certificate of origin', import_permit: 'Import permit',
+  phytosanitary_certificate: 'Phytosanitary certificate', warehousing_entry: 'Warehousing entry',
+  customs_declaration: 'Customs declaration', examination_report: 'Examination report',
+  stock_account_report: 'Stock account report', other: 'Other',
 };
+const STATUS: Record<string, { label: string; variant: 'success' | 'error' | 'gray' }> = {
+  VERIFIED: { label: 'Verified', variant: 'success' }, REJECTED: { label: 'Rejected', variant: 'error' }, UPLOADED: { label: 'To check', variant: 'gray' },
+};
+const size = (b: number | null) => !b ? '' : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 
-/** Document vault panel, embedded in a lot/consignment/declaration detail
- *  page — documents belong to a specific entity, so there's no global list
- *  first (spec's deferred document-vault scope, Increment 4).
- *
- *  Every upload here is also mirrored into Cloud (Customers ▸ owner ▸ SEAL ▸
- *  label — see CloudSync.syncSealDoc), for lot/consignment/container only:
- *  customs_entry/compartment have no customer owner to link to, so "Open
- *  Drive" is hidden for those rather than resolving nothing. */
+/**
+ * The documents filed against one lot, shipment, container, declaration or facility.
+ * Uploads for a lot, shipment or container are also copied into the owner's Drive
+ * folder; a declaration or facility has no customer owner, so it has no folder.
+ */
 export function SealDocumentPanel({ entityType, entityId }: { entityType: 'lot' | 'consignment' | 'container' | 'customs_entry' | 'compartment'; entityId: string }) {
-  const [docs, setDocs] = useState<SealDoc[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError,setLoadError]=useState<string|null>(null);
+  const [docs, setDocs] = useState<SealDoc[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [docType, setDocType] = useState('other');
   const [uploading, setUploading] = useState(false);
   const [resolvingFolder, setResolvingFolder] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const cloudLinked = entityType === 'lot' || entityType === 'consignment' || entityType === 'container';
 
   const load = useCallback(() => {
-    setLoading(true);
-    apiFetch(`/v1/seal/documents?entity_type=${entityType}&entity_id=${entityId}`).then(rows=>{setDocs(rows);setLoadError(null);}).catch(e=>{setDocs([]);setLoadError(e.message);}).finally(() => setLoading(false));
+    apiFetch<SealDoc[]>(`/v1/seal/documents?entity_type=${entityType}&entity_id=${entityId}`).then(r => { setDocs(r); setLoadError(null); }).catch(e => { setDocs([]); setLoadError(e.message); });
   }, [entityType, entityId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(load, [load]);
 
   async function openCloudFolder() {
     setResolvingFolder(true);
     try {
-      const folder = await apiFetch(`/v1/files/seal-folder/${entityType}/${entityId}`);
+      const folder = await apiFetch<any>(`/v1/files/seal-folder/${entityType}/${entityId}`);
       const qs = new URLSearchParams({ drive: folder.drive_id, folder: folder.id, name: folder.name });
       if (folder.parent) { qs.set('parentId', folder.parent.id); qs.set('parentName', folder.parent.name); }
       window.open(`/cloud?${qs.toString()}`, '_blank', 'noopener');
-    } catch (err: any) {
-      showAlert(err.message || "Could not open this record's Drive folder");
-    } finally {
-      setResolvingFolder(false);
-    }
+    } catch (err: any) { showAlert(err.message || "This record's Drive folder could not be opened."); } finally { setResolvingFolder(false); }
   }
-
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -70,109 +58,52 @@ export function SealDocumentPanel({ entityType, entityId }: { entityType: 'lot' 
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append('entityType', entityType);
-      fd.append('entityId', entityId);
-      fd.append('docType', docType);
-      fd.append('file', file);
+      fd.append('entityType', entityType); fd.append('entityId', entityId); fd.append('docType', docType); fd.append('file', file);
       await apiFetch('/v1/seal/documents/upload', { method: 'POST', body: fd });
       load();
-    } catch (err: any) {
-      showAlert(err.message || 'Upload failed.');
-    } finally {
-      setUploading(false);
-    }
+    } catch (err: any) { showAlert(err.message || 'The upload failed.'); } finally { setUploading(false); }
+  }
+  async function setStatus(d: SealDoc, status: 'VERIFIED' | 'REJECTED') {
+    try { await apiFetch(`/v1/seal/documents/${d.id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); load(); } catch (err: any) { showAlert(err.message || 'The document could not be updated.'); }
+  }
+  async function remove(d: SealDoc) {
+    if (!await showConfirm(`Delete ${d.filename}?`, { variant: 'danger', confirmLabel: 'Delete' })) return;
+    try { await apiFetch(`/v1/seal/documents/${d.id}`, { method: 'DELETE' }); load(); } catch (err: any) { showAlert(err.message || 'The document could not be deleted.'); }
+  }
+  async function open(d: SealDoc) {
+    try { await apiViewBlob(`/v1/seal/documents/${d.id}/download`); } catch (err: any) { showAlert(err.message || 'The document could not be opened.'); }
   }
 
-  async function handleVerify(id: string, status: 'VERIFIED' | 'REJECTED') {
-    try {
-      await apiFetch(`/v1/seal/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      load();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to update document.');
-    }
-  }
-
-  async function handleDelete(id: string) {
-    try {
-      await apiFetch(`/v1/seal/documents/${id}`, { method: 'DELETE' });
-      load();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to delete document.');
-    }
-  }
+  const columns: TableColumn<SealDoc>[] = [
+    { key: 'file', header: 'Document', render: d => (
+      <span className="sk-row"><Icon name="fileText" size={16} className="sk-muted" />
+        <span className="sk-stack"><strong className="sk-ellipsis">{d.filename}</strong><span className="sk-sub">{DOC_TYPE_LABELS[d.doc_type] ?? d.doc_type}{d.size_bytes ? ` · ${size(d.size_bytes)}` : ''}</span></span>
+      </span>) },
+    { key: 'date', header: 'Added', hideAt: 'sm', sortable: true, sortValue: d => d.created_at, render: d => sealDate(d.created_at) },
+    { key: 'status', header: 'Status', render: d => { const s = STATUS[d.status] ?? { label: d.status, variant: 'gray' as const }; return <Badge variant={s.variant}>{s.label}</Badge>; } },
+  ];
 
   return (
-    <div className="seal-card">
-      {loadError&&<Banner variant="error">{loadError}</Banner>}
-      <div className="seal-card-hdr">
-        <h2 className="seal-card-title">Documents</h2>
-        {cloudLinked && (
-          <Button variant="outline" type="button" disabled={resolvingFolder} onClick={openCloudFolder}>
-            <Icon name="externalLink" size={13} />
-            <span>{resolvingFolder ? 'Opening…' : 'Open Drive'}</span>
-          </Button>
-        )}
-      </div>
-      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {cloudLinked && (
-          <div style={{ fontSize: 11.5, color: 'var(--ink3)', marginTop: -4 }}>
-            Uploaded documents are automatically mirrored into this record's own Drive folder.
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Select value={docType} onValueChange={setDocType}>
-            <SelectTrigger className="input-field" style={{ width: 220 }}><SelectValue /></SelectTrigger>
-            <SelectContent>{DOC_TYPES.map(t => <SelectItem key={t} value={t}>{DOC_TYPE_LABELS[t]}</SelectItem>)}</SelectContent>
-          </Select>
-          <label className="btn btn-secondary" style={{ cursor: uploading ? 'not-allowed' : 'pointer', opacity: uploading ? 0.6 : 1 }}>
-            <Icon name="upload" size={13} />
-            <span>{uploading ? 'Uploading…' : 'Upload File'}</span>
-            <input type="file" style={{ display: 'none' }} disabled={uploading} onChange={handleUpload} />
-          </label>
+    <SealSection title="Documents" flush
+      actions={<>
+        {cloudLinked && <Button variant="outline" loading={resolvingFolder} onClick={openCloudFolder}><Icon name="externalLink" size={14} /><span>Drive folder</span></Button>}
+        <div className="sk-select-md">
+          <Select value={docType} onValueChange={setDocType}><SelectTrigger className="w-full" aria-label="Document type"><SelectValue /></SelectTrigger>
+            <SelectContent>{Object.entries(DOC_TYPE_LABELS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select>
         </div>
-
-        {loading ? (
-          <SectionLoading />
-        ) : docs.length === 0 ? (
-          <div className="seal-empty">No documents uploaded yet.</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {docs.map(d => (
-              <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)' }}>
-                <Icon name="fileText" size={16} color="var(--ink3)" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <button type="button" onClick={() => handleDownloadClick(d.id)}
-                     style={{ fontWeight: 600, color: 'var(--ink)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }} data-ui-native-button="">
-                    {d.filename}
-                  </button>
-                  <div style={{ fontSize: 11, color: 'var(--ink3)' }}>
-                    {DOC_TYPE_LABELS[d.doc_type] ?? d.doc_type} · {new Date(d.created_at).toLocaleDateString()}
-                    {d.size_bytes ? ` · ${(d.size_bytes / 1024).toFixed(0)} KB` : ''}
-                  </div>
-                </div>
-                <Badge variant={d.status === 'VERIFIED' ? 'success' : d.status === 'REJECTED' ? 'error' : 'gray'}>{d.status}</Badge>
-                {d.status === 'UPLOADED' && (
-                  <>
-                    <Button variant="outline" type="button" onClick={() => handleVerify(d.id, 'VERIFIED')}>Verify</Button>
-                    <Button variant="outline" type="button" onClick={() => handleVerify(d.id, 'REJECTED')}>Reject</Button>
-                  </>
-                )}
-                <Button aria-label={`Delete ${d.filename ?? ''}`.trim()} variant="outline" type="button" onClick={() => handleDelete(d.id)}><Icon name="trash" size={12} /></Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+        <Button loading={uploading} loadingText="Uploading…" onClick={() => fileRef.current?.click()}><Icon name="upload" size={14} /><span>Upload</span></Button>
+        <input ref={fileRef} type="file" hidden onChange={handleUpload} aria-label="Choose a file to upload" />
+      </>}>
+      {loadError && <div className="sk-section-body"><SealNote tone="error">{loadError}</SealNote></div>}
+      <DataTable columns={columns} rows={docs ?? []} idKey="id" loading={docs === null} compact defaultSortKey="date" defaultSortDir="desc"
+        empty={docs !== null && docs.length === 0} emptyIcon="fileText" emptyTitle="No documents yet"
+        emptyMessage={cloudLinked ? 'Choose a type and upload. A copy goes to the owner’s Drive folder.' : 'Choose a type and upload.'}
+        onRowClick={open}
+        rowActions={(d): RowAction<SealDoc>[] => [
+          { label: 'Open', icon: 'eye', onClick: () => open(d) },
+          ...(d.status === 'UPLOADED' ? [{ label: 'Mark verified', icon: 'checkCircle' as const, onClick: () => setStatus(d, 'VERIFIED') }, { label: 'Reject', icon: 'xCircle' as const, onClick: () => setStatus(d, 'REJECTED') }] : []),
+          { label: 'Delete', icon: 'trash', variant: 'danger' as const, separator: true, onClick: () => remove(d) },
+        ]} />
+    </SealSection>
   );
-}
-
-async function handleDownloadClick(id: string) {
-  const { apiViewBlob } = await import('../lib/api.js');
-  const { showAlert } = await import('../lib/alert.js');
-  try {
-    await apiViewBlob(`/v1/seal/documents/${id}/download`);
-  } catch (err: any) {
-    showAlert(err.message || 'Failed to open document.');
-  }
 }

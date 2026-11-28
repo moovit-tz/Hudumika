@@ -927,7 +927,7 @@ export async function lensRoutes(fastify: FastifyInstance) {
       .leftJoin('lens_projects as p', 'p.id', 'i.project_id')
       .select(['i.id', 'i.ref', 'i.kind', 'i.title', 'i.status', 'i.severity',
                'i.priority', 'i.confidence', 'i.waiting_on', 'i.area_id', 'a.name as area_name',
-               'p.name as project_name', 'i.updated_at'])
+               'p.name as project_name', 'i.updated_at', 'i.created_at', 'i.assignee_id', 'i.assignee_name'])
       .where('i.status', '!=', 'WONTFIX');
 
     if (area) q = q.where('i.area_id', '=', area);

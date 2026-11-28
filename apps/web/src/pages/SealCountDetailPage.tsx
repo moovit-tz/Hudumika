@@ -1,374 +1,120 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import type { SealCountDetail } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
+import { MetricsRow } from '../components/MetricCard.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
 import { Input } from '../components/ui/input.js';
 import { Banner } from '../components/ui/alert.js';
 import { SectionLoading } from '../components/ui/spinner.js';
-import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { showConfirm } from '../lib/confirm.js';
-import './Seal.css';
+import { COUNT_STATUS } from './SealAdjustments.js';
+import { SealPage, SealSection, SealEmpty, SealNote, SealQty, sealDate } from './seal/SealKit.js';
 
-const STATUS_LABELS: Record<string, string> = {
-  OPEN: 'Open',
-  IN_PROGRESS: 'In Progress',
-  RECONCILING: 'Reconciling',
-  CLOSED: 'Closed & Reconciled',
-  CANCELLED: 'Cancelled',
-};
+const STEPS = ['Count', 'Review differences', 'Post'];
 
-const STATUS_VARIANT: Record<string, 'brand' | 'gray'> = {
-  OPEN: 'gray',
-  IN_PROGRESS: 'brand',
-  RECONCILING: 'brand',
-  CLOSED: 'brand',
-  CANCELLED: 'gray',
-};
-
+/** Count each lot, review where the count differs from the ledger, then post the adjustments. */
 export function SealCountDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [count, setCount] = useState<SealCountDetail | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [stage, setStage] = useState(0); // 0 = count, 1 = review variances
+  const [busy, setBusy] = useState<string | null>(null);
+  const [stage, setStage] = useState(0);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    apiFetch(`/v1/seal/cycle-counts/${id}`)
-      .then(data => {
-        if (!active) return;
-        setCount(data);
-        setValues(
-          Object.fromEntries(
-            data.lines.map((l: any) => [l.id, l.countedQty == null ? '' : String(l.countedQty)])
-          )
-        );
-        setError(null);
-      })
-      .catch(e => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    apiFetch<SealCountDetail>(`/v1/seal/cycle-counts/${id}`).then(data => {
+      if (!active) return;
+      setCount(data);
+      setValues(Object.fromEntries(data.lines.map(l => [l.id, l.countedQty == null ? '' : String(l.countedQty)])));
+      setError(null);
+    }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [id, version]);
 
   async function act(action: 'save' | 'reconcile' | 'cancel') {
     if (!count) return;
-
-    if (action === 'cancel') {
-      const ok = await showConfirm(
-        'Are you sure you want to cancel this count? Un-reconciled lines will be discarded.',
-        { title: 'Cancel Count', confirmLabel: 'Cancel Count' }
-      );
-      if (!ok) return;
-    }
-
-    setBusy(true);
-    setError(null);
+    if (action === 'cancel' && !await showConfirm('Cancel this count? Counted quantities are discarded and nothing is posted.', { title: 'Cancel count', confirmLabel: 'Cancel count', variant: 'danger' })) return;
+    if (action === 'reconcile' && !await showConfirm('Post the adjustments? Each difference is written to the movement ledger and cannot be edited afterwards.', { title: 'Post adjustments', confirmLabel: 'Post adjustments' })) return;
+    setBusy(action); setError(null);
     try {
       if (action === 'save') {
-        for (const line of count.lines) {
-          const value = values[line.id];
-          if (
-            value == null ||
-            value.trim() === '' ||
-            !Number.isFinite(Number(value)) ||
-            Number(value) < 0
-          ) {
-            throw Error('Enter a valid non-negative quantity for every lot.');
-          }
-        }
-        for (const line of count.lines) {
-          await apiFetch(`/v1/seal/cycle-counts/${id}/lines/${line.id}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ countedQty: Number(values[line.id]) }),
-          });
-        }
+        const bad = count.lines.find(l => { const v = values[l.id]; return v == null || v.trim() === '' || !Number.isFinite(Number(v)) || Number(v) < 0; });
+        if (bad) throw new Error(`Enter a counted quantity of zero or more for ${bad.description}.`);
+        for (const l of count.lines) await apiFetch(`/v1/seal/cycle-counts/${id}/lines/${l.id}`, { method: 'PATCH', body: JSON.stringify({ countedQty: Number(values[l.id]) }) });
         setStage(1);
       } else {
         await apiFetch(`/v1/seal/cycle-counts/${id}/${action}`, { method: 'POST' });
       }
       setVersion(v => v + 1);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Count update failed.');
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { setError(e instanceof Error ? e.message : 'The count could not be updated.'); } finally { setBusy(null); }
   }
 
-  const closed = count && ['CLOSED', 'CANCELLED'].includes(count.status);
-  const totalLines = count?.lines.length ?? 0;
-  const countedLines = count?.lines.filter(l => l.countedQty != null).length ?? 0;
-  const varianceLines = count?.lines.filter(l => (l.varianceQty ?? 0) !== 0).length ?? 0;
+  const closed = !!count && ['CLOSED', 'CANCELLED'].includes(count.status);
+  const current = closed ? 2 : stage;
+  const lines = count?.lines ?? [];
+  const entered = lines.filter(l => (values[l.id] ?? '').trim() !== '').length;
+  const diffs = lines.filter(l => (l.varianceQty ?? 0) !== 0);
+  const st = count ? COUNT_STATUS[count.status] : null;
 
   return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={[
-          { label: 'SEAL', to: '/seal' },
-          { label: 'Counts & Adjustments', to: '/seal/adjustments' },
-          count?.count_ref ?? 'Count Detail',
-        ]}
-        titlePlain="Physical stock"
-        titleEm="count"
-        subtitle={
-          count ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span>
-                Reference: <strong style={{ color: 'var(--ink)' }}>{count.count_ref}</strong>
-              </span>
-              {count.notes && <span>· {count.notes}</span>}
-            </span>
-          ) : undefined
-        }
-        actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Button variant="outline" size="sm" onClick={() => navigate('/seal/adjustments')}>
-              <Icon name="arrowLeft" size={14} />
-              <span>All Counts</span>
-            </Button>
-          </div>
-        }
-      />
-
+    <SealPage>
+      <PageHeader crumbs={[{ label: 'SEAL', to: '/seal' }, { label: 'Stock counts', to: '/seal/adjustments' }, count?.count_ref ?? 'Count']}
+        titlePlain="Stock" titleEm="count" backTo="/seal/adjustments" backLabel="Stock counts"
+        subtitle={count ? <>{count.count_ref} · started {sealDate(count.initiated_at)}{count.closed_at ? ` · finished ${sealDate(count.closed_at)}` : ''}{count.notes ? ` · ${count.notes}` : ''}</> : undefined}
+        actions={st && <Badge variant={st.tone}>{st.label}</Badge>} />
       {error && <Banner variant="error">{error}</Banner>}
-
-      {loading ? (
-        <SectionLoading label="Loading count details…" />
-      ) : count ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Status and Progress Card */}
-          <div className="seal-card" style={{ padding: 20 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 16,
-                marginBottom: 16,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span
-                  className="seal-strip"
-                  style={{
-                    height: 32,
-                    margin: 0,
-                    background: count.status === 'CLOSED' ? 'var(--teal)' : 'var(--ink3)',
-                  }}
-                />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <h2 className="seal-entity-title" style={{ margin: 0 }}>{count.count_ref}</h2>
-                    <Badge variant={STATUS_VARIANT[count.status] ?? 'gray'}>
-                      {STATUS_LABELS[count.status] ?? count.status}
-                    </Badge>
-                  </div>
-                  <div className="seal-mono" style={{ fontSize: 12, color: 'var(--ink3)', marginTop: 2 }}>
-                    Initiated {new Date(count.initiated_at).toLocaleDateString()}
-                    {count.closed_at ? ` · Closed ${new Date(count.closed_at).toLocaleDateString()}` : ''}
-                  </div>
-                </div>
-              </div>
-
-              {/* Stats badges */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink3)' }}>
-                    Lots in Scope
-                  </div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)' }}>
-                    {totalLines}
-                  </div>
-                </div>
-                <div style={{ width: 1, height: 28, background: 'var(--border)' }} />
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink3)' }}>
-                    Discrepancies
-                  </div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: varianceLines > 0 ? 'var(--teal)' : 'var(--ink)' }}>
-                    {varianceLines}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Audit Workflow Progress Steps */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '10px 14px',
-                background: 'var(--card-sunken, var(--bg))',
-                borderRadius: 'var(--r)',
-                border: '1px solid var(--border)',
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              {[
-                { step: 0, label: '1. Count Stock Quantities' },
-                { step: 1, label: '2. Review Variances' },
-                { step: 2, label: '3. Reconcile & Post' },
-              ].map((s, idx) => {
-                const currentStep = closed ? 2 : stage;
-                const isActive = currentStep === s.step;
-                const isPassed = currentStep > s.step;
-                return (
-                  <React.Fragment key={s.step}>
-                    {idx > 0 && <span style={{ color: 'var(--ink3)' }}>→</span>}
-                    <span
-                      style={{
-                        color: isActive ? 'var(--teal)' : isPassed ? 'var(--ink)' : 'var(--ink3)',
-                        fontWeight: isActive ? 700 : 500,
-                      }}
-                    >
-                      {s.label}
-                    </span>
-                  </React.Fragment>
-                );
-              })}
-            </div>
-          </div>
-
-          {closed && (
-            <Banner variant={count.status === 'CLOSED' ? 'success' : 'warning'}>
-              {count.status === 'CLOSED'
-                ? 'Cycle count reconciled successfully. All variances were posted to the immutable movement ledger.'
-                : 'This cycle count was cancelled.'}
-            </Banner>
-          )}
-
-          {/* Lines Table Card */}
-          <div className="seal-card">
-            <div className="seal-card-hdr">
-              <div>
-                <h3 className="seal-card-title">Lot Breakdown & Verification</h3>
-                <div style={{ fontSize: 12, color: 'var(--ink3)', marginTop: 2 }}>
-                  {stage === 0 && !closed
-                    ? 'Enter the physical on-hand quantity observed for each lot below.'
-                    : 'Review recorded balance vs. counted quantity before posting reconciliation adjustments.'}
-                </div>
-              </div>
-            </div>
-
-            <div className="seal-card-body">
-              <table className="seal-table">
-                <thead>
-                  <tr>
-                    <th>Lot / Description</th>
-                    <th style={{ textAlign: 'right' }}>Recorded Qty</th>
-                    <th style={{ width: 180, textAlign: 'right' }}>Physical Count</th>
-                    <th style={{ textAlign: 'right' }}>Variance</th>
-                  </tr>
-                </thead>
+      {loading && !count ? <SectionLoading label="Loading count…" /> : count && <>
+        <MetricsRow cards={[
+          { title: 'Lots to count', value: String(lines.length), icon: 'package' },
+          { title: 'Counted', value: `${closed || stage > 0 ? lines.filter(l => l.countedQty != null).length : entered} of ${lines.length}`, icon: 'clipboardList', emphasis: 'primary' },
+          { title: 'Differences', value: String(diffs.length), icon: 'alertTriangle', comparisonLabel: stage === 0 && !closed ? 'Known after you save the counts' : 'Lots where the count differs' },
+        ]} />
+        {closed && <SealNote tone={count.status === 'CLOSED' ? 'success' : 'warning'}>{count.status === 'CLOSED' ? 'Posted. Every difference was written to the movement ledger.' : 'This count was cancelled. Nothing was posted.'}</SealNote>}
+        <SealSection title={STEPS[current]} flush
+          description={current === 0 ? 'Enter what you physically find for each lot.' : current === 1 ? 'Check the differences before posting them.' : 'The recorded and counted quantities for each lot.'}
+          actions={<ol className="sk-steps" aria-label="Steps">{STEPS.map((s, i) => <li key={s} data-state={i < current ? 'done' : i === current ? 'current' : 'todo'} aria-current={i === current ? 'step' : undefined}>{s}</li>)}</ol>}>
+          {lines.length === 0 ? <SealEmpty icon="package" title="No lots in this count" message="The facility had no active lots when the count started." compact /> : (
+            <div className="sk-scroll">
+              <table className="settings-table sk-count-table">
+                <thead><tr><th>Lot</th><th className="sk-num">On the ledger</th><th className="sk-num">Counted</th><th className="sk-num">Difference</th></tr></thead>
                 <tbody>
-                  {count.lines.map(l => (
-                    <tr key={l.id}>
-                      <td>
-                        <Link
-                          className="font-semibold underline"
-                          style={{ color: 'var(--ink)', textDecoration: 'none' }}
-                          to={`/seal/lots/${l.lotId}`}
-                        >
-                          {l.description}
-                        </Link>
-                        <div className="seal-mono" style={{ fontSize: 11.5, color: 'var(--ink3)', marginTop: 2 }}>
-                          ID: {l.lotId.slice(0, 8).toUpperCase()}
-                        </div>
+                  {lines.map(l => (
+                    <tr key={l.id} data-diff={(l.varianceQty ?? 0) !== 0 ? 'true' : undefined}>
+                      <td><Link className="sk-link" to={`/seal/lots/${l.lotId}`}>{l.description}</Link></td>
+                      <td className="sk-num"><SealQty value={l.systemQty} uom={l.uom} /></td>
+                      <td className="sk-num">
+                        {current === 0
+                          ? <Input className="sk-count-input" aria-label={`Counted quantity for ${l.description}`} type="number" min="0" step="any" inputMode="decimal" value={values[l.id] ?? ''} onChange={e => setValues(v => ({ ...v, [l.id]: e.target.value }))} />
+                          : l.countedQty != null ? <SealQty value={l.countedQty} uom={l.uom} strong /> : <span className="sk-muted">Not counted</span>}
                       </td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
-                        {l.systemQty.toLocaleString()} {l.uom}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {stage === 0 && !closed ? (
-                          <Input
-                            aria-label={`Counted quantity for ${l.description}`}
-                            type="number"
-                            min="0"
-                            step="any"
-                            value={values[l.id] ?? ''}
-                            onChange={e => setValues(v => ({ ...v, [l.id]: e.target.value }))}
-                            placeholder="0"
-                            style={{ textAlign: 'right' }}
-                          />
-                        ) : (
-                          <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                            {l.countedQty != null ? `${l.countedQty.toLocaleString()} ${l.uom}` : 'Not counted'}
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {l.varianceQty != null && l.varianceQty !== 0 ? (
-                          <Badge variant="brand">
-                            {l.varianceQty > 0 ? `+${l.varianceQty.toLocaleString()}` : l.varianceQty.toLocaleString()}{' '}
-                            {l.uom}
-                          </Badge>
-                        ) : (
-                          <span style={{ color: 'var(--ink3)', fontSize: 12 }}>
-                            {l.varianceQty === 0 ? '0' : '—'}
-                          </span>
-                        )}
-                      </td>
+                      <td className="sk-num">{l.varianceQty == null ? <span className="sk-muted">—</span> : l.varianceQty === 0 ? <span className="sk-muted">None</span>
+                        : <Badge variant={l.varianceQty > 0 ? 'info' : 'warning'}>{l.varianceQty > 0 ? '+' : ''}{l.varianceQty.toLocaleString()} {l.uom}</Badge>}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-
-            {/* Bottom Actions Toolbar */}
-            {!closed && (
-              <div
-                style={{
-                  padding: '16px 20px',
-                  borderTop: '1px solid var(--border)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 12,
-                }}
-              >
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => act('cancel')}>
-                  Cancel Count
+          )}
+          {!closed && (
+            <div className="sk-section-body sk-footer-bar">
+              <Button variant="outline" disabled={!!busy} loading={busy === 'cancel'} onClick={() => act('cancel')}>Cancel count</Button>
+              <div className="sk-row-wrap">
+                {stage > 0 && <Button variant="outline" disabled={!!busy} onClick={() => setStage(0)}>Edit counts</Button>}
+                <Button loading={busy === 'save' || busy === 'reconcile'} disabled={!lines.length || (!!busy && busy !== 'save' && busy !== 'reconcile')} onClick={() => act(stage === 0 ? 'save' : 'reconcile')}>
+                  {stage === 0 ? 'Save counts and review' : `Post ${diffs.length} adjustment${diffs.length === 1 ? '' : 's'}`}
                 </Button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {stage > 0 && (
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setStage(0)}>
-                      Back to Edit Counts
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    disabled={busy || !count.lines.length}
-                    onClick={() => act(stage === 0 ? 'save' : 'reconcile')}
-                  >
-                    {busy
-                      ? 'Processing…'
-                      : stage === 0
-                      ? 'Review Variances'
-                      : 'Reconcile & Post Adjustments'}
-                  </Button>
-                </div>
               </div>
-            )}
-          </div>
-        </div>
-      ) : null}
-    </div>
+            </div>
+          )}
+        </SealSection>
+      </>}
+    </SealPage>
   );
 }

@@ -1,112 +1,89 @@
 /**
- * Capability flags for SEAL compartment types.
+ * Capability flags for SEAL facilities.
  *
- * SEAL lot balances use seal_lots + seal_movements. Accounting and production
- * item balances remain in inventory_stock_levels + inventory_movements; the
- * stock overview links to that separate workflow without adding the balances together.  The customs overlay — bond headroom, CustomsStatus
- * progression beyond DOMESTIC, guarantees, examinations,
- * DG segregation — only applies to facilities that hold goods under customs
- * control.
- *
- * A `standard_warehouse` compartment uses the same backend but exposes only
- * the standard WMS surface: receive → putaway → pick → transfer → adjust →
- * release, with optional product-catalog linkage.
- *
- * These flags drive what the UI shows — never fork the service layer or
- * add IF statements in routes for warehouse type.  The DB enforces what it
- * always has; the UI simply doesn't offer actions that don't apply.
+ * What a facility is and may do comes from the shared catalogue in
+ * @hudumika/types (seal-facility.ts): a licence category (`warehouse_type`)
+ * plus the functions it is licensed for. The API enforces those rules; these
+ * flags only decide what the UI offers, so a general warehouse never shows
+ * bond headroom and an ECD never shows destuffing.
  */
+import {
+  SEAL_FACILITY_TYPES, SEAL_FACILITY_TYPE_INFO, sealFacilityInfo, sealFacilityFunctions,
+  type SealFacilityType, type SealFacilityFunction,
+} from '@hudumika/types';
 
-export type WarehouseType =
-  | 'public_bonded'
-  | 'private_bonded'
-  | 'cfs'
-  | 'icd'
-  | 'virtual_icd'
-  | 'free_zone'
-  | 'duty_free_retail'
-  | 'excise'
-  | 'sorting_centre'
-  | 'fulfillment_centre'
-  | 'standard_warehouse';
+export type WarehouseType = SealFacilityType;
+export const WAREHOUSE_TYPES = SEAL_FACILITY_TYPES;
 
-/** Facility types that operate under customs control. */
-const BONDED_TYPES = new Set<WarehouseType>([
-  'public_bonded', 'private_bonded', 'cfs', 'icd', 'virtual_icd',
-  'free_zone', 'duty_free_retail', 'excise',
-]);
+/** Human-readable label for each facility type, used in selects and badges. */
+export const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = Object.fromEntries(
+  SEAL_FACILITY_TYPES.map(t => [t, SEAL_FACILITY_TYPE_INFO[t].label]),
+) as Record<WarehouseType, string>;
 
-/** Human-readable label for each facility type — used in selects and badges. */
-export const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = {
-  public_bonded:      'Public Bonded Warehouse',
-  private_bonded:     'Private Bonded Warehouse',
-  cfs:                'Container Freight Station',
-  icd:                'Inland Container Depot',
-  virtual_icd:        'Virtual ICD',
-  free_zone:          'Free Zone',
-  duty_free_retail:   'Duty-Free Retail',
-  excise:             'Excise Warehouse',
-  sorting_centre:     'Sorting Centre',
-  fulfillment_centre: 'Fulfilment Centre',
-  standard_warehouse: 'Standard Warehouse',
-};
-
-/** Standard WMS types — no customs overlay, full product-catalog linkage. */
-export const STANDARD_TYPES = new Set<WarehouseType>([
-  'standard_warehouse',
-  'sorting_centre',
-  'fulfillment_centre',
-]);
+/** Types with no customs overlay and full product-catalogue linkage. */
+export const STANDARD_TYPES = new Set<WarehouseType>(
+  SEAL_FACILITY_TYPES.filter(t => !SEAL_FACILITY_TYPE_INFO[t].customsControlled),
+);
 
 export interface SealCapabilities {
-  /** Show Ex-warehouse Entries, CustomsStatus progression, bond headroom. */
+  /** Show ex-warehouse entries, customs status progression, bond headroom. */
   customs: boolean;
-  /** Show Guarantees section and bond headroom check at receive time. */
+  /** Show guarantees and the bond headroom check at receive time. */
   guarantees: boolean;
-  /** Show Examinations tab and selectivity channel filter. */
+  /** Show examinations. */
   examinations: boolean;
-  /** Show DG segregation UI and IMDG class fields on lot forms. */
+  /** Show DG fields on lot forms. */
   dangerousGoods: boolean;
-  /** Link lots to product catalog SKUs; show SKU picker on receive. */
+  /** Link lots to catalogue SKUs. */
   productLink: boolean;
   /** Show POS / FinOps / BOM stock-deduction integration settings. */
   integrations: boolean;
+  /** The facility handles containers at all (gate, yard slots, yard moves). */
+  containers: boolean;
+  /** The facility holds empties for shipping lines (ECD stock report). */
+  emptyDepot: boolean;
+  /** Cargo can be stripped out of containers here. */
+  destuffing: boolean;
+  /** Goods are stored as lots here. */
+  goods: boolean;
 }
 
-/**
- * Returns capability flags for a single compartment's warehouse type.
- * Pass the `warehouse_type` string from a seal_compartments row.
- */
-export function getSealCapabilities(warehouseType: string): SealCapabilities {
-  const t = warehouseType as WarehouseType;
-  const isBonded = BONDED_TYPES.has(t);
-  const isStandard = STANDARD_TYPES.has(t);
+export interface FacilityLike { warehouse_type: string; functions?: string[] | null }
+
+export function facilityFunctions(f: FacilityLike): SealFacilityFunction[] {
+  return sealFacilityFunctions(f.warehouse_type, f.functions);
+}
+
+/** Capability flags for one facility. Accepts a type string for older callers. */
+export function getSealCapabilities(facility: string | FacilityLike): SealCapabilities {
+  const f: FacilityLike = typeof facility === 'string' ? { warehouse_type: facility } : facility;
+  const info = sealFacilityInfo(f.warehouse_type);
+  const fn = new Set(facilityFunctions(f));
+  const bonded = info.customsControlled;
   return {
-    customs:       isBonded,
-    guarantees:    isBonded,
-    examinations:  isBonded,
-    dangerousGoods: true,          // DG rules apply everywhere for safety
-    productLink:   isStandard || !isBonded,
-    integrations:  isStandard,
+    customs: bonded,
+    guarantees: bonded && fn.has('bonded_storage'),
+    examinations: bonded && fn.has('customs_examination'),
+    dangerousGoods: true,
+    productLink: !bonded,
+    integrations: !bonded,
+    containers: fn.has('laden_containers') || fn.has('empty_containers') || fn.has('destuffing'),
+    emptyDepot: fn.has('empty_containers'),
+    destuffing: fn.has('destuffing'),
+    goods: fn.has('goods_storage') || fn.has('vehicle_storage'),
   };
 }
 
 /**
- * Given a list of all compartments a tenant has, returns the union of
- * capabilities — used by the shell to decide which nav sections to show.
- *
- * A mixed tenant retains inventory navigation and receives the additional customs section.
+ * The union of capabilities across a tenant's facilities, used by the shell
+ * to decide which nav sections to show.
  */
-export function getTenantSealCapabilities(
-  compartmentTypes: string[],
-): SealCapabilities {
-  const caps = compartmentTypes.map(getSealCapabilities);
+export function getTenantSealCapabilities(facilities: (string | FacilityLike)[]): SealCapabilities {
+  const caps = facilities.map(getSealCapabilities);
+  const any = (k: keyof SealCapabilities) => caps.some(c => c[k]);
   return {
-    customs:       caps.some(c => c.customs),
-    guarantees:    caps.some(c => c.guarantees),
-    examinations:  caps.some(c => c.examinations),
-    dangerousGoods: true,
-    productLink:   caps.some(c => c.productLink),
-    integrations:  caps.some(c => c.integrations),
+    customs: any('customs'), guarantees: any('guarantees'), examinations: any('examinations'),
+    dangerousGoods: true, productLink: any('productLink'), integrations: any('integrations'),
+    containers: any('containers'), emptyDepot: any('emptyDepot'), destuffing: any('destuffing'), goods: any('goods'),
   };
 }

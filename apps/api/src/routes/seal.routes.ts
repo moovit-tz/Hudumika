@@ -1,24 +1,33 @@
 import { validateSealReferences } from '../middleware/seal-references.js';
 import { registerSealLotEditing } from './seal-lot-edit.routes.js';
 import { registerSealCounts } from './seal-counts.routes.js';
-import { requireEntitlement } from '../middleware/entitlement.js';
+import { requireEntitlement, tenantHasEntitlement } from '../middleware/entitlement.js';
+import { rateBandsSchema } from '../lib/tiered-rate.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { SEAL_FACILITY_TYPES, SEAL_FACILITY_FUNCTIONS, sealFacilityInfo, sealFacilityFunctionProblem } from '@hudumika/types';
 import { withTenant } from '../db/client.js';
 import { sql } from 'kysely';
 import { SealService, InvalidSealMovement, IllegalCustomsTransition, BondHeadroomExceeded, DgSegregationViolation, LotNotFound } from '../services/seal.service.js';
 import { toDateParam } from '../utils/dates.js';
+import { FacilityRuleError, loadFacility, checkContainerGateIn, checkDestuffing } from '../services/seal-facility.service.js';
 import {
   CUSTOMS_STATUS_ENTRY_POINTS, CUSTOMS_STATUSES, legalNextCustomsStatuses, validateContainerNumber, type CustomsStatus,
 } from '@hudumika/types';
 
 // Real values — DB CHECK constraints (106_seal_bonded_warehouse.sql,
 // 107_seal_gate_and_bond.sql, 120/121_seal_sorting/fulfillment_centre.sql).
-const WAREHOUSE_TYPES = [
-  'public_bonded', 'private_bonded', 'cfs', 'icd', 'virtual_icd',
-  'free_zone', 'duty_free_retail', 'excise', 'sorting_centre', 'fulfillment_centre',
-  'standard_warehouse',
-] as const;
+const WAREHOUSE_TYPES = SEAL_FACILITY_TYPES;
+// Facility profile fields (migration 928); validated against the type in resolveFacilityProfile.
+const facilityProfileFields = {
+  functions: z.array(z.enum(SEAL_FACILITY_FUNCTIONS)).max(20).optional(),
+  custodyScope: z.enum(['common_user', 'own_goods']).optional(),
+  keeperOwnerId: z.string().uuid().nullable().optional(),
+  warehousingPeriodDays: z.number().int().min(1).max(3650).optional(),
+  rewarehousePeriodDays: z.number().int().min(0).max(3650).optional(),
+  temporaryStorageDays: z.number().int().min(1).max(365).optional(),
+  approvedCapacityTeu: z.number().int().positive().nullable().optional(),
+};
 const ZONE_TYPES = ['receiving', 'bulk', 'pick', 'vas', 'quarantine', 'outbound', 'yard', 'sort_lane'] as const;
 const LOCATION_TYPES = ['rack', 'floor', 'yard_slot', 'tank', 'dock', 'staging'] as const;
 const MOVEMENT_TYPES = ['receipt', 'putaway', 'pick', 'transfer', 'adjust', 'release', 'destroy', 'status_change', 'return'] as const;
@@ -37,8 +46,10 @@ const compartmentCreateSchema = z.object({
   jurisdiction: z.string().max(10).optional(),
   defaultStorageDays: z.number().optional(),
   active: z.boolean().optional(),
+  ...facilityProfileFields,
 });
 const compartmentPatchSchema = z.object({
+  ...facilityProfileFields,
   code: z.string().trim().min(1).max(50).optional(),
   name: z.string().trim().min(1).max(200).optional(),
   warehouseType: z.enum(WAREHOUSE_TYPES).optional(),
@@ -53,6 +64,9 @@ const compartmentPatchSchema = z.object({
   handlingFeeFlat: z.number().optional(),
   storageFeePerCbmPerDay: z.number().optional(),
   billingMethod: z.string().max(50).optional(),
+  freeDays: z.number().int().min(0).max(365).optional(),
+  storageRateBands: rateBandsSchema.nullable().optional(),
+  liftFee: z.number().min(0).optional(),
   geofenceId: z.string().nullable().optional(),
   active: z.boolean().optional(),
   logoUrl: z.string().nullable().optional(),
@@ -147,12 +161,14 @@ const consignmentCreateSchema = z.object({
 const containerCreateSchema = z.object({
   containerNumber: z.string().trim().min(1).max(20),
   containerSize: z.string().max(20).optional(),
+  loadStatus: z.enum(['full', 'empty']).optional(),
 });
 const gateInSchema = z.object({
   grossWeightKg: z.number().nullable().nullable().optional(),
   tareWeightKg: z.number().nullable().nullable().optional(),
   vgmWeightKg: z.number().nullable().nullable().optional(),
   sealNumber: z.string().max(50).nullable().optional(),
+  loadStatus: z.enum(['full', 'empty']).optional(),
 });
 // Per-line shape only — SealService.receiveLot does the real per-line
 // validation (bond headroom, DG segregation, legal customs-status entry).
@@ -187,6 +203,11 @@ const appointmentCreateSchema = z.object({
 const appointmentPatchSchema = appointmentCreateSchema.omit({compartmentId:true}).partial().extend({
   status: z.enum(['SCHEDULED','CHECKED_IN','AT_DOCK','COMPLETED','CANCELLED','NO_SHOW']).optional(),
 }).strict();
+
+function sendSealError(reply: any, err: any) {
+  if (err instanceof FacilityRuleError) return reply.status(err.httpStatus).send({ error: err.message });
+  return reply.status(500).send({ error: err?.message ?? 'Unexpected error' });
+}
 
 export function bondHeadroomResponse(err: BondHeadroomExceeded) {
   return {
@@ -251,6 +272,8 @@ function mapLot(row: any) {
     warehousedOn: row.warehoused_on,
     expiresOn: row.expires_on,
     daysRemaining: daysRemaining(row.expires_on),
+    rewarehouseCount: row.rewarehouse_count ?? 0,
+    rewarehouseReference: row.rewarehouse_reference ?? null,
     isDangerousGoods: !!row.is_dangerous_goods,
     unNumber: row.un_number,
     imdgClass: row.imdg_class,
@@ -282,6 +305,31 @@ function mapMovement(row: any) {
     reference: row.reference,
     hash: row.hash,
   };
+}
+
+/**
+ * Works out the facility profile to store. Changing the type without sending
+ * functions resets them to the new type's defaults, so a warehouse turned
+ * into an ECD does not keep bonded storage. Returns an error message or the
+ * columns to write.
+ */
+async function resolveFacilityProfile(trx: any, tenantId: string, b: Record<string, any>, existing?: { warehouse_type: string; functions: string[]; custody_scope: string; keeper_owner_id: string | null }) {
+  const type = b.warehouseType ?? existing?.warehouse_type ?? 'public_bonded';
+  const typeChanged = !!existing && b.warehouseType !== undefined && b.warehouseType !== existing.warehouse_type;
+  const info = sealFacilityInfo(type);
+  const functions: string[] = b.functions ?? (existing && !typeChanged && existing.functions.length ? existing.functions : info.defaults);
+  const problem = sealFacilityFunctionProblem(type, functions);
+  if (problem) return { error: problem };
+  const custody = b.custodyScope ?? (existing && !typeChanged ? existing.custody_scope : info.custody);
+  const keeper = b.keeperOwnerId === undefined ? existing?.keeper_owner_id ?? null : b.keeperOwnerId;
+  if (keeper && !await trx.selectFrom('customers').select('id').where('tenant_id', '=', tenantId).where('id', '=', keeper).executeTakeFirst()) {
+    return { error: 'Warehouse keeper not found in your customers.' };
+  }
+  return { values: {
+    functions: [...new Set(functions)], custody_scope: custody, keeper_owner_id: keeper,
+    warehousing_period_days: b.warehousingPeriodDays, rewarehouse_period_days: b.rewarehousePeriodDays,
+    temporary_storage_days: b.temporaryStorageDays, approved_capacity_teu: b.approvedCapacityTeu,
+  } };
 }
 
 export async function sealRoutes(fastify: FastifyInstance) {
@@ -332,7 +380,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -457,7 +505,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         byCompartment,
       };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -474,7 +522,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       );
       return rows.map(r => ({ ...r, center_lat: Number(r.center_lat), center_lon: Number(r.center_lon), radius_km: Number(r.radius_km) }));
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -485,7 +533,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         trx.selectFrom('seal_compartments').selectAll().where('tenant_id', '=', request.user.tenant_id).where('active', '=', true).orderBy('code').execute()
       );
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -543,7 +591,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         zones: zonesOut,
       };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -617,7 +665,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         })),
       };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -632,7 +680,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
           .execute();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -677,15 +725,18 @@ export async function sealRoutes(fastify: FastifyInstance) {
         };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
   fastify.post('/compartments', async (request: any, reply) => {
     const b = compartmentCreateSchema.parse(request.body);
     try {
-      return await withTenant(request.user.tenant_id, trx =>
-        trx.insertInto('seal_compartments').values({
+      return await withTenant(request.user.tenant_id, async trx => {
+        const profile = await resolveFacilityProfile(trx, request.user.tenant_id, b);
+        if (profile.error) return reply.status(422).send({ error: profile.error });
+        return trx.insertInto('seal_compartments').values({
+          ...profile.values,
           tenant_id: request.user.tenant_id,
           code: b.code, name: b.name,
           warehouse_type: b.warehouseType ?? 'public_bonded',
@@ -695,10 +746,10 @@ export async function sealRoutes(fastify: FastifyInstance) {
           jurisdiction: b.jurisdiction ?? 'TZ',
           default_storage_days: b.defaultStorageDays ?? 180,
           active: b.active ?? true,
-        }).returningAll().executeTakeFirstOrThrow()
-      );
+        }).returningAll().executeTakeFirstOrThrow();
+      });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -709,8 +760,15 @@ export async function sealRoutes(fastify: FastifyInstance) {
   fastify.patch('/compartments/:id', async (request: any, reply) => {
     const b = compartmentPatchSchema.parse(request.body) as Record<string, any>;
     try {
-      const updated = await withTenant(request.user.tenant_id, trx =>
-        trx.updateTable('seal_compartments').set({
+      let profileError: string | undefined;
+      const updated = await withTenant(request.user.tenant_id, async trx => {
+        const existing = await trx.selectFrom('seal_compartments').select(['warehouse_type', 'functions', 'custody_scope', 'keeper_owner_id'])
+          .where('tenant_id', '=', request.user.tenant_id).where('id', '=', request.params.id).executeTakeFirst();
+        if (!existing) return undefined;
+        const profile = await resolveFacilityProfile(trx, request.user.tenant_id, b, existing);
+        if (profile.error) { profileError = profile.error; return undefined; }
+        return trx.updateTable('seal_compartments').set({
+          ...profile.values,
           code: b.code === undefined ? undefined : b.code,
           name: b.name === undefined ? undefined : b.name,
           warehouse_type: b.warehouseType === undefined ? undefined : b.warehouseType,
@@ -725,17 +783,21 @@ export async function sealRoutes(fastify: FastifyInstance) {
           handling_fee_flat: b.handlingFeeFlat === undefined ? undefined : String(b.handlingFeeFlat),
           storage_fee_per_cbm_per_day: b.storageFeePerCbmPerDay === undefined ? undefined : String(b.storageFeePerCbmPerDay),
           billing_method: b.billingMethod === undefined ? undefined : b.billingMethod,
+          free_days: b.freeDays === undefined ? undefined : b.freeDays,
+          storage_rate_bands: b.storageRateBands === undefined ? undefined : (b.storageRateBands === null ? null : JSON.stringify(b.storageRateBands)),
+          lift_fee: b.liftFee === undefined ? undefined : String(b.liftFee),
           geofence_id: b.geofenceId === undefined ? undefined : b.geofenceId,
           active: b.active === undefined ? undefined : b.active,
           logo_url: b.logoUrl === undefined ? undefined : b.logoUrl,
           updated_at: new Date(),
         }).where('id', '=', request.params.id)
-          .where('tenant_id', '=', request.user.tenant_id).returningAll().executeTakeFirst()
-      );
+          .where('tenant_id', '=', request.user.tenant_id).returningAll().executeTakeFirst();
+      });
+      if (profileError) return reply.status(422).send({ error: profileError });
       if (!updated) return reply.status(404).send({ error: 'Compartment not found' });
       return updated;
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -764,6 +826,9 @@ export async function sealRoutes(fastify: FastifyInstance) {
           handling_fee_flat: original.handling_fee_flat,
           storage_fee_per_cbm_per_day: original.storage_fee_per_cbm_per_day,
           billing_method: original.billing_method,
+          functions: original.functions, custody_scope: original.custody_scope, keeper_owner_id: original.keeper_owner_id,
+          warehousing_period_days: original.warehousing_period_days, rewarehouse_period_days: original.rewarehouse_period_days,
+          temporary_storage_days: original.temporary_storage_days, approved_capacity_teu: original.approved_capacity_teu,
           active: true,
         }).returningAll().executeTakeFirstOrThrow();
 
@@ -782,7 +847,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return newCompartment;
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -800,7 +865,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
           .executeTakeFirstOrThrow();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -816,7 +881,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return { success: true, message: 'Compartment deleted' };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -830,7 +895,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return q.execute();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -845,7 +910,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         }).returningAll().executeTakeFirstOrThrow()
       );
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -860,7 +925,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return q.execute();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -883,7 +948,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         }).returningAll().executeTakeFirstOrThrow()
       );
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -913,7 +978,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       if (!updated) return reply.status(404).send({ error: 'Location not found' });
       return updated;
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -933,7 +998,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return { success: true };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1039,7 +1104,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         floors,
       };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1134,7 +1199,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return { success: true, message: 'Warehouse layout populated with 12 real grid racks and dimension data' };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1188,7 +1253,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       });
       return rows.map(mapLot);
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1220,7 +1285,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       if (!row) return reply.status(404).send({ error: 'Lot not found' });
       return mapLot(row);
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1258,7 +1323,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
           classA: err.classA, classB: err.classB,
         });
       }
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1285,7 +1350,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       if (rows === null) return reply.status(404).send({ error: 'Lot not found' });
       return rows.map(mapMovement);
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1321,7 +1386,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
           to: err.to,
         });
       }
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1331,7 +1396,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       return await withTenant(request.user.tenant_id, trx => SealService.verifyChain(trx, request.user.tenant_id, request.params.id));
     } catch (err: any) {
       if (err instanceof LotNotFound) return reply.status(404).send({ error: 'Lot not found' });
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1349,7 +1414,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       );
       return withHeadroom;
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1369,7 +1434,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         }).returningAll().executeTakeFirstOrThrow()
       );
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1378,7 +1443,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       const h = await withTenant(request.user.tenant_id, trx => SealService.getHeadroom(trx, request.user.tenant_id, request.params.id));
       return { faceValue: h.faceValue, currentlyAtRisk: h.currentlyAtRisk, headroom: h.headroom, currency: h.currency };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1403,7 +1468,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return q.execute();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1421,7 +1486,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         }).returningAll().executeTakeFirstOrThrow()
       );
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1442,8 +1507,62 @@ export async function sealRoutes(fastify: FastifyInstance) {
       );
       return { ...consignment, containers };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
+  });
+
+  // ── Container visit history ────────────────────────────────────────────
+  // One row per seal_containers record (each consignment that box arrived
+  // on is its own visit), newest first, joined with the HuduFreight depot
+  // register entry and interchange receipts for the same box number. Depot
+  // data is included only when the tenant also has HuduFreight ('tracking'),
+  // which owns those tables.
+  fastify.get('/containers/by-number/:number/visits', async (request: any, reply) => {
+    const check = validateContainerNumber(String(request.params.number || ''));
+    if (!check.valid) return reply.status(400).send({ error: check.reason ?? 'Invalid container number.' });
+    const number = check.formatted.replace(/-/g, '');
+    const tenantId = request.user.tenant_id;
+    const withDepot = await tenantHasEntitlement(tenantId, 'tracking');
+    return withTenant(tenantId, async trx => {
+      const visits = await trx.selectFrom('seal_containers as c')
+        .innerJoin('seal_consignments as k', 'k.id', 'c.consignment_id')
+        .leftJoin('customers as o', 'o.id', 'k.owner_id')
+        .leftJoin('seal_yard_slots as y', 'y.id', 'c.yard_slot_id')
+        .select([
+          'c.id', 'c.container_size', 'c.seal_number', 'c.gate_in_at', 'c.gate_out_at', 'c.devanned_at', 'c.eir_reference', 'c.created_at',
+          'k.id as consignment_id', 'k.transport_doc_type', 'k.transport_doc_number', 'k.status as consignment_status',
+          'o.name as owner_name', 'y.code as yard_slot_code',
+        ])
+        .where('c.tenant_id', '=', tenantId)
+        .where('c.container_number', '=', number)
+        .orderBy('c.created_at', 'desc')
+        .execute();
+      const lots = visits.length
+        ? await trx.selectFrom('seal_lots')
+            .select(['id', 'description', 'hs_code', 'qty_on_hand', 'uom', 'customs_status', 'source_container_id'])
+            .where('tenant_id', '=', tenantId)
+            .where('source_container_id', 'in', visits.map(v => v.id))
+            .orderBy('created_at').execute()
+        : [];
+      const depot = withDepot
+        ? await trx.selectFrom('depot_equipment')
+            .select(['id', 'equipment_type', 'condition', 'status', 'location', 'owner_carrier', 'last_movement_at'])
+            .where('tenant_id', '=', tenantId).where('equipment_number', '=', number).executeTakeFirst()
+        : undefined;
+      const interchanges = withDepot
+        ? await trx.selectFrom('equipment_interchange_receipts')
+            .select(['id', 'direction', 'party_name', 'condition_at_interchange', 'damage_notes', 'seal_number', 'vehicle_reg', 'reference_number', 'occurred_at', 'subject_type', 'subject_id'])
+            .where('tenant_id', '=', tenantId).where('equipment_number', '=', number)
+            .orderBy('occurred_at', 'desc').limit(100).execute()
+        : [];
+      return {
+        containerNumber: number,
+        visits: visits.map(v => ({ ...v, lots: lots.filter(l => l.source_container_id === v.id), inYard: !!v.gate_in_at && !v.gate_out_at })),
+        depot: depot ?? null,
+        interchanges,
+        depotIncluded: withDepot,
+      };
+    });
   });
 
   // ── Containers: add to a consignment, gate-in, gate-out, devan/tally ───
@@ -1455,15 +1574,20 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return reply.status(422).send({ error: `Invalid container number: ${check.reason}`, expectedCheckDigit: check.expectedCheckDigit });
       }
       const row = await withTenant(request.user.tenant_id, async trx => {
-        const parent=await trx.selectFrom('seal_consignments').select('id').where('tenant_id','=',request.user.tenant_id).where('id','=',request.params.id).executeTakeFirst();
+        const parent=await trx.selectFrom('seal_consignments').select(['id','compartment_id']).where('tenant_id','=',request.user.tenant_id).where('id','=',request.params.id).executeTakeFirst();
         if(!parent)return null;
+        // Default full/empty from what the facility handles: an ECD only takes empties.
+        const facility=await loadFacility(trx,request.user.tenant_id,parent.compartment_id);
+        const loadStatus=b.loadStatus??(facility.functions.has('laden_containers')||facility.functions.has('destuffing')?'full':'empty');
+        if(loadStatus==='empty'&&!facility.functions.has('empty_containers'))throw new FacilityRuleError(`${facility.name} does not hold empty containers.`);
+        if(loadStatus==='full'&&!facility.functions.has('laden_containers')&&!facility.functions.has('destuffing'))throw new FacilityRuleError(`${facility.name} (${facility.info.short}) does not take full containers.`);
         return trx.insertInto('seal_containers').values({tenant_id:request.user.tenant_id,consignment_id:parent.id,
-          container_number:check.formatted.replace(/-/g,''),container_size:b.containerSize??'40GP'}).returningAll().executeTakeFirstOrThrow();
+          container_number:check.formatted.replace(/-/g,''),container_size:b.containerSize??'40GP',load_status:loadStatus}).returningAll().executeTakeFirstOrThrow();
       });
       if(!row)return reply.code(404).send({error:'Consignment not found.'});
       return { ...row, formatted: check.formatted };
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1481,7 +1605,12 @@ export async function sealRoutes(fastify: FastifyInstance) {
       const container=await trx.selectFrom('seal_containers').selectAll().where('tenant_id','=',request.user.tenant_id).where('id','=',request.params.id).forUpdate().executeTakeFirst();
       if(!container)return reply.code(404).send({error:'Container not found.'});
       if(container.gate_in_at)return container;
-      const row=await trx.updateTable('seal_containers').set({gate_in_at:new Date(),seal_number:b.sealNumber??null,gross_weight_kg:b.grossWeightKg==null?null:String(b.grossWeightKg),
+      const consignment=await trx.selectFrom('seal_consignments').select('compartment_id').where('tenant_id','=',request.user.tenant_id).where('id','=',container.consignment_id).executeTakeFirstOrThrow();
+      const facility=await loadFacility(trx,request.user.tenant_id,consignment.compartment_id);
+      const loadStatus=(b.loadStatus??container.load_status) as 'full'|'empty';
+      try{await checkContainerGateIn(trx,request.user.tenant_id,facility,container,loadStatus);}
+      catch(e){if(e instanceof FacilityRuleError)return reply.code(e.httpStatus).send({error:e.message});throw e;}
+      const row=await trx.updateTable('seal_containers').set({gate_in_at:new Date(),load_status:loadStatus,seal_number:b.sealNumber??null,gross_weight_kg:b.grossWeightKg==null?null:String(b.grossWeightKg),
         tare_weight_kg:b.tareWeightKg==null?null:String(b.tareWeightKg),net_weight_kg:b.grossWeightKg!=null&&b.tareWeightKg!=null?String(b.grossWeightKg-b.tareWeightKg):null,
         vgm_weight_kg:b.vgmWeightKg==null?null:String(b.vgmWeightKg),eir_reference:`EIR-${container.id}`}).where('tenant_id','=',request.user.tenant_id).where('id','=',container.id).returningAll().executeTakeFirstOrThrow();
       await trx.updateTable('seal_consignments').set({status:'IN_YARD',updated_at:new Date()}).where('tenant_id','=',request.user.tenant_id).where('id','=',container.consignment_id).execute();
@@ -1506,8 +1635,11 @@ export async function sealRoutes(fastify: FastifyInstance) {
       if(!container.gate_in_at)return reply.code(409).send({error:'Gate in the container before recording its tally.'});
       if(container.devanned_at)return reply.code(409).send({error:'This container has already been tallied.'});
       const consignment=await trx.selectFrom('seal_consignments').selectAll().where('tenant_id','=',request.user.tenant_id).where('id','=',container.consignment_id).forUpdate().executeTakeFirstOrThrow();
-      const facility=await trx.selectFrom('seal_compartments').select('warehouse_type').where('tenant_id','=',request.user.tenant_id).where('id','=',consignment.compartment_id).executeTakeFirstOrThrow();
-      const domestic=['standard_warehouse','sorting_centre','fulfillment_centre'].includes(facility.warehouse_type);
+      if(container.load_status==='empty')return reply.code(409).send({error:'This container came in empty. There is nothing to tally.'});
+      const facility=await loadFacility(trx,request.user.tenant_id,consignment.compartment_id);
+      checkDestuffing(facility);
+      // Cargo stripped in a customs facility stays under customs control until entered.
+      const domestic=!facility.customsControlled;
       const results=[];
       for(const line of parsed.data.lines){
         if(line.discrepancy){
@@ -1518,11 +1650,11 @@ export async function sealRoutes(fastify: FastifyInstance) {
           const row=await SealService.receiveLot(trx,request.user.tenant_id,request.user.sub,{compartmentId:consignment.compartment_id,ownerId:consignment.owner_id,
             description:line.description||'Devanned item',hsCode:line.hsCode,countryOfOrigin:line.countryOfOrigin,customsStatus:line.customsStatus??(domestic?'DOMESTIC':'FOREIGN_DUTY_SUSPENDED'),
             entryReference:line.entryReference,locationId:line.locationId,qty:Number(line.qty),uom:line.uom??'PCS',customsValue:line.customsValue,currency:line.currency,
-            dutyAtRisk:line.dutyAtRisk,taxAtRisk:line.taxAtRisk,bondOverrideReason:line.bondOverrideReason});
+            dutyAtRisk:line.dutyAtRisk,taxAtRisk:line.taxAtRisk,bondOverrideReason:line.bondOverrideReason,sourceContainerId:container.id});
           results.push({kind:'lot',row});
         }
       }
-      await trx.updateTable('seal_containers').set({devanned_at:new Date()}).where('tenant_id','=',request.user.tenant_id).where('id','=',container.id).execute();
+      await trx.updateTable('seal_containers').set({devanned_at:new Date(),load_status:'empty'}).where('tenant_id','=',request.user.tenant_id).where('id','=',container.id).execute();
       const remaining=await trx.selectFrom('seal_containers').select('id').where('tenant_id','=',request.user.tenant_id).where('consignment_id','=',consignment.id).where('devanned_at','is',null).executeTakeFirst();
       await trx.updateTable('seal_consignments').set({status:remaining?'DEVANNING':'DEVANNED',updated_at:new Date()}).where('tenant_id','=',request.user.tenant_id).where('id','=',consignment.id).execute();
       return {results};
@@ -1541,7 +1673,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return q.execute();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1557,7 +1689,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
       if (!updated) return reply.status(404).send({ error: 'Discrepancy not found' });
       return updated;
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1685,7 +1817,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1714,7 +1846,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return q.execute();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1775,7 +1907,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
         return { ...transfer, lines };
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 
@@ -1793,7 +1925,19 @@ export async function sealRoutes(fastify: FastifyInstance) {
           ? await trx.selectFrom('seal_lots').selectAll().where('tenant_id', '=', request.user.tenant_id).where('id', 'in', lotIds).execute()
           : [];
         const lotsById = Object.fromEntries(lots.map(l => [l.id, l]));
-        return { ...transfer, lines: lines.map(l => ({ ...l, lot: lotsById[l.lot_id] ?? null })) };
+        // Names for the people and facilities, so the page never shows raw ids.
+        const userIds = [transfer.requested_by, transfer.approved_by, transfer.executed_by].filter(Boolean) as string[];
+        const users = userIds.length ? await trx.selectFrom('users').select(['id', 'name']).where('tenant_id', '=', request.user.tenant_id).where('id', 'in', userIds).execute() : [];
+        const compIds = [transfer.from_compartment_id, transfer.to_compartment_id].filter(Boolean) as string[];
+        const comps = compIds.length ? await trx.selectFrom('seal_compartments').select(['id', 'name']).where('tenant_id', '=', request.user.tenant_id).where('id', 'in', compIds).execute() : [];
+        const userName = (uid: string | null) => users.find(u => u.id === uid)?.name ?? null;
+        const compName = (cid: string | null) => comps.find(c => c.id === cid)?.name ?? null;
+        return {
+          ...transfer,
+          requested_by_name: userName(transfer.requested_by), approved_by_name: userName(transfer.approved_by), executed_by_name: userName(transfer.executed_by),
+          from_compartment_name: compName(transfer.from_compartment_id), to_compartment_name: compName(transfer.to_compartment_id),
+          lines: lines.map(l => ({ ...l, lot: lotsById[l.lot_id] ?? null })),
+        };
       });
     } catch (err: any) {
       return reply.status(404).send({ error: 'Transfer not found.' });
@@ -1849,7 +1993,7 @@ export async function sealRoutes(fastify: FastifyInstance) {
           .where('tenant_id', '=', request.user.tenant_id).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       });
     } catch (err: any) {
-      return reply.status(500).send({ error: err.message });
+      return sendSealError(reply, err);
     }
   });
 

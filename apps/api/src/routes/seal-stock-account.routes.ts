@@ -89,6 +89,7 @@ export async function sealStockAccountRoutes(fastify: FastifyInstance) {
             'seal_stock_account_lines.released_qty', 'seal_stock_account_lines.adjusted_qty',
             'seal_stock_account_lines.closing_qty', 'seal_stock_account_lines.closing_customs_status',
             'seal_stock_account_lines.duty_at_risk', 'seal_stock_account_lines.tax_at_risk',
+            'seal_stock_account_lines.valuation_basis',
           ])
           .where('seal_stock_account_lines.tenant_id', '=', request.user.tenant_id)
           .where('seal_stock_account_lines.period_id', '=', request.params.id)
@@ -101,6 +102,7 @@ export async function sealStockAccountRoutes(fastify: FastifyInstance) {
           openingQty: Number(l.opening_qty), receivedQty: Number(l.received_qty), releasedQty: Number(l.released_qty),
           adjustedQty: Number(l.adjusted_qty), closingQty: Number(l.closing_qty), closingCustomsStatus: l.closing_customs_status,
           dutyAtRisk: Number(l.duty_at_risk), taxAtRisk: Number(l.tax_at_risk),
+          valuationBasis: l.valuation_basis as 'ledger' | 'current_value',
         })),
       };
     } catch (err: any) {

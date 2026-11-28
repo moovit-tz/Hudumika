@@ -1,191 +1,146 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Icon } from '../components/Icon.js';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { PageHeader } from '../components/PageHeader.js';
+import { MetricsRow } from '../components/MetricCard.js';
 import { Badge } from '../components/ui/badge.js';
-import { SectionLoading } from '../components/ui/spinner.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
+import { Banner } from '../components/ui/alert.js';
 import { Combobox } from '../components/ui/combobox.js';
+import { SearchToolbar, SingleSelectFilter } from '../components/ui/filter-dropdown.js';
+import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
+import { PersonAvatar } from '../components/PersonAvatar.js';
+import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { showAlert } from '../lib/alert.js';
 import { useSealCompartmentId } from '../hooks/useSealCompartment.js';
-import './Seal.css';
-import { PageHeader } from '../components/PageHeader.js';
-import { PersonAvatar } from '../components/PersonAvatar.js';
+import { SealPage, SealSection, SealField, SealFormGrid, SealFormActions, SealNote, SealQty, SealToolbar, sealDate } from './seal/SealKit.js';
 
-interface Order {
-  id: string; reference: string; status: string; customerId?: string; ownerName?: string; compartmentName?: string; createdAt: string;
-}
-interface Lot { id: string; description: string; qtyOnHand: number; uom: string; ownerId: string; }
-interface Customer { id: string; name: string; }
-
-const STATUS_VARIANT: Record<string, 'gray' | 'info' | 'warning' | 'success' | 'error'> = {
-  draft: 'gray', picking: 'info', picked: 'warning', packed: 'warning', dispatched: 'success', cancelled: 'error',
+interface Order { id: string; reference: string; status: string; customerId?: string; ownerName?: string; compartmentName?: string; createdAt: string }
+interface Lot { id: string; description: string; qtyOnHand: number; qtyAllocated?: number; uom: string; ownerId: string }
+interface Customer { id: string; name: string }
+export const ORDER_STATUS: Record<string, { label: string; tone: 'gray' | 'info' | 'warning' | 'success' | 'brand' }> = {
+  draft: { label: 'Draft', tone: 'gray' }, picking: { label: 'Picking', tone: 'info' }, picked: { label: 'Picked', tone: 'brand' },
+  packed: { label: 'Packed', tone: 'warning' }, dispatched: { label: 'Dispatched', tone: 'success' }, cancelled: { label: 'Cancelled', tone: 'gray' },
 };
 
+/** Orders to pick, pack and send out. Each pick is written to the stock ledger. */
 export function SealFulfillment() {
   const navigate = useNavigate();
+  const [compartmentId] = useSealCompartmentId();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [compartmentId] = useSealCompartmentId();
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [saving, setSaving] = useState(false);
-
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [lots, setLots] = useState<Lot[]>([]);
-  const [newCustomerId, setNewCustomerId] = useState('');
-  const [pendingLotId, setPendingLotId] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [pendingLot, setPendingLot] = useState('');
   const [pendingQty, setPendingQty] = useState('');
-  const [newLines, setNewLines] = useState<{ lotId: string; description: string; qty: string; uom: string }[]>([]);
+  const [lines, setLines] = useState<{ lotId: string; description: string; qty: string; uom: string }[]>([]);
 
-  function reload() {
+  const load = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (compartmentId) params.set('compartment_id', compartmentId);
-    apiFetch(`/v1/seal/fulfillment-orders?${params.toString()}`).then(setOrders).finally(() => setLoading(false));
-  }
-  useEffect(() => { reload(); }, [compartmentId]); // eslint-disable-line react-hooks/exhaustive-deps
+    apiFetch<Order[]>(`/v1/seal/fulfillment-orders${compartmentId ? `?compartment_id=${compartmentId}` : ''}`).then(r => { setOrders(r); setError(null); })
+      .catch(e => setError(e.message)).finally(() => setLoading(false));
+  }, [compartmentId]);
+  useEffect(load, [load]);
+  useEffect(() => { apiFetch<any>('/v1/customers').then(r => setCustomers(Array.isArray(r) ? r : r.data || r.customers || [])).catch(() => setCustomers([])); }, []);
   useEffect(() => {
-    apiFetch('/v1/customers').then(res => setCustomers(Array.isArray(res) ? res : res.data || res.customers || []));
-  }, []);
-  useEffect(() => {
-    if (!newCustomerId) { setLots([]); return; }
-    const params = new URLSearchParams();
-    if (compartmentId) params.set('compartment_id', compartmentId);
-    apiFetch(`/v1/seal/lots?${params.toString()}`).then((rows: Lot[]) => setLots(rows.filter(l => l.ownerId === newCustomerId)));
-  }, [newCustomerId, compartmentId]);
+    if (!customerId) { setLots([]); return; }
+    apiFetch<Lot[]>(`/v1/seal/lots${compartmentId ? `?compartment_id=${compartmentId}` : ''}`).then(r => setLots(r.filter(l => l.ownerId === customerId && l.qtyOnHand > 0))).catch(() => setLots([]));
+  }, [customerId, compartmentId]);
 
-  function handleAddLine() {
-    if (!pendingLotId || !pendingQty || Number(pendingQty) <= 0) return;
-    const lot = lots.find(l => l.id === pendingLotId);
-    if (!lot) return;
-    setNewLines(prev => [...prev.filter(l => l.lotId !== pendingLotId), { lotId: lot.id, description: lot.description, qty: pendingQty, uom: lot.uom }]);
-    setPendingLotId(''); setPendingQty('');
+  const lotFor = (id: string) => lots.find(l => l.id === id);
+  const pending = lotFor(pendingLot);
+  const maxQty = pending ? pending.qtyOnHand - (pending.qtyAllocated ?? 0) : 0;
+  function addLine() {
+    if (!pending || !(Number(pendingQty) > 0)) return;
+    if (Number(pendingQty) > maxQty) { showAlert(`Only ${maxQty.toLocaleString()} ${pending.uom} of this lot is available.`); return; }
+    setLines(prev => [...prev.filter(l => l.lotId !== pending.id), { lotId: pending.id, description: pending.description, qty: pendingQty, uom: pending.uom }]);
+    setPendingLot(''); setPendingQty('');
   }
-
-  function handleRemoveLine(lotId: string) {
-    setNewLines(prev => prev.filter(l => l.lotId !== lotId));
-  }
-
-  async function handleCreate(e: React.FormEvent) {
+  async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (!compartmentId || !newCustomerId || newLines.length === 0) return;
+    if (!compartmentId || !customerId || !lines.length) return;
     setSaving(true);
     try {
-      const order = await apiFetch('/v1/seal/fulfillment-orders', {
-        method: 'POST',
-        body: JSON.stringify({ compartmentId, customerId: newCustomerId, lines: newLines.map(l => ({ lotId: l.lotId, qty: Number(l.qty) })) }),
-      });
-      setShowNew(false); setNewCustomerId(''); setNewLines([]); setPendingLotId(''); setPendingQty('');
-      navigate(`/seal/fulfillment/${order.id}`);
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to create this fulfillment order.');
-    } finally {
-      setSaving(false);
-    }
+      const o = await apiFetch<{ id: string }>('/v1/seal/fulfillment-orders', { method: 'POST', body: JSON.stringify({ compartmentId, customerId, lines: lines.map(l => ({ lotId: l.lotId, qty: Number(l.qty) })) }) });
+      navigate(`/seal/fulfillment/${o.id}`);
+    } catch (err: any) { showAlert(err.message || 'The order could not be created.'); } finally { setSaving(false); }
   }
 
+  const q = search.toLowerCase();
+  const filtered = orders.filter(o => (!status || o.status === status) && (!q || o.reference.toLowerCase().includes(q) || (o.ownerName ?? '').toLowerCase().includes(q)));
+  const count = (s: string) => orders.filter(o => o.status === s).length;
+  const columns: TableColumn<Order>[] = [
+    { key: 'ref', header: 'Order', sortable: true, sortValue: o => o.reference, render: o => <Link className="sk-link sk-mono" to={`/seal/fulfillment/${o.id}`} onClick={e => e.stopPropagation()}>{o.reference}</Link> },
+    { key: 'owner', header: 'Customer', sortable: true, sortValue: o => o.ownerName ?? '', render: o => o.ownerName ? <span className="sk-row"><PersonAvatar userId={o.customerId} kind="customers" name={o.ownerName} size={22} />{o.ownerName}</span> : <span className="sk-muted">—</span> },
+    { key: 'fac', header: 'Facility', hideAt: 'md', render: o => o.compartmentName ?? <span className="sk-muted">—</span> },
+    { key: 'created', header: 'Created', sortable: true, sortValue: o => o.createdAt, hideAt: 'sm', render: o => sealDate(o.createdAt) },
+    { key: 'status', header: 'Status', render: o => <Badge variant={ORDER_STATUS[o.status]?.tone ?? 'gray'}>{ORDER_STATUS[o.status]?.label ?? o.status}</Badge> },
+  ];
+
   return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={['SEAL', 'Outbound Fulfillment']}
-        titlePlain="Outbound"
-        titleEm="fulfillment"
-        subtitle="Pick, pack, and dispatch orders. Each pick updates the stock ledger."
-      />
-      <div className="seal-page-hdr">
-        <Button type="button" onClick={() => setShowNew(v => !v)} disabled={!compartmentId}>
-          <Icon name="plus" size={14} /><span>New Order</span>
-        </Button>
-      </div>
-
-      {!compartmentId && <div className="seal-empty" style={{ marginBottom: 16 }}>Select a specific warehouse in the switcher above to create a fulfillment order.</div>}
-
+    <SealPage>
+      <PageHeader crumbs={['SEAL', 'Dispatch', 'Orders']} titlePlain="Dispatch" titleEm="orders" subtitle="Pick, pack and send out goods. Every pick is written to the stock ledger."
+        actions={<>
+          <Button variant="outline" size="icon" aria-label="Refresh" onClick={load}><Icon name="refresh" size={14} /></Button>
+          <Button onClick={() => setShowNew(v => !v)} aria-expanded={showNew}><Icon name="plus" size={14} /><span>New order</span></Button>
+        </>} />
+      {error && <Banner variant="error">{error}</Banner>}
       {showNew && (
-        <form onSubmit={handleCreate} className="seal-card" style={{ marginBottom: 20 }}>
-          <div style={{ padding: 20 }}>
-            <div className="seal-field-row" style={{ marginBottom: 14 }}>
-              <label className="seal-field-label">Customer</label>
-              <Combobox
-                options={customers.map(c => ({ value: c.id, label: c.name }))}
-                value={newCustomerId} onChange={v => { setNewCustomerId(v); setNewLines([]); setPendingLotId(''); setPendingQty(''); }}
-                placeholder="Search customers…" searchPlaceholder="Search…" emptyText="No matching customers." aria-label="Customer" />
-            </div>
-
-            {newLines.length > 0 && (
-              <table className="seal-table" style={{ marginBottom: 14 }}>
-                <thead><tr><th>Lot</th><th>Quantity</th><th></th></tr></thead>
-                <tbody>
-                  {newLines.map(l => (
-                    <tr key={l.lotId}>
-                      <td>{l.description}</td>
-                      <td>{l.qty} {l.uom}</td>
-                      <td><Button aria-label={`Remove ${l.description}`} type="button" variant="ghost" size="sm" onClick={() => handleRemoveLine(l.lotId)}><Icon name="x" size={13} /></Button></td>
-                    </tr>
+        <SealSection title="New dispatch order" description="Choose the customer, then add the lots and quantities to send.">
+          {!compartmentId ? <SealNote tone="warning">Choose a facility in the sidebar first. An order is picked from one facility.</SealNote> : (
+            <form onSubmit={create} className="sk-form">
+              <SealFormGrid columns={2}>
+                <SealField label="Customer" required>
+                  <Combobox options={customers.map(c => ({ value: c.id, label: c.name }))} value={customerId} aria-label="Customer" placeholder="Search customers" emptyText="No matching customers."
+                    onChange={v => { setCustomerId(v); setLines([]); setPendingLot(''); setPendingQty(''); }} />
+                </SealField>
+              </SealFormGrid>
+              <div className="sk-line">
+                <SealField label="Lot" hint={customerId && !lots.length ? 'This customer has no stock in this facility.' : undefined}>
+                  <Combobox options={lots.filter(l => !lines.some(x => x.lotId === l.id)).map(l => ({ value: l.id, label: l.description, sublabel: `${(l.qtyOnHand - (l.qtyAllocated ?? 0)).toLocaleString()} ${l.uom} available` }))}
+                    value={pendingLot} onChange={setPendingLot} disabled={!customerId} placeholder={customerId ? 'Choose a lot' : 'Choose a customer first'} emptyText="No lots." aria-label="Lot" />
+                </SealField>
+                <SealField label="Quantity" htmlFor="fo-qty" hint={pending ? `Up to ${maxQty.toLocaleString()} ${pending.uom}` : undefined}><Input id="fo-qty" type="number" min="0" step="any" value={pendingQty} onChange={e => setPendingQty(e.target.value)} /></SealField>
+                <div />
+                <Button type="button" variant="outline" disabled={!pendingLot || !(Number(pendingQty) > 0)} onClick={addLine}><Icon name="plus" size={14} /><span>Add</span></Button>
+              </div>
+              {lines.length > 0 && (
+                <ul className="sk-list sk-list-boxed">
+                  {lines.map(l => (
+                    <li key={l.lotId}><span>{l.description}</span><span className="sk-row"><SealQty value={l.qty} uom={l.uom} strong /><Button type="button" variant="ghost" size="icon" aria-label={`Remove ${l.description}`} onClick={() => setLines(p => p.filter(x => x.lotId !== l.lotId))}><Icon name="close" size={14} /></Button></span></li>
                   ))}
-                </tbody>
-              </table>
-            )}
-
-            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div className="seal-field-row" style={{ minWidth: 240, flex: 1 }}>
-                <label className="seal-field-label">Lot</label>
-                <Select value={pendingLotId} onValueChange={setPendingLotId} disabled={!newCustomerId}>
-                  <SelectTrigger className="input-field" aria-label="Lot"><SelectValue placeholder={newCustomerId ? 'Choose a lot' : 'Choose a customer first'} /></SelectTrigger>
-                  <SelectContent>
-                    {lots.filter(l => !newLines.some(nl => nl.lotId === l.id)).map(l => (
-                      <SelectItem key={l.id} value={l.id}>{l.description} ({l.qtyOnHand} {l.uom} on hand)</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="seal-field-row" style={{ width: 140 }}>
-                <label className="seal-field-label">Quantity</label>
-                <Input type="number" min="0" step="any" value={pendingQty} onChange={e => setPendingQty(e.target.value)} placeholder="0" aria-label="Quantity" />
-              </div>
-              <Button type="button" variant="outline" disabled={!pendingLotId || !pendingQty} onClick={handleAddLine}>
-                <Icon name="plus" size={13} /><span>Add Line</span>
-              </Button>
-            </div>
-          </div>
-          <div style={{ padding: '0 20px 20px' }}>
-            <Button type="submit" loading={saving} disabled={!newCustomerId || newLines.length === 0} loadingText="Creating…">{`Create Order (${newLines.length} line${newLines.length === 1 ? '' : 's'})`}</Button>
-          </div>
-        </form>
-      )}
-
-      <div className="seal-card">
-        <div className="seal-card-body">
-          {loading ? (
-            <SectionLoading />
-          ) : orders.length === 0 ? (
-            <div className="seal-empty">No fulfillment orders yet.</div>
-          ) : (
-            <table className="seal-table">
-              <thead><tr><th>Reference</th><th>Customer</th><th>Warehouse</th><th>Status</th><th>Created</th></tr></thead>
-              <tbody>
-                {orders.map(o => (
-                  <tr key={o.id} onClick={() => navigate(`/seal/fulfillment/${o.id}`)}>
-                    <td className="seal-mono" style={{ fontWeight: 700, color: 'var(--ink)' }}>{o.reference}</td>
-                    <td>
-                      {o.ownerName ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                          <PersonAvatar userId={o.customerId} kind="customers" name={o.ownerName} size={22} />
-                          {o.ownerName}
-                        </span>
-                      ) : '—'}
-                    </td>
-                    <td>{o.compartmentName ?? '—'}</td>
-                    <td><Badge variant={STATUS_VARIANT[o.status] ?? 'gray'}>{o.status}</Badge></td>
-                    <td>{new Date(o.createdAt).toLocaleDateString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </ul>
+              )}
+              <SealFormActions>
+                <Button type="button" variant="outline" onClick={() => setShowNew(false)}>Cancel</Button>
+                <Button type="submit" loading={saving} disabled={!customerId || !lines.length}>Create order{lines.length ? ` (${lines.length} lot${lines.length === 1 ? '' : 's'})` : ''}</Button>
+              </SealFormActions>
+            </form>
           )}
+        </SealSection>
+      )}
+      <MetricsRow cards={[
+        { title: 'To pick', value: String(count('draft') + count('picking')), icon: 'clipboardList', emphasis: 'primary', onClick: () => setStatus('picking') },
+        { title: 'Picked or packed', value: String(count('picked') + count('packed')), icon: 'package', onClick: () => setStatus('packed') },
+        { title: 'Dispatched', value: String(count('dispatched')), icon: 'truck', onClick: () => setStatus('dispatched') },
+      ]} />
+      <SealSection flush>
+        <div className="sk-section-body">
+          <SealToolbar><SingleSelectFilter label="Status" value={status} onChange={setStatus} options={Object.entries(ORDER_STATUS).map(([value, s]) => ({ value, label: s.label }))} /></SealToolbar>
+          <SearchToolbar search={search} onSearch={setSearch} placeholder="Search order or customer" activeFilterCount={status ? 1 : 0} />
         </div>
-      </div>
-    </div>
+        <DataTable columns={columns} rows={filtered} idKey="id" loading={loading} pageSize={25} defaultSortKey="created" defaultSortDir="desc"
+          empty={!loading && orders.length === 0} emptyIcon="truck" emptyTitle="No dispatch orders yet" emptyMessage="Create one here, or approve an owner's dispatch request."
+          filteredEmpty={!loading && orders.length > 0 && filtered.length === 0} filteredEmptyMessage="No orders match."
+          onRowClick={o => navigate(`/seal/fulfillment/${o.id}`)} />
+      </SealSection>
+    </SealPage>
   );
 }

@@ -7,9 +7,10 @@ import { SealService } from '../services/seal.service.js';
 // Registered inside sealRoutes so authentication, tenant and entitlement hooks apply.
 export async function registerSealCounts(app: FastifyInstance) {
   app.get('/cycle-counts', async (request: any) => withTenant(request.user.tenant_id, async trx => {
-    let query = trx.selectFrom('seal_cycle_counts').selectAll().where('tenant_id', '=', request.user.tenant_id);
-    if (request.query.compartment_id) query = query.where('compartment_id', '=', request.query.compartment_id);
-    const counts = await query.orderBy('initiated_at', 'desc').execute();
+    let query = trx.selectFrom('seal_cycle_counts').leftJoin('users', 'users.id', 'seal_cycle_counts.initiated_by')
+      .selectAll('seal_cycle_counts').select('users.name as initiated_by_name').where('seal_cycle_counts.tenant_id', '=', request.user.tenant_id);
+    if (request.query.compartment_id) query = query.where('seal_cycle_counts.compartment_id', '=', request.query.compartment_id);
+    const counts = await query.orderBy('seal_cycle_counts.initiated_at', 'desc').execute();
     const lines = await trx.selectFrom('seal_count_lines').innerJoin('seal_cycle_counts', 'seal_cycle_counts.id', 'seal_count_lines.count_id')
       .select(['seal_count_lines.count_id', 'seal_count_lines.variance_qty']).where('seal_cycle_counts.tenant_id', '=', request.user.tenant_id).execute();
     return counts.map(c => ({ ...c, line_count: lines.filter(l => l.count_id === c.id).length,

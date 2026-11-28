@@ -1,128 +1,81 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Icon } from '../components/Icon.js';
-import { Badge } from '../components/ui/badge.js';
-import { Button } from '../components/ui/button.js';
-import { apiFetch } from '../lib/api.js';
-import './Seal.css';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader.js';
+import { MetricsRow } from '../components/MetricCard.js';
+import { Badge } from '../components/ui/badge.js';
+import { Banner } from '../components/ui/alert.js';
+import { Button } from '../components/ui/button.js';
+import { PageLoading } from '../components/ui/spinner.js';
+import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
+import { Icon } from '../components/Icon.js';
+import { apiFetch } from '../lib/api.js';
+import { SealPage, SealSection, SealQty } from './seal/SealKit.js';
 
-interface DestinationGroup { destinationLabel: string | null; lotCount: number; oldestDwellHours: number; }
-interface OverdueLot { id: string; description: string; qtyOnHand: number; uom: string; destinationLabel: string | null; dwellHours: number; }
+interface DestinationGroup { destinationLabel: string | null; lotCount: number; oldestDwellHours: number }
+interface OverdueLot { id: string; description: string; qtyOnHand: number; uom: string; destinationLabel: string | null; dwellHours: number }
 interface SortingData {
-  compartment: { id: string; code: string; name: string };
-  lotCount: number; unsortedCount: number; avgDwellHours: number | null;
-  overdueCount: number; overdueThresholdHours: number;
-  byDestination: DestinationGroup[]; overdueLots: OverdueLot[];
+  compartment: { id: string; code: string; name: string }; lotCount: number; unsortedCount: number; avgDwellHours: number | null;
+  overdueCount: number; overdueThresholdHours: number; byDestination: DestinationGroup[]; overdueLots: OverdueLot[];
 }
 
+/** A sorting centre's floor: parcels waiting, where they are going, and which have waited too long. */
 export function SealSortingDashboard() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [data, setData] = useState<SortingData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-
-  useEffect(() => {
+  const [error, setError] = useState<string | null>(null);
+  const load = () => {
     if (!id) return;
     setLoading(true);
-    setLoadError('');
-    apiFetch(`/v1/seal/compartments/${id}/sorting-dashboard`)
-      .then(setData)
-      .catch(err => setLoadError(err.message || 'Failed to load the sorting dashboard.'))
-      .finally(() => setLoading(false));
-  }, [id]);
+    apiFetch<SortingData>(`/v1/seal/compartments/${id}/sorting-dashboard`).then(r => { setData(r); setError(null); }).catch(e => setError(e.message || 'The dashboard could not be loaded.')).finally(() => setLoading(false));
+  };
+  useEffect(load, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return <div className="seal-page"><div className="seal-empty">Loading sorting dashboard…</div></div>;
-  if (loadError || !data) return <div className="seal-page"><div className="seal-empty">{loadError || 'No data available.'}</div></div>;
+  if (loading && !data) return <SealPage><PageLoading /></SealPage>;
+  if (!data) return (
+    <SealPage>
+      <PageHeader crumbs={['SEAL', 'Sorting']} titlePlain="Sorting" titleEm="floor" backTo="/seal/compartments" />
+      <Banner variant="error"><span>{error ?? 'No data.'}</span><Button variant="outline" size="sm" onClick={load}>Try again</Button></Banner>
+    </SealPage>
+  );
+
+  const hours = (h: number) => h >= 48 ? `${Math.round(h / 24)} d` : `${h} h`;
+  const destCols: TableColumn<DestinationGroup>[] = [
+    { key: 'dest', header: 'Destination', sortable: true, sortValue: d => d.destinationLabel ?? '', render: d => d.destinationLabel ? <strong>{d.destinationLabel}</strong> : <Badge variant="warning">Not sorted yet</Badge> },
+    { key: 'count', header: 'Parcels', align: 'right', sortable: true, sortValue: d => d.lotCount, render: d => <span className="sk-qty">{d.lotCount.toLocaleString()}</span> },
+    { key: 'oldest', header: 'Oldest waiting', align: 'right', sortable: true, sortValue: d => d.oldestDwellHours, render: d => d.oldestDwellHours > data.overdueThresholdHours ? <Badge variant="error">{hours(d.oldestDwellHours)}</Badge> : <span className="sk-qty">{hours(d.oldestDwellHours)}</span> },
+  ];
+  const lateCols: TableColumn<OverdueLot>[] = [
+    { key: 'parcel', header: 'Parcel', render: l => <Link className="sk-link" to={`/seal/lots/${l.id}`}>{l.description}</Link> },
+    { key: 'qty', header: 'Quantity', align: 'right', hideAt: 'sm', render: l => <SealQty value={l.qtyOnHand} uom={l.uom} /> },
+    { key: 'dest', header: 'Destination', render: l => l.destinationLabel ?? <span className="sk-muted">Not sorted</span> },
+    { key: 'wait', header: 'Waiting', align: 'right', sortable: true, sortValue: l => l.dwellHours, render: l => <Badge variant="error">{hours(l.dwellHours)}</Badge> },
+  ];
 
   return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={['SEAL', 'Sorting']}
-        titlePlain="Sorting"
-        titleEm="dashboard"
-        subtitle="What is waiting to be sorted, and where it is going."
-      />
-      <div className="seal-page-hdr">
-        <div>
-          <Button type="button" variant="outline" onClick={() => navigate('/seal/compartments')} style={{ marginBottom: 12 }}>
-            <Icon name="arrowLeft" size={13} /><span>Back to Compartments</span>
-          </Button>
-          <h2 className="seal-entity-title">{data.compartment.name}</h2>
-        </div>
-        <Button type="button" onClick={() => navigate('/seal/lots/new')}>
-          <Icon name="plus" size={14} /><span>Receive Parcel</span>
-        </Button>
+    <SealPage>
+      <PageHeader crumbs={['SEAL', { label: 'Facilities', to: '/seal/compartments' }, { label: data.compartment.code, to: `/seal/compartments/${data.compartment.id}` }, 'Sorting']}
+        titlePlain="Sorting" titleEm="floor" backTo={`/seal/compartments/${data.compartment.id}`} backLabel={data.compartment.name}
+        subtitle={`${data.compartment.name}: what is waiting to be sorted and where it is going.`}
+        actions={<>
+          <Button variant="outline" size="icon" aria-label="Refresh" onClick={load}><Icon name="refresh" size={14} /></Button>
+          <Button onClick={() => navigate('/seal/lots/new')}><Icon name="plus" size={14} /><span>Receive parcel</span></Button>
+        </>} />
+      <MetricsRow cards={[
+        { title: 'Parcels on the floor', value: data.lotCount.toLocaleString(), icon: 'package' },
+        { title: 'Not sorted yet', value: String(data.unsortedCount), icon: 'alertTriangle', emphasis: 'primary', comparisonLabel: 'No destination set' },
+        { title: 'Average wait', value: data.avgDwellHours != null ? hours(data.avgDwellHours) : '—', icon: 'clock' },
+        { title: 'Waiting too long', value: String(data.overdueCount), icon: 'alertTriangle', comparisonLabel: `More than ${data.overdueThresholdHours} h` },
+      ]} />
+      <div className="sk-grid-2">
+        <SealSection title="By destination" flush>
+          <DataTable columns={destCols} rows={data.byDestination.map((d, i) => ({ ...d, id: String(i) }))} idKey="id" defaultSortKey="count" defaultSortDir="desc" empty={!data.byDestination.length} emptyIcon="package" emptyTitle="The floor is clear" />
+        </SealSection>
+        <SealSection title="Waiting too long" description={`Parcels on the floor for more than ${data.overdueThresholdHours} hours.`} flush>
+          <DataTable columns={lateCols} rows={data.overdueLots} idKey="id" defaultSortKey="wait" defaultSortDir="desc" empty={!data.overdueLots.length} emptyIcon="checkCircle" emptyTitle="Nothing overdue" emptyMessage="Every parcel is moving within the expected time." onRowClick={l => navigate(`/seal/lots/${l.id}`)} />
+        </SealSection>
       </div>
-
-      <div className="seal-kpi-strip">
-        <div className="seal-kpi-card">
-          <div className="seal-kpi-value">{data.lotCount.toLocaleString()}</div>
-          <div className="seal-kpi-label">Parcels On Hand</div>
-        </div>
-        <div className="seal-kpi-card">
-          <div className={`seal-kpi-value${data.unsortedCount > 0 ? ' seal-kpi-value--alert' : ''}`}>{data.unsortedCount}</div>
-          <div className="seal-kpi-label">Unsorted (No Destination)</div>
-        </div>
-        <div className="seal-kpi-card">
-          <div className="seal-kpi-value">{data.avgDwellHours != null ? `${data.avgDwellHours}h` : '—'}</div>
-          <div className="seal-kpi-label">Avg Dwell Time</div>
-        </div>
-        <div className="seal-kpi-card">
-          <div className={`seal-kpi-value${data.overdueCount > 0 ? ' seal-kpi-value--alert' : ''}`}>{data.overdueCount}</div>
-          <div className="seal-kpi-label">Overdue (&gt; {data.overdueThresholdHours}h)</div>
-        </div>
-      </div>
-
-      <div className="seal-card" style={{ marginBottom: 20 }}>
-        <div className="seal-card-hdr"><h2 className="seal-card-title">By Destination</h2></div>
-        <div className="seal-card-body">
-          {data.byDestination.length === 0 ? (
-            <div className="seal-empty">No parcels on hand right now.</div>
-          ) : (
-            <table className="seal-table">
-              <thead><tr><th>Destination</th><th>Parcels</th><th>Oldest Dwell</th></tr></thead>
-              <tbody>
-                {data.byDestination.map((d, i) => (
-                  <tr key={i}>
-                    <td style={{ fontWeight: 700, color: 'var(--ink)' }}>{d.destinationLabel ?? <span style={{ color: 'var(--ink3)', fontWeight: 600 }}>Unassigned</span>}</td>
-                    <td>{d.lotCount}</td>
-                    <td>
-                      {d.oldestDwellHours > data.overdueThresholdHours
-                        ? <Badge variant="error">{d.oldestDwellHours}h</Badge>
-                        : <span>{d.oldestDwellHours}h</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-
-      <div className="seal-card">
-        <div className="seal-card-hdr"><h2 className="seal-card-title">Overdue Parcels (&gt; {data.overdueThresholdHours}h dwell)</h2></div>
-        <div className="seal-card-body">
-          {data.overdueLots.length === 0 ? (
-            <div className="seal-empty">Nothing overdue — every parcel is moving within the expected window.</div>
-          ) : (
-            <table className="seal-table">
-              <thead><tr><th>Parcel</th><th>Qty</th><th>Destination</th><th>Dwell Time</th></tr></thead>
-              <tbody>
-                {data.overdueLots.map(l => (
-                  <tr key={l.id} onClick={() => navigate(`/seal/lots/${l.id}`)}>
-                    <td style={{ fontWeight: 700, color: 'var(--ink)' }}>{l.description}</td>
-                    <td>{l.qtyOnHand} {l.uom}</td>
-                    <td>{l.destinationLabel ?? <span style={{ color: 'var(--ink3)' }}>Unassigned</span>}</td>
-                    <td><Badge variant="error">{l.dwellHours}h</Badge></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-    </div>
+    </SealPage>
   );
 }

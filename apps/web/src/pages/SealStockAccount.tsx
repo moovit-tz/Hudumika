@@ -1,223 +1,149 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CUSTOMS_STATUS_LABELS, type CustomsStatus } from '@hudumika/types';
+import { PageHeader } from '../components/PageHeader.js';
 import { Banner } from '../components/ui/alert.js';
-import React, { useEffect, useState } from 'react';
-import { Icon } from '../components/Icon.js';
-import { useIsMobile } from '../hooks/useIsMobile.js';
-import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
+import { Button } from '../components/ui/button.js';
+import { Input } from '../components/ui/input.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { DatePicker, toDateOnlyString } from '../components/ui/date-picker.js';
+import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
+import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { showAlert } from '../lib/alert.js';
 import { useSealCompartmentId } from '../hooks/useSealCompartment.js';
-import './Seal.css';
-import { PageHeader } from '../components/PageHeader.js';
+import { SealPage, SealSection, SealField, SealFormGrid, SealFormActions, SealEmpty, SealNote, SealFacts, sealDate } from './seal/SealKit.js';
 
-interface Compartment { id: string; code: string; name: string; }
 interface Period {
-  id: string; compartmentId: string; compartmentName?: string; periodStart: string; periodEnd: string;
-  status: string; openingLotCount: number; closingLotCount: number; totalDutyAtRisk: number; totalTaxAtRisk: number;
-  generatedAt: string | null; submissionReference: string | null; submittedAt: string | null;
+  id: string; compartmentId: string; compartmentName?: string; periodStart: string; periodEnd: string; status: string; openingLotCount: number; closingLotCount: number;
+  totalDutyAtRisk: number; totalTaxAtRisk: number; generatedAt: string | null; submissionReference: string | null; submittedAt: string | null;
 }
 interface Line {
-  id: string; lotId: string; lotDescription?: string; openingQty: number; receivedQty: number;
-  releasedQty: number; adjustedQty: number; closingQty: number; closingCustomsStatus: string | null;
-  dutyAtRisk: number; taxAtRisk: number;
+  id: string; lotId: string; lotDescription?: string; openingQty: number; receivedQty: number; releasedQty: number; adjustedQty: number; closingQty: number;
+  closingCustomsStatus: string | null; dutyAtRisk: number; taxAtRisk: number; valuationBasis: 'ledger' | 'current_value';
 }
+const n = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
+/** The periodic stock account for customs: opening, in, out and closing per lot, rebuilt from the movement ledger. */
 export function SealStockAccount() {
-  const isMobile = useIsMobile();
-  const [compartments, setCompartments] = useState<Compartment[]>([]);
+  const [compartmentId] = useSealCompartmentId();
+  const [compartments, setCompartments] = useState<{ id: string; name: string }[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [compartmentId] = useSealCompartmentId();
-
-  const [newCompartmentId, setNewCompartmentId] = useState('');
-  const [periodStart, setPeriodStart] = useState<Date | undefined>(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const [periodEnd, setPeriodEnd] = useState<Date | undefined>(new Date());
-
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [loadingLines, setLoadingLines] = useState(false);
+  const [facility, setFacility] = useState(compartmentId ?? '');
+  const [start, setStart] = useState<Date | undefined>(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [end, setEnd] = useState<Date | undefined>(new Date());
+  const [open, setOpen] = useState<Period | null>(null);
+  const [lines, setLines] = useState<Line[] | null>(null);
   const [submitRef, setSubmitRef] = useState('');
-  const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  function reload() {
+  const load = useCallback(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (compartmentId) params.set('compartment_id', compartmentId);
-    apiFetch(`/v1/seal/stock-account/periods?${params.toString()}`).then(setPeriods).finally(() => setLoading(false));
-  }
-  useEffect(() => {
-    reload();
+    apiFetch<Period[]>(`/v1/seal/stock-account/periods${compartmentId ? `?compartment_id=${compartmentId}` : ''}`).then(r => { setPeriods(r); setError(null); setOpen(o => o ? r.find(p => p.id === o.id) ?? null : null); })
+      .catch(e => setError(e.message)).finally(() => setLoading(false));
   }, [compartmentId]);
+  useEffect(load, [load]);
+  useEffect(() => { apiFetch<any[]>('/v1/seal/compartments').then(r => { setCompartments(r); if (r.length === 1) setFacility(r[0].id); }).catch(() => setCompartments([])); }, []);
+  useEffect(() => { if (compartmentId) setFacility(compartmentId); }, [compartmentId]);
   useEffect(() => {
-    apiFetch('/v1/seal/compartments').then(rows => { setCompartments(rows); if (rows.length === 1) setNewCompartmentId(rows[0].id); });
-  }, []);
-  useEffect(() => {
-    if (compartmentId) setNewCompartmentId(compartmentId);
-  }, [compartmentId]);
+    if (!open) { setLines(null); return; }
+    setLines(null);
+    apiFetch<any>(`/v1/seal/stock-account/periods/${open.id}`).then(d => setLines(d.lines ?? [])).catch(() => setLines([]));
+  }, [open?.id]);
 
-  async function handleGenerate(e: React.FormEvent) {
+  async function generate(e: React.FormEvent) {
     e.preventDefault();
-    if (!newCompartmentId || !periodStart || !periodEnd) return;
+    if (!facility || !start || !end) return;
+    if (end < start) { showAlert('The period ends before it starts.'); return; }
     setGenerating(true);
     try {
-      await apiFetch('/v1/seal/stock-account/periods', {
-        method: 'POST',
-        body: JSON.stringify({ compartmentId: newCompartmentId, periodStart: toDateOnlyString(periodStart), periodEnd: toDateOnlyString(periodEnd) }),
-      });
-      setShowNew(false);
-      reload();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to generate this stock-account period.');
-    } finally {
-      setGenerating(false);
-    }
+      await apiFetch('/v1/seal/stock-account/periods', { method: 'POST', body: JSON.stringify({ compartmentId: facility, periodStart: toDateOnlyString(start), periodEnd: toDateOnlyString(end) }) });
+      setShowNew(false); load();
+    } catch (err: any) { showAlert(err.message || 'The statement could not be generated.'); } finally { setGenerating(false); }
+  }
+  async function submit() {
+    if (!open || !submitRef.trim()) return;
+    setSubmitting(true);
+    try { await apiFetch(`/v1/seal/stock-account/periods/${open.id}/submit`, { method: 'POST', body: JSON.stringify({ submissionReference: submitRef.trim() }) }); setSubmitRef(''); load(); }
+    catch (err: any) { showAlert(err.message || 'The filing could not be recorded.'); } finally { setSubmitting(false); }
   }
 
-  async function handleExpand(period: Period) {
-    if (expanded === period.id) { setExpanded(null); return; }
-    setExpanded(period.id);
-    setLoadingLines(true);
-    try {
-      const detail = await apiFetch(`/v1/seal/stock-account/periods/${period.id}`);
-      setLines(detail.lines);
-    } finally {
-      setLoadingLines(false);
-    }
-  }
-
-  async function handleSubmit(periodId: string) {
-    if (!submitRef.trim()) return;
-    try {
-      await apiFetch(`/v1/seal/stock-account/periods/${periodId}/submit`, {
-        method: 'POST', body: JSON.stringify({ submissionReference: submitRef.trim() }),
-      });
-      setSubmittingId(null); setSubmitRef('');
-      reload();
-    } catch (err: any) {
-      showAlert(err.message || 'Failed to submit this period.');
-    }
-  }
+  const periodCols: TableColumn<Period>[] = [
+    { key: 'fac', header: 'Facility', render: p => <strong>{p.compartmentName ?? 'Facility'}</strong> },
+    { key: 'period', header: 'Period', sortable: true, sortValue: p => p.periodEnd, render: p => `${sealDate(p.periodStart)} to ${sealDate(p.periodEnd)}` },
+    { key: 'lots', header: 'Lots', align: 'right', hideAt: 'sm', render: p => <span className="sk-qty">{p.openingLotCount} → {p.closingLotCount}</span> },
+    { key: 'risk', header: 'Duty and tax at stake', align: 'right', hideAt: 'sm', render: p => <span className="sk-qty">{n(p.totalDutyAtRisk + p.totalTaxAtRisk)}</span> },
+    { key: 'status', header: 'Status', render: p => <Badge variant={p.status === 'SUBMITTED' ? 'success' : 'gray'}>{p.status === 'SUBMITTED' ? 'Filed' : 'Draft'}</Badge> },
+  ];
 
   return (
-    <div className="seal-page">
-      <PageHeader
-        crumbs={['SEAL', 'Stock Account']}
-        titlePlain="Stock"
-        titleEm="account"
-        subtitle="View opening and closing balances by lot from the movement ledger."
-        actions={
-          <Button onClick={() => setShowNew(v => !v)}>
-            <Icon name="plus" size={14} /><span>Generate Period</span>
-          </Button>
-        }
-      />
-
-      <Banner variant="info">Quantity balances reflect the selected period. Duty and tax exposure reflect current lot values.</Banner>
+    <SealPage>
+      <PageHeader crumbs={['SEAL', 'Customs', 'Stock statement']} titlePlain="Customs stock" titleEm="statement"
+        subtitle="Opening, received, released and closing quantities per lot for a period, rebuilt from the movement ledger."
+        actions={<Button onClick={() => setShowNew(v => !v)} aria-expanded={showNew}><Icon name="plus" size={14} /><span>New statement</span></Button>} />
+      {error && <Banner variant="error">{error}</Banner>}
       {showNew && (
-        <form onSubmit={handleGenerate} className="seal-card" style={{ marginBottom: 20 }}>
-          <div style={{ padding: 20, display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 14, alignItems: 'flex-end' }}>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Compartment</label>
-              <Select value={newCompartmentId} onValueChange={setNewCompartmentId}>
-                <SelectTrigger className="w-full" aria-label="Compartment"><SelectValue placeholder="Choose a compartment" /></SelectTrigger>
-                <SelectContent>{compartments.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Period Start</label>
-              <DatePicker date={periodStart} onChange={setPeriodStart} aria-label="Period Start" />
-            </div>
-            <div className="seal-field-row">
-              <label className="seal-field-label">Period End</label>
-              <DatePicker date={periodEnd} onChange={setPeriodEnd} aria-label="Period End" />
-            </div>
-          </div>
-          <div style={{ padding: '0 20px 20px', display: 'flex', gap: 10 }}>
-            <Button type="button" variant="outline" onClick={() => setShowNew(false)}>Cancel</Button>
-            <Button type="submit" loading={generating} disabled={!newCompartmentId} loadingText="Generating…">Generate from Ledger</Button>
-          </div>
-        </form>
+        <SealSection title="Generate a statement">
+          <form onSubmit={generate} className="sk-form">
+            <SealFormGrid columns={3}>
+              <SealField label="Facility" htmlFor="sa-fac" required>
+                <Select value={facility} onValueChange={setFacility}><SelectTrigger id="sa-fac" className="w-full"><SelectValue placeholder="Choose facility" /></SelectTrigger>
+                  <SelectContent>{compartments.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+              </SealField>
+              <SealField label="From" required><DatePicker date={start} onChange={setStart} triggerClassName="w-full" aria-label="From" /></SealField>
+              <SealField label="To" required><DatePicker date={end} onChange={setEnd} triggerClassName="w-full" aria-label="To" /></SealField>
+            </SealFormGrid>
+            <SealFormActions><Button type="button" variant="outline" onClick={() => setShowNew(false)}>Cancel</Button><Button type="submit" loading={generating} disabled={!facility}>Generate</Button></SealFormActions>
+          </form>
+        </SealSection>
       )}
-
-      <div className="seal-card">
-        <div className="seal-card-body">
-          {loading ? (
-            <SectionLoading />
-          ) : periods.length === 0 ? (
-            <div className="seal-empty">No stock-account periods generated yet.</div>
-          ) : (
-            <table className="seal-table">
-              <thead>
-                <tr><th>Compartment</th><th>Period</th><th>Opening / Closing Lots</th><th>Duty+Tax at Risk</th><th>Status</th><th></th></tr>
-              </thead>
-              <tbody>
-                {periods.map(p => (
-                  <React.Fragment key={p.id}>
-                    <tr onClick={() => handleExpand(p)}>
-                      <td style={{ fontWeight: 700, color: 'var(--ink)' }}>{p.compartmentName ?? '—'}</td>
-                      <td>{new Date(p.periodStart).toLocaleDateString()} – {new Date(p.periodEnd).toLocaleDateString()}</td>
-                      <td>{p.openingLotCount} → {p.closingLotCount}</td>
-                      <td className="seal-mono">{(p.totalDutyAtRisk + p.totalTaxAtRisk).toLocaleString()}</td>
-                      <td><Badge variant={p.status === 'SUBMITTED' ? 'success' : 'gray'}>{p.status}</Badge></td>
-                      <td><Icon name={expanded === p.id ? 'chevronUp' : 'chevronDown'} size={14} /></td>
+      <SealSection title="Statements" flush>
+        <DataTable columns={periodCols} rows={periods} idKey="id" loading={loading} pageSize={25} defaultSortKey="period" defaultSortDir="desc"
+          empty={!loading && periods.length === 0} emptyIcon="clipboard" emptyTitle="No statements yet" emptyMessage="Generate one for the period customs asks for, usually a month." emptyAction={{ label: 'New statement', onClick: () => setShowNew(true) }}
+          onRowClick={p => setOpen(o => o?.id === p.id ? null : p)} />
+      </SealSection>
+      {open && (
+        <SealSection id="sa-detail" title={`${open.compartmentName ?? 'Facility'}, ${sealDate(open.periodStart)} to ${sealDate(open.periodEnd)}`}
+          actions={<Button variant="ghost" size="icon" aria-label="Close statement" onClick={() => setOpen(null)}><Icon name="close" size={16} /></Button>}>
+          <SealFacts columns={4} items={[
+            { label: 'Lots at start', value: String(open.openingLotCount) },
+            { label: 'Lots at end', value: String(open.closingLotCount) },
+            { label: 'Duty and tax at stake', value: n(open.totalDutyAtRisk + open.totalTaxAtRisk) },
+            { label: 'Filed', value: open.submittedAt ? sealDate(open.submittedAt) : null, sub: open.submissionReference ?? undefined },
+          ]} />
+          {lines === null ? <SectionLoading label="Loading lots…" /> : lines.length === 0 ? <SealEmpty icon="clipboard" title="No lot activity in this period" compact /> : (
+            <div className="sk-scroll">
+              <table className="settings-table">
+                <thead><tr><th>Lot</th><th className="sk-num">Opening</th><th className="sk-num">In</th><th className="sk-num">Out</th><th className="sk-num">Adjusted</th><th className="sk-num">Closing</th><th>Status at end</th><th className="sk-num">Duty and tax</th></tr></thead>
+                <tbody>
+                  {lines.map(l => (
+                    <tr key={l.id}>
+                      <td><Link className="sk-link" to={`/seal/lots/${l.lotId}`}>{l.lotDescription ?? 'Lot'}</Link></td>
+                      <td className="sk-num">{n(l.openingQty)}</td><td className="sk-num">{n(l.receivedQty)}</td><td className="sk-num">{n(l.releasedQty)}</td><td className="sk-num">{n(l.adjustedQty)}</td>
+                      <td className="sk-num"><strong>{n(l.closingQty)}</strong></td>
+                      <td>{l.closingCustomsStatus ? CUSTOMS_STATUS_LABELS[l.closingCustomsStatus as CustomsStatus] ?? l.closingCustomsStatus : '—'}</td>
+                      <td className="sk-num">{n(l.dutyAtRisk + l.taxAtRisk)}{l.valuationBasis === 'current_value' && <span className="sk-sub sk-block">Value when generated</span>}</td>
                     </tr>
-                    {expanded === p.id && (
-                      <tr>
-                        <td colSpan={6} style={{ background: 'var(--bg)', padding: 16 }}>
-                          {loadingLines ? (
-                            <div className="seal-empty">Loading lines…</div>
-                          ) : lines.length === 0 ? (
-                            <div className="seal-empty">No lot activity in this period.</div>
-                          ) : (
-                            <table className="seal-table" style={{ background: 'var(--white)' }}>
-                              <thead>
-                                <tr><th>Lot</th><th>Opening</th><th>Received</th><th>Released</th><th>Adjusted</th><th>Closing</th><th>Closing Status</th></tr>
-                              </thead>
-                              <tbody>
-                                {lines.map(l => (
-                                  <tr key={l.id}>
-                                    <td>{l.lotDescription ?? '—'}</td>
-                                    <td className="seal-mono">{l.openingQty}</td>
-                                    <td className="seal-mono">{l.receivedQty}</td>
-                                    <td className="seal-mono">{l.releasedQty}</td>
-                                    <td className="seal-mono">{l.adjustedQty}</td>
-                                    <td className="seal-mono">{l.closingQty}</td>
-                                    <td>{l.closingCustomsStatus ?? '—'}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                          {p.status === 'DRAFT' && (
-                            <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
-                              {submittingId === p.id ? (
-                                <>
-                                  <input data-ui-field="input" type="text" className="input-field" style={{ width: 220 }} placeholder="Submission reference" value={submitRef} onChange={e => setSubmitRef(e.target.value)} />
-                                  <Button type="button" disabled={!submitRef.trim()} onClick={() => handleSubmit(p.id)}>Confirm Submission</Button>
-                                  <Button variant="outline" type="button" onClick={() => setSubmittingId(null)}>Cancel</Button>
-                                </>
-                              ) : (
-                                <Button type="button" onClick={() => setSubmittingId(p.id)}>
-                                  <Icon name="send" size={13} /><span>Submit to Customs</span>
-                                </Button>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
-      </div>
-    </div>
+          <SealNote>Quantities and duty come from the movement ledger as at the end of the period. Lots received before the ledger recorded duty show the value at the time the statement was generated.</SealNote>
+          {open.status === 'DRAFT' && (
+            <div className="sk-form">
+              <SealFormGrid columns={2}><SealField label="Customs filing reference" htmlFor="sa-ref" hint="Record this after lodging the statement with customs."><Input id="sa-ref" value={submitRef} onChange={e => setSubmitRef(e.target.value)} /></SealField></SealFormGrid>
+              <SealFormActions><Button loading={submitting} disabled={!submitRef.trim()} onClick={submit}><Icon name="send" size={14} /><span>Record filing</span></Button></SealFormActions>
+            </div>
+          )}
+        </SealSection>
+      )}
+    </SealPage>
   );
 }
