@@ -57,6 +57,14 @@ export const DEFAULT_RISK_RULES = [
     parameters: { amount_threshold: 10000 },
   },
   {
+    code: 'RULE_GOVERNANCE_DEVIATION',
+    name: 'Governance Process Not Followed',
+    description: 'A decision recorded in ComplyOS Governance broke the authority matrix or procurement guideline: missing approval, self-approval, no tender, or similar.',
+    category: 'operational' as const,
+    severity: 'HIGH' as const,
+    parameters: {},
+  },
+  {
     code: 'RULE_TELEMETRY_GAP',
     name: 'Telemetry Ingestion Gap',
     description: 'Monitored Hudumika business application has not emitted audit telemetry within the expected threshold.',
@@ -197,6 +205,17 @@ export async function evaluateZentraRiskRulesForEvent(event: AuditEventRow): Pro
           evidence: [event.id], summary: `Amount ${amount} for ${event.resource_type}:${event.resource_id}`,
         });
       }
+    }
+
+    // 3b. A governed decision broke the rules (ComplyOS Governance raises these only for live, HIGH/CRITICAL findings).
+    const gov = on('RULE_GOVERNANCE_DEVIATION');
+    if (gov && event.event_name === 'governance.deviation_raised') {
+      await signal(gov, {
+        title: `Process not followed: ${meta?.decision_number ?? 'decision'}`,
+        description: `${meta?.deviation ? `${meta.deviation}. ` : ''}Review it in ComplyOS ▸ Governance${meta?.amount ? ` (${Number(meta.amount).toLocaleString('en-US')} ${meta?.currency ?? ''})`.trimEnd() : ''}.`,
+        severity: meta?.severity === 'CRITICAL' ? 'CRITICAL' : undefined,
+        evidence: [event.id], summary: `${meta?.decision_number ?? event.resource_id}: ${meta?.deviation ?? 'deviation'}`,
+      });
     }
 
     // 4. Sensitive access shortly after a role change

@@ -7,9 +7,9 @@
   "overnight": {
     "status": 200,
     "session": {
-      "id": "3d1d8589-67bd-4706-979e-c3dc3bc8149c",
-      "tenant_id": "b20bc32b-27ff-47cb-9b8e-793f268929c8",
-      "user_id": "7bca4c47-7489-4589-b780-a948deedc368",
+      "id": "62eb9f03-5988-4570-b639-b9ddf180abdf",
+      "tenant_id": "c6a71e48-1d8b-4538-a2aa-220bebb8d876",
+      "user_id": "cba44fce-04f7-4e5a-be4f-556ed4ebceba",
       "date": "2026-10-06",
       "clock_in_at": "2026-10-06T19:00:00.000Z",
       "clock_out_at": "2026-10-07T03:00:00.000Z",
@@ -17,8 +17,8 @@
       "status": "COMPLETED",
       "total_break_minutes": 60,
       "worked_minutes": 420,
-      "created_at": "2026-11-15T10:44:51.190Z",
-      "updated_at": "2026-11-15T10:44:51.190Z",
+      "created_at": "2026-11-30T06:58:20.329Z",
+      "updated_at": "2026-11-30T06:58:20.329Z",
       "source": "MANUAL",
       "device_id": null
     }
@@ -37,20 +37,20 @@
     "liveMinutes": 420,
     "approvalResponse": {
       "approval": {
-        "id": "b08e6af4-eae3-4ac2-8370-c97e5d824e77",
-        "tenant_id": "b20bc32b-27ff-47cb-9b8e-793f268929c8",
-        "user_id": "7bca4c47-7489-4589-b780-a948deedc368",
+        "id": "e666a062-b75a-4449-bb43-126f910b2ec2",
+        "tenant_id": "c6a71e48-1d8b-4538-a2aa-220bebb8d876",
+        "user_id": "cba44fce-04f7-4e5a-be4f-556ed4ebceba",
         "period_start": "2026-10-12",
         "period_end": "2026-10-12",
         "status": "APPROVED",
         "total_worked_minutes": 420,
         "session_count": 1,
-        "submitted_at": "2026-11-15T10:44:52.194Z",
-        "reviewed_by": "c7609d02-ab80-419c-8922-b166b97603ca",
-        "reviewed_at": "2026-11-15T10:44:52.695Z",
+        "submitted_at": "2026-11-30T06:58:20.371Z",
+        "reviewed_by": "af0cd218-ebbe-451a-8ded-bacd5d5f501c",
+        "reviewed_at": "2026-11-30T06:58:20.382Z",
         "note": null,
-        "created_at": "2026-11-15T10:44:52.194Z",
-        "updated_at": "2026-11-15T10:44:52.695Z"
+        "created_at": "2026-11-30T06:58:20.371Z",
+        "updated_at": "2026-11-30T06:58:20.383Z"
       }
     }
   },
@@ -70,29 +70,29 @@
   },
   "peerReadStatus": 403,
   "concurrentStart": [
+    200,
     400,
-    400,
-    200
+    400
   ],
   "headerAfterClockIn": [
     {
-      "id": "fa950ad5-0171-4bdc-b5ee-54b0809cb7b1",
-      "tenant_id": "b20bc32b-27ff-47cb-9b8e-793f268929c8",
-      "user_id": "7bca4c47-7489-4589-b780-a948deedc368",
+      "id": "a1e3123b-83e5-47a7-b085-a3bc4ea71579",
+      "tenant_id": "c6a71e48-1d8b-4538-a2aa-220bebb8d876",
+      "user_id": "cba44fce-04f7-4e5a-be4f-556ed4ebceba",
       "task_id": null,
       "task_name": "Clocked in",
       "is_billable": false,
-      "started_at": "2026-11-15T10:44:54.477Z",
+      "started_at": "2026-11-30T06:58:20.462Z",
       "ended_at": null,
       "duration_minutes": null,
       "is_extended": false,
       "is_full_day": false,
       "notes": null,
       "entry_type": "CHECK_IN",
-      "date": "2026-11-15",
-      "last_ack_at": "2026-11-15T10:44:54.477Z",
-      "created_at": "2026-11-15T10:44:54.476Z",
-      "updated_at": "2026-11-15T10:44:54.476Z",
+      "date": "2026-11-30",
+      "last_ack_at": "2026-11-30T06:58:20.462Z",
+      "created_at": "2026-11-30T06:58:20.462Z",
+      "updated_at": "2026-11-30T06:58:20.462Z",
       "project_id": null,
       "project_ref": null,
       "work_item_app_id": null,
@@ -108,26 +108,26 @@
     "body": {
       "ok": true,
       "session": {
-        "id": "fac1ef6a-471c-4bbc-a590-0e647917a1e9",
-        "tenant_id": "b20bc32b-27ff-47cb-9b8e-793f268929c8",
-        "user_id": "7bca4c47-7489-4589-b780-a948deedc368",
-        "date": "2026-11-15",
-        "clock_in_at": "2026-11-15T10:44:54.477Z",
-        "clock_out_at": "2026-11-15T10:44:54.981Z",
+        "id": "8ec69bbc-51aa-466e-b905-686d9e2d3f0e",
+        "tenant_id": "c6a71e48-1d8b-4538-a2aa-220bebb8d876",
+        "user_id": "cba44fce-04f7-4e5a-be4f-556ed4ebceba",
+        "date": "2026-11-30",
+        "clock_in_at": "2026-11-30T06:58:20.462Z",
+        "clock_out_at": "2026-11-30T06:58:20.491Z",
         "project_name": null,
         "status": "COMPLETED",
         "total_break_minutes": 0,
         "worked_minutes": 0,
-        "created_at": "2026-11-15T10:44:54.476Z",
-        "updated_at": "2026-11-15T10:44:54.981Z",
+        "created_at": "2026-11-30T06:58:20.462Z",
+        "updated_at": "2026-11-30T06:58:20.491Z",
         "source": "WEB",
         "device_id": null
       },
       "warnings": [],
       "summary": {
         "worked_minutes": 0,
-        "clock_in_at": "2026-11-15T10:44:54.477Z",
-        "clock_out_at": "2026-11-15T10:44:54.981Z",
+        "clock_in_at": "2026-11-30T06:58:20.462Z",
+        "clock_out_at": "2026-11-30T06:58:20.491Z",
         "tasks_completed_count": 0,
         "tasks_completed": [],
         "is_short_shift": true,
@@ -137,23 +137,23 @@
   },
   "headerAfterClockOut": [
     {
-      "id": "fa950ad5-0171-4bdc-b5ee-54b0809cb7b1",
-      "tenant_id": "b20bc32b-27ff-47cb-9b8e-793f268929c8",
-      "user_id": "7bca4c47-7489-4589-b780-a948deedc368",
+      "id": "a1e3123b-83e5-47a7-b085-a3bc4ea71579",
+      "tenant_id": "c6a71e48-1d8b-4538-a2aa-220bebb8d876",
+      "user_id": "cba44fce-04f7-4e5a-be4f-556ed4ebceba",
       "task_id": null,
       "task_name": "Clocked in",
       "is_billable": false,
-      "started_at": "2026-11-15T10:44:54.477Z",
-      "ended_at": "2026-11-15T10:44:54.981Z",
+      "started_at": "2026-11-30T06:58:20.462Z",
+      "ended_at": "2026-11-30T06:58:20.491Z",
       "duration_minutes": 0,
       "is_extended": false,
       "is_full_day": false,
       "notes": null,
       "entry_type": "CHECK_IN",
-      "date": "2026-11-15",
-      "last_ack_at": "2026-11-15T10:44:54.477Z",
-      "created_at": "2026-11-15T10:44:54.476Z",
-      "updated_at": "2026-11-15T10:44:54.981Z",
+      "date": "2026-11-30",
+      "last_ack_at": "2026-11-30T06:58:20.462Z",
+      "created_at": "2026-11-30T06:58:20.462Z",
+      "updated_at": "2026-11-30T06:58:20.491Z",
       "project_id": null,
       "project_ref": null,
       "work_item_app_id": null,
@@ -171,7 +171,7 @@
       "activeInternalAccounts": 4,
       "customerAccounts": 1,
       "inactiveInternalAccounts": 1,
-      "lateAttendee": "7bca4c47-7489-4589-b780-a948deedc368"
+      "lateAttendee": "cba44fce-04f7-4e5a-be4f-556ed4ebceba"
     },
     "body": {
       "hr": {
@@ -199,7 +199,7 @@
         "unread": 1,
         "source": "Workspace notifications"
       },
-      "fetched_at": "2026-11-15T10:44:55.559Z"
+      "fetched_at": "2026-11-30T06:58:20.531Z"
     }
   },
   "plannedMonth": {

@@ -14,6 +14,7 @@
  *   GET  /v1/admin/privacy/resource-scopes           — OAuth resource scope catalog
  */
 
+import { GovernanceService } from '../services/governance/governance.service.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { withTenant } from '../db/client.js';
@@ -99,8 +100,10 @@ export async function privacyAdminRoutes(fastify: FastifyInstance) {
     if (!parsed.success) return reply.status(400).send({ error: 'Invalid retention policy', message: parsed.error.issues.map(issue => issue.message).join('; ') });
     const body = parsed.data;
 
-    const row = await withTenant(user.tenant_id, async (trx) =>
-      trx.insertInto('data_retention_policies').values({
+    const row = await withTenant(user.tenant_id, async (trx) => {
+      const before = await trx.selectFrom('data_retention_policies').selectAll().where('tenant_id', '=', user.tenant_id)
+        .where('table_name', '=', body.table_name).where('data_domain', '=', body.data_domain).executeTakeFirst();
+      const saved = await trx.insertInto('data_retention_policies').values({
         tenant_id: user.tenant_id,
         table_name: body.table_name,
         data_domain: body.data_domain,
@@ -118,8 +121,11 @@ export async function privacyAdminRoutes(fastify: FastifyInstance) {
         }),
       )
       .returning('id')
-      .executeTakeFirstOrThrow(),
-    );
+      .executeTakeFirstOrThrow();
+      const shape = (r: any) => r && ({ retention_days: Number(r.retention_days), action_on_expiry: r.action_on_expiry, target_columns: r.target_columns ?? [], legal_hold: !!r.legal_hold });
+      await GovernanceService.recordGovernedChange(trx, user.tenant_id, { area: 'retention', key: `${body.table_name} · ${body.data_domain}`, title: `Retention policy ${before ? 'changed' : 'added'}: ${body.data_domain}`, before: shape(before) ?? null, after: shape(body), actorId: user.sub });
+      return saved;
+    });
 
     return reply.status(201).send({ id: row.id });
   });

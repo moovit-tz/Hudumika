@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { withTenant, dbPlatform } from '../db/client.js';
+import { PeopleAdapter } from '../services/governance/adapters/people.js';
+import { captureAfter } from '../services/governance/adapters/finance.js';
 import { requireRole } from '../middleware/rbac.js';
 import { MailService } from '../services/mail.service.js';
 import { env } from '../config/env.js';
@@ -64,6 +66,10 @@ const orgRoleSchema = z.object({
     ORG_PERMISSIONS.HR_DOCUMENTS_MANAGE,
     ORG_PERMISSIONS.PROJECT_EQUIPMENT_MANAGE,
     ORG_PERMISSIONS.PROJECT_PORTFOLIOS_MANAGE,
+    ORG_PERMISSIONS.GOVERNANCE_VIEW,
+    ORG_PERMISSIONS.GOVERNANCE_APPROVE,
+    ORG_PERMISSIONS.GOVERNANCE_RESOLVE,
+    ORG_PERMISSIONS.GOVERNANCE_RULES_MANAGE,
   ])).default([]),
 });
 
@@ -1262,6 +1268,7 @@ export async function ondiRoutes(fastify: FastifyInstance) {
 
     if (outcome.kind === 'not_found') return reply.status(404).send({ error: 'Request not found or already reviewed' });
     if (outcome.kind === 'already_decided') return reply.status(409).send({ error: "You've already recorded a decision on this request." });
+    await captureAfter(user.tenant_id, 'access request', trx => PeopleAdapter.accessRequest(trx, user.tenant_id, id), req.log);
     if (outcome.kind === 'partial') {
       await recordAuthEvent(user.tenant_id, outcome.request.user_id, 'access_request_approved', { metadata: { request_id: id, role_id: outcome.request.role_id, partial: true, approved_by: user.sub, have: outcome.have, need: outcome.request.required_approvals } });
       return { success: true, finalized: false, approvals: outcome.have, required: outcome.request.required_approvals };
@@ -1290,6 +1297,7 @@ export async function ondiRoutes(fastify: FastifyInstance) {
       return updated;
     });
     if (!result) return reply.status(404).send({ error: 'Request not found or already reviewed' });
+    await captureAfter(user.tenant_id, 'access request', trx => PeopleAdapter.accessRequest(trx, user.tenant_id, id), req.log);
     await recordAuthEvent(user.tenant_id, result.user_id, 'access_request_denied', { metadata: { request_id: id, role_id: result.role_id, reviewed_by: user.sub } });
     void NotificationService.notifyUsers(user.tenant_id, [result.user_id], {
       app: 'ondi', type: 'warning', title: 'Access request declined',

@@ -235,6 +235,8 @@ import { drivesRoutes } from './routes/drives.routes.js';
 import { orgRoutes } from './routes/org.routes.js';
 import { orgModelRoutes, industryRegistryRoutes, platformAuditRoutes } from './routes/org-model.routes.js';
 import { zentraRoutes } from './routes/zentra.routes.js';
+import { governanceRoutes } from './routes/governance.routes.js';
+import { governanceRequestRoutes } from './routes/governance-requests.routes.js';
 import { pulseRoutes } from './routes/pulse.routes.js';
 import { pulsePublicRoutes } from './routes/pulse-public.routes.js';
 import { pulseCampaignRoutes } from './routes/pulse-campaigns.routes.js';
@@ -846,6 +848,8 @@ export async function registerApp() {
     await server.register(cmsEnterpriseRoutes, { prefix: '/v1/cms' });
     await server.register(complyOcrRoutes, { prefix: '/v1/comply/ocr' });
     await server.register(complyLegalRoutes, { prefix: '/v1/comply/legal' });
+    await server.register(governanceRoutes, { prefix: '/v1/comply/governance' });
+    await server.register(governanceRequestRoutes, { prefix: '/v1/comply/governance-requests' });
     await server.register(onboardingRoutes, { prefix: '/v1/onboarding' });
     await server.register(packagesRoutes, { prefix: '/v1/packages' });
     await server.register(locationsRoutes, { prefix: '/v1/locations' });

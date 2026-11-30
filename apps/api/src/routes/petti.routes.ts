@@ -1,3 +1,4 @@
+import { FinanceAdapter, captureAfter } from '../services/governance/adapters/finance.js';
 import { emitDomainEventStandalone } from '../services/domain-events.service.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import type { FastifyInstance } from 'fastify';
@@ -118,7 +119,12 @@ const depositSchema = z.object({
   // provider that actually places a live charge (Vodacom/Airtel today) — a
   // real mobile-money "request to pay" has nowhere else to send the prompt.
   payer_msisdn: z.string().max(20).optional(),
-});
+  // 930: where the money came from. owner_funds = someone's own money, booked as owed to them.
+  funding_source: z.enum(['company_bank', 'owner_funds', 'other']).optional(),
+  funded_by_user_id: z.string().uuid().optional(),
+  funded_by_name: z.string().trim().max(200).optional(),
+}).refine(b => b.funding_source !== 'owner_funds' || !!b.funded_by_user_id || !!b.funded_by_name, { message: 'Say whose money it was.', path: ['funded_by_name'] })
+  .refine(b => b.funding_source !== 'owner_funds' || (b.method ?? 'manual') === 'manual', { message: 'Record an owner-funded top-up manually, once the money is in the wallet.', path: ['funding_source'] });
 
 const withdrawalRequestSchema = z.object({
   amount: z.number().positive(),
@@ -377,7 +383,9 @@ export async function pettiRoutes(fastify: FastifyInstance) {
         walletId: id, amount: body.amount, method: body.method,
         gatewayProvider: body.gateway_provider, gatewayTxRef: body.gateway_tx_ref,
         reference: body.reference, note: body.note, payerMsisdn: body.payer_msisdn,
+        fundingSource: body.funding_source, fundedByUserId: body.funded_by_user_id, fundedByName: body.funded_by_name,
       });
+      await captureAfter(user.tenant_id, 'petti deposit', trx => FinanceAdapter.pettyTopup(trx, user.tenant_id, deposit.id), fastify.log);
       return reply.status(201).send(deposit);
     } catch (e: any) {
       return sendServiceError(reply, e);
@@ -395,6 +403,7 @@ export async function pettiRoutes(fastify: FastifyInstance) {
     const body = z.object({ outcome: z.enum(['confirmed', 'failed']), note: z.string().max(500).optional() }).parse(request.body);
     try {
       const deposit = await PettiService.confirmReconciledDeposit(user.tenant_id, user.sub, id, body.outcome, body.note);
+      await captureAfter(user.tenant_id, 'petti deposit', trx => FinanceAdapter.pettyTopup(trx, user.tenant_id, id), fastify.log);
       return deposit;
     } catch (e: any) {
       return sendServiceError(reply, e);
@@ -487,6 +496,7 @@ export async function pettiRoutes(fastify: FastifyInstance) {
         payeeName: body.payee_name, onBehalfOfUserId: body.on_behalf_of_user_id,
       });
       void notifyPettiApprovers(user.tenant_id, req, user.sub);
+      await captureAfter(user.tenant_id, 'petti withdrawal', trx => FinanceAdapter.pettyWithdrawal(trx, user.tenant_id, req.id), fastify.log);
       return reply.status(201).send(req);
     } catch (e: any) {
       return sendServiceError(reply, e);
@@ -550,6 +560,7 @@ export async function pettiRoutes(fastify: FastifyInstance) {
         message: `${approved.ref ?? 'A request'} — ${pettiMoney(approved.amount)}: ${approved.purpose}`,
         link: '/petti', entityType: 'petti_withdrawal', entityId: approved.id, entityLabel: approved.ref ?? undefined,
       }, { exceptUserId: user.sub });
+      await captureAfter(user.tenant_id, 'petti withdrawal', trx => FinanceAdapter.pettyWithdrawal(trx, user.tenant_id, approved.id), fastify.log);
       return approved;
     } catch (e: any) {
       return sendServiceError(reply, e);
@@ -564,6 +575,7 @@ export async function pettiRoutes(fastify: FastifyInstance) {
       const rejected = await PettiService.rejectWithdrawal(user.tenant_id, { id: user.sub, role: user.role }, id, body.reason);
       void resolvePettiPending(user.tenant_id, rejected.id, 'Petty cash request awaiting approval');
       void notifyPettiRequester(user.tenant_id, rejected, user.sub, 'rejected');
+      await captureAfter(user.tenant_id, 'petti withdrawal', trx => FinanceAdapter.pettyWithdrawal(trx, user.tenant_id, rejected.id), fastify.log);
       return rejected;
     } catch (e: any) {
       return sendServiceError(reply, e);
@@ -584,6 +596,7 @@ export async function pettiRoutes(fastify: FastifyInstance) {
         payload: { amount: Number(disbursedReq?.amount ?? 0), status: 'disbursed' },
       }).catch(err => console.error('[Petti] disbursed emit failed:', err?.message));
       if (disbursedReq) void notifyPettiRequester(user.tenant_id, disbursedReq, user.sub, 'disbursed');
+      await captureAfter(user.tenant_id, 'petti withdrawal', trx => FinanceAdapter.pettyWithdrawal(trx, user.tenant_id, id), fastify.log);
       return disbursed;
     } catch (e: any) {
       return sendServiceError(reply, e);

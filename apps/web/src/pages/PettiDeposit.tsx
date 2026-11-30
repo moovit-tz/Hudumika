@@ -9,12 +9,14 @@ import { Combobox } from '../components/ui/combobox.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { Input } from '../components/ui/input.js';
 import { apiFetch } from '../lib/api.js';
+import { EntityPicker, type PickerItem } from '../components/EntityPicker.js';
+import { searchStaff } from '../lib/entitySearch.js';
 import { showAlert } from '../lib/alert.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 import './Petti.css';
 
 interface Wallet { id: string; name: string; currency: string; balance: number; status: string; }
-interface Deposit { id: string; wallet_id: string; amount: string | number; method: string; reference: string | null; note: string | null; created_at: string; recorded_by: string | null; ref: string | null; }
+interface Deposit { id: string; wallet_id: string; amount: string | number; method: string; reference: string | null; note: string | null; created_at: string; recorded_by: string | null; ref: string | null; funding_source?: 'company_bank' | 'owner_funds' | 'other'; funded_by_name?: string | null; }
 interface GatewayStatus { configured: boolean; provider: string | null; label: string | null; chargeSupported: boolean }
 
 const PRESET_AMOUNTS = [50000, 100000, 250000, 500000, 1000000];
@@ -32,6 +34,9 @@ export function PettiDeposit() {
   const [payerMsisdn, setPayerMsisdn] = useState('');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
+  // Where the money came from. Someone's own money is booked as owed to them, not as a bank payment.
+  const [funding, setFunding] = useState<'company_bank' | 'owner_funds' | 'other'>('company_bank');
+  const [funder, setFunder] = useState<PickerItem | null>(null);
   const [saving, setSaving] = useState(false);
 
   const loadData = () => {
@@ -67,6 +72,10 @@ export function PettiDeposit() {
       showAlert('Please select a wallet and enter a valid deposit amount.');
       return;
     }
+    if (funding === 'owner_funds' && !funder) {
+      showAlert('Choose whose own money this was.');
+      return;
+    }
     if (method === 'gateway' && !payerMsisdn.trim()) {
       showAlert('Enter the payer\'s phone number to push a payment request.');
       return;
@@ -82,10 +91,12 @@ export function PettiDeposit() {
           payer_msisdn: method === 'gateway' ? payerMsisdn.trim() : undefined,
           reference: reference.trim() || undefined,
           note: note.trim() || undefined,
+          funding_source: funding,
+          funded_by_user_id: funding === 'owner_funds' ? funder?.id : undefined,
         }),
       });
-      showAlert('Deposit completed successfully.', { variant: 'success' });
-      setAmount(''); setReference(''); setNote(''); setPayerMsisdn('');
+      showAlert(funding === 'owner_funds' ? `Deposit recorded. ${funder?.label}'s money is booked as owed to them.` : 'Deposit completed successfully.', { variant: 'success' });
+      setAmount(''); setReference(''); setNote(''); setPayerMsisdn(''); setFunding('company_bank'); setFunder(null);
       loadData();
     } catch (err: any) {
       showAlert(err?.message || 'Failed to complete deposit.');
@@ -209,6 +220,29 @@ export function PettiDeposit() {
                   </div>
                 </div>
               </div>
+
+              {method === 'manual' && (
+                <div className="petti-grid-form">
+                  <div>
+                    <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--ink2)', marginBottom: 6 }}>Where the money came from *</span>
+                    <Select value={funding} onValueChange={v => { setFunding(v as typeof funding); if (v !== 'owner_funds') setFunder(null); }}>
+                      <SelectTrigger aria-label="Where the money came from"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="company_bank">Company bank account</SelectItem>
+                        <SelectItem value="owner_funds">Someone's own money (owner or director)</SelectItem>
+                        <SelectItem value="other">Another source</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {funding === 'owner_funds' && <p style={{ margin: '5px 0 0 0', fontSize: 11, color: 'var(--ink3)' }}>Booked as money the company owes this person, not as a bank payment.</p>}
+                  </div>
+                  {funding === 'owner_funds' && (
+                    <div>
+                      <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--ink2)', marginBottom: 6 }}>Whose money *</span>
+                      <EntityPicker value={funder} onChange={setFunder} search={searchStaff} placeholder="Search a colleague" entityType="staff" />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {method === 'gateway' && gatewayStatus.chargeSupported && (
                 <div>
@@ -343,7 +377,7 @@ export function PettiDeposit() {
                       <td style={{ fontFamily: 'var(--font)', fontWeight: 800, color: 'var(--green)' }}>
                         +{Number(d.amount).toLocaleString()} {w?.currency || ''}
                       </td>
-                      <td><Badge variant="success">{d.method || 'manual'}</Badge></td>
+                      <td><div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}><Badge variant="success">{d.method || 'manual'}</Badge>{d.funding_source === 'owner_funds' && <Badge variant="warning" title="Booked as owed to this person">Own money{d.funded_by_name ? ` · ${d.funded_by_name}` : ''}</Badge>}</div></td>
                       <td style={{ fontSize: 12, fontFamily: 'var(--font)', color: 'var(--ink2)' }}>{d.reference || '—'}</td>
                       <td style={{ color: 'var(--ink3)' }}>{d.note || '—'}</td>
                     </tr>

@@ -1,3 +1,4 @@
+import { GovernanceService } from '../services/governance/governance.service.js';
 import { sql } from 'kysely';
 import { createHash } from 'node:crypto';
 import { requireEntitlement } from '../middleware/entitlement.js';
@@ -205,6 +206,7 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
     Querystring: {
       app_id?: string;
       actor_id?: string;
+      correlation_id?: string;
       event_name?: string;
       resource_type?: string;
       resource_id?: string;
@@ -222,6 +224,7 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
     const q = request.query;
     const result = await getZentraAuditEvents(tenantId, {
       app_id: q.app_id,
+      correlation_id: q.correlation_id,
       actor_id: q.actor_id,
       event_name: q.event_name,
       resource_type: q.resource_type,
@@ -238,6 +241,18 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
   });
 
   // ── Exports for auditors ───────────────────────────────────────────────────
+  server.get<{ Params: { id: string } }>('/activity/event/:id', { preHandler: canView }, async (request, reply) => {
+    const tenantId = request.user.tenant_id;
+    if (!tenantId) return reply.status(400).send({ error: 'Tenant context required' });
+    const id = request.params.id;
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+      return reply.status(400).send({ error: 'Invalid event ID' });
+    }
+    const { events } = await getZentraAuditEvents(tenantId, { event_id: id, limit: 1 });
+    if (!events.length) return reply.status(404).send({ error: 'Activity record unavailable' });
+    return events[0];
+  });
+
   // CSV of the audit log, same filters as /activity, newest first, capped at
   // 10,000 rows. The download itself is recorded (record.exported) by the
   // telemetry hook like any other export.
@@ -245,7 +260,7 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
     const tenantId = request.user.tenant_id;
     const q = request.query;
     const filters = {
-      app_id: q.app_id, actor_id: q.actor_id, event_name: q.event_name, resource_type: q.resource_type,
+      app_id: q.app_id, actor_id: q.actor_id, correlation_id: q.correlation_id, event_name: q.event_name, resource_type: q.resource_type,
       resource_id: q.resource_id, outcome: q.outcome as ZentraOutcomeFilter, search: q.search,
       start_date: q.start_date, end_date: q.end_date,
     };
@@ -655,8 +670,8 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
     if (!['role', 'user', 'team', 'service'].includes(b.subject_type)) return reply.status(400).send({ error: 'subject_type must be role, user, team or service' });
     if (!['allow', 'deny'].includes(b.effect)) return reply.status(400).send({ error: 'effect must be allow or deny' });
     if (!['always', 'owner_only', 'assigned_only', 'team_only', 'classification_le', 'amount_lt'].includes(b.condition_type)) return reply.status(400).send({ error: 'Unknown condition' });
-    const inserted = await withTenant(tenantId, trx =>
-      trx.insertInto('zentra_policies')
+    const inserted = await withTenant(tenantId, async trx => {
+      const row = await trx.insertInto('zentra_policies')
         .values({
           tenant_id: tenantId,
           name: b.name,
@@ -671,8 +686,12 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
           enabled: b.enabled ?? true,
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
-    );
+        .executeTakeFirstOrThrow();
+      await GovernanceService.recordGovernedChange(trx, tenantId, { area: 'zentra_policies', key: row.name, title: `Access policy added: ${row.name}`, before: null, after: { resource_type: row.resource_type, action: row.action, subject_type: row.subject_type, subject_id: row.subject_id, effect: row.effect, condition_type: row.condition_type, enabled: row.enabled }, actorId: request.user.sub ?? null });
+      return row;
+    });
+    // Clear now, not only in the onResponse hook: the next request must not be served a stale policy set.
+    clearZentraPolicyCache(tenantId);
 
     return reply.status(201).send({
       ...inserted,
@@ -686,12 +705,14 @@ export const zentraRoutes: FastifyPluginAsync = async (server) => {
     const tenantId = request.user.tenant_id;
     if (!tenantId) return reply.status(400).send({ error: 'Tenant context required' });
 
-    await withTenant(tenantId, trx =>
-      trx.deleteFrom('zentra_policies')
+    await withTenant(tenantId, async trx => {
+      const row = await trx.deleteFrom('zentra_policies')
         .where('tenant_id', '=', tenantId)
         .where('id', '=', request.params.id)
-        .execute()
-    );
+        .returningAll().executeTakeFirst();
+      if (row) await GovernanceService.recordGovernedChange(trx, tenantId, { area: 'zentra_policies', key: row.name, title: `Access policy removed: ${row.name}`, before: { resource_type: row.resource_type, action: row.action, subject_type: row.subject_type, subject_id: row.subject_id, effect: row.effect, condition_type: row.condition_type, enabled: row.enabled }, after: null, actorId: request.user.sub ?? null });
+    });
+    clearZentraPolicyCache(tenantId);
 
     return { success: true };
   });

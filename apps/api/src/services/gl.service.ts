@@ -78,6 +78,7 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '2400', name: 'Income Tax Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2450', name: 'Deferred Tax Liability', type: 'LIABILITY', subtype: 'DEFERRED_TAX', normalBalance: 'CREDIT' },
   { code: '2500', name: 'Long-term Loans', type: 'LIABILITY', subtype: 'LONG_TERM_LIABILITY', normalBalance: 'CREDIT' },
+  { code: '2550', name: 'Amounts Due to Owners and Directors', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2700', name: 'Client Trust Funds Held', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2710', name: 'Agent Float Held', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   // Fintech wallets (M29) — money a customer holds in their platform wallet

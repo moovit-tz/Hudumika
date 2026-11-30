@@ -1,3 +1,4 @@
+import { ProjectsAdapter } from './governance/adapters/projects.js';
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
 import type { Database } from '../db/client.js';
@@ -208,6 +209,7 @@ export class ProjectGovernanceService {
     }))).execute();
     await trx.updateTable('project_change_requests').set({ status: 'UNDER_REVIEW', updated_at: new Date() })
       .where('tenant_id', '=', tenantId).where('project_id', '=', projectId).where('id', '=', entityId).execute();
+    await ProjectsAdapter.approval(trx, tenantId, approval.id);
     return this.approvalResponse(approval);
   }
 
@@ -264,6 +266,7 @@ export class ProjectGovernanceService {
     const row = await trx.updateTable('project_approvals').set({ status: complete ? decision.toUpperCase() : 'PENDING',
       current_step: complete ? approval.current_step : approval.current_step + 1, completed_at: complete ? now : null, updated_at: now,
     }).where('id', '=', approvalId).where('tenant_id', '=', tenantId).returningAll().executeTakeFirstOrThrow();
+    await ProjectsAdapter.approval(trx, tenantId, approvalId);
     return { success: true, status: decision, approval: this.approvalResponse(row) };
   }
 }

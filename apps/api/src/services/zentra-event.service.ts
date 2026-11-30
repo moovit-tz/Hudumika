@@ -143,6 +143,8 @@ export async function emitZentraAuditEvent(options: EmitEventOptions): Promise<s
 }
 
 export interface ZentraAuditQueryFilters {
+  event_id?: string;
+  correlation_id?: string;
   app_id?: string;
   actor_id?: string;
   event_name?: string;
@@ -171,6 +173,8 @@ export async function getZentraAuditEvents(
       .selectAll()
       .where('tenant_id', '=', tenantId);
 
+    if (filters.correlation_id) query = query.where('correlation_id', '=', filters.correlation_id);
+    if (filters.event_id) query = query.where('id', '=', filters.event_id);
     if (filters.app_id) {
       query = query.where('app_id', '=', filters.app_id);
     }
@@ -210,9 +214,8 @@ export async function getZentraAuditEvents(
 
     const [rows, countRow] = await Promise.all([
       query.orderBy('created_at', 'desc').limit(limit).offset(offset).execute(),
-      trx.selectFrom('zentra_audit_events')
+      query.clearSelect()
         .select(trx.fn.count<number>('id').as('count'))
-        .where('tenant_id', '=', tenantId)
         .executeTakeFirst(),
     ]);
 

@@ -27,6 +27,14 @@ import { ComplyTraExtract }     from '../pages/ComplyTraExtract.js';
 import { ComplyLicenseAutomation } from '../pages/ComplyLicenseAutomation.js';
 import { ComplyRenewalFinance } from '../pages/ComplyRenewalFinance.js';
 import { ComplyPermitCosts } from '../pages/ComplyPermitCosts.js';
+import { GovernanceOverview } from '../pages/governance/GovernanceOverview.js';
+import { GovernanceDecisions, GovernanceDecisionDetail } from '../pages/governance/GovernanceDecisions.js';
+import { GovernanceRules, GovernanceRuleEditor } from '../pages/governance/GovernanceRules.js';
+import { GovernancePolicyChanges } from '../pages/governance/GovernancePolicyChanges.js';
+import { GovernanceRequests, GovernanceNewRequest, GovernanceRequestDetail } from '../pages/governance/GovernanceRequests.js';
+
+/** Anyone on staff can raise a decision request and sign what the authority matrix names them for. */
+const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE', 'SALES', 'SENIOR', 'JUNIOR', 'OFFICER'] as any[];
 
 const NAV: SidebarSection[] = [
   {
@@ -54,6 +62,17 @@ const NAV: SidebarSection[] = [
           { label: 'License Automation', icon: 'zap', path: '/complyos/license-automation' },
         ],
       },
+    ],
+  },
+  {
+    title: 'GOVERNANCE',
+    items: [
+      { label: 'Overview',         icon: 'shield',        path: '/complyos/governance', exact: true },
+      { label: 'Decision register', icon: 'clipboardList', path: '/complyos/governance/decisions' },
+      { label: 'Procurement',      icon: 'shoppingCart',  path: '/complyos/governance/procurement' },
+      { label: 'Authority matrix', icon: 'users',         path: '/complyos/governance/rules' },
+      { label: 'Policy changes',   icon: 'clock',       path: '/complyos/governance/policy-changes' },
+      { label: 'Requests',         icon: 'send',        path: '/complyos/governance/requests' },
     ],
   },
   {
@@ -90,6 +109,18 @@ export function ComplyOSShell() {
           <Routes>
             <Route element={<PageLayout />}>
               <Route index                        element={<RequireRoles roles={MGMT_ROLES} permissions={['comply.manage']}><ComplyDashboard /></RequireRoles>}         />
+              <Route path="governance"                      element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceOverview /></RequireRoles>} />
+              <Route path="governance/decisions"            element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceDecisions /></RequireRoles>} />
+              <Route path="governance/decisions/:id"        element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceDecisionDetail /></RequireRoles>} />
+              <Route path="governance/procurement"          element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceDecisions procurement /></RequireRoles>} />
+              <Route path="governance/rules"                element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceRules /></RequireRoles>} />
+              <Route path="governance/rules/new"            element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceRuleEditor /></RequireRoles>} />
+              <Route path="governance/rules/:id"            element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceRuleEditor /></RequireRoles>} />
+              <Route path="governance/rules/:id/edit"       element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernanceRuleEditor /></RequireRoles>} />
+              <Route path="governance/requests"             element={<RequireRoles roles={STAFF_ROLES}><GovernanceRequests /></RequireRoles>} />
+              <Route path="governance/requests/new"         element={<RequireRoles roles={STAFF_ROLES}><GovernanceNewRequest /></RequireRoles>} />
+              <Route path="governance/requests/:id"         element={<RequireRoles roles={STAFF_ROLES}><GovernanceRequestDetail /></RequireRoles>} />
+              <Route path="governance/policy-changes"       element={<RequireRoles roles={MGMT_ROLES} permissions={['governance.view']}><GovernancePolicyChanges /></RequireRoles>} />
               <Route path="applications"          element={<RequireRoles roles={MGMT_ROLES} permissions={['comply.manage']}><ComplyApplications /></RequireRoles>}      />
               <Route path="applications/new"      element={<RequireRoles roles={MGMT_ROLES} permissions={['comply.manage']}><NewApplicationPage /></RequireRoles>}      />
               <Route path="obligations"           element={<RequireRoles roles={MGMT_ROLES} permissions={['comply.manage']}><ComplyObligations /></RequireRoles>}       />

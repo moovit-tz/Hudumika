@@ -32,6 +32,7 @@ import { SearchToolbar } from '../components/ui/filter-dropdown.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { PurchaseOrderReceiptHistory, PurchaseOrderReceiving } from '../components/PurchaseOrderReceiving.js';
+import { PurchaseOrderGovernance } from '../components/PurchaseOrderGovernance.js';
 
 // Types and Interfaces
 // Mirrors the backend's purchase_orders.status CHECK constraint
@@ -69,7 +70,11 @@ interface PurchaseOrder {
   items: POItem[];
   status: POStatus;
   balancePaid: number;
+  /** The tender it was awarded from, and why if not to the lowest quote. */
+  rfqId: string;
+  awardReason: string;
 }
+interface TenderOption { id: string; rfq_number: string; title: string; submission_deadline: string; project_name: string; quotes: { supplier_id: string; supplier_name: string | null; quoted_amount: number | null; currency: string }[] }
 
 interface Product {
   id: string;
@@ -159,6 +164,8 @@ function apiToPO(apiPo: any, lines: any[], products: Product[]): PurchaseOrder {
     dueDate: apiPo.expected_date ? String(apiPo.expected_date).slice(0, 10) : '',
     paymentTerms: apiPo.payment_terms || '',
     notes: apiPo.notes || '',
+    rfqId: apiPo.rfq_id || '',
+    awardReason: apiPo.award_reason || '',
     items: (lines || []).map(l => apiLineToItem(l, products)),
     status: fromApiStatus(apiPo.status),
     balancePaid: 0, // POs don't track payment; that lives on the linked supplier bill
@@ -310,6 +317,10 @@ export const PurchaseOrders: React.FC = () => {
   const [formDueDate, setFormDueDate] = useFinanceDraft('formDueDate','');
   const [formPaymentTerms, setFormPaymentTerms] = useFinanceDraft('formPaymentTerms','');
   const [formNotes, setFormNotes] = useFinanceDraft('formNotes','');
+  const [formRfq, setFormRfq] = useFinanceDraft('formRfq','');
+  const [formAwardReason, setFormAwardReason] = useFinanceDraft('formAwardReason','');
+  const [tenders, setTenders] = useState<TenderOption[]>([]);
+  useEffect(() => { apiFetch('/v1/purchase-orders/tenders').then(setTenders).catch(() => setTenders([])); }, []);
   const [formItems, setFormItems] = useFinanceDraft<POItem[]>('formItems',[]);
   const [savingPo, setSavingPo] = useState(false);
   const saveInProgress = React.useRef(false);
@@ -486,6 +497,8 @@ export const PurchaseOrders: React.FC = () => {
     setFormDueDate(po.dueDate);
     setFormPaymentTerms(po.paymentTerms);
     setFormNotes(po.notes);
+    setFormRfq(po.rfqId);
+    setFormAwardReason(po.awardReason);
     setFormItems(po.items.map(item => ({ ...item })));
     setViewMode('EDIT');
     if(documentRoute.path!==`/finance/purchase-orders/${id}/edit`)documentRoute.open('edit',id);
@@ -514,6 +527,8 @@ export const PurchaseOrders: React.FC = () => {
     setFormDueDate(due.toISOString().slice(0, 10));
     setFormPaymentTerms('Net 30');
     setFormNotes('');
+    setFormRfq('');
+    setFormAwardReason('');
     setFormItems([{ productId: products[0]?.id || '', qty: 1, unitPrice: products[0]?.unitPrice || 0, discountPct: 0 }]);
     documentRoute.open('new');
   };
@@ -582,6 +597,8 @@ export const PurchaseOrders: React.FC = () => {
       expected_date: formDueDate,
       payment_terms: formPaymentTerms,
       notes: formNotes,
+      rfq_id: formRfq || null,
+      award_reason: formAwardReason.trim() || null,
       lines: formItems.map(item => itemToApiLine(item, products)),
     };
 
@@ -608,6 +625,9 @@ export const PurchaseOrders: React.FC = () => {
     }
   };
 
+  // Bumped after a send was held, so the approval panel reloads what is still needed.
+  const [govKey, setGovKey] = useState(0);
+
   // Actions implementations
   const handlePostPO = async (id: string) => {
     if (readOnly) return;
@@ -615,8 +635,10 @@ export const PurchaseOrders: React.FC = () => {
       await apiFetch(`/v1/purchase-orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: toApiStatus('Sent') }) });
       setPOs(prev => prev.map(po => po.id === id ? { ...po, status: 'Sent' } : po));
       showToast(`Purchase order marked as sent. No email was sent.`, 'success');
-    } catch {
-      showToast('Failed to update purchase order status', 'error');
+    } catch (err: any) {
+      // A governance hold explains exactly what's missing and where to approve it.
+      if (err?.body?.code === 'GOVERNANCE_HOLD') { setGovKey(k => k + 1); showAlert(err.body.error, { title: 'Approval needed before sending', variant: 'warning' }); }
+      else showToast(err?.message || 'Failed to update purchase order status', 'error');
     }
   };
 
@@ -1379,6 +1401,8 @@ export const PurchaseOrders: React.FC = () => {
               )}
             </div>
 
+            {currentDetailsPo.status === 'Draft' && <PurchaseOrderGovernance poId={currentDetailsPo.id} refreshKey={govKey} />}
+
             {/* Items Table Card */}
             <SectionCard title="Order Items" padded={false}>
               <div className="rtbl-wrap" style={{ overflowX: 'auto' }}>
@@ -1553,6 +1577,41 @@ export const PurchaseOrders: React.FC = () => {
 
               </div>
 
+              {/* Tender this order was awarded from (procurement guideline) */}
+              {(() => {
+                const tender = tenders.find(x => x.id === formRfq);
+                const priced = (tender?.quotes ?? []).filter(q => q.quoted_amount !== null);
+                const lowest = priced.length ? priced.reduce((a, b) => (b.quoted_amount! < a.quoted_amount! ? b : a)) : null;
+                const notLowest = !!tender && !!lowest && !!formVendor && lowest.supplier_id !== formVendor;
+                return (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+                    <div>
+                      <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Awarded from tender</span>
+                      <Combobox
+                        options={[{ value: '', label: 'No tender' }, ...tenders.map(x => ({ value: x.id, label: `${x.rfq_number} · ${x.title} (${x.quotes.length} quote${x.quotes.length === 1 ? '' : 's'})` }))]}
+                        value={formRfq}
+                        onChange={setFormRfq}
+                        placeholder="No tender"
+                        aria-label="Awarded from tender"
+                      />
+                      <p style={{ margin: '5px 0 0', fontSize: 11, color: 'var(--ink3)' }}>
+                        {tender ? `${tender.project_name} · closed ${String(tender.submission_deadline).slice(0, 10)}${lowest ? ` · lowest quote ${lowest.supplier_name ?? 'supplier'} ${formatAmount(lowest.quoted_amount!, lowest.currency)}` : ''}` : 'Above the tender limit in your authority matrix, an order needs a tender before it can be sent.'}
+                      </p>
+                    </div>
+                    {(notLowest || formAwardReason) && (
+                      <div>
+                        <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink2)', marginBottom: 6 }}>Why not the lowest quote{notLowest ? ' *' : ''}</span>
+                        <textarea data-ui-field="textarea" aria-label="Why not the lowest quote"
+                          placeholder="e.g. Lowest bidder cannot deliver before March"
+                          value={formAwardReason}
+                          onChange={e => setFormAwardReason(e.target.value)}
+                          style={{ width: '100%', height: 42, padding: "var(--ds-input-py) var(--space-md)", borderRadius: 'var(--r)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--ink)', fontSize: "var(--text-base)", outline: 'none', resize: 'vertical', fontFamily: "var(--font)" }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               {/* Side-by-side Terms & Notes */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
                 <div>

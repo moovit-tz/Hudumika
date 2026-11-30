@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Card } from '../../components/ui/card.js';
 import { Button } from '../../components/ui/button.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Icon } from '../../components/Icon.js';
 import { Spinner } from '../../components/ui/spinner.js';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog.js';
 import { PersonAvatar } from '../../components/PersonAvatar.js';
 import { apiFetch } from '../../lib/api.js';
 import type { ZentraInvestigationCase, ZentraSeverity } from '@hudumika/types';
@@ -16,11 +15,7 @@ export function ZentraCases() {
   const [cases, setCases] = useState<ZentraInvestigationCase[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newSummary, setNewSummary] = useState('');
-  const [newSeverity, setNewSeverity] = useState<ZentraSeverity>('MEDIUM');
-  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
 
   async function loadCases() {
     setLoading(true);
@@ -41,28 +36,6 @@ export function ZentraCases() {
     loadCases();
   }, [filterStatus]);
 
-  async function handleCreateCase(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    setCreating(true);
-    try {
-      await apiFetch('/v1/zentra/cases', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          summary: newSummary.trim() || undefined,
-          severity: newSeverity,
-        }),
-      });
-      setCreateOpen(false);
-      setNewTitle('');
-      setNewSummary('');
-      await loadCases();
-    } finally {
-      setCreating(false);
-    }
-  }
-
   return (
     <div className="space-y-6 pb-12">
       <PageHeader
@@ -75,7 +48,7 @@ export function ZentraCases() {
             <span className="zentra-sec-chip active">
               <Icon name="folder" size={12} /> SOC Active Case Files
             </span>
-            <Button size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5 text-xs">
+            <Button size="sm" onClick={() => navigate('/zentra/cases/new')} className="gap-1.5 text-xs">
               <Icon name="plus" size={13} /> New Investigation
             </Button>
           </div>
@@ -179,19 +152,49 @@ export function ZentraCases() {
         )}
       </Card>
 
-      {/* Create Case Dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <Icon name="folder" size={16} className="text-teal-600" />
-              Open New Investigation Dossier
-            </DialogTitle>
-            <DialogDescription>
-              Create an audited case to track suspicious behavior, evidence, and remediation.
-            </DialogDescription>
-          </DialogHeader>
+    </div>
+  );
+}
 
+export function ZentraNewCase() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const evidenceId = params.get('evidence_id');
+  const backTo = evidenceId ? `/zentra/activity/${encodeURIComponent(evidenceId)}` : '/zentra/cases';
+  const [error, setError] = useState('');
+  const [newTitle, setNewTitle] = useState('');
+  const [newSummary, setNewSummary] = useState('');
+  const [newSeverity, setNewSeverity] = useState<ZentraSeverity>('MEDIUM');
+  const [creating, setCreating] = useState(false);
+
+  async function handleCreateCase(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    setCreating(true);
+    try {
+      const created = await apiFetch<ZentraInvestigationCase>('/v1/zentra/cases', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          summary: newSummary.trim() || undefined,
+          severity: newSeverity,
+          evidence_event_ids: evidenceId ? [evidenceId] : [],
+        }),
+      });
+      navigate(`/zentra/cases/${created.id}`, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to open case');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <div className="zentra-overview-wrap space-y-5">
+      <PageHeader crumbs={[{ label: 'Cases', to: '/zentra/cases' }, 'New investigation']} titlePlain="New" titleEm="investigation" />
+      <Card className="p-5">
+        {evidenceId && <p className="break-all text-sm">Evidence record · {evidenceId}</p>}
+        {error && <p role="alert">{error}</p>}
           <form onSubmit={handleCreateCase} className="space-y-3.5 py-2 text-xs">
             <div>
               <label className="block text-muted-foreground font-semibold mb-1">
@@ -237,7 +240,7 @@ export function ZentraCases() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setCreateOpen(false)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => navigate(backTo)}>
                 Cancel
               </Button>
               <Button type="submit" size="sm" disabled={creating}>
@@ -245,8 +248,7 @@ export function ZentraCases() {
               </Button>
             </div>
           </form>
-        </DialogContent>
-      </Dialog>
+      </Card>
     </div>
   );
 }

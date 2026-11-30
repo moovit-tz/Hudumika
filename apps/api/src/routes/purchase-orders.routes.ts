@@ -17,6 +17,8 @@ import { GLService } from '../services/gl.service.js';
 import { assertPeriodOpenForJurisdictions, isPeriodError } from '../services/vat-period.service.js';
 import { reportingCurrency } from '../services/tax-registration.service.js';
 import { accountForBillCategory } from '../services/supplier-bill-accounts.js';
+import { ProcurementAdapter } from '../services/governance/adapters/procurement.js';
+import { GovernanceService } from '../services/governance/governance.service.js';
 
 // Wire format is uppercase (PurchaseOrders.tsx's toApiStatus does
 // POStatus.toUpperCase() before sending) even though the frontend's own
@@ -97,7 +99,34 @@ const poCreateSchema = z.object({
   warehouse_id: z.string().optional(),
   warehouse_name: z.string().max(200).optional(),
   payment_terms: z.string().max(200).optional(),
+  // 931: the tender this order was awarded from, and why if not to the lowest bidder.
+  rfq_id: z.string().uuid().nullable().optional(),
+  award_reason: z.string().max(2000).nullable().optional(),
 });
+
+const LEAVES_DRAFT = (from: string, to: string) => from === 'DRAFT' && to !== 'DRAFT' && to !== 'CANCELLED';
+
+/**
+ * Governance gate for sending an order. The register entry is refreshed from
+ * the order as it stands (still Draft), then judged as if it were about to go
+ * out: missing approvals or a missing/non-compliant tender hold it, unless an
+ * approver recorded an exception. No active rule = nothing to hold.
+ */
+async function governanceHold(trx: Transaction<Database>, tenantId: string, poId: string) {
+  const rec = await ProcurementAdapter.finopsPurchaseOrder(trx, tenantId, poId);
+  if (!rec) return null;
+  const gate = await GovernanceService.gate(trx, tenantId, rec.id);
+  return gate.blocked ? gate : null;
+}
+const holdBody = (g: { reasons: string[]; decision_number: string; decision_id: string }) => ({
+  error: `This order can't be sent yet: ${g.reasons.join(' ')} An approver can sign it on this order, or in ComplyOS ▸ Governance (${g.decision_number}), where an exception can also be recorded.`,
+  code: 'GOVERNANCE_HOLD', reasons: g.reasons, decision_number: g.decision_number, decision_id: g.decision_id,
+});
+
+async function validRfq(trx: Transaction<Database>, tenantId: string, rfqId: string | null | undefined) {
+  if (!rfqId) return true;
+  return !!(await trx.selectFrom('project_rfqs').select('id').where('tenant_id', '=', tenantId).where('id', '=', rfqId).executeTakeFirst());
+}
 
 async function isActiveTenantBusinessLine(trx: Transaction<Database>, tenantId: string, id: string): Promise<boolean> {
   const line = await trx.selectFrom('finance_business_lines').select('id')
@@ -225,6 +254,7 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       // blocked supplier previously had zero enforcement anywhere, including
       // here, so a fresh purchase order could still be opened against one
       // mid-dispute with no warning.
+      if (!(await validRfq(trx, user.tenant_id, body.rfq_id))) return reply.status(400).send({ error: 'Tender not found.' });
       if (body.supplier_id) {
         const supplier = await trx.selectFrom('suppliers').select(['status', 'name', 'notes'])
           .where('id', '=', body.supplier_id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
@@ -276,6 +306,10 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
           warehouse_name: body.warehouse_name || null,
           payment_terms: body.payment_terms || null,
           created_by: user.sub,
+          rfq_id: body.rfq_id ?? null,
+          award_reason: body.award_reason?.trim() || null,
+          // An order created straight into a sent state is held as Draft until the gate below clears it.
+          ...(LEAVES_DRAFT('DRAFT', body.status || 'DRAFT') ? { status: 'DRAFT' } : {}),
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -287,7 +321,17 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
           .execute();
       }
 
-      return reply.status(201).send(po);
+      if (LEAVES_DRAFT('DRAFT', body.status || 'DRAFT')) {
+        const hold = await governanceHold(trx, user.tenant_id, po.id);
+        // Status set here, body returned: Fastify replies after the transaction commits.
+        if (hold) { reply.status(201); return { ...po, governance: { held: true, ...holdBody(hold) } }; }
+        const sent = await trx.updateTable('purchase_orders').set({ status: body.status!, sent_at: new Date(), updated_at: new Date() })
+          .where('id', '=', po.id).where('tenant_id', '=', user.tenant_id).returningAll().executeTakeFirstOrThrow();
+        await ProcurementAdapter.finopsPurchaseOrder(trx, user.tenant_id, po.id);
+        reply.status(201); return sent;
+      }
+      await ProcurementAdapter.finopsPurchaseOrder(trx, user.tenant_id, po.id);
+      reply.status(201); return po;
     });
   });
 
@@ -400,8 +444,9 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
         }
       }
 
+      if (!(await validRfq(trx, user.tenant_id, body.rfq_id))) return reply.status(400).send({ error: 'Tender not found.' });
       const updates: any = { updated_at: new Date() };
-      const fields = ['po_number', 'supplier_id', 'supplier_name', 'business_line_id', 'status', 'order_date', 'expected_date', 'currency', 'notes', 'warehouse_id', 'warehouse_name', 'payment_terms'];
+      const fields = ['po_number', 'supplier_id', 'supplier_name', 'business_line_id', 'status', 'order_date', 'expected_date', 'currency', 'notes', 'warehouse_id', 'warehouse_name', 'payment_terms', 'rfq_id', 'award_reason'];
       const b = body as Record<string, unknown>;
       for (const f of fields) {
         if (b[f] !== undefined) {
@@ -429,9 +474,86 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
         }
       }
 
+      // Leaving Draft is the send step: save the other edits first, then let the governance gate decide.
+      const sending = typeof updates.status === 'string' && LEAVES_DRAFT(existing.status, updates.status);
+      const target = updates.status;
+      if (sending) delete updates.status;
       await trx.updateTable('purchase_orders').set(updates).where('id', '=', id).where('tenant_id', '=', user.tenant_id).execute();
+      if (sending) {
+        const hold = await governanceHold(trx, user.tenant_id, id);
+        if (hold) return reply.status(409).send(holdBody(hold));
+        await trx.updateTable('purchase_orders').set({ status: target, sent_at: new Date() }).where('id', '=', id).where('tenant_id', '=', user.tenant_id).execute();
+      }
+      await ProcurementAdapter.finopsPurchaseOrder(trx, user.tenant_id, id);
       const po = await trx.selectFrom('purchase_orders').selectAll().where('id', '=', id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
       return po;
+    });
+  });
+
+  /**
+   * The order's governance status, for the order page itself: what the
+   * authority matrix still needs, who has signed, and whether the viewer may
+   * sign — so a FinOps approver never has to leave FinOps to release an order.
+   */
+  fastify.get('/:id/governance', async (request: any, reply) => {
+    const user = request.user;
+    const { id } = request.params as { id: string };
+    if (!z.string().uuid().safeParse(id).success) return reply.status(400).send({ error: 'Invalid order.' });
+    return withTenant(user.tenant_id, async trx => {
+      const po = await trx.selectFrom('purchase_orders').select(['id', 'status']).where('tenant_id', '=', user.tenant_id).where('id', '=', id).executeTakeFirst();
+      if (!po) return reply.status(404).send({ error: 'Purchase order not found.' });
+      const rec = await ProcurementAdapter.finopsPurchaseOrder(trx, user.tenant_id, id);
+      if (!rec) return { governed: false };
+      const d = await trx.selectFrom('gov_decisions').select(['id', 'decision_number', 'status', 'conformance', 'rule_id', 'requester_id'])
+        .where('tenant_id', '=', user.tenant_id).where('id', '=', rec.id).executeTakeFirstOrThrow();
+      if (!d.rule_id) return { governed: false, decision_id: d.id, decision_number: d.decision_number };
+      const [gate, canSign, approvals, deviations] = await Promise.all([
+        GovernanceService.gate(trx, user.tenant_id, d.id),
+        d.status === 'pending' ? GovernanceService.signableSteps(trx, user.tenant_id, d.id, user.sub) : Promise.resolve([] as string[]),
+        trx.selectFrom('gov_decision_approvals').select(['id', 'user_id', 'user_name', 'step_label', 'decision', 'comment', 'decided_at'])
+          .where('tenant_id', '=', user.tenant_id).where('decision_id', '=', d.id).orderBy('decided_at').execute(),
+        trx.selectFrom('gov_deviations').select(['id', 'code', 'severity', 'summary', 'status'])
+          .where('tenant_id', '=', user.tenant_id).where('decision_id', '=', d.id).where('status', '=', 'open').execute(),
+      ]);
+      const signed = approvals.some(a => a.user_id === user.sub);
+      return {
+        governed: true, decision_id: d.id, decision_number: d.decision_number, status: d.status, conformance: d.conformance,
+        blocked: gate.blocked, still_needed: gate.reasons, can_sign: signed ? [] : canSign, already_signed: signed,
+        is_requester: d.requester_id === user.sub, approvals, deviations,
+      };
+    });
+  });
+
+  for (const action of ['approve', 'reject'] as const) {
+    fastify.post(`/:id/governance/${action}`, async (request: any, reply) => {
+      const user = request.user;
+      const { id } = request.params as { id: string };
+      if (!z.string().uuid().safeParse(id).success) return reply.status(400).send({ error: 'Invalid order.' });
+      const body = z.object({ comment: z.string().trim().max(2000).optional() }).safeParse(request.body ?? {});
+      if (!body.success) return reply.status(400).send({ error: 'Keep the comment under 2,000 characters.' });
+      if (action === 'reject' && !body.data.comment) return reply.status(400).send({ error: 'Say why the order is rejected.' });
+      return withTenant(user.tenant_id, async trx => {
+        const rec = await ProcurementAdapter.finopsPurchaseOrder(trx, user.tenant_id, id);
+        if (!rec) return reply.status(404).send({ error: 'Purchase order not found.' });
+        const r = await GovernanceService.decide(trx, user.tenant_id, rec.id, user.sub, action === 'approve' ? 'approved' : 'rejected', body.data.comment ?? null);
+        if ('error' in r && r.error) return reply.status(r.error).send({ error: r.message });
+        const gate = await GovernanceService.gate(trx, user.tenant_id, rec.id);
+        return { ok: true, blocked: gate.blocked, still_needed: gate.reasons };
+      });
+    });
+  }
+
+  /** Tenders (Projects RFQs) a purchase order can say it was awarded from, newest first, with their quotes. */
+  fastify.get('/tenders', async (request: any) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const rfqs = await trx.selectFrom('project_rfqs as r').innerJoin('projects as p', 'p.id', 'r.project_id')
+        .select(['r.id', 'r.rfq_number', 'r.title', 'r.submission_deadline', 'r.status', 'p.name as project_name'])
+        .where('r.tenant_id', '=', tenantId).where('r.status', '!=', 'CANCELLED').orderBy('r.created_at', 'desc').limit(200).execute();
+      const quotes = rfqs.length ? await trx.selectFrom('project_rfq_suppliers as q').leftJoin('suppliers as s', 's.id', 'q.supplier_id')
+        .select(['q.rfq_id', 'q.supplier_id', 's.name as supplier_name', 'q.quoted_amount', 'q.currency'])
+        .where('q.tenant_id', '=', tenantId).where('q.rfq_id', 'in', rfqs.map(r => r.id)).execute() : [];
+      return rfqs.map(r => ({ ...r, quotes: quotes.filter(q => q.rfq_id === r.id).map(q => ({ ...q, quoted_amount: q.quoted_amount === null ? null : Number(q.quoted_amount) })) }));
     });
   });
 
@@ -442,13 +564,20 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
     const { status } = z.object({ status: z.enum(PO_STATUS) }).parse(request.body);
     return withTenant(user.tenant_id, async (trx) => {
       const before = await trx.selectFrom('purchase_orders').select(['po_number', 'supplier_name', 'status', 'created_by'])
-        .where('id', '=', id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
+        .where('id', '=', id).where('tenant_id', '=', user.tenant_id).forUpdate().executeTakeFirst();
+      if (!before) return reply.status(404).send({ error: 'Purchase order not found' });
+      const sending = LEAVES_DRAFT(before.status, status);
+      if (sending) {
+        const hold = await governanceHold(trx, user.tenant_id, id);
+        if (hold) return reply.status(409).send(holdBody(hold));
+      }
       await trx
         .updateTable('purchase_orders')
-        .set({ status, updated_at: new Date() })
+        .set({ status, updated_at: new Date(), ...(sending ? { sent_at: new Date() } : {}) })
         .where('id', '=', id)
         .where('tenant_id', '=', user.tenant_id)
         .execute();
+      await ProcurementAdapter.finopsPurchaseOrder(trx, user.tenant_id, id);
       // The person who raised it hears when someone else sends, receives or
       // cancels it.
       if (before && before.status !== status && before.created_by && before.created_by !== user.sub && status !== 'DRAFT') {

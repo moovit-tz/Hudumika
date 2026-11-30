@@ -10,9 +10,10 @@ import { Icon } from '../components/Icon.js';
 import { roleCanOpenApp } from '../components/LauncherApps.js';
 
 import { ZentraOverview } from '../pages/zentra/ZentraOverview.js';
+import { ZentraActivityDetail } from '../pages/zentra/ZentraActivityDetail.js';
 import { ZentraActivity } from '../pages/zentra/ZentraActivity.js';
 import { ZentraRiskSignals } from '../pages/zentra/ZentraRiskSignals.js';
-import { ZentraCases } from '../pages/zentra/ZentraCases.js';
+import { ZentraCases, ZentraNewCase } from '../pages/zentra/ZentraCases.js';
 import { ZentraCaseDetail } from '../pages/zentra/ZentraCaseDetail.js';
 import { ZentraPolicies } from '../pages/zentra/ZentraPolicies.js';
 import { ZentraSettings } from '../pages/zentra/ZentraSettings.js';
@@ -70,9 +71,11 @@ export function ZentraShell() {
             <Routes>
               <Route element={<PageLayout />}>
                 <Route index element={<ZentraOverview />} />
+                <Route path="activity/:id" element={<ZentraActivityDetail />} />
                 <Route path="activity" element={<ZentraActivity />} />
                 <Route path="risk" element={<ZentraRiskSignals />} />
                 <Route path="cases" element={<ZentraCases />} />
+                <Route path="cases/new" element={<ZentraNewCase />} />
                 <Route path="cases/:id" element={<ZentraCaseDetail />} />
                 <Route path="policies" element={<ZentraPolicies />} />
                 <Route path="settings" element={<ZentraSettings />} />

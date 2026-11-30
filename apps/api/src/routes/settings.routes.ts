@@ -1,3 +1,4 @@
+import { GovernanceService } from '../services/governance/governance.service.js';
 import { DOCUMENT_KINDS, DOCUMENT_TEMPLATES, POS_RECEIPT_TEMPLATES, POS_RECEIPT_FIELDS } from '@hudumika/types';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -332,6 +333,25 @@ export async function settingsRoutes(fastify: FastifyInstance) {
     return withTenant(user.tenant_id, (trx) => applySettingsPatch(trx, user.tenant_id, updates, replaceKeys, user.sub));
   });
 
+  /**
+   * Settings that act as controls: who must approve bills and expenses, which
+   * apps the workspace can use, payment gateways, security and retention.
+   * Changes to these are logged with before/after values in ComplyOS
+   * Governance; cosmetic settings (branding, templates) are not.
+   */
+  const GOVERNED_SETTINGS = new Set(['ap_approval_required', 'finance_expenses_require_approval', 'enabled-apps', 'payment-gateways', 'siemExport', 'security', 'passwordPolicy', 'password-policy', 'sessionPolicy', 'session-policy', 'mfa', 'retention', 'dataRetention']);
+  const isGoverned = (key: string) => GOVERNED_SETTINGS.has(key) || key.startsWith('gw-');
+  /** Never let the log become a second copy of a credential. */
+  function maskForLog(key: string, value: any): any {
+    const secretFields = new Set<string>((SECRET_FIELDS_BY_KEY as Record<string, readonly string[]>)[key] ?? []);
+    const walk = (v: any, depth: number): any => {
+      if (!v || typeof v !== 'object' || depth > 4) return v;
+      if (Array.isArray(v)) return v.map(x => walk(x, depth + 1));
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (secretFields.has(k) || /secret|password|token|api_?key|private_?key|passkey|credential/i.test(k)) ? (x ? '•••' : x) : walk(x, depth + 1)]));
+    };
+    return walk(value, 0);
+  }
+
   async function applySettingsPatch(
     trx: any,
     tenantId: string,
@@ -372,6 +392,19 @@ export async function settingsRoutes(fastify: FastifyInstance) {
         : (existing.settings ?? {});
       const merged = mergeSettings(current, updates, replaceKeys);
       await sql`UPDATE tenant_settings SET settings = ${JSON.stringify(merged)}::jsonb, updated_at = NOW() WHERE tenant_id = ${tenantId}`.execute(trx);
+
+      // Governance: before/after for control settings, plus a policy-change decision the authority matrix can judge.
+      if (actorId && !actorId.startsWith('apikey:')) {
+        for (const key of Object.keys(updates).filter(isGoverned)) {
+          const before = maskForLog(key, current[key] ?? null), after = maskForLog(key, merged[key] ?? null);
+          if (JSON.stringify(before) === JSON.stringify(after)) continue;
+          const decision = await GovernanceService.recordDecision(trx, tenantId, {
+            decisionType: 'policy_change', sourceApp: 'workspace', sourceType: 'setting_change', sourceId: `${key}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+            sourceRef: key, title: `Setting changed: ${key}`, requesterId: actorId, status: 'executed', executedAt: new Date(), decidedAt: new Date(),
+          });
+          await GovernanceService.recordPolicyChange(trx, tenantId, { area: 'settings', key, before, after, changedBy: actorId, approvalDecisionId: decision.id });
+        }
+      }
 
       /**
        * Record who changed what.

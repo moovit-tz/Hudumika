@@ -70,6 +70,7 @@ import { requireRole } from '../middleware/rbac.js';
 import { GLService } from '../services/gl.service.js';
 import { computePoMatch } from '../services/po-bill-matching.service.js';
 import { isApApprovalRequired, resolveApprovalWorkflow, canActOnWorkflow } from '../services/ap-approval.service.js';
+import { FinanceAdapter } from '../services/governance/adapters/finance.js';
 import { emitDomainEvent, dispatchDomainEvent, type DomainEvent } from '../services/domain-events.service.js';
 import { enqueueAccountingSync } from '../services/accounting-outbox.service.js';
 import { generateDueBills } from '../services/recurring-documents.service.js';
@@ -652,6 +653,7 @@ export async function billRoutes(fastify: FastifyInstance) {
         tenant_id: user.tenant_id, bill_id: bill.id, actor_id: user.sub, actor_name: user.name || user.email,
         action: 'created', detail: `Bill ${bill.bill_number} created as ${bill.status}`, created_at: new Date(),
       }).execute();
+      await FinanceAdapter.supplierBill(trx, user.tenant_id, bill.id);
 
       return bill;
     });
@@ -706,6 +708,8 @@ export async function billRoutes(fastify: FastifyInstance) {
       const workflow = await trx.selectFrom('ap_approval_workflows').selectAll().where('id', '=', bill.approval_workflow_id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
       if (!workflow) return reply.status(404).send({ error: 'The approval workflow for this bill no longer exists.' });
       if (!canActOnWorkflow(workflow, user.sub)) return reply.status(403).send({ error: `Only ${workflow.name}'s named approver or backup may approve this bill.` });
+      // Segregation of duties: being the named approver doesn't let someone approve a bill they entered.
+      if (bill.created_by && bill.created_by === user.sub) return reply.status(403).send({ error: 'You entered this bill, so someone else must approve it. Ask the backup approver.' });
 
       const { recoverable, nonRecoverable, byAccount } = await recomputeBillPosting(trx, user.tenant_id, id);
       const total = Number(bill.total);
@@ -734,6 +738,7 @@ export async function billRoutes(fastify: FastifyInstance) {
         tenant_id: user.tenant_id, bill_id: id, actor_id: user.sub, actor_name: user.name || user.email,
         action: 'approved', detail: `Bill ${bill.bill_number} approved and posted`, created_at: new Date(),
       }).execute();
+      await FinanceAdapter.supplierBill(trx, user.tenant_id, id);
 
       return updated;
     });
@@ -787,6 +792,7 @@ export async function billRoutes(fastify: FastifyInstance) {
             tenant_id: user.tenant_id, bill_id: id, actor_id: user.sub, actor_name: user.name || user.email,
             action: 'submitted', detail: `Bill ${bill.bill_number} submitted for approval`, created_at: new Date(),
           }).execute();
+          await FinanceAdapter.supplierBill(trx, user.tenant_id, id);
           return pending;
         }
       }
@@ -809,6 +815,7 @@ export async function billRoutes(fastify: FastifyInstance) {
         tenant_id: user.tenant_id, bill_id: id, actor_id: user.sub, actor_name: user.name || user.email,
         action: 'posted', detail: `Bill ${bill.bill_number} posted`, created_at: new Date(),
       }).execute();
+      await FinanceAdapter.supplierBill(trx, user.tenant_id, id);
       return posted;
     });
   });
@@ -840,6 +847,7 @@ export async function billRoutes(fastify: FastifyInstance) {
         tenant_id: user.tenant_id, bill_id: id, actor_id: user.sub, actor_name: user.name || user.email,
         action: 'rejected', detail: `Bill ${bill.bill_number} rejected: ${reason}`, created_at: new Date(),
       }).execute();
+      await FinanceAdapter.supplierBill(trx, user.tenant_id, id);
 
       return updated;
     });
@@ -1044,6 +1052,7 @@ export async function billRoutes(fastify: FastifyInstance) {
         tenant_id: user.tenant_id, bill_id: id, actor_id: user.sub, actor_name: user.name || user.email,
         action: 'voided', detail: `Voided: ${String(reason).trim()}`, created_at: new Date(),
       }).execute();
+      await FinanceAdapter.supplierBill(trx, user.tenant_id, id);
 
       return { success: true, journals_reversed: reversed };
     });

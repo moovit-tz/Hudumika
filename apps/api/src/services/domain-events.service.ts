@@ -96,7 +96,7 @@ export async function emitDomainEvent(trx: Transaction<Database>, tenantId: stri
  * the caller's own work still commits. The domain event id is the
  * idempotency key, so a retried emit is queued once.
  */
-const ZENTRA_SAFE_KEYS = /^(amount|total|currency|count|status|from|to|stage|priority|channel|role|previous_role|new_role|outcome|is_bulk|format|quantity|reason_code)$/;
+const ZENTRA_SAFE_KEYS = /^(amount|total|currency|count|status|from|to|stage|priority|channel|role|previous_role|new_role|outcome|is_bulk|format|quantity|reason_code|decision_number|deviation|severity)$/;
 async function queueForZentra(trx: Transaction<Database>, tenantId: string, event: DomainEvent, eventId: string): Promise<void> {
   const safe: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(event.payload ?? {})) {

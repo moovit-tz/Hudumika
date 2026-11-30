@@ -59,6 +59,16 @@ export const ORG_PERMISSIONS = {
   // creates and edits portfolios and programs. Neither grants project access.
   PROJECT_EQUIPMENT_MANAGE: 'projects.equipment.manage',
   PROJECT_PORTFOLIOS_MANAGE: 'projects.portfolios.manage',
+  // ComplyOS Governance (930). View = read the decision register; approve =
+  // may be named as an approver in the authority matrix (and decide decision
+  // requests); resolve = explain / accept / dismiss deviations; rules = edit
+  // the authority matrix (activation is still its own approval). A grant
+  // scoped to an entity (ondi_org_role_members.scope_entity_id) limits it to
+  // that entity and its children.
+  GOVERNANCE_VIEW: 'governance.view',
+  GOVERNANCE_APPROVE: 'governance.approve',
+  GOVERNANCE_RESOLVE: 'governance.resolve',
+  GOVERNANCE_RULES_MANAGE: 'governance.rules.manage',
 } as const;
 export type OrgPermission = (typeof ORG_PERMISSIONS)[keyof typeof ORG_PERMISSIONS];
 

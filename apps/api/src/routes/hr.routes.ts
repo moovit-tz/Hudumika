@@ -31,6 +31,8 @@ import { renderOfferLetterPdf } from '../services/offer-letter-pdf.service.js';
 import { MinioIntegration } from '../integrations/minio.js';
 import { resolveDirectManager } from '../services/org-chart.service.js';
 import { NotificationService } from '../services/notification.service.js';
+import { PeopleAdapter } from '../services/governance/adapters/people.js';
+import { captureAfter } from '../services/governance/adapters/finance.js';
 import { resolveAdditionalWorkItem } from '../services/work-item-resolver.service.js';
 import { addCalendarDays, localDateKey, localMidnight, splitIntervalByLocalDay, tenantTimezone } from '../services/tenant-timezone.service.js';
 
@@ -1276,7 +1278,7 @@ export async function hrRoutes(fastify: FastifyInstance) {
       const user = req.user;
       const { id } = req.params as { id: string };
       const { reason } = z.object({ reason: z.string().trim().min(10).max(2000) }).parse(req.body);
-      return withTenant(user.tenant_id, async trx => {
+      const out = await withTenant(user.tenant_id, async trx => {
         const row = await trx.selectFrom('hr_timesheet_approvals').selectAll().where('tenant_id', '=', user.tenant_id).where('id', '=', id).executeTakeFirst();
         if (!row) return reply.status(404).send({ error: 'Submission not found' });
         if (row.user_id === user.sub) return reply.status(403).send({ error: 'You cannot reopen your own approved timesheet.' });
@@ -1293,6 +1295,8 @@ export async function hrRoutes(fastify: FastifyInstance) {
         await trx.insertInto('hr_activity_log').values({ tenant_id: user.tenant_id, user_id: user.sub, action: 'timesheet.reopened', module: 'HR', metadata: { reason, previous: row } }).execute();
         return { ok: true, approval: updated };
       });
+      if ((out as { ok?: boolean })?.ok) await captureAfter(user.tenant_id, 'timesheet reopen', trx => PeopleAdapter.timesheet(trx, user.tenant_id, id), req.log);
+      return out;
     });
 
   // An employee submits a week (or any date range) for review. Worked minutes
@@ -1504,7 +1508,7 @@ export async function hrRoutes(fastify: FastifyInstance) {
         note: z.string().max(2000).optional(),
       }).parse(req.body);
       const action = body.action;
-      return withTenant(user.tenant_id, async (trx) => {
+      const out = await withTenant(user.tenant_id, async (trx) => {
         const row = await trx.selectFrom('hr_timesheet_approvals').selectAll()
           .where('id', '=', id).where('tenant_id', '=', user.tenant_id)
           .executeTakeFirst();
@@ -1551,6 +1555,8 @@ export async function hrRoutes(fastify: FastifyInstance) {
         });
         return { ok: true, approval: updated };
       });
+      if ((out as { ok?: boolean })?.ok) await captureAfter(user.tenant_id, 'timesheet review', trx => PeopleAdapter.timesheet(trx, user.tenant_id, id), req.log);
+      return out;
     });
 
   // CSV export of a user's clocked sessions over a range (own, or a manager's).
@@ -1881,6 +1887,7 @@ export async function hrRoutes(fastify: FastifyInstance) {
     const balanceAfter = leaveTypeId
       ? (await computeLeaveBalances(user.tenant_id, subjectId)).find(b => b.leave_type_id === leaveTypeId)
       : undefined;
+    await captureAfter(user.tenant_id, 'leave request', trx => PeopleAdapter.leave(trx, user.tenant_id, result.id), req.log);
     return { ...result, balance_after: balanceAfter };
   });
 
@@ -1888,7 +1895,7 @@ export async function hrRoutes(fastify: FastifyInstance) {
     const user = req.user;
     const { id } = req.params as any;
     const body = z.object({ status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']) }).parse(req.body);
-    return withTenant(user.tenant_id, async (trx) => {
+    const out = await withTenant(user.tenant_id, async (trx) => {
       // Any status could move to any other — a rejected request re-approved,
       // an approved one sent back to pending — and every move to APPROVED
       // re-emitted hr.leave_approved, so downstream automations fired again
@@ -1948,6 +1955,8 @@ export async function hrRoutes(fastify: FastifyInstance) {
       }
       return updated;
     });
+    await captureAfter(user.tenant_id, 'leave decision', trx => PeopleAdapter.leave(trx, user.tenant_id, id, { actorId: user.sub }), req.log);
+    return out;
   });
 
   // ── Payroll ───────────────────────────────────────────────────

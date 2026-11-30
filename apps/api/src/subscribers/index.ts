@@ -24,6 +24,8 @@ import './studio.subscribers.js';
 import './notifications.subscribers.js';
 // Starts Pulse journeys on CRM, finance and website events.
 import './pulse.subscribers.js';
+// Records approvals made in other apps into the ComplyOS Governance decision register.
+import './governance.subscribers.js';
 
 export function bootstrapSubscribers(): void {
   // Imports above already ran registerSubscriber() as a module side effect;

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Card } from '../../components/ui/card.js';
 import { Button } from '../../components/ui/button.js';
@@ -16,6 +16,9 @@ export function ZentraActivity() {
   const lastQuery = useRef('');
   const [exporting, setExporting] = useState(false);
   const navigate = useNavigate();
+  const [related, setRelated] = useSearchParams();
+  const actor = related.get('actor_id');
+  const correlation = related.get('correlation_id');
   const [events, setEvents] = useState<ZentraAuditEvent[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -24,8 +27,6 @@ export function ZentraActivity() {
   const [selectedOutcome, setSelectedOutcome] = useState<string>('all');
   const [timePreset, setTimePreset] = useState<string>('all');
   const [page, setPage] = useState(1);
-  const [activeEvent, setActiveEvent] = useState<ZentraAuditEvent | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [countdown, setCountdown] = useState(30);
 
@@ -40,6 +41,8 @@ export function ZentraActivity() {
         limit: String(limit),
         offset: String(offset),
       });
+      if (actor) params.set('actor_id', actor);
+      if (correlation) params.set('correlation_id', correlation);
       if (search) params.append('search', search);
       if (selectedApp !== 'all') params.append('app_id', selectedApp);
       if (selectedOutcome !== 'all') params.append('outcome', selectedOutcome);
@@ -67,7 +70,7 @@ export function ZentraActivity() {
 
   useEffect(() => {
     loadEvents();
-  }, [page, selectedApp, selectedOutcome, timePreset]);
+  }, [page, selectedApp, selectedOutcome, timePreset, actor, correlation]);
 
   // Auto-refresh countdown effect (30s)
   useEffect(() => {
@@ -89,26 +92,7 @@ export function ZentraActivity() {
     return () => {
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
     };
-  }, [autoRefresh, page, selectedApp, selectedOutcome, timePreset, search]);
-
-  function copyToClipboard(text: string, id: string) {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  }
-
-  // Quick forensic filter actions from drawer
-  function filterByActor(actorId: string) {
-    setSearch(actorId);
-    setPage(1);
-    setActiveEvent(null);
-  }
-
-  function filterByCorrelation(corrId: string) {
-    setSearch(corrId);
-    setPage(1);
-    setActiveEvent(null);
-  }
+  }, [autoRefresh, page, selectedApp, selectedOutcome, timePreset, search, actor, correlation]);
 
   // Export handlers
   function exportAuditData(format: 'json' | 'csv') {
@@ -238,6 +222,11 @@ export function ZentraActivity() {
           </div>
         }
       />
+
+      {(actor || correlation) && <div className="flex items-center gap-3 text-sm">
+        {actor ? 'Actor' : 'Correlation ID'} {actor || correlation}
+        <Button variant="outline" size="xs" onClick={() => setRelated({})}>Clear filter</Button>
+      </div>}
 
       {/* ── Top SOC Operational Stat Strip ───────────────────────────────────── */}
       <div className="zentra-stat-strip">
@@ -495,7 +484,7 @@ export function ZentraActivity() {
                   return (
                     <tr
                       key={ev.id}
-                      onClick={() => setActiveEvent(ev)}
+                      onClick={() => navigate(`/zentra/activity/${ev.id}`)}
                       className="zentra-event-row cursor-pointer"
                     >
                       {/* Timestamp */}
@@ -590,7 +579,7 @@ export function ZentraActivity() {
                           size="xs"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setActiveEvent(ev);
+                            navigate(`/zentra/activity/${ev.id}`);
                           }}
                           className="text-xs"
                         >
@@ -640,236 +629,6 @@ export function ZentraActivity() {
         </div>
       </Card>
 
-      {/* ── Slide-Out Forensic Inspection Drawer ─────────────────────────────── */}
-      {activeEvent && (
-        <div
-          className="zentra-drawer-backdrop"
-          onClick={() => setActiveEvent(null)}
-        >
-          <div
-            className="zentra-drawer-panel p-6 overflow-y-auto space-y-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Drawer Top Header */}
-            <div className="flex items-start justify-between border-b border-border pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant={
-                      activeEvent.outcome === 'success'
-                        ? 'success'
-                        : activeEvent.outcome === 'denied'
-                        ? 'error'
-                        : 'warning'
-                    }
-                    className="font-bold text-[10px] uppercase"
-                  >
-                    {activeEvent.outcome === 'success' ? 'ALLOWED' : activeEvent.outcome === 'denied' ? 'BLOCKED' : activeEvent.outcome}
-                  </Badge>
-                  <span className={`zentra-app-tag ${activeEvent.app_id.toLowerCase()}`}>
-                    {activeEvent.app_id}
-                  </span>
-                </div>
-                <h3 className="mt-1.5 text-base font-bold text-foreground font-mono">
-                  {activeEvent.event_name}
-                </h3>
-              </div>
-
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => setActiveEvent(null)}
-                className="h-8 w-8 p-0"
-              >
-                ✕
-              </Button>
-            </div>
-
-            {/* Cryptographic Ledger Certificate Card */}
-            <div className="rounded-xl border border-teal-500/25 bg-teal-500/10 p-3.5 text-xs text-teal-900 dark:text-teal-200">
-              <div className="flex items-center gap-2 font-semibold">
-                <Icon name="checkCircle" size={16} className="text-teal-600 dark:text-teal-400 shrink-0" />
-                <span>Verified Non-Repudiable Audit Row</span>
-              </div>
-              <p className="mt-1 text-[11px] opacity-90 leading-relaxed">
-                Synchronously written via Postgres Transactional Outbox. Partitioned and isolated to tenant session context with strict RLS enforcement.
-              </p>
-            </div>
-
-            {/* Event Hashes & Identifiers */}
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Event Record Hash (ID)
-                </div>
-                <div className="mt-1 flex items-center justify-between rounded-lg border border-border bg-muted/40 p-2 font-mono text-[11px]">
-                  <span>{activeEvent.id}</span>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(activeEvent.id, 'event_id')}
-                    className="text-xs text-teal-600 hover:underline font-semibold"
-                  >
-                    {copiedId === 'event_id' ? 'Copied!' : 'Copy'}
-                  </button>
-                </div>
-              </div>
-
-              {activeEvent.correlation_id && (
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Correlation / Trace ID
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => filterByCorrelation(activeEvent.correlation_id!)}
-                      className="text-[10.5px] text-teal-600 hover:underline font-semibold"
-                    >
-                      Filter by this correlation ID →
-                    </button>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between rounded-lg border border-border bg-muted/40 p-2 font-mono text-[11px]">
-                    <span>{activeEvent.correlation_id}</span>
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(activeEvent.correlation_id!, 'corr_id')}
-                      className="text-xs text-teal-600 hover:underline font-semibold"
-                    >
-                      {copiedId === 'corr_id' ? 'Copied!' : 'Copy'}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Actor Dossier */}
-              <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Actor Identity &amp; Origin
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => filterByActor(activeEvent.actor_id)}
-                    className="text-[10.5px] text-teal-600 hover:underline font-semibold"
-                  >
-                    Filter by actor →
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <span className="text-[10.5px] text-muted-foreground">Name:</span>
-                    <div className="mt-1 flex items-center gap-2">
-                      <PersonAvatar userId={activeEvent.actor_id} name={activeEvent.actor_name || activeEvent.actor_id || 'System'} size={26} />
-                      <div>
-                        <div className="font-semibold text-foreground">
-                          {activeEvent.actor_name || 'System Actor'}
-                        </div>
-                        <div className="font-mono text-[10px] text-muted-foreground">
-                          {activeEvent.actor_id}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-[10.5px] text-muted-foreground">Role &amp; IP:</span>
-                    <div className="font-semibold text-foreground font-mono">
-                      {activeEvent.actor_role || 'SERVICE'}
-                    </div>
-                    <div className="font-mono text-[10px] text-muted-foreground">
-                      IP: {activeEvent.actor_ip || 'Internal Socket'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Target Resource & Action */}
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Target Resource
-                  </span>
-                  <div className="font-mono font-semibold text-foreground mt-0.5">
-                    {activeEvent.resource_type}
-                  </div>
-                  <div className="font-mono text-[10px] text-muted-foreground truncate">
-                    ID: {activeEvent.resource_id}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Action Executed
-                  </span>
-                  <div className="font-mono font-semibold text-foreground mt-0.5">
-                    {activeEvent.action}
-                  </div>
-                  <div className="text-[10px] text-muted-foreground font-mono">
-                    Schema: v{activeEvent.schema_version}
-                  </div>
-                </div>
-              </div>
-
-              {/* Safe Change Summary */}
-              {activeEvent.safe_summary && (
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Safe Change Summary
-                  </div>
-                  <div className="mt-1 rounded-lg border border-border bg-muted/20 p-3 text-foreground leading-relaxed text-xs">
-                    {activeEvent.safe_summary}
-                  </div>
-                </div>
-              )}
-
-              {/* Raw JSON viewer */}
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Sanitized Payload Metadata
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyToClipboard(
-                        JSON.stringify(activeEvent.safe_metadata, null, 2),
-                        'meta_json'
-                      )
-                    }
-                    className="text-xs text-teal-600 hover:underline font-semibold"
-                  >
-                    {copiedId === 'meta_json' ? 'Copied!' : 'Copy JSON'}
-                  </button>
-                </div>
-                <pre className="mt-1.5 max-h-48 overflow-y-auto rounded-lg border border-border bg-muted/60 p-3 font-mono text-[10.5px] text-foreground leading-relaxed">
-                  {JSON.stringify(activeEvent.safe_metadata || {}, null, 2)}
-                </pre>
-              </div>
-            </div>
-
-            {/* Bottom Actions */}
-            <div className="pt-4 border-t border-border flex items-center justify-between gap-2">
-              <Link to={`/zentra/cases/new?evidence_id=${activeEvent.id}`}>
-                <Button
-                  size="sm"
-                  className="gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white"
-                >
-                  <Icon name="alertTriangle" size={12} /> Open Investigation Case
-                </Button>
-              </Link>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveEvent(null)}
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

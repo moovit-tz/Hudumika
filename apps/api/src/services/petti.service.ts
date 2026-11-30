@@ -55,6 +55,8 @@ const PETTI_EXPENSE_ACCOUNT: Partial<Record<PettiCategory, string>> = {
 };
 const OTHER_OPERATING_EXPENSE_ACCOUNT = '5900';
 const BANK_ACCOUNT = '1010'; // Bank Account (TZS) — see STANDARD_COA
+/** Money an owner or director put in from their own pocket is a debt to them, not a bank payment. */
+const OWNER_FUNDS_ACCOUNT = { code: '2550', name: 'Amounts Due to Owners and Directors' };
 
 // ── Payment gateway seam ──────────────────────────────────────────────────
 // Same shape as seal-customs-adapter.ts's CustomsAdapter / carrier-adapter.ts's
@@ -654,7 +656,16 @@ export class PettiService {
   static async recordDeposit(tenantId: string, userId: string, data: {
     walletId: string; amount: number; method?: 'manual' | 'gateway';
     gatewayProvider?: string; gatewayTxRef?: string; reference?: string; note?: string; payerMsisdn?: string;
+    fundingSource?: 'company_bank' | 'owner_funds' | 'other'; fundedByUserId?: string; fundedByName?: string;
   }) {
+    const fundingSource = data.fundingSource ?? 'company_bank';
+    if (fundingSource === 'owner_funds' && (data.method ?? 'manual') !== 'manual') throw new Error('Record an owner-funded top-up manually, once the money is in the wallet.');
+    if (fundingSource === 'owner_funds' && !data.fundedByUserId && !data.fundedByName?.trim()) throw new Error('Say whose money it was.');
+    if (data.fundedByUserId) {
+      const funder = await withTenant(tenantId, trx => trx.selectFrom('users').select('id').where('id', '=', data.fundedByUserId!).where('tenant_id', '=', tenantId).executeTakeFirst());
+      if (!funder) throw new Error('That person is not in this workspace.');
+    }
+    const funding = { funding_source: fundingSource, funded_by_user_id: data.fundedByUserId ?? null, funded_by_name: data.fundedByName?.trim() || null };
     if (!(data.amount > 0)) throw new Error('Deposit amount must be positive.');
     const method = data.method || 'manual';
 
@@ -685,6 +696,7 @@ export class PettiService {
           journal_entry_id: null,
           recorded_by: userId,
           status: 'pending',
+          ...funding,
         }).returningAll().executeTakeFirstOrThrow();
       });
     }
@@ -693,16 +705,28 @@ export class PettiService {
       trx.selectFrom('chart_of_accounts').select('code').where('id', '=', wallet.gl_account_id).executeTakeFirstOrThrow()
     );
 
+    // Owner-funded: credit what the company owes the funder (created on first use for tenants seeded before it existed).
+    let creditAccount = BANK_ACCOUNT;
+    let creditLabel = `To ${wallet.name}`;
+    if (fundingSource === 'owner_funds') {
+      await withTenant(tenantId, trx => trx.insertInto('chart_of_accounts').values({
+        tenant_id: tenantId, code: OWNER_FUNDS_ACCOUNT.code, name: OWNER_FUNDS_ACCOUNT.name, type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normal_balance: 'CREDIT', is_system: true,
+      } as any).onConflict(oc => oc.columns(['tenant_id', 'code']).doNothing()).execute());
+      creditAccount = OWNER_FUNDS_ACCOUNT.code;
+      const who = data.fundedByName?.trim() || (data.fundedByUserId ? (await withTenant(tenantId, trx => trx.selectFrom('users').select('name').where('id', '=', data.fundedByUserId!).where('tenant_id', '=', tenantId).executeTakeFirst()))?.name : null) || 'owner';
+      creditLabel = `Owed to ${who}: own money put into ${wallet.name}`;
+    }
+
     const journalEntryId = await GLService.post(tenantId, {
       entryDate: new Date().toISOString(),
-      description: `Petti deposit: ${wallet.name}${data.reference ? ` (${data.reference})` : ''}`,
+      description: `Petti deposit: ${wallet.name}${data.reference ? ` (${data.reference})` : ''}${fundingSource === 'owner_funds' ? ' — owner-funded' : ''}`,
       reference: data.reference,
       sourceModule: 'MANUAL',
       sourceId: wallet.id,
       createdBy: userId,
       lines: [
         { accountCode: walletAccount.code, debit: data.amount, credit: 0, description: `Deposit to ${wallet.name}`, currency: wallet.currency },
-        { accountCode: BANK_ACCOUNT, debit: 0, credit: data.amount, description: `To ${wallet.name}`, currency: wallet.currency },
+        { accountCode: creditAccount, debit: 0, credit: data.amount, description: creditLabel, currency: wallet.currency },
       ],
     });
 
@@ -721,6 +745,7 @@ export class PettiService {
         journal_entry_id: journalEntryId,
         recorded_by: userId,
         status: 'confirmed',
+        ...funding,
       }).returningAll().executeTakeFirstOrThrow();
     });
   }

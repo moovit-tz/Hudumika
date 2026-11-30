@@ -2912,6 +2912,8 @@ export interface HrDepartmentsTable {
   status: Generated<string>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** 930: the legal entity this department belongs to; NULL = a group-wide function. */
+  entity_id: string | null;
 }
 
 export interface HrDesignationsTable {
@@ -8708,6 +8710,11 @@ export interface Database {
   zentra_settings: ZentraSettingsTable;
   zentra_platform_audit: ZentraPlatformAuditTable;
   zentra_case_events: ZentraCaseEventsTable;
+  gov_authority_rules: GovAuthorityRulesTable;
+  gov_decisions: GovDecisionsTable;
+  gov_decision_approvals: GovDecisionApprovalsTable;
+  gov_deviations: GovDeviationsTable;
+  gov_policy_changes: GovPolicyChangesTable;
   pulse_segments: PulseSegmentsTable;
   pulse_consents: PulseConsentsTable;
   pulse_campaigns: PulseCampaignsTable;
@@ -8740,6 +8747,8 @@ export interface TenantEntitiesTable {
   registered_address: string | null; primary_industry: string | null;
   metadata: Generated<Record<string, unknown>>; created_by: string | null;
   created_at: Generated<Date>; updated_at: Generated<Date>;
+  /** 930: free-text region used to group entities (e.g. "East Africa"). */
+  region: string | null;
 }
 
 export interface TenantSitesTable {
@@ -10294,6 +10303,10 @@ export interface PettiDepositsTable {
   status: Generated<string>;
   reconciled_by: string | null;
   reconciled_at: Date | null;
+  /** 930: where the money came from; owner_funds is booked as owed to the funder, not as a bank withdrawal. */
+  funding_source: Generated<'company_bank' | 'owner_funds' | 'other'>;
+  funded_by_user_id: string | null;
+  funded_by_name: string | null;
 }
 
 export interface PettiWithdrawalRequestsTable {
@@ -12180,6 +12193,10 @@ export interface PurchaseOrdersTable {
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** 931: the tender (Projects RFQ) this order was awarded from, why it went to anyone but the lowest bidder, and when it left Draft. */
+  rfq_id: string | null;
+  award_reason: string | null;
+  sent_at: Date | null;
 }
 
 export interface PurchaseOrderLinesTable {
@@ -15983,6 +16000,67 @@ export interface ZentraCaseEventsTable {
   actor_id: string | null; actor_name: string; body: string | null;
   data: Generated<Record<string, unknown>>; prev_hash: string | null; hash: string;
   created_at: Generated<Date>;
+}
+
+// ── ComplyOS Governance (migration 930) ─────────────────────────────────────
+export interface GovApproverStep {
+  label: string;
+  roles?: string[];
+  permission?: string | null;
+  user_ids?: string[];
+  count: number;
+  /** 'group' = the approver's authority must be group-wide (central sign-off). */
+  scope?: 'entity' | 'group';
+}
+export interface GovProcessRequirement {
+  tender?: { min_quotes?: number; lowest_or_reason?: boolean; respect_deadline?: boolean };
+  split_window_days?: number;
+  require_request_approval?: boolean;
+}
+export interface GovAuthorityRulesTable {
+  id: Generated<string>; tenant_id: string; rule_code: string; version: Generated<number>; name: string;
+  decision_type: string; scope_entity_id: string | null; include_children: Generated<boolean>;
+  department_id: string | null; min_amount: string | number | null; max_amount: string | number | null;
+  currency: Generated<string>; approvers: Generated<GovApproverStep[]>; distinct_people: Generated<boolean>;
+  reserved: Generated<boolean>; process: Generated<GovProcessRequirement>; notes: string | null;
+  status: Generated<'draft' | 'pending_approval' | 'active' | 'retired'>;
+  effective_from: string | Date | null; effective_to: string | Date | null;
+  created_by: string | null; activated_by: string | null; activated_at: Date | null;
+  created_at: Generated<Date>; updated_at: Generated<Date>;
+}
+export type GovConformance = 'followed' | 'deviated' | 'pending' | 'unverified' | 'not_governed';
+export type GovDecisionStatus = 'pending' | 'approved' | 'rejected' | 'executed' | 'cancelled';
+export interface GovDecisionsTable {
+  id: Generated<string>; tenant_id: string; decision_number: string; decision_type: string;
+  source_app: string; source_type: string; source_id: string; source_ref: string | null;
+  entity_id: string | null; site_id: string | null; department_id: string | null;
+  title: string; description: string | null; justification: string | null;
+  amount: string | number | null; currency: string | null;
+  counterparty_type: string | null; counterparty_id: string | null; counterparty_name: string | null;
+  requester_id: string | null; rule_id: string | null; rule_code: string | null; rule_version: number | null;
+  status: Generated<GovDecisionStatus>; conformance: Generated<GovConformance>;
+  facts: Generated<Record<string, unknown>>; attachments: Generated<unknown[]>; reconstructed: Generated<boolean>;
+  requested_at: Generated<Date>; decided_at: Date | null; executed_at: Date | null; evaluated_at: Date | null;
+  created_at: Generated<Date>; updated_at: Generated<Date>;
+}
+export interface GovDecisionApprovalsTable {
+  id: Generated<string>; tenant_id: string; decision_id: string; user_id: string | null; user_name: string | null;
+  role_at_time: string | null; step_label: string | null; decision: 'approved' | 'rejected' | 'executed';
+  comment: string | null; source: Generated<string>; decided_at: Generated<Date>; created_at: Generated<Date>;
+}
+export type GovSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export interface GovDeviationsTable {
+  id: Generated<string>; tenant_id: string; decision_id: string; code: string; severity: GovSeverity;
+  summary: string; detail: Generated<Record<string, unknown>>;
+  status: Generated<'open' | 'explained' | 'accepted_exception' | 'false_positive' | 'remediated'>;
+  resolution: string | null; exception_expires_at: string | Date | null;
+  resolved_by: string | null; resolved_at: Date | null; signal_raised: Generated<boolean>;
+  created_at: Generated<Date>; updated_at: Generated<Date>;
+}
+export interface GovPolicyChangesTable {
+  id: Generated<string>; tenant_id: string; area: string; key: string; entity_id: string | null;
+  before_value: unknown; after_value: unknown; changed_by: string | null; changed_by_name: string | null;
+  approval_decision_id: string | null; created_at: Generated<Date>;
 }
 
 // ── Pulse (migrations 771–772) ──────────────────────────────────────────────
