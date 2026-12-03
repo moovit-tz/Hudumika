@@ -13,7 +13,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { EmailBlockBuilder, blocksToEmailHtml, type EmailBlock } from '../components/EmailBlockBuilder.js';
 import { ColorSwatchPicker } from '../components/ui/color-swatch-picker.js';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { showConfirm } from '../lib/confirm.js';
 import { showAlert } from '../lib/alert.js';

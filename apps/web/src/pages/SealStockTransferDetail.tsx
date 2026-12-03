@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from '../lib/router.js';
 import type { SealLot } from '@hudumika/types';
 import { DatePicker, toDateOnlyString, parseDateOnly } from '../components/ui/date-picker.js';
 import { PageHeader } from '../components/PageHeader.js';

@@ -1,6 +1,6 @@
 import { Button } from '../components/ui/button.js';
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from '../lib/router.js';
 import { ConsignmentDemurrage } from '../components/ConsignmentDemurrage.js';
 import { apiFetch } from '../lib/api.js';
 import { formatAmount } from '../lib/currency.js';

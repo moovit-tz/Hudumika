@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon.js';
 import { CONFIGURABLE_APP_REGISTRY, resolveAppColorDetails } from '../../lib/appRegistry.js';
 import { DENSITY_IDS, DENSITY_PRESETS, useDesignSystem, type DensityId, type DesignTokens } from '../../hooks/useDesignSystem.js';
 import { darkenHex, enforceContrastFloor, focusRingHex, hexToHslTriplet, lightenHex, parseHex, pickForegroundHsl } from '../../lib/color.js';
+import { useCanUseDom } from '../../lib/hydration.js';
 
 export type PreviewViewport = 'desktop' | '768px' | '375px' | '320px';
 export type PreviewStateMode =
@@ -255,10 +256,12 @@ export function PreviewStage({
   const [viewport, setViewport] = useState<PreviewViewport>(defaultViewport);
   const [stateMode, setStateMode] = useState<PreviewStateMode>(availableStates[0] ?? 'default');
 
+  // Stored colours apply once hydrated (lib/hydration.ts).
+  const canUseDom = useCanUseDom();
   const resolvedAccent = useMemo(() => {
     if (accentOverride) return accentOverride;
-    return resolveAppColorDetails(appId).effective;
-  }, [accentOverride, appId]);
+    return resolveAppColorDetails(appId, { stored: canUseDom }).effective;
+  }, [accentOverride, appId, canUseDom]);
 
   const scopedStyle = useMemo(
     () => buildScopedStageVars(resolvedAccent, theme, density, tokens),

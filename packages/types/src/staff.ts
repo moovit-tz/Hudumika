@@ -34,8 +34,8 @@ export const STAFF_PERMISSIONS = {
   'cases.export': 'Export cases',
   'incidents.view': 'See product incidents and affected customers',
   'incidents.manage': 'Declare, update and resolve incidents',
-  'lens.view': 'See linked Lens engineering issues',
-  'lens.link': 'Link cases and incidents to Lens issues',
+  'lens.view': 'See linked Source engineering issues',
+  'lens.link': 'Link cases and incidents to Source issues',
   'access.request': 'Open a controlled access session to a customer',
   'access.approve': 'Approve other staff members’ access sessions',
   'access.oversee': 'See and revoke every access session',
@@ -47,6 +47,7 @@ export const STAFF_PERMISSIONS = {
   'billing.export': 'Export billing records',
   'monitoring.view': 'See service health, jobs, deliveries and deployments',
   'maintenance.manage': 'Put products into or out of maintenance',
+  'deliveries.manage': 'Replay or discard background jobs and deliveries that gave up',
   'audit.view': 'See audit history',
   'audit.export': 'Export audit history',
   'staff.view': 'See staff members, roles and grants',
@@ -98,7 +99,7 @@ export const STAFF_ROLE_TEMPLATES: StaffRoleTemplate[] = [
   },
   {
     key: 'platform_engineer', name: 'Platform Engineer', description: 'Service health, jobs, deliveries, deployments and engineering issues.', defaultHome: 'service_health', broadScope: true,
-    permissions: ['monitoring.view', 'maintenance.manage', 'products.view', 'incidents.view', 'incidents.manage', 'lens.view', 'lens.link', 'cases.view', 'cases.internal_notes', 'audit.view'],
+    permissions: ['monitoring.view', 'maintenance.manage', 'deliveries.manage', 'products.view', 'incidents.view', 'incidents.manage', 'lens.view', 'lens.link', 'cases.view', 'cases.internal_notes', 'audit.view'],
   },
   {
     key: 'auditor', name: 'Auditor', description: 'Read-only audit history and reports.', defaultHome: 'audit', broadScope: true,
@@ -144,8 +145,8 @@ export interface StaffTool {
   icon: string;
   /** Set when the tool opens another Hudumika app (its name), for the cross-app marker. */
   opensApp?: string;
-  /** Former /admin path, redirected here. */
-  legacyPath: string;
+  /** Former /admin path, redirected here (absent for tools born in the console). */
+  legacyPath?: string;
   requires: { perm: StaffPermission } | 'superadmin';
 }
 
@@ -156,6 +157,7 @@ export const STAFF_TOOLS: StaffTool[] = [
   { id: 'announcements', section: 'customers', label: 'Announcements', path: '/console/customers/announcements', icon: 'bell', legacyPath: '/admin/announcements', requires: { perm: 'customers.view' } },
   { id: 'domains', section: 'products', label: 'Domains', path: '/console/products/domains', icon: 'globe', legacyPath: '/admin/domains', requires: { perm: 'products.view' } },
   { id: 'app-status', section: 'products', label: 'App availability', path: '/console/products/app-status', icon: 'shield', legacyPath: '/admin/app-status', requires: { perm: 'monitoring.view' } },
+  { id: 'dead-letters', section: 'products', label: 'Dead letters', path: '/console/products/dead-letters', icon: 'alertTriangle', requires: { perm: 'monitoring.view' } },
   { id: 'subscriptions', section: 'billing', label: 'Subscriptions', path: '/console/billing/subscriptions', icon: 'creditCard', legacyPath: '/admin/subscriptions', requires: { perm: 'billing.view' } },
   { id: 'packages', section: 'billing', label: 'Plans & add-ons', path: '/console/billing/packages', icon: 'package', legacyPath: '/admin/packages', requires: { perm: 'billing.view' } },
   { id: 'transactions', section: 'billing', label: 'Transactions', path: '/console/billing/transactions', icon: 'receipt', legacyPath: '/admin/transactions', requires: { perm: 'billing.view' } },

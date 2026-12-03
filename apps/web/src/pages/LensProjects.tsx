@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';
@@ -153,7 +153,7 @@ export function LensProjects() {
         titlePlain="Engineering"
         titleEm="projects"
         subtitle="Manage product repositories, engineering domains, and release tracks."
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Projects' }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: 'Projects' }]}
         actions={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <Button

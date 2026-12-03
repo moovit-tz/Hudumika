@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';

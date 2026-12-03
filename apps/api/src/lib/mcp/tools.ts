@@ -1272,7 +1272,7 @@ const chatgpt: McpTool[] = [
 const lensTools: McpTool[] = [
   listTool({
     id: 'lens.search_items', app: 'lens' as any, entitlement: null, actors: ['staff'], roles: ['SUPER_ADMIN'],
-    title: 'Search Lens engineering issues', description: 'Search internal engineering issues and bugs in Lens.',
+    title: 'Search Source engineering issues', description: 'Search internal engineering issues and bugs in Source.',
     path: '/v1/lens/items',
     fields: { id: 'string', ref: 'string', kind: 'string', title: 'string', status: 'string', severity: 'string', confidence: 'string', created_at: 'string' },
     filters: {
@@ -1283,7 +1283,7 @@ const lensTools: McpTool[] = [
   }),
   detailTool({
     id: 'lens.get_item', app: 'lens' as any, entitlement: null, actors: ['staff'], roles: ['SUPER_ADMIN'],
-    title: 'Get Lens item details', description: 'Retrieve detailed information, evidence, and resolution for a Lens item.',
+    title: 'Get Source item details', description: 'Retrieve detailed information, evidence, and resolution for a Source item.',
     path: ref => `/v1/lens/items/${ref}`, routeLabel: '/v1/lens/items/:ref', idDescription: 'Item reference (e.g. LENS-14)',
     fields: { id: 'string', ref: 'string', kind: 'string', title: 'string', body: 'string', status: 'string', severity: 'string', confidence: 'string', evidence: 'string', resolution: 'string' },
   }),

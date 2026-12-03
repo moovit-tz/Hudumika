@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useRef, useCallback, createContext, useContext, useMemo } from 'react';
-import { useSearchParams, Link, Navigate } from 'react-router-dom';
+import { useSearchParams, Link, Navigate } from '../lib/router.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';

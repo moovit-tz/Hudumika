@@ -304,7 +304,7 @@ export interface VisitorSegment {
   utmSource: string;
 }
 
-const DEFAULT_VISITOR_SEGMENT: VisitorSegment = { isNewVisitor: true, referrer: '', utmSource: '' };
+export const DEFAULT_VISITOR_SEGMENT: VisitorSegment = { isNewVisitor: true, referrer: '', utmSource: '' };
 
 /** Pure — no DOM access — so it's testable the same direct way
  *  applyComponentOverrides/renderInlineFormatted above already are. */

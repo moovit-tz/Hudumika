@@ -39,7 +39,9 @@ let generation = 0;
  * row was read on every authenticated request (the maintenance gate) and by
  * several public endpoints every page calls. One stripped snapshot, shared by
  * concurrent callers and cached for CACHE_MS, replaces all of those reads.
- * Logo bytes are still served, from Postgres, by /branding/app-icon/:appId.
+ * Since migration 937 logo bytes live in platform_branding_assets and the
+ * row holds only URLs; the stripping below still covers any legacy data URI.
+ * Logos are served by /branding/app-icon/:appId.
  */
 async function readRaw(): Promise<Record<string, any>> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.settings;
@@ -52,7 +54,7 @@ async function readRaw(): Promise<Record<string, any>> {
               WHEN jsonb_typeof(v) = 'object' AND coalesce(v->>'logo', '') LIKE 'data:%'
                 THEN (v - 'logo'::text) || jsonb_build_object('logo', '/v1/platform/branding/app-icon/' || k, 'logoVersion', left(md5(v->>'logo'), 12))
               WHEN jsonb_typeof(v) = 'object' AND coalesce(v->>'logo', '') <> ''
-                THEN v || jsonb_build_object('logoVersion', left(md5(v->>'logo'), 12))
+                THEN v || jsonb_build_object('logoVersion', coalesce(v->>'logoVersion', left(md5(v->>'logo'), 12)))
               ELSE v END)
           FROM jsonb_each(settings->'branding'->'apps') AS e(k, v)), '{}'::jsonb)) ELSE '{}'::jsonb END)
       ELSE '{}'::jsonb END AS settings

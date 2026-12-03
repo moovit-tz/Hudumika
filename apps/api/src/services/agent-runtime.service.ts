@@ -1,5 +1,6 @@
 import { withTenant } from '../db/client.js';
 import { AGENT_TOOL_REGISTRY, AGENT_TOOL_INPUT_SCHEMAS, runAgentTool, evidenceForTool, type AgentToolResult } from './agent-registry.js';
+import { LANDED_COST_PLAYBOOK } from './landed-cost/agent-tools.js';
 import { AI_PROVIDER_CONFIG, detectAiProvider, generationParams, providerErrorMessage } from '../lib/ai-providers.js';
 import type { AgentApprovalPolicy } from '@hudumika/types';
 
@@ -25,7 +26,12 @@ const SYSTEM_PROMPT = `You are Hudu, the Hudumika workspace agent, embedded acro
 platform. Use the tools provided to answer questions and carry out real work on the tenant's
 own operational data — never guess a number or claim an action succeeded that you didn't
 actually take. If a tool result says an approval is required, tell the user plainly that
-you've asked for approval and are waiting on it. Keep answers concise and concrete.`;
+you've asked for approval and are waiting on it. Keep answers concise and concrete.
+${LANDED_COST_PLAYBOOK}`;
+
+/** Room for a tool call carrying a multi-line commercial invoice (a 10-line
+ *  landed cost estimate's arguments alone run past 1,000 tokens). */
+const MAX_OUTPUT_TOKENS = 4096;
 
 const MAX_TOOL_ROUNDS = 6;
 
@@ -65,17 +71,47 @@ export function decideToolPolicy(approvalPolicy: AgentApprovalPolicy, actorRole:
   return POLICY_TRUSTED_ROLES.includes(actorRole) ? 'allow' : 'require_approval';
 }
 
-/** Per-tool limits from agent_tool_grants.conditions (agent-grants.service.ts). */
-export type ToolLimits = Record<string, { maxAmountTzs?: number }>;
+/** Per-tool limits from agent_tool_grants.conditions (agent-grants.service.ts).
+ *  maxAmountTzs: above it a human must approve. refuseAboveTzs: above it the
+ *  call is refused outright and never offered for approval. */
+export type ToolLimits = Record<string, { maxAmountTzs?: number; refuseAboveTzs?: number }>;
 
-/** True when a call is over a granted limit. A limit only ever adds a human
- *  check (it turns "allow" into "require approval") — it never lets anything
- *  through that policy would have held. An unreadable amount counts as over. */
-export function exceedsToolLimit(toolId: string, input: Record<string, unknown> | null | undefined, limits: ToolLimits): boolean {
-  const max = limits[toolId]?.maxAmountTzs;
-  if (max === undefined) return false;
+/** Over a cap, or an amount that can't be read (which counts as over — a cap
+ *  is never waved through on a missing or garbage amount). */
+function overCap(cap: number | undefined, input: Record<string, unknown> | null | undefined): boolean {
+  if (cap === undefined) return false;
   const amount = Number((input as any)?.amountTzs);
-  return !Number.isFinite(amount) || amount > max;
+  return !Number.isFinite(amount) || amount > cap;
+}
+
+/** True when a call is over a granted approval limit. A limit only ever adds a
+ *  human check (it turns "allow" into "require approval") — it never lets
+ *  anything through that policy would have held. */
+export function exceedsToolLimit(toolId: string, input: Record<string, unknown> | null | undefined, limits: ToolLimits): boolean {
+  return overCap(limits[toolId]?.maxAmountTzs, input);
+}
+
+/** True when a call is over a hard limit and must be refused, not approved. */
+export function refusedByToolLimit(toolId: string, input: Record<string, unknown> | null | undefined, limits: ToolLimits): boolean {
+  return overCap(limits[toolId]?.refuseAboveTzs, input);
+}
+
+export type ToolCallDecision = 'allow' | 'require_approval' | 'deny';
+
+/** The one decision for a tool call: deny (hard limit) wins over
+ *  require_approval (soft limit or policy), which wins over allow. */
+export function decideToolCall(
+  toolId: string, approvalPolicy: AgentApprovalPolicy, input: Record<string, unknown> | null | undefined,
+  limits: ToolLimits, actorRole: string,
+): ToolCallDecision {
+  if (refusedByToolLimit(toolId, input, limits)) return 'deny';
+  if (exceedsToolLimit(toolId, input, limits)) return 'require_approval';
+  return decideToolPolicy(approvalPolicy, actorRole);
+}
+
+export function refusalMessage(toolId: string, limits: ToolLimits): string {
+  const cap = limits[toolId]?.refuseAboveTzs;
+  return `Refused: ${toolId} is not allowed above TZS ${cap?.toLocaleString('en-US') ?? '?'} for this agent. Tell the user it must be done by a person.`;
 }
 
 export interface AgentLoopStepRecord {
@@ -142,7 +178,7 @@ async function runAnthropicLoop(
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, ...generationParams('anthropic', model, 1024), system: systemPrompt, messages, ...(tools.length ? { tools } : {}) }),
+      body: JSON.stringify({ model, ...generationParams('anthropic', model, MAX_OUTPUT_TOKENS), system: systemPrompt, messages, ...(tools.length ? { tools } : {}) }),
     });
     if (!res.ok) {
       const err: any = await res.json().catch(() => ({}));
@@ -179,7 +215,14 @@ async function runAnthropicLoop(
       continue;
     }
 
-    const decision = exceedsToolLimit(tool.id, block.input, toolLimits) ? 'require_approval' : decideToolPolicy(tool.approvalPolicy, actorRole);
+    const decision = decideToolCall(tool.id, tool.approvalPolicy, block.input, toolLimits, actorRole);
+    if (decision === 'deny') {
+      const refused = refusalMessage(tool.id, toolLimits);
+      steps.push({ stepType: 'tool_result', toolId: tool.id, input: block.input, output: refused, status: 'error', latencyMs: 0, error: refused });
+      messages.push({ role: 'assistant', content: data.content });
+      messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: block.id, content: refused, is_error: true }, ...anthropicSkipped(data.content, block.id)] });
+      continue;
+    }
     if (decision === 'require_approval') {
       const preview = await runAgentTool({ tenantId, userId, simulate: true }, tool.id, block.input || {});
       return {
@@ -226,7 +269,7 @@ async function runOpenAiLoop(
     const res = await fetch(providerCfg.baseUrl, {
       method: 'POST',
       headers: { ...providerCfg.authHeaders(apiKey), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, ...generationParams(detectAiProvider(provider, model), model, 1024), messages, ...(tools.length ? { tools } : {}) }),
+      body: JSON.stringify({ model, ...generationParams(detectAiProvider(provider, model), model, MAX_OUTPUT_TOKENS), messages, ...(tools.length ? { tools } : {}) }),
     });
     if (!res.ok) {
       const err: any = await res.json().catch(() => ({}));
@@ -262,7 +305,15 @@ async function runOpenAiLoop(
       continue;
     }
 
-    const decision = exceedsToolLimit(tool.id, input, toolLimits) ? 'require_approval' : decideToolPolicy(tool.approvalPolicy, actorRole);
+    const decision = decideToolCall(tool.id, tool.approvalPolicy, input, toolLimits, actorRole);
+    if (decision === 'deny') {
+      const refused = refusalMessage(tool.id, toolLimits);
+      steps.push({ stepType: 'tool_result', toolId: tool.id, input, output: refused, status: 'error', latencyMs: 0, error: refused });
+      messages.push(message);
+      messages.push({ role: 'tool', tool_call_id: call.id, content: refused });
+      messages.push(...openAiSkipped(message, call.id));
+      continue;
+    }
     if (decision === 'require_approval') {
       const preview = await runAgentTool({ tenantId, userId, simulate: true }, tool.id, input);
       return {

@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from '../lib/router.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
 import { AppSidebar } from '../components/AppSidebar.js';
@@ -8,23 +8,33 @@ import { AppHeader } from '../components/AppHeader.js';
 import { PageLayout } from '../components/PageLayout.js';
 import { useTenantPlan } from '../hooks/useTenantPlan.js';
 import { SectionLoading } from '../components/ui/spinner.js';
+import { ClientOnly } from '../lib/hydration.js';
 
 const L = (load: () => Promise<{ [k: string]: React.ComponentType }>, name: string) =>
   React.lazy(() => load().then(m => ({ default: (m as any)[name] })));
 
+// Map pages (Leaflet) only run in the browser: on a server-rendered page the
+// server sends the loading state and never imports Leaflet (lib/hydration.ts).
+const M = (load: () => Promise<{ [k: string]: React.ComponentType }>, name: string) => {
+  const Page = L(load, name);
+  return function MapPage() {
+    return <ClientOnly fallback={<SectionLoading />}><Page /></ClientOnly>;
+  };
+};
+
 const TrackingDashboard = L(() => import('../pages/TrackingDashboard.js'), 'TrackingDashboard');
-const TrackingLiveMap = L(() => import('../pages/TrackingLiveMap.js'), 'TrackingLiveMap');
+const TrackingLiveMap = M(() => import('../pages/TrackingLiveMap.js'), 'TrackingLiveMap');
 const TrackingVehicles = L(() => import('../pages/TrackingVehicles.js'), 'TrackingVehicles');
 const TrackingNewVehicle = L(() => import('../pages/TrackingNewVehicle.js'), 'TrackingNewVehicle');
 const TrackingAssignments = L(() => import('../pages/TrackingAssignments.js'), 'TrackingAssignments');
-const TrackingVehicleDetail = L(() => import('../pages/TrackingVehicleDetail.js'), 'TrackingVehicleDetail');
+const TrackingVehicleDetail = M(() => import('../pages/TrackingVehicleDetail.js'), 'TrackingVehicleDetail');
 const TrackingVehicleAddEntry = L(() => import('../pages/TrackingVehicleAddEntry.js'), 'TrackingVehicleAddEntry');
 const TrackingDrivers = L(() => import('../pages/TrackingDrivers.js'), 'TrackingDrivers');
 const TrackingDriverNew = L(() => import('../pages/TrackingDriverNew.js'), 'TrackingDriverNew');
 const TrackingDriverDetail = L(() => import('../pages/TrackingDriverDetail.js'), 'TrackingDriverDetail');
 const TrackingShipments = L(() => import('../pages/TrackingShipments.js'), 'TrackingShipments');
-const TrackingRoutePlanner = L(() => import('../pages/TrackingRoutePlanner.js'), 'TrackingRoutePlanner');
-const TrackingHistory = L(() => import('../pages/TrackingHistory.js'), 'TrackingHistory');
+const TrackingRoutePlanner = M(() => import('../pages/TrackingRoutePlanner.js'), 'TrackingRoutePlanner');
+const TrackingHistory = M(() => import('../pages/TrackingHistory.js'), 'TrackingHistory');
 const TrackingMaintenance = L(() => import('../pages/TrackingMaintenance.js'), 'TrackingMaintenance');
 const TrackingMaintenanceNew = L(() => import('../pages/TrackingMaintenanceNew.js'), 'TrackingMaintenanceNew');
 const TrackingFuel = L(() => import('../pages/TrackingFuel.js'), 'TrackingFuel');
@@ -34,7 +44,7 @@ const TrackingVendors = L(() => import('../pages/TrackingVendors.js'), 'Tracking
 const TrackingVendorDetail = L(() => import('../pages/TrackingVendorDetail.js'), 'TrackingVendorDetail');
 const TrackingDocuments = L(() => import('../pages/TrackingDocuments.js'), 'TrackingDocuments');
 const TrackingReminders = L(() => import('../pages/TrackingReminders.js'), 'TrackingReminders');
-const TrackingGeofences = L(() => import('../pages/TrackingGeofences.js'), 'TrackingGeofences');
+const TrackingGeofences = M(() => import('../pages/TrackingGeofences.js'), 'TrackingGeofences');
 const TrackingAlerts = L(() => import('../pages/TrackingAlerts.js'), 'TrackingAlerts');
 const TrackingDriverChat = L(() => import('../pages/TrackingDriverChat.js'), 'TrackingDriverChat');
 const TrackingReports = L(() => import('../pages/TrackingReports.js'), 'TrackingReports');

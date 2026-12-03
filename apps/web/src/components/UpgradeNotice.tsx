@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { Icon, type IconName } from './Icon.js';
 import { FeaturedIcon } from './ui/featured-icon.js';
 import { Button } from './ui/button.js';

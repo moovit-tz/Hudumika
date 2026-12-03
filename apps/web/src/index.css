@@ -7624,3 +7624,7 @@ div[data-radix-popper-content-wrapper],
   .page-header-crumb-link { display: inline-flex; align-items: center; min-height: 32px; }
   .cc-view-btn { min-height: 36px; }
 }
+
+/* Next product pages: a reloaded tab that was idle-locked stays hidden until
+   the lock screen mounts (apps/next/app/(products)/load.tsx, useIdleLock). */
+html.idle-locked .app-container { visibility: hidden; }

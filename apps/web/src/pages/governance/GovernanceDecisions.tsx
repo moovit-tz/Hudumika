@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { PersonAvatar, CompanyAvatar } from '../../components/PersonAvatar.js';
 import { Icon } from '../../components/Icon.js';
@@ -89,7 +89,7 @@ export function GovernanceDecisions({ procurement = false }: { procurement?: boo
   const filtersActive = f.conformance !== ALL || f.decision_type !== ALL || f.entity_id !== ALL || f.severity !== ALL || !!params.get('q');
   return (
     <div className="gov-page">
-      <PageHeader crumbs={[{ label: 'ComplyOS', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, procurement ? 'Procurement' : 'Decision register']}
+      <PageHeader crumbs={[{ label: 'Custodia', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, procurement ? 'Procurement' : 'Decision register']}
         titlePlain={procurement ? 'Procurement' : 'Decision'} titleEm={procurement ? 'checks' : 'register'}
         actions={<Button variant="outline" size="sm" onClick={() => {
           const qs = new URLSearchParams();
@@ -248,7 +248,7 @@ export function GovernanceDecisionDetail() {
   const [rechecking, setRechecking] = useState(false);
   const load = useCallback(() => { apiFetch(`${G}/decisions/${id}`).then(setD).catch(e => setError(e instanceof Error ? e.message : 'Could not load this decision.')); }, [id]);
   useEffect(load, [load]);
-  const crumbs = [{ label: 'ComplyOS', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, { label: 'Decision register', to: '/complyos/governance/decisions' }];
+  const crumbs = [{ label: 'Custodia', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, { label: 'Decision register', to: '/complyos/governance/decisions' }];
   if (error) return <div className="gov-page"><PageHeader crumbs={crumbs} titlePlain="Decision not" titleEm="found" subtitle={error} onBack={() => navigate('/complyos/governance/decisions')} /></div>;
   if (!d) return <div className="gov-page"><PageHeader crumbs={crumbs} titlePlain="Loading" titleEm="decision" /><div className="gov-skeleton" aria-busy="true" /></div>;
   const c = CONFORMANCE[d.conformance];

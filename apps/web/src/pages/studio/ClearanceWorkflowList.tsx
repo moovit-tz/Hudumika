@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import { Icon, type IconName } from '../../components/Icon.js';
 import { Banner } from '../../components/ui/alert.js';

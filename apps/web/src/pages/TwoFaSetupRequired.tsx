@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '../lib/router.js';
 import { QRCodeSVG } from 'qrcode.react';
 import { Icon } from '../components/Icon.js';
 import { Button } from '../components/ui/button.js';

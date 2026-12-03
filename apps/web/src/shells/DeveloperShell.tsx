@@ -1,7 +1,7 @@
 // ─── apps/web/src/shells/DeveloperShell.tsx ───────────────────────
 // Developer Platform App Shell for Hudumika Developer
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from '../lib/router.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
 import { AppSidebar, type SidebarSection } from '../components/AppSidebar.js';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { SignEditor } from './SignEditor.js';
 import { LawDepotDocumentBuilder } from './LawDepotDocumentBuilder.js';
 import { LawDepotCreationHub } from './LawDepotCreationHub.js';

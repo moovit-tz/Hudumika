@@ -1,0 +1,44 @@
+{
+  "name": "Sea 1×20ft, flocculant, SADC origin",
+  "reference": "docs/landed-cost/reference/GMTL_SENFLOC_Landed_Cost_1x20ft_MEDUW5507381.xlsx, sheet 'Landed Cost'",
+  "input": {
+    "fx": { "tzs_per_usd": 2700 },
+    "shipment": {
+      "mode": "FCL",
+      "containers": [{ "size": "20ft", "count": 1 }],
+      "bills": 1,
+      "gross_kg": 15000,
+      "freight": { "basis": "per_container", "rate": 3750 },
+      "insurance": { "basis": "amount", "amount": 15 }
+    },
+    "items": [
+      { "description": "Flocculant, 25 kg bags", "hs_code": "3906.90.90", "qty": 1, "unit_price": 41685, "duty_rate": 0, "duty_rate_status": "confirmed", "origin_certificate": true }
+    ],
+    "tax": { "rdl_rate": 2, "cpf_rate": 0.6, "cpf_basis": "FOB", "vat_rate": 18, "vat_base_includes_cpf": true, "charges_vat_rate": 18, "tbs_penalty": false, "tbs_penalty_rate": 15 },
+    "rate_items": [
+      { "seed": "TPA_WHARFAGE", "rate": 1.6 },
+      { "seed": "TPA_PIDL", "rate": 4.5 },
+      { "seed": "TPA_GREEN_PORT", "rate": 50, "rate_40ft": 100 },
+      { "seed": "ICD_CORRIDOR", "rate": 6 },
+      { "seed": "ICD_VERIFICATION", "rate": 90 },
+      { "seed": "ICD_MOVEMENT", "rate": 70 },
+      { "seed": "ICD_PORT_HANDLING", "rate": 90 },
+      { "seed": "ICD_TRANSFER", "rate": 150 },
+      { "seed": "SL_DELIVERY_ORDER", "rate": 400, "vat_applies": false },
+      { "seed": "SL_CONTAINER_DEPOSIT", "rate": 500 },
+      { "seed": "AG_AGENCY_CONTAINER", "rate": 600, "vat_applies": false },
+      { "seed": "AG_TRANSPORT_CONTAINER", "rate": 600, "vat_applies": false },
+      { "seed": "AG_DISBURSEMENT", "rate": 5, "vat_applies": false }
+    ]
+  },
+  "expected": {
+    "cif_usd": 45450,
+    "tra_usd": 9548.7498,
+    "sections": { "TPA": 1424.13461438, "ICD": 479.08, "SHIPPING_LINE": 400, "AGENT": 1792.598220719 },
+    "landed_cost_usd": 59094.562635099,
+    "landed_cost_tzs": 159555319.114767,
+    "cash_upfront_usd": 59594.562635099,
+    "paid_to_agent_usd": 13644.562635099,
+    "uplift_on_fob": 0.417645739117165
+  }
+}

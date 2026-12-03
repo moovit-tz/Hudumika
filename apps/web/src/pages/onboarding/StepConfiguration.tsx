@@ -4,7 +4,7 @@ import { signupPackageAmount } from '@hudumika/types';
 import { formatAmount } from '../../lib/currency.js';
 import type { StepProps } from './types.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../components/ui/select.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';

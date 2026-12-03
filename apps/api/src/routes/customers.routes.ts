@@ -726,7 +726,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
       } as any).execute();
 
       // ── email the invite link ────────────────────────────────────────────
-      const appBase = (env.PUBLIC_APP_URL || (env.APP_ENV === 'production' ? 'https://hudumika.tz' : 'http://localhost:5173')).replace(/\/+$/, '');
+      const appBase = (env.PUBLIC_APP_URL || (env.APP_ENV === 'production' ? 'https://app.hudumika.com' : 'http://localhost:5173')).replace(/\/+$/, '');
       const inviteUrl = `${appBase}/accept-customer-invite?token=${token}`;
 
       const tenantInfo = {

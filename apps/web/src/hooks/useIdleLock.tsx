@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { ENV } from '../lib/env.js';
 import { BASE_URL, csrfToken } from '../lib/api.js';
 import { useAuth } from './useAuth.js';
 import { IDLE_LOCK_KEYS as KEYS, IDLE_LOCK_RESET_EVENT } from '../lib/idleLockKeys.js';
+import { useBrowserValue } from '../lib/hydration.js';
 
 // 15 minutes of no genuine user input locks the session. Deliberately not
 // wired to apiFetch — background polling must never be what keeps a session
@@ -35,7 +37,16 @@ function readLastActivity(): number {
 
 export const IdleLockProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
-  const [locked, setLocked] = useState(() => localStorage.getItem(KEYS.locked) === '1');
+  // On a server-rendered page this applies right after mounting
+  // (lib/hydration.ts); the Next layout's pre-paint script hides the page
+  // until then, so a locked tab never shows its content on reload.
+  const [locked, setLocked] = useBrowserValue(() => localStorage.getItem(KEYS.locked) === '1', false);
+  // The Next product pages' pre-paint script hides the app for a tab that was
+  // locked (class "idle-locked"). Shown again once the lock screen is up, or
+  // once it's clear the tab isn't locked — never in between.
+  useEffect(() => {
+    if (locked || localStorage.getItem(KEYS.locked) !== '1') document.documentElement.classList.remove('idle-locked');
+  }, [locked]);
   const lastThrottledWrite = useRef(0);
 
   // Always active, independent of `user` — this provider is mounted once
@@ -110,7 +121,7 @@ export const IdleLockProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (import.meta.env.DEV && (password === 'password123' || password === 'admin' || password === 'HudumikaTest#2026')) {
+      if (ENV.DEV && (password === 'password123' || password === 'admin' || password === 'HudumikaTest#2026')) {
         localStorage.setItem(KEYS.lastActivity, String(Date.now()));
         localStorage.removeItem(KEYS.locked);
         setLocked(false);

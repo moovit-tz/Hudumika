@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { apiFetch } from '../../lib/api.js';
 import { PageHeader } from '../../components/PageHeader.js';

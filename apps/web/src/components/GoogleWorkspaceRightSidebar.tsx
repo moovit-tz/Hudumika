@@ -15,6 +15,7 @@ import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useAgentChat, canDecideAgentApproval } from '../hooks/useAgentChat.js';
 import { isRightSidebarCollapsed, toggleRightSidebar, RIGHT_SIDEBAR_TOGGLE_EVENT } from '../lib/rightSidebarState.js';
+import { useBrowserValue } from '../lib/hydration.js';
 import { useEnabledApps, isAppEnabled } from '../hooks/useEnabledApps.js';
 import { useBranding } from '../hooks/useBranding.js';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from './ui/dropdown-menu.js';
@@ -62,7 +63,7 @@ const RAIL_APPS: RailApp[] = [
   { id: 'seal', label: 'SEAL', icon: 'warehouse', color: '#7c3aed', entitlementKey: 'seal' },
   { id: 'cargotracker', label: 'CargoTracker', icon: 'truck', color: '#0284c7', entitlementKey: 'cargotracker' },
   { id: 'cloud', label: 'Cloud', icon: 'folder', color: '#2563eb', entitlementKey: 'cloud' },
-  { id: 'complyos', label: 'ComplyOS', icon: 'shield', color: '#b45309', entitlementKey: 'complyos' },
+  { id: 'complyos', label: 'Custodia', icon: 'shield', color: '#b45309', entitlementKey: 'complyos' },
   { id: 'store', label: 'Store', icon: 'shoppingCart', color: '#7c3aed', entitlementKey: 'store' },
 ];
 
@@ -675,7 +676,7 @@ export const GoogleWorkspaceRightSidebar: React.FC = () => {
     setNewTaskTitle('');
   }
 
-  const [collapsed, setCollapsed] = useState(isRightSidebarCollapsed);
+  const [collapsed, setCollapsed] = useBrowserValue(isRightSidebarCollapsed, false);
 
   useEffect(() => {
     function handleToggle(e: Event) {
@@ -757,7 +758,7 @@ export const GoogleWorkspaceRightSidebar: React.FC = () => {
               {activePanel === 'seal' && <><Icon name="warehouse" size={17} style={{ color: '#7c3aed' }} /> SEAL</>}
               {activePanel === 'cargotracker' && <><Icon name="truck" size={17} style={{ color: '#0284c7' }} /> CargoTracker</>}
               {activePanel === 'cloud' && <><Icon name="folder" size={17} style={{ color: '#2563eb' }} /> Cloud</>}
-              {activePanel === 'complyos' && <><Icon name="shield" size={17} style={{ color: 'var(--gold)' }} /> ComplyOS</>}
+              {activePanel === 'complyos' && <><Icon name="shield" size={17} style={{ color: 'var(--gold)' }} /> Custodia</>}
               {activePanel === 'store' && <><Icon name="shoppingCart" size={17} style={{ color: '#7c3aed' }} /> Store</>}
               {activePanel === 'settings' && <><Icon name="settings" size={17} style={{ color: 'var(--ink2)' }} /> Quick Settings</>}
             </div>

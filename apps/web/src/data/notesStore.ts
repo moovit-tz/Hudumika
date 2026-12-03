@@ -186,6 +186,14 @@ let peopleStore: Record<string, Person> = {};
 let activeFilter: NotesFilterId = 'all';
 let viewMode: 'grid' | 'list' = 'grid';
 let searchQuery = '';
+
+// Server snapshots (useSyncExternalStore's third argument): what a page
+// rendered on the Next server, and the browser's hydration pass over it, see.
+// Always these fixed initial values, never the module's own variables, which
+// on the server live in one process shared by every visitor.
+const SERVER_NOTES: NoteItem[] = [];
+const SERVER_LABELS: NoteLabel[] = [];
+const SERVER_PEOPLE: Record<string, Person> = {};
 let loaded = false;
 let loading = false;
 // True once the server reports at least one more note past the current
@@ -266,40 +274,40 @@ export async function loadMoreNotes(): Promise<void> {
 }
 
 export function useNotesLoaded(): boolean {
-  return useSyncExternalStore(subscribeNotes, () => loaded);
+  return useSyncExternalStore(subscribeNotes, () => loaded, () => false);
 }
 
 export function useNotesLoading(): boolean {
-  return useSyncExternalStore(subscribeNotes, () => loading);
+  return useSyncExternalStore(subscribeNotes, () => loading, () => false);
 }
 
 export function useHasMoreNotes(): boolean {
-  return useSyncExternalStore(subscribeNotes, () => hasMoreNotes);
+  return useSyncExternalStore(subscribeNotes, () => hasMoreNotes, () => false);
 }
 
 // React Hooks
 export function useNotes(): NoteItem[] {
-  return useSyncExternalStore(subscribeNotes, () => notesStore);
+  return useSyncExternalStore(subscribeNotes, () => notesStore, () => SERVER_NOTES);
 }
 
 export function useNoteLabels(): NoteLabel[] {
-  return useSyncExternalStore(subscribeNotes, () => labelsStore);
+  return useSyncExternalStore(subscribeNotes, () => labelsStore, () => SERVER_LABELS);
 }
 
 export function usePeopleById(): Record<string, Person> {
-  return useSyncExternalStore(subscribeNotes, () => peopleStore);
+  return useSyncExternalStore(subscribeNotes, () => peopleStore, () => SERVER_PEOPLE);
 }
 
 export function useActiveNotesFilter(): NotesFilterId {
-  return useSyncExternalStore(subscribeNotes, () => activeFilter);
+  return useSyncExternalStore(subscribeNotes, () => activeFilter, () => 'all' as NotesFilterId);
 }
 
 export function useNotesViewMode(): 'grid' | 'list' {
-  return useSyncExternalStore(subscribeNotes, () => viewMode);
+  return useSyncExternalStore(subscribeNotes, () => viewMode, () => 'grid' as const);
 }
 
 export function useNotesSearchQuery(): string {
-  return useSyncExternalStore(subscribeNotes, () => searchQuery);
+  return useSyncExternalStore(subscribeNotes, () => searchQuery, () => '');
 }
 
 // Actions & Mutators

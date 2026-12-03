@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../lib/router.js';
 import { apiFetch, csrfToken } from '../lib/api.js';
 import { TRUSTED_ONDI_ISSUERS } from '../lib/appEntry.js';
 import { Icon } from '../components/Icon.js';

@@ -511,7 +511,7 @@ import { PageLayout } from '@/components/PageLayout';`,
     status: 'stable',
     sourcePath: 'apps/web/src/pages/design_system/ComponentsCatalogPage.tsx',
     summary: 'PageHeader -> MetricsRow -> SearchToolbar -> DataTable -> PaginationBar with bulk action bar and slide-over Sheet detail.',
-    whenToUse: 'Standard operational registers across ClearOS, FinOps, Axis, ComplyOS, and CRM.',
+    whenToUse: 'Standard operational registers across ClearOS, FinOps, Axis, Custodia, and CRM.',
     whenNotToUse: 'Full-bleed canvas tools like live maps, calendar grids, or POS checkout terminals.',
     variants: ['register-with-kpis', 'register-minimal'],
     states: ['default', 'selected', 'loading', 'error'],
@@ -818,7 +818,7 @@ export const QUALITY_CHECKS: QualityCheckSpec[] = [
 
 export const EXCEPTION_REGISTER: ExceptionEntry[] = [
   { id: 'EX-01', surface: 'ClearOSShell / ClearOS CSS', category: 'Domain branding & maps', reason: 'Legacy clearance workflow palette and Leaflet map panes pending Phase 2 audit.', reviewDate: '2026-Q4', status: 'in-remediation' },
-  { id: 'EX-02', surface: 'ComplyOSShell / ComplyOS pages', category: 'Third-party & regulatory cards', reason: 'Regulatory risk cards scheduled right after Axis pilot completion.', reviewDate: '2026-Q4', status: 'in-remediation' },
+  { id: 'EX-02', surface: 'ComplyOSShell / Custodia pages', category: 'Third-party & regulatory cards', reason: 'Regulatory risk cards scheduled right after Axis pilot completion.', reviewDate: '2026-Q4', status: 'in-remediation' },
   { id: 'EX-03', surface: 'Full-viewport Canvas Apps (POS, Email, Calendar, Tracking Map)', category: 'PageLayout exemption', reason: 'Require edge-to-edge 100vh viewport split; footer intentionally excluded inside canvas mode.', reviewDate: 'Permanent architectural waiver', status: 'active-waiver' },
   { id: 'EX-04', surface: 'ContactsApp (.contacts-avatar-rainbow)', category: 'Brand signifier', reason: 'Google-Contacts-inspired multi-color "+" creation button preserved by design.', reviewDate: 'Permanent architectural waiver', status: 'active-waiver' },
   { id: 'EX-05', surface: 'ClearOS PDF Export Templates (LandedCostPage)', category: 'Print & PDF stylesheet', reason: 'Signature ClearOS #161A1E dark hero print sheet preserved per AGENTS.md print invariant.', reviewDate: 'Permanent architectural waiver', status: 'active-waiver' },
@@ -867,7 +867,7 @@ export const PILOT_APPS: PilotAppRow[] = [
   },
   {
     appId: 'complyos',
-    appName: 'ComplyOS',
+    appName: 'Custodia',
     route: '/complyos',
     shellFile: 'apps/web/src/shells/ComplyOSShell.tsx',
     status: 'baseline',

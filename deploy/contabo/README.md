@@ -1,6 +1,6 @@
 # Contabo launch
 
-This is a single-VPS deployment of the existing Hudumika applications: compiled Node API, built React frontend, PostgreSQL, Redis, ClamAV and Caddy. Database/Redis/scanner/API ports are private. The API runs as a non-root user and uses the restricted database role. Uploads, signing identities, database state and TLS certificates survive container replacement.
+This is a single-VPS deployment of the existing Hudumika applications: compiled Node API, the Next.js web app (`apps/next`, standalone server), PostgreSQL, Redis, ClamAV and an nginx gateway with certbot. Database/Redis/scanner/API ports are private. The API runs as a non-root user and uses the restricted database role. Uploads, signing identities, database state and TLS certificates survive container replacement.
 
 ## One-time setup
 
@@ -36,7 +36,13 @@ Initial builds can take many minutes for this repository and need substantially 
 
 The script does **not** run demo seeds or create accounts with published passwords. Use the application's onboarding flow to establish the first real workspace and administrators.
 
-Caddy [obtains and renews HTTPS certificates](https://caddyserver.com/docs/automatic-https) once DNS and inbound connectivity are correct. App, database and queue containers restart automatically after failures/reboots when Docker starts at boot. ClamAV must be healthy; upload scanning is required. Only the proxy is trusted to supply the visitor's IP (`TRUST_PROXY=1`). Do not publish the API port directly.
+The gateway (`deploy/contabo/nginx`) requests a Let's Encrypt certificate per host over HTTP-01 once DNS and inbound connectivity are correct, and renews twice a day. A host without a certificate yet is left out of the HTTPS config and retried at the next renewal pass, so one host whose DNS still points elsewhere never blocks the others.
+
+**Passkeys across hosts.** Passkeys are tied to one domain. By default it is `APP_DOMAIN`, so a passkey registered on `app.hudumika.com` does not work on `custodia.hudumika.com`. Set `WEBAUTHN_RP_ID=hudumika.com` (the app host or a parent domain of it; anything else is ignored with a logged error) and passkeys work on every `APP_HOSTS` host under it. Set it before people register passkeys: changing it later invalidates passkeys registered under the old value, and their owners have to register again.
+
+**HTTPS-only (HSTS).** Off by default. Once every host serves HTTPS reliably, set `HSTS_MAX_AGE` in `.env.production`: start with `300` (five minutes), check, then raise it to `31536000` (a year). Browsers then refuse plain HTTP for those hosts for the whole period, which can't be undone from the server, so don't jump straight to a year. `HSTS_INCLUDE_SUBDOMAINS=1` extends it to every subdomain of each host's name; set it only when all of them are HTTPS.
+
+**App hosts.** `APP_DOMAIN` is the main app (`app.hudumika.com`). To serve a product on its own host in single-app mode, point that host's A record at this server, add it to `APP_HOSTS` in `.env.production` (space-separated, e.g. `APP_HOSTS='custodia.hudumika.com source.hudumika.com finops.hudumika.com'`) and redeploy. The same value tells the API to trust that origin for CORS and the live-update socket. The subdomain names the web app recognises are listed in `apps/web/src/lib/appEntry.ts`. App, database and queue containers restart automatically after failures/reboots when Docker starts at boot. ClamAV must be healthy; upload scanning is required. Only the proxy is trusted to supply the visitor's IP (`TRUST_PROXY=1`). Do not publish the API port directly.
 
 ## Backups and rollback
 

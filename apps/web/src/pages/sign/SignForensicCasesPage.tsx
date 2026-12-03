@@ -7,7 +7,7 @@
 // reviews what was found, the evidence it was built from, and the full
 // chain of custody, then resolves or dismisses it.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../../lib/router.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../components/ui/select.js';
 import { SingleSelectFilter } from '../../components/ui/filter-dropdown.js';
 import { apiFetch, BASE_URL } from '../../lib/api.js';

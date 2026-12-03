@@ -1,3 +1,5 @@
+import { webauthnOrigin } from './webauthn-config.js';
+
 interface EnvelopeTenant {
   name: string;
   logo_url: string | null;
@@ -14,8 +16,11 @@ interface EnvelopeTenant {
  */
 export function wrapEmailHtml(tenant: EnvelopeTenant, innerHtml: string, signatureHtml?: string | null): string {
   const accent = tenant.primary_color || '#0d7a6b';
-  const brandMark = tenant.logo_url
-    ? `<img src="${tenant.logo_url}" alt="${tenant.name}" style="max-height:40px;" />`
+  // Stored logos are app-relative (/v1/public/tenant-logo/…, migration 938);
+  // an email needs the absolute address.
+  const logoSrc = tenant.logo_url?.startsWith('/') ? `${webauthnOrigin()}${tenant.logo_url}` : tenant.logo_url;
+  const brandMark = logoSrc
+    ? `<img src="${logoSrc}" alt="${tenant.name}" style="max-height:40px;" />`
     : `<span style="font-size:18px;font-weight:700;color:${accent};">${tenant.name}</span>`;
 
   return `

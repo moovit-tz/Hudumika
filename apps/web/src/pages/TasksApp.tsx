@@ -11,7 +11,7 @@ import {
   fetchTodoComments, postTodoComment, deleteTodoComment,
   Todo, TaskStatus, TaskPriority, TodoComment,
 } from '../data/calendarStore.js';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { ReminderPicker } from '../components/ReminderPicker.js';

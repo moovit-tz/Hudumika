@@ -40,10 +40,12 @@ function normalizeLegacyAccent(v: string | null | undefined): string | null {
  * the full 5-layer precedence chain so App Configurator can show admins
  * exactly *why* an app has its active color and which layer won.
  */
-export function resolveAppColorDetails(appId: string): AppColorResolution {
+/** `stored: false` ignores this browser's stored colours (and design-system
+ *  version): what a server-rendered page shows until it has hydrated. */
+export function resolveAppColorDetails(appId: string, { stored = true }: { stored?: boolean } = {}): AppColorResolution {
   const defaultColor = DEFAULT_APP_COLORS[appId as ShellAppId] ?? DEFAULT_BRAND_ACCENT;
-  const hasLs = typeof localStorage !== 'undefined';
-  const dsv = readDesignSystemVersion();
+  const hasLs = stored && typeof localStorage !== 'undefined';
+  const dsv = hasLs ? readDesignSystemVersion() : { version: 'v1' as const, v2Color: '' };
   const v2Color = dsv.version === 'v2' ? dsv.v2Color : null;
   const tenantApp = hasLs ? normalizeLegacyAccent(localStorage.getItem(`hudumika_tenant_app_color_${appId}`)) : null;
   const platformApp = hasLs ? normalizeLegacyAccent(localStorage.getItem(`hudumika_app_color_${appId}`)) : null;

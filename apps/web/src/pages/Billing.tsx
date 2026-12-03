@@ -5,7 +5,7 @@ import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { downloadDocumentBatch } from '../lib/financeDocuments.js';
 import { csvText } from '../lib/financeDocuments.js';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '../lib/router.js';
 import { Button } from '../components/ui/button.js';
 import { formatAmount, formatCompact } from '../lib/currency.js';
 import type { InvoiceListPage } from '@hudumika/types';

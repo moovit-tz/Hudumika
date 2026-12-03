@@ -8,7 +8,7 @@
  * same code that produced the original PDF.
  */
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../lib/router.js';
 import { BASE_URL } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { printSharedReport } from './LandedCostPage.js';

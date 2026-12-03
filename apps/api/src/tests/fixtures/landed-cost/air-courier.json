@@ -1,0 +1,38 @@
+{
+  "name": "Air courier through the JNIA hub, same 12 drives",
+  "reference": "docs/landed-cost/reference/GMTL_ABB_ACS800_Landed_Cost_Courier.xlsx, sheet 'Landed Cost'",
+  "input": {
+    "fx": { "tzs_per_usd": 2700 },
+    "shipment": {
+      "mode": "COURIER",
+      "awbs": 1,
+      "chargeable_kg": 550,
+      "freight": { "basis": "per_kg", "rate": 7 },
+      "insurance": { "basis": "pct_of_fob", "rate": 1.5 }
+    },
+    "items": [
+      { "description": "Variable-frequency drive, model 0135-3", "hs_code": "8504.40.90", "qty": 2, "unit_price": 2273, "duty_rate": 25, "duty_rate_status": "unconfirmed" },
+      { "description": "Variable-frequency drive, model 0050-3", "hs_code": "8504.40.90", "qty": 10, "unit_price": 1893, "duty_rate": 25, "duty_rate_status": "unconfirmed" }
+    ],
+    "tax": { "rdl_rate": 2, "cpf_rate": 0.6, "cpf_basis": "FOB", "vat_rate": 18, "vat_base_includes_cpf": true, "charges_vat_rate": 18, "tbs_penalty": false, "tbs_penalty_rate": 15 },
+    "rate_items": [
+      { "seed": "SP_0008", "rate": 20 },
+      { "seed": "SP_0045", "rate": 0.113 },
+      { "seed": "CR_HANDLING", "rate": 0.2 },
+      { "seed": "CR_RELEASE", "rate": 50 },
+      { "seed": "AG_AGENCY_CONSIGNMENT", "rate": 300, "vat_applies": false },
+      { "seed": "AG_TRANSPORT_CONSIGNMENT", "rate": 100, "vat_applies": false },
+      { "seed": "AG_DISBURSEMENT", "rate": 5, "vat_applies": false }
+    ]
+  },
+  "expected": {
+    "cif_usd": 27678.14,
+    "tra_usd": 13966.530684,
+    "sections": { "AIRPORT": 188.8, "AGENT": 1107.7665342 },
+    "landed_cost_usd": 42941.2372182,
+    "landed_cost_tzs": 115941340.48914,
+    "paid_to_agent_usd": 15263.0972182,
+    "landed_unit_usd": [4157.66877649381, 3462.58996652124],
+    "sensitivity": { "10": 37797.2548992, "0": 34367.9333532 }
+  }
+}

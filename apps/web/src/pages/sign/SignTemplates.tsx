@@ -1,6 +1,6 @@
 // ─── SignTemplates.tsx — Template library page ────────────────────────────────
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import type { SignTemplate } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

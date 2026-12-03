@@ -1,7 +1,7 @@
 import { WorkspaceCustomers } from '../superadmin/DashboardCompanies.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { splitHeading } from './ToolPageHeader.js';
 import { Button } from '../../components/ui/button.js';

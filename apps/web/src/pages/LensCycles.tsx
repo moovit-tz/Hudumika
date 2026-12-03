@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import type { LensCycle } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
 import { Badge } from '../components/ui/badge.js';
@@ -88,7 +88,7 @@ export function LensCycles() {
   return (
     <div className="lens-workspace">
       <PageHeader
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Cycles' }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: 'Cycles' }]}
         titlePlain="Planning"
         titleEm="cycles"
         subtitle="Time-boxed iteration schedules, cycle goals, and sprint delivery."

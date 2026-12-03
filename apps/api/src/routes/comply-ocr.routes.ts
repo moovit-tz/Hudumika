@@ -106,7 +106,7 @@ export async function complyOcrRoutes(fastify: FastifyInstance) {
 
       return { success: true, simulated: false, result };
     } catch (err: any) {
-      fastify.log.error(err, 'ComplyOS OCR scan failed');
+      fastify.log.error(err, 'Custodia OCR scan failed');
       return reply.status(500).send({ error: err.message || 'OCR scan failed' });
     }
   });

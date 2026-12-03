@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route } from '../lib/router.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { AppSidebar, type SidebarSection } from '../components/AppSidebar.js';
 import { AppHeader } from '../components/AppHeader.js';

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ENV } from '../lib/env.js';
 import { squirclePath, SQUIRCLE_PATH_40 } from '../lib/squircle.js';
 import { DEFAULT_APP_COLORS } from '../lib/appDefaults.js';
 
@@ -24,12 +25,12 @@ export const roleCanOpenApp = (appId: string, role?: string | null) => !ROLE_GAT
 
 export const LAUNCHER_APPS: Array<{ id: string; name: string; color: string; path: string }> = [
   { id: 'design-system', name: 'Design System', color: DEFAULT_APP_COLORS['design-system'], path: '/design-system' },
-  { id: 'lens',      name: 'Lens',     color: DEFAULT_APP_COLORS.lens,     path: '/lens'      },
+  { id: 'lens',      name: 'Source',     color: DEFAULT_APP_COLORS.lens,     path: '/lens'      },
   { id: 'clearos',   name: 'ClearOS',  color: DEFAULT_APP_COLORS.clearos,  path: '/clearos'   },
   { id: 'finops',    name: 'FinOps',   color: DEFAULT_APP_COLORS.finops,   path: '/finance'   },
   { id: 'nexushr',   name: 'Axis',     color: DEFAULT_APP_COLORS.nexushr,  path: '/nexushr'   },
   { id: 'bliss',     name: 'Bliss',    color: DEFAULT_APP_COLORS.bliss,    path: '/bliss'     },
-  { id: 'complyos',  name: 'ComplyOS', color: DEFAULT_APP_COLORS.complyos, path: '/complyos'  },
+  { id: 'complyos',  name: 'Custodia', color: DEFAULT_APP_COLORS.complyos, path: '/complyos'  },
   { id: 'crm',       name: 'CRM',      color: DEFAULT_APP_COLORS.crm,      path: '/crm'       },
   { id: 'cloud',     name: 'Cloud',    color: DEFAULT_APP_COLORS.cloud,    path: '/cloud'     },
   { id: 'email',     name: 'Email',    color: DEFAULT_APP_COLORS.email,    path: '/email'     },
@@ -59,18 +60,18 @@ export const LAUNCHER_APPS: Array<{ id: string; name: string; color: string; pat
   { id: 'sms',       name: 'SMS',      color: DEFAULT_APP_COLORS.sms,      path: '/sms'       },
   { id: 'projects',  name: 'Projects', color: DEFAULT_APP_COLORS.projects, path: '/projects'  },
   { id: 'developer', name: 'Developer', color: DEFAULT_APP_COLORS.developer, path: '/developer' },
-  { id: 'tuma',      name: 'Tuma',      color: DEFAULT_APP_COLORS.tuma,     path: import.meta.env.VITE_TUMA_PORTAL_URL?.trim() || (import.meta.env.DEV ? 'http://localhost:3100/en/portal' : '/tuma') },
+  { id: 'tuma',      name: 'Tuma',      color: DEFAULT_APP_COLORS.tuma,     path: ENV.TUMA_PORTAL_URL || (ENV.DEV ? 'http://localhost:3100/en/portal' : '/tuma') },
   // /sso, not root — LexCore's root ('/') is its public marketing Landing
   // page with no auth check at all; /sso is the auto-start-Ondi entry point
   // (SsoStart.tsx) that actually lands a Hudumika-signed-in user straight
   // into the dashboard, matching Tuma's launcher entry behavior.
-  { id: 'lexcore',   name: 'LexCore',   color: DEFAULT_APP_COLORS.lexcore,  path: import.meta.env.VITE_LEXCORE_URL?.trim() || (import.meta.env.DEV ? 'http://localhost:5175/sso' : '/lexcore/sso') },
+  { id: 'lexcore',   name: 'LexCore',   color: DEFAULT_APP_COLORS.lexcore,  path: ENV.LEXCORE_URL || (ENV.DEV ? 'http://localhost:5175/sso' : '/lexcore/sso') },
   // /sso (not the bare origin) — same reasoning as LexCore above: this is
   // the auto-start-Ondi entry point, not a page with its own sign-in click.
   // Ngao is Hudumika's PDPC/GDPR compliance product, a separate codebase
   // (D:\Apps\Ngao) forked from LexCore's scaffold — not an internal route.
-  { id: 'ngao',      name: 'Ngao',      color: DEFAULT_APP_COLORS.ngao,     path: import.meta.env.VITE_NGAO_URL?.trim() || (import.meta.env.DEV ? 'http://localhost:5176/sso' : '/ngao/sso') },
-  ...(import.meta.env.DEV || import.meta.env.VITE_STRIDE_URL?.trim() ? [{ id: 'stride', name: 'Stride', color: '#4f46e5', path: import.meta.env.VITE_STRIDE_URL?.trim() || 'http://localhost:3101/' }] : []),
+  { id: 'ngao',      name: 'Ngao',      color: DEFAULT_APP_COLORS.ngao,     path: ENV.NGAO_URL || (ENV.DEV ? 'http://localhost:5176/sso' : '/ngao/sso') },
+  ...(ENV.DEV || ENV.STRIDE_URL ? [{ id: 'stride', name: 'Stride', color: '#4f46e5', path: ENV.STRIDE_URL || 'http://localhost:3101/' }] : []),
   { id: 'gereji',    name: 'Gereji',    color: DEFAULT_APP_COLORS.gereji,   path: '/gereji'    },
   { id: 'zentra',    name: 'Zentra',    color: DEFAULT_APP_COLORS.zentra,   path: '/zentra'    },
   { id: 'pulse',     name: 'Pulse',     color: DEFAULT_APP_COLORS.pulse,    path: '/pulse'     },

@@ -134,6 +134,10 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   // (a loss debits it, a gain credits it), same shape the plan specified.
   // Backfilled to existing tenants by migration 336.
   { code: '5202', name: 'Foreign Exchange Gain/(Loss)', type: 'EXPENSE', subtype: 'FINANCE_COST', normalBalance: 'DEBIT' },
+  // Cent-level residue when a caller rounds gross, net and tax separately
+  // (GLService.post books it here rather than posting an unbalanced entry).
+  // Backfilled to existing tenants by migration 936.
+  { code: '5203', name: 'Rounding Differences', type: 'EXPENSE', subtype: 'FINANCE_COST', normalBalance: 'DEBIT' },
   // Catch-all for a directly-recorded expense whose category maps to nothing
   // more specific (e.g. "Miscellaneous"). Without it those expenses would have
   // no GL account to post to. Backfilled to existing tenants by migration 216.
@@ -142,6 +146,32 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '5950', name: 'Income Tax Expense', type: 'EXPENSE', subtype: 'TAX_EXPENSE', normalBalance: 'DEBIT' },
   { code: '5951', name: 'Deferred Tax Expense', type: 'EXPENSE', subtype: 'TAX_EXPENSE', normalBalance: 'DEBIT' },
 ];
+
+/** Rounding residue larger than this is a real imbalance, not rounding. */
+const MAX_ROUNDING_CENTS_PER_LINE = 1;
+
+/**
+ * Rounds every line to the cent (journal_lines stores NUMERIC(18,2), so this
+ * is what the database would keep anyway) and books any leftover cent to
+ * 5203 Rounding Differences, so the stored entry balances exactly. A gap
+ * bigger than one cent per line is a real imbalance and is refused.
+ */
+export function balanceToTheCent(input: PostingRequest['lines']): (PostingRequest['lines'][number] & { debit: number; credit: number })[] {
+  const cents = (v: number | undefined) => Math.round((Number(v) || 0) * 100);
+  const lines = input.map(l => ({ ...l, debit: cents(l.debit) / 100, credit: cents(l.credit) / 100 }));
+  const dr = input.reduce((s, l) => s + cents(l.debit), 0);
+  const cr = input.reduce((s, l) => s + cents(l.credit), 0);
+  const diff = dr - cr;
+  if (diff === 0) return lines;
+  if (Math.abs(diff) > Math.max(1, input.length * MAX_ROUNDING_CENTS_PER_LINE)) {
+    throw new Error(`Journal entry does not balance: DR ${(dr / 100).toFixed(2)} ≠ CR ${(cr / 100).toFixed(2)}`);
+  }
+  const first = input.find(l => l.currency) ?? {};
+  return [...lines, {
+    accountCode: '5203', debit: diff < 0 ? -diff / 100 : 0, credit: diff > 0 ? diff / 100 : 0,
+    description: 'Rounding difference', currency: (first as any).currency, exchangeRate: (first as any).exchangeRate,
+  }];
+}
 
 export class GLService {
   /**
@@ -176,12 +206,17 @@ export class GLService {
     const execute = async (trx: Transaction<Database>) => {
       // Serialize numbering, including callers posting inside a larger business transaction.
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`gl:${tenantId}`}, 0))`.execute(trx);
-      // 1. Validate: lines must balance
-      const totalDebit  = req.lines.reduce((s, l) => s + (l.debit || 0), 0);
-      const totalCredit = req.lines.reduce((s, l) => s + (l.credit || 0), 0);
-      if (Math.abs(totalDebit - totalCredit) > 0.01) {
-        throw new Error(`Journal entry does not balance: DR ${totalDebit} ≠ CR ${totalCredit}`);
+      // 0. Same business event posted again (a retry, a double click): hand
+      //    back the live entry instead of booking it twice.
+      if (req.postingKey) {
+        const live = await trx.selectFrom('journal_entries').select('id')
+          .where('tenant_id', '=', tenantId).where('posting_key', '=', req.postingKey).where('status', '=', 'POSTED')
+          .executeTakeFirst();
+        if (live) return live.id;
       }
+
+      // 1. Validate: lines must balance, to the cent as stored.
+      const lines = balanceToTheCent(req.lines);
 
       // 1.5. A closed GL period blocks every posting path in one place —
       // deliberately here, not replicated per-route the way vat_periods'
@@ -200,7 +235,7 @@ export class GLService {
       }
 
       // 2. Resolve account IDs from codes
-      const codes = req.lines.map(l => l.accountCode);
+      const codes = lines.map(l => l.accountCode);
       const accounts = await trx
         .selectFrom('chart_of_accounts')
         .select(['id', 'code'])
@@ -209,6 +244,8 @@ export class GLService {
         .execute();
       
       const codeToId = Object.fromEntries(accounts.map(a => [a.code, a.id]));
+      const unknown = [...new Set(codes.filter(c => !codeToId[c]))];
+      if (unknown.length) throw new Error(`Unknown account code${unknown.length > 1 ? 's' : ''} in the chart of accounts: ${unknown.join(', ')}`);
 
       // 3. Generate entry number (JE-YYYY-NNNN)
       //
@@ -248,6 +285,7 @@ export class GLService {
           source_id:     req.sourceId ?? null,
           created_by:    req.createdBy ?? null,
           entity_id:     req.entityId ?? null,
+          posting_key:   req.postingKey ?? null,
           posted_at:     new Date(),
         })
         .returning('id')
@@ -257,11 +295,11 @@ export class GLService {
       await trx
         .insertInto('journal_lines')
         .values(
-          req.lines.map((l, i) => ({
+          lines.map((l, i) => ({
             journal_entry_id: entry.id,
             account_id:       codeToId[l.accountCode],
-            debit:            l.debit || 0,
-            credit:           l.credit || 0,
+            debit:            l.debit,
+            credit:           l.credit,
             description:      l.description ?? null,
             currency:         l.currency ?? 'TZS',
             exchange_rate:    l.exchangeRate ?? 1,

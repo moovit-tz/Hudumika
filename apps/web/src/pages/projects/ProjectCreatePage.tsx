@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import type { ProjectDocumentAnalysis, ProjectDocumentBrief } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Icon } from '../../components/Icon.js';

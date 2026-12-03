@@ -59,7 +59,7 @@ export const DEFAULT_RISK_RULES = [
   {
     code: 'RULE_GOVERNANCE_DEVIATION',
     name: 'Governance Process Not Followed',
-    description: 'A decision recorded in ComplyOS Governance broke the authority matrix or procurement guideline: missing approval, self-approval, no tender, or similar.',
+    description: 'A decision recorded in Custodia Governance broke the authority matrix or procurement guideline: missing approval, self-approval, no tender, or similar.',
     category: 'operational' as const,
     severity: 'HIGH' as const,
     parameters: {},
@@ -212,7 +212,7 @@ export async function evaluateZentraRiskRulesForEvent(event: AuditEventRow): Pro
     if (gov && event.event_name === 'governance.deviation_raised') {
       await signal(gov, {
         title: `Process not followed: ${meta?.decision_number ?? 'decision'}`,
-        description: `${meta?.deviation ? `${meta.deviation}. ` : ''}Review it in ComplyOS ▸ Governance${meta?.amount ? ` (${Number(meta.amount).toLocaleString('en-US')} ${meta?.currency ?? ''})`.trimEnd() : ''}.`,
+        description: `${meta?.deviation ? `${meta.deviation}. ` : ''}Review it in Custodia ▸ Governance${meta?.amount ? ` (${Number(meta.amount).toLocaleString('en-US')} ${meta?.currency ?? ''})`.trimEnd() : ''}.`,
         severity: meta?.severity === 'CRITICAL' ? 'CRITICAL' : undefined,
         evidence: [event.id], summary: `${meta?.decision_number ?? event.resource_id}: ${meta?.deviation ?? 'deviation'}`,
       });

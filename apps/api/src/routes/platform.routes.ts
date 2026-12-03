@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { dbPlatform } from '../db/client.js';
@@ -74,6 +75,30 @@ export async function platformRoutes(fastify: FastifyInstance) {
     for (const [appId, cfg] of Object.entries(body.apps || {})) {
       mergedApps[appId] = { ...(mergedApps[appId] || {}), ...(cfg as object) };
     }
+    // Logo bytes go to platform_branding_assets (migration 937); the settings
+    // row keeps only the icon URL and a content hash for cache-busting.
+    for (const [appId, cfg] of Object.entries(body.apps || {})) {
+      if (!/^[a-z0-9_-]{1,32}$/.test(appId) || !cfg || typeof cfg !== 'object' || !('logo' in cfg)) continue;
+      const logo = (cfg as any).logo;
+      // The client echoing back the icon URL it was given means "unchanged".
+      if (typeof logo === 'string' && /\/v1\/platform\/branding\/app-icon\/[a-z0-9_-]+(\?.*)?$/.test(logo) && logo.split('?')[0].endsWith(`/app-icon/${appId}`)) {
+        mergedApps[appId] = { ...mergedApps[appId], logo: `/v1/platform/branding/app-icon/${appId}`, logoVersion: (existingBranding.apps?.[appId]?.logoVersion) ?? mergedApps[appId].logoVersion };
+        continue;
+      }
+      const m = typeof logo === 'string' ? logo.match(/^data:([^;,]+)?[^,]*;base64,(.*)$/s) : null;
+      if (m) {
+        const data = Buffer.from(m[2], 'base64');
+        const version = createHash('md5').update(logo).digest('hex').slice(0, 12);
+        await dbPlatform.insertInto('platform_branding_assets').values({ app_id: appId, mime: m[1] || 'image/png', data, version })
+          .onConflict(oc => oc.column('app_id').doUpdateSet({ mime: m[1] || 'image/png', data, version, updated_at: new Date() })).execute();
+        mergedApps[appId] = { ...mergedApps[appId], logo: `/v1/platform/branding/app-icon/${appId}`, logoVersion: version };
+      } else {
+        // Cleared, or replaced by a plain URL: the stored bytes must not shadow it.
+        await dbPlatform.deleteFrom('platform_branding_assets').where('app_id', '=', appId).execute();
+        const { logoVersion: _drop, ...rest } = mergedApps[appId];
+        mergedApps[appId] = rest;
+      }
+    }
     const mergedBranding = { ...existingBranding, ...body, apps: mergedApps };
     const patch = JSON.stringify({ branding: mergedBranding });
 
@@ -96,7 +121,16 @@ export async function platformRoutes(fastify: FastifyInstance) {
     const { appId } = (request.params as { appId: string });
     if (!/^[a-z0-9_-]{1,32}$/.test(appId)) return reply.code(404).send();
 
-    // Just this app's logo, not the whole ~9 MB settings row.
+    const asset = await dbPlatform.selectFrom('platform_branding_assets').select(['mime', 'data', 'version'])
+      .where('app_id', '=', appId).executeTakeFirst();
+    if (asset) {
+      reply.header('content-type', asset.mime);
+      reply.header('cache-control', 'public, max-age=3600');
+      reply.header('etag', `"${asset.version}"`);
+      return reply.send(asset.data);
+    }
+
+    // Not moved yet (a plain URL, or a logo saved before migration 937).
     const row = await dbPlatform.selectFrom('tenant_settings')
       .select(sql<string | null>`settings->'branding'->'apps'->${appId}::text->>'logo'`.as('logo'))
       .where('tenant_id', '=', GLOBAL_TENANT_ID)

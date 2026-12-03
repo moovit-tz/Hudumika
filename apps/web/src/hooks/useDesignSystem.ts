@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../lib/api.js';
+import { useBrowserValue } from '../lib/hydration.js';
 import { parseHex, lightenHex, tintRgba, hexToHslTriplet, pickForegroundHsl, enforceContrastFloor, enforceTextContrast, focusRingHex } from '../lib/color.js';
 import { themeFromSourceColor, argbFromHex, hexFromArgb } from '@material/material-color-utilities';
 
@@ -1110,8 +1111,10 @@ export function applyDesignTokens(tokens: DesignTokens): void {
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useDesignSystem() {
-  const [tokens, setTokens] = useState<DesignTokens>(readDesignTokens);
-  const [designSystemVersion, setDesignSystemVersion] = useState<DesignSystemVersionState>(readDesignSystemVersion);
+  // Stored in this browser: on a server-rendered page the defaults render
+  // first and the stored values apply right after mounting (lib/hydration.ts).
+  const [tokens, setTokens] = useBrowserValue<DesignTokens>(readDesignTokens, DESIGN_TOKENS_DEFAULTS);
+  const [designSystemVersion, setDesignSystemVersion] = useBrowserValue<DesignSystemVersionState>(readDesignSystemVersion, DEFAULT_DESIGN_SYSTEM_VERSION);
 
   useEffect(() => {
     applyDesignTokens(tokens);

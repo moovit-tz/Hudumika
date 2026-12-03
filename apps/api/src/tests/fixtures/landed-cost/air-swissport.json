@@ -1,0 +1,45 @@
+{
+  "name": "Air via Swissport JNIA, 12 drives, 550 kg estimated",
+  "reference": "docs/landed-cost/reference/GMTL_ABB_ACS800_Landed_Cost_Air_v2.xlsx, sheets 'Landed Cost' and 'Swissport Tariff'",
+  "input": {
+    "fx": { "tzs_per_usd": 2700 },
+    "shipment": {
+      "mode": "AIR",
+      "awbs": 1,
+      "chargeable_kg": 550,
+      "freight": { "basis": "per_kg", "rate": 7 },
+      "insurance": { "basis": "pct_of_fob", "rate": 1.5 }
+    },
+    "items": [
+      { "description": "Variable-frequency drive, model 0135-3", "hs_code": "8504.40.90", "qty": 2, "unit_price": 2273, "duty_rate": 25, "duty_rate_status": "unconfirmed" },
+      { "description": "Variable-frequency drive, model 0050-3", "hs_code": "8504.40.90", "qty": 10, "unit_price": 1893, "duty_rate": 25, "duty_rate_status": "unconfirmed" }
+    ],
+    "tax": { "rdl_rate": 2, "cpf_rate": 0.6, "cpf_basis": "FOB", "vat_rate": 18, "vat_base_includes_cpf": true, "charges_vat_rate": 18, "tbs_penalty": false, "tbs_penalty_rate": 15 },
+    "rate_items": [
+      { "seed": "SP_0008", "rate": 20 },
+      { "seed": "SP_0035", "rate": 1 },
+      { "seed": "SP_0036", "rate": 22 },
+      { "seed": "SP_0045", "rate": 0.113 },
+      { "seed": "SP_0048", "rate": 0.026 },
+      { "seed": "SP_0529", "rate": 2 },
+      { "seed": "SP_0017", "rate": 0.206 },
+      { "seed": "SP_0012", "rate": 0.04 },
+      { "seed": "SP_DG_ACCEPTANCE" },
+      { "seed": "SP_DG_SURCHARGE" },
+      { "seed": "AG_AGENCY_CONSIGNMENT", "rate": 300, "vat_applies": false },
+      { "seed": "AG_TRANSPORT_CONSIGNMENT", "rate": 100, "vat_applies": false },
+      { "seed": "AG_DISBURSEMENT", "rate": 5, "vat_applies": false }
+    ]
+  },
+  "expected": {
+    "cif_usd": 27678.14,
+    "tra_usd": 13966.530684,
+    "sections": { "AIRPORT": 304.54212962963, "AGENT": 1113.55364068148 },
+    "landed_cost_usd": 43062.7664543111,
+    "landed_cost_tzs": 116269469.42664,
+    "paid_to_agent_usd": 15384.6264543111,
+    "uplift_on_fob": 0.834331506828723,
+    "landed_unit_usd": [4169.43551502169, 3472.38954242677],
+    "sensitivity": { "10": 37918.7841353111, "0": 34489.4625893111, "25": 43062.7664543111 }
+  }
+}

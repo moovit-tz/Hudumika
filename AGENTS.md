@@ -17,6 +17,7 @@ npm workspaces, not Turborepo/Nx/Lerna. Root `package.json` scripts are the entr
 ```
 npm run dev          # concurrently runs apps/api + apps/web
 npm run typecheck    # tsc --noEmit on both apps — run this before calling anything done
+npm run verify       # typecheck + the Next app + lint: the full gate, one command
 npm run build         # types → ui → api → web, in that order (dependency order matters)
 npm run db:migrate   # apps/api's migration runner
 npm run lint          # eslint . --ext .ts,.tsx
@@ -97,6 +98,18 @@ as a git note.
 - `Workflow Studio` (`/studio` / `WorkflowStudioPage.tsx` & `workflow-studio.routes.ts`) is the Google Workspace Studio style visual workflow builder app. Interlinked across platform entities (`shipment.created`, `landed_cost.computed`, `penalty.high_risk`, `invoice.created`, `compliance.checked`, `crm.lead_created`). Tables `workflow_studio_apps` and `workflow_studio_runs` store app node graphs and execution logs.
 - `Header User Profile Dropdown` (`AppHeader.tsx`) follows the modern Dreams AI / SaaS profile card design: 36px circular avatar trigger with a 10px green status indicator dot (`#10b981`), opening a `w-64 p-3 rounded-2xl shadow-xl` card containing a top identity block (38px avatar + green status dot, user name, email, role pill badge), navigation links (My Profile `/profile`, AI Studio `/studio`, Workspace Settings `/workspace`, Billing & Subscription `/workspace/billing`, and role-gated SuperAdmin `/admin`), and a soft red-tinted Sign Out item.
 - `Notification Centre Popup` (`NotificationCentre.tsx` / `NotificationListItem.tsx` / `NotificationCentre.css`) follows the UBold / Coderthemes retro layout (380px wide card, top title + compact numeric count badge e.g. `193` in a single-line `var(--teal-l)` pill, circular user avatar with top-right type badge overlay, bold actor/title text, relative timestamp `12 minutes ago`, and underlined `Read All Messages` footer link).
+
+## Landed cost (FinOps ▸ Landed cost, ClearOS calculator)
+
+Full method: [`docs/landed-cost/workflow.md`](docs/landed-cost/workflow.md).
+
+- Every charge = rate × basis from a rate card item (`lc_rate_card_items`) or a tax setting. Never hard-code an amount.
+- Third-party invoices are rate sources: derive per-unit rates (`deriveRatesFromInvoice`), never copy totals as lines.
+- Every estimate line carries basis text, source and confidence (`confirmed | estimate | placeholder`).
+- TRA per-line arithmetic lives only in `apps/api/src/services/landed-cost/tax.ts`, shared by ClearOS and FinOps. Tax rates are effective-dated (`getTaxRules`); CPF basis and the VAT base are per-estimate settings, never code branches.
+- Agency fee is never in customs value. TAA has no VAT. Deposits are cash upfront, not landed cost.
+- No rounding inside the engine; round on display and on invoice lines.
+- `tests/landed-cost-golden.test.ts` must pass before any merge. The fixtures pin the reviewed workbooks (in `docs/landed-cost/reference/`, gitignored: client pricing under NDA).
 
 ## Agent memory is backed up — keep it that way
 

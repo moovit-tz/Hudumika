@@ -6,7 +6,7 @@ import { Badge } from '../../components/ui/badge.js';
 import { ButtonSpinner } from '../../components/ui/spinner.js';
 import { showAlert } from '../../lib/alert.js';
 import { showConfirm } from '../../lib/confirm.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import type { OnsiteApplication } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

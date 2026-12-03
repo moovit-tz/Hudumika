@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { formatAmount } from '../lib/currency.js';
 import { Icon } from '../components/Icon.js';

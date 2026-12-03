@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { formatAmount } from '../lib/currency.js';
 import { apiFetch } from '../lib/api.js';

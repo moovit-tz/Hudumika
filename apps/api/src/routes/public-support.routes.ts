@@ -6,7 +6,7 @@ const SUPPORT_INBOX = 'support@hudumika.tz';
 
 const CATEGORY_VALUES = [
   'Billing & Subscription', 'Account & Login', 'Shipment & Clearance', 'Finance & Invoicing',
-  'ComplyOS & Compliance', 'Tracking & Fleet', 'CRM & Customers', 'HR & Payroll',
+  'Custodia & Compliance', 'Tracking & Fleet', 'CRM & Customers', 'HR & Payroll',
   'Technical / Bug Report', 'Feature Request', 'Data Export / Migration', 'Other',
 ] as const;
 

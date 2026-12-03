@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { SmsIntegration } from '../integrations/sms.js';
 import { formatTemplate } from '../lib/template.js';
@@ -30,11 +31,17 @@ export async function runSmsOutboxJob(): Promise<void> {
       .where('status', '=', 'processing').where('processing_at', '<', new Date(Date.now() - 15 * 60_000)).execute();
     // The conditional UPDATE is the claim. Concurrent workers may select the
     // same candidate IDs, but only one can change each row from queued to processing.
-    const candidates = dbPlatform.selectFrom('sms_messages').select('id')
-      .where('status', '=', 'queued').orderBy('created_at', 'asc').limit(BATCH_SIZE);
+    // Fair across tenants: the batch interleaves tenants (each one's oldest
+    // first, then each one's second…), so one tenant's 500-recipient campaign
+    // can't fill the batch while another tenant's single SMS waits behind it.
+    const candidates = sql<boolean>`id IN (
+      SELECT id FROM (
+        SELECT id, created_at, row_number() OVER (PARTITION BY tenant_id ORDER BY created_at) AS rn
+        FROM sms_messages WHERE status = 'queued'
+      ) q ORDER BY rn, created_at LIMIT ${BATCH_SIZE})`;
     const due = await dbPlatform.updateTable('sms_messages')
       .set({ status: 'processing', processing_at: new Date().toISOString() })
-      .where('id', 'in', candidates).where('status', '=', 'queued')
+      .where(candidates).where('status', '=', 'queued')
       .returningAll().execute();
 
     if (due.length > 0) {

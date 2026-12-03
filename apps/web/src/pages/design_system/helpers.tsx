@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useBrowserValue } from '../../lib/hydration.js';
 import { ALL_APP_IDS } from '@hudumika/types';
 import { ColorSwatchPicker } from '../../components/ui/color-swatch-picker.js';
 import { Icon } from '../../components/Icon.js';
@@ -37,26 +38,33 @@ export function useDesignStudioController() {
   const [saveErrors, setSaveErrors] = useState<Record<string, string | undefined>>({});
   const [savedNotice, setSavedNotice] = useState<{ mode: 'live' | 'preview'; text: string } | null>(null);
 
-  const [menuDefault, setMenuDefaultState] = useState<'expanded' | 'collapsed'>(
+  // Per-browser settings: on a server-rendered page they apply right after
+  // mounting (lib/hydration.ts).
+  const [menuDefault, setMenuDefaultState] = useBrowserValue<'expanded' | 'collapsed'>(
     () => (localStorage.getItem('menu-default') === 'collapsed' ? 'collapsed' : 'expanded'),
+    'expanded',
   );
-  const [contentWidth, setContentWidthState] = useState<'compact' | 'wide'>(
+  const [contentWidth, setContentWidthState] = useBrowserValue<'compact' | 'wide'>(
     () => (localStorage.getItem('layout') === 'full' ? 'wide' : 'compact'),
+    'compact',
   );
-  const [navbarType, setNavbarTypeState] = useState<'sticky' | 'static' | 'hidden'>(
+  const [navbarType, setNavbarTypeState] = useBrowserValue<'sticky' | 'static' | 'hidden'>(
     () => (localStorage.getItem('navbar-type') as 'sticky' | 'static' | 'hidden') || 'static',
+    'static',
   );
-  const [skin, setSkinState] = useState<'default' | 'bordered'>(
+  const [skin, setSkinState] = useBrowserValue<'default' | 'bordered'>(
     () => (localStorage.getItem('skin') === 'bordered' ? 'bordered' : 'default'),
+    'default',
   );
-  const [sidebarStyle, setSidebarStyleState] = useState<SidebarStyle>(() => {
+  const [sidebarStyle, setSidebarStyleState] = useBrowserValue<SidebarStyle>(() => {
     const v = localStorage.getItem('sidebar-style') as SidebarStyle | null;
     if (v === 'light' || v === 'system') return v;
     if (!v && localStorage.getItem('semi-dark') === 'true') return 'dark';
     return 'dark';
-  });
-  const [direction, setDirectionState] = useState<'ltr' | 'rtl'>(
+  }, 'dark');
+  const [direction, setDirectionState] = useBrowserValue<'ltr' | 'rtl'>(
     () => (localStorage.getItem('direction') as 'ltr' | 'rtl') || (document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr'),
+    'ltr',
   );
 
   function flashSaved(mode: 'live' | 'preview', text: string) {

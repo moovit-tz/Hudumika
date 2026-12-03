@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { useCloud, type StorageProvider } from '../../shells/cloud-context.js';
 import { Button } from '../../components/ui/button.js';

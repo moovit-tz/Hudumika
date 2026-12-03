@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { PersonAvatar } from '../../components/PersonAvatar.js';
 import { SectionCard } from '../../components/SectionCard.js';
@@ -27,7 +27,7 @@ const STATUS: Record<string, { label: string; variant: 'info' | 'success' | 'err
 interface Mine { id: string; decision_number: string; decision_type: string; title: string; amount: number | null; currency: string | null; status: string; conformance: Conformance; requested_at: string }
 interface Awaiting { id: string; decision_number: string; decision_type: string; title: string; amount: number | null; currency: string | null; requested_at: string; requester_id: string | null; requester_name: string | null; source_app: string; can_sign: string[] }
 interface ReqMeta { types: { id: string; label: string; department: string }[]; entities: { id: string; legal_name: string; currency: string }[]; departments: { id: string; name: string }[] }
-const crumbs = [{ label: 'ComplyOS', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }];
+const crumbs = [{ label: 'Custodia', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }];
 const money = (a: number | null, c: string | null) => (a === null ? '—' : formatAmount(a, c || 'TZS'));
 
 /** What I've asked for, and what's waiting for my signature. Open to all staff. */

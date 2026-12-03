@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { hasPerm, LoadState, useStaff } from '../console/console-shared.js';
@@ -167,7 +167,7 @@ export function DashboardView() {
               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                 <Icon name="alertCircle" size={16} color={platformInsights.lens.critical > 0 ? 'var(--red)' : 'var(--ink3)'} />
                 <div>
-                  <div style={{ fontSize:12.5, fontWeight:600, color:'var(--ink)' }}>Lens — open engineering items</div>
+                  <div style={{ fontSize:12.5, fontWeight:600, color:'var(--ink)' }}>Source — open engineering items</div>
                   <div style={{ fontSize:11, color:'var(--ink3)' }}>
                     {platformInsights.lens.critical > 0 ? `${platformInsights.lens.critical} critical · ` : ''}across every part of the platform
                   </div>
@@ -224,7 +224,7 @@ const TENANT_APPS: { id: string; name: string }[] = [
   { id: 'finops',    name: 'FinOps' },
   { id: 'nexushr',     name: 'Axis' },
   { id: 'bliss',     name: 'Bliss' },
-  { id: 'complyos',  name: 'ComplyOS' },
+  { id: 'complyos',  name: 'Custodia' },
   { id: 'crm',       name: 'CRM' },
   { id: 'cloud',     name: 'Cloud' },
   { id: 'email',     name: 'Email' },

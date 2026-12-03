@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from './Icon.js';
 import { Badge } from './ui/badge.js';
 import { FeaturedIcon } from './ui/featured-icon.js';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from './ui/accordion.js';
+import { useBrowserValue } from '../lib/hydration.js';
 
 type PhaseKey = 'foundation' | 'security' | 'finance' | 'crm' | 'operations' | 'people' | 'compliance' | 'automate';
 
@@ -71,7 +72,7 @@ const PHASES: Phase[] = [
     ],
   },
   {
-    key: 'compliance', name: 'Compliance', blurb: 'ComplyOS — the regulatory side of the same business',
+    key: 'compliance', name: 'Compliance', blurb: 'Custodia — the regulatory side of the same business',
     items: [
       { title: 'Obligations calendar', desc: 'Recurring regulatory deadlines this business is on the hook for.', to: '/complyos/obligations' },
       { title: 'Licence catalogue', desc: 'Every licence this business needs to hold.', to: '/complyos/license-catalog' },
@@ -91,7 +92,8 @@ const DISMISS_KEY = 'hudumika_setup_guide_dismissed';
 
 export function SetupGuideWidget() {
   const [checklist, setChecklist] = useState<Checklist | null>(null);
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === 'true');
+  // Hidden in server HTML; shown right after mounting unless dismissed.
+  const [dismissed, setDismissed] = useBrowserValue(() => localStorage.getItem(DISMISS_KEY) === 'true', true);
 
   useEffect(() => {
     let cancelled = false;

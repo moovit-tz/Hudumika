@@ -1,7 +1,7 @@
 import { useFinanceConfiguration } from '../hooks/useFinanceConfiguration.js';
 import { FinanceDocumentListExport } from '../components/FinanceDocumentListExport.js';
 import { useFinanceDraft, clearFinanceDrafts, hasFinanceDraft } from '../hooks/useFinanceDraft.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { csvText } from '../lib/financeDocuments.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';

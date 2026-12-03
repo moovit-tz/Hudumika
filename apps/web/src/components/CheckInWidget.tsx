@@ -56,7 +56,7 @@ const APP_META: Record<string, { label: string; icon: IconName }> = {
   seal:        { label: 'Seal',      icon: 'shield' },
   hudufreight: { label: 'Freight',   icon: 'truck' },
   finops:      { label: 'FinOps',    icon: 'dollarSign' },
-  complyos:    { label: 'ComplyOS',  icon: 'fileText' },
+  complyos:    { label: 'Custodia',  icon: 'fileText' },
   gereji:      { label: 'Gereji',    icon: 'tool' },
   nexushr:     { label: 'Axis',      icon: 'userCheck' },
   projects:    { label: 'Projects',  icon: 'folder' },

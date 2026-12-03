@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Button } from '../../components/ui/button.js';
 import { ButtonSpinner } from '../../components/ui/spinner.js';

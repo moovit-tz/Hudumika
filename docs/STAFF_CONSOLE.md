@@ -16,7 +16,7 @@ Status (2026-11-18): built and verified locally. Not committed or deployed.
 | API: cases, incidents, access sessions, customer approvals | `apps/api/src/routes/staff-cases.routes.ts` (`/v1/staff`, `/v1/platform-support/access-requests`) |
 | Console UI | `apps/web/src/shells/ConsoleShell.tsx`, `apps/web/src/pages/console/*` |
 | Tests | `apps/api/src/tests/staff-console.test.ts` |
-| Deployment | `deploy/contabo/compose.yaml` (`admin-api`, profile `admin`), `admin-console.Caddyfile`, `gateway-entrypoint.sh`, `init.py`, `deploy.sh` |
+| Deployment | `deploy/contabo/compose.yaml` (`admin-api`, profile `admin`), `nginx/render-config.sh` (admin host block), `nginx/gateway-entrypoint.sh`, `init.py`, `deploy.sh` |
 | Customer approval screen | Ondi ▸ Support access (`apps/web/src/pages/OndiSupportAccess.tsx`) |
 
 ## What existed before, and what was reused
@@ -303,7 +303,7 @@ Page texts were cut to short labels; explanations that repeated what the page sh
   - `customer` refuses `/v1/staff`, `/v1/superadmin` and `/v1/lens` before any route runs;
   - `admin` serves only the console API, sign-in and the shared endpoints the console shell uses. Add more with `ADMIN_SURFACE_EXTRA_PREFIXES`.
 - **`admin-api`** compose service (profile `admin`): same image, `API_SURFACE=admin`, its own CORS origin and public URL, two-factor required for sensitive actions, `mem_limit` / `cpus` budget (`ADMIN_API_MEMORY`, `ADMIN_API_CPUS`), `no-new-privileges`, all capabilities dropped. Validated with `docker compose --profile admin config`.
-- **`admin-console.Caddyfile`:** an admin host restricted by `remote_ip {$ADMIN_ALLOWED_CIDRS}`, with no-index and no-frame headers. It proxies the API only to `admin-api` and redirects `/` to `/console`. The gateway image's `gateway-entrypoint.sh` installs it only when `ADMIN_DOMAIN` is set; otherwise the imported site file is empty.
+- **Admin host (nginx, since 2026-12-01; was `admin-console.Caddyfile`):** `nginx/render-config.sh` writes it only when `ADMIN_DOMAIN` is set and has a certificate. Requests from outside `ADMIN_ALLOWED_CIDRS` get 404 (an nginx `geo` map); no-index and no-frame headers; API paths go to `admin-api`, `/` redirects to `/console`.
 - **Shared files:** `admin-api` mounts the same `uploads` volume as `api` (or both use S3 when `S3_*` is set), so attachments customers upload open for staff on the admin host.
 - **Validation (`init.py --check`):** with `ADMIN_DOMAIN` set, it must be its own public hostname (not `APP_DOMAIN`), `ADMIN_ALLOWED_CIDRS` must be valid networks (not `0.0.0.0/0`), and `API_SURFACE` must be `customer`. Without it, `API_SURFACE` must stay `all`. Compose validates with the admin profile on or off.
 - **Release (`deploy.sh`):** with `ADMIN_DOMAIN` set, `admin-api` is started, health-checked and rolled back with `api` and `gateway` (`rollback.yaml` covers it). After rollout it checks that the public host answers `/v1/staff/me` with 404 and that `admin-api` refuses a customer route.

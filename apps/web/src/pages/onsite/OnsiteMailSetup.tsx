@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '../../lib/router.js';
 import type { MailDnsRecord, OnsiteEmailMailbox } from '@hudumika/types';
 import { apiFetch } from '../../lib/api.js';
 import { PageHeader } from '../../components/PageHeader.js';

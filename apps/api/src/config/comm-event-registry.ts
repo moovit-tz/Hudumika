@@ -741,7 +741,7 @@ for (const [templateKey, templateDefault] of Object.entries(EMAIL_TEMPLATE_DEFAU
     `${templateDefault.subject} ${templateDefault.body}`.matchAll(/{{\s*(\w+)\s*}}/g),
   )].map(match => match[1]);
   const application = catalog?.application
-    ?? ({ ondi: 'Ondi', finops: 'FinOps', nexushr: 'Axis', cargotracker: 'CargoTracker', freight: 'HuduFreight', bliss: 'Bliss', calendar: 'Calendar', complyos: 'ComplyOS', projects: 'Projects', crm: 'CRM', sms: 'SMS' } as Record<string, string>)[templateKey.split('.')[0]]
+    ?? ({ ondi: 'Ondi', finops: 'FinOps', nexushr: 'Axis', cargotracker: 'CargoTracker', freight: 'HuduFreight', bliss: 'Bliss', calendar: 'Calendar', complyos: 'Custodia', projects: 'Projects', crm: 'CRM', sms: 'SMS' } as Record<string, string>)[templateKey.split('.')[0]]
     ?? templateKey.split('.')[0].replace(/(^|_)(\w)/g, (_, __, char: string) => char.toUpperCase());
   const name = catalog?.title ?? templateKey.split('.').slice(1).join(' ').replace(/_/g, ' ').replace(/\b\w/g, value => value.toUpperCase());
   EVENT_REGISTRATIONS.push({

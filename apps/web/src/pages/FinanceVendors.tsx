@@ -2,7 +2,7 @@ import { FinanceDocumentListExport } from '../components/FinanceDocumentListExpo
 import { useFinanceDraft, clearFinanceDrafts, hasFinanceDraft } from '../hooks/useFinanceDraft.js';
 import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { FormPage } from '../components/FormPage.js';
 import { useCurrency } from '../hooks/useCurrency.js';

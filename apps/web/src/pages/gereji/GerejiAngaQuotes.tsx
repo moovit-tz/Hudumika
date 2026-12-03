@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { TH, TD, LABEL } from './shared.js';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { SectionCard } from '../../components/SectionCard.js';
 import { Badge } from '../../components/ui/badge.js';

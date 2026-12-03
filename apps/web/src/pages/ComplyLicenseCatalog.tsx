@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Card } from '../components/ui/card.js';
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useComplyLicenseCatalog } from '../hooks/useComply.js';
@@ -49,7 +49,7 @@ export function ComplyLicenseCatalog() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Licence catalogue']}
+        crumbs={['Custodia', 'Licence catalogue']}
         titlePlain="Licence"
         titleEm="catalogue"
         subtitle={<> Tanzania Business Licensing Act fee schedule — {catalog.length} licence options across 37 categories </>}

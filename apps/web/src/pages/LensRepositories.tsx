@@ -161,7 +161,7 @@ export function LensRepositories() {
         titlePlain="Source"
         titleEm="repositories"
         subtitle="Connected version control repositories for commit references, pull requests, and snapshots."
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Repositories' }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: 'Repositories' }]}
         actions={
           <Button size="sm" onClick={openCreate}>
             <Icon name="plus" size={16} />
@@ -324,7 +324,7 @@ export function LensRepositories() {
             </span>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0' }}>No repositories connected</h3>
             <p style={{ color: 'var(--ink3)', fontSize: 13, margin: '0 0 16px 0', maxWidth: 460 }}>
-              Connect your GitHub or GitLab repositories to bind commit SHAs, snapshots, and pull request events to Lens items.
+              Connect your GitHub or GitLab repositories to bind commit SHAs, snapshots, and pull request events to Source items.
             </p>
             <Button size="sm" onClick={openCreate}>
               <Icon name="plus" size={14} />

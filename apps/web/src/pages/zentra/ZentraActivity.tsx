@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Card } from '../../components/ui/card.js';
 import { Button } from '../../components/ui/button.js';
@@ -332,7 +332,7 @@ export function ZentraActivity() {
               <option value="all">All Applications</option>
               <option value="clearos">ClearOS (Customs)</option>
               <option value="finops">FinOps (Finance)</option>
-              <option value="complyos">ComplyOS (Regulatory)</option>
+              <option value="complyos">Custodia (Regulatory)</option>
               <option value="nexushr">Axis (People)</option>
               <option value="bliss">Bliss (Support &amp; Voice)</option>
               <option value="seal">SEAL (Warehouse)</option>

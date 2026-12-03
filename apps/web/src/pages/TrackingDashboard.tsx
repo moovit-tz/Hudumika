@@ -1,6 +1,6 @@
 import { SectionCard } from '../components/SectionCard.js';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';
@@ -650,15 +650,18 @@ export const TrackingDashboard: React.FC = () => {
                 <div className="logistics-map-grid-bg" />
 
                 {/* Simulated Transit Corridor Lines */}
-                <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+                {/* SVG path data can't use percentages (the browser rejected all four
+                    and drew nothing): a 0–100 viewBox stretched to the frame puts the
+                    lines on the same grid as the pins' top/left percentages. */}
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
                   {/* Route 1: Shanghai to Dar Port */}
-                  <path d="M 75% 35% Q 60% 55% 48% 62%" fill="none" stroke="rgba(16, 185, 129, 0.6)" strokeWidth="2" strokeDasharray="6,6" />
+                  <path d="M 75 35 Q 60 55 48 62" vectorEffect="non-scaling-stroke" fill="none" stroke="rgba(16, 185, 129, 0.6)" strokeWidth="2" strokeDasharray="6,6" />
                   {/* Route 2: Dar Port to Tunduma */}
-                  <path d="M 48% 62% L 40% 72%" fill="none" stroke="rgba(245, 158, 11, 0.7)" strokeWidth="2.5" />
+                  <path d="M 48 62 L 40 72" vectorEffect="non-scaling-stroke" fill="none" stroke="rgba(245, 158, 11, 0.7)" strokeWidth="2.5" />
                   {/* Route 3: Rotterdam to Dar Port */}
-                  <path d="M 32% 28% Q 40% 45% 48% 62%" fill="none" stroke="rgba(59, 130, 246, 0.6)" strokeWidth="2" strokeDasharray="6,6" />
+                  <path d="M 32 28 Q 40 45 48 62" vectorEffect="non-scaling-stroke" fill="none" stroke="rgba(59, 130, 246, 0.6)" strokeWidth="2" strokeDasharray="6,6" />
                   {/* Route 4: Dubai to Dar Port */}
-                  <path d="M 56% 42% L 48% 62%" fill="none" stroke="rgba(16, 185, 129, 0.6)" strokeWidth="2" />
+                  <path d="M 56 42 L 48 62" vectorEffect="non-scaling-stroke" fill="none" stroke="rgba(16, 185, 129, 0.6)" strokeWidth="2" />
                 </svg>
 
                 {/* Animated Interactive Pins */}

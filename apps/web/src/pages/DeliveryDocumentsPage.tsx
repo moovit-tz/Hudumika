@@ -6,7 +6,7 @@ import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { FormPage, FormPageActions } from '../components/FormPage.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { MetricsRow } from '../components/MetricCard.js';
 import { SectionCard } from '../components/SectionCard.js';

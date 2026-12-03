@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch } from '../lib/api.js';
-import { FINANCE_CAPABILITIES, type TenantEntitlements, type TenantUsage } from '@hudumika/types';
+import type { TenantEntitlements } from '@hudumika/types';
+import { normalizeEntitlements } from '../lib/entitlements.js';
+
+export { normalizeEntitlements };
 
 /** Re-exported under its long-established local name — every call site
  *  already imports `Entitlements` from here. Now just an alias for the
@@ -8,14 +11,6 @@ import { FINANCE_CAPABILITIES, type TenantEntitlements, type TenantUsage } from 
  *  had drifted from it (this one never knew about `usage.history` until
  *  TenantEntitlements gained it). */
 export type Entitlements = TenantEntitlements;
-
-const EMPTY_USAGE: TenantUsage = { used: 0, limit: null, period: '', history: [] };
-const EMPTY_AI_CREDITS = { used: 0, limit: 0, remaining: 0 };
-const EMPTY_FINANCE = {
-  edition: 'basic' as const,
-  capabilities: FINANCE_CAPABILITIES.map(definition => ({ ...definition, entitled: false, enabled: false, state: 'not_entitled' as const })),
-  usage: EMPTY_USAGE,
-};
 
 let cache: Entitlements | null = null;
 let inflight: Promise<Entitlements> | null = null;
@@ -33,25 +28,37 @@ async function fetchEntitlements(force = false): Promise<Entitlements> {
     let request!: Promise<Entitlements>;
     request = apiFetch('/v1/entitlements')
       .then((r: any) => {
-        const next = { features: r?.features || {}, appStatus: r?.appStatus || {}, betaApps: r?.betaApps || [], usage: r?.usage || EMPTY_USAGE, aiCredits: r?.aiCredits || EMPTY_AI_CREDITS, byokAllowed: !!r?.byokAllowed, finance: r?.finance || EMPTY_FINANCE };
+        const next = normalizeEntitlements(r);
         if (generation === cacheGeneration) {
           cache = next;
           publish(next);
         }
         return next;
       })
-      .catch(() => cache ?? { features: {}, appStatus: {}, betaApps: [], usage: EMPTY_USAGE, aiCredits: EMPTY_AI_CREDITS, byokAllowed: false, finance: EMPTY_FINANCE })
+      .catch(() => cache ?? normalizeEntitlements(null))
       .finally(() => { if (inflight === request) inflight = null; });
     inflight = request;
   }
   return inflight;
 }
 
+
+/**
+ * The tenant's entitlements as the Next server read them with the visitor's
+ * session (phase 2d), for a page it renders itself. The first render, on the
+ * server and in the browser, uses them instead of a loading state; the
+ * browser then keeps them as its cache and refreshes on its usual schedule.
+ * Never filled from module state on the server, which every visitor shares.
+ */
+export const EntitlementsSeedContext = createContext<Entitlements | null>(null);
+
 /** Returns null while loading, then { features, appStatus } for the current tenant (cached across the SPA session). */
 export function useEntitlements(): Entitlements | null {
-  const [entitlements, setEntitlements] = useState<Entitlements | null>(cache);
+  const seed = useContext(EntitlementsSeedContext);
+  const [entitlements, setEntitlements] = useState<Entitlements | null>(cache ?? seed);
   useEffect(() => {
     let alive = true;
+    if (seed && !cache) cache = seed;
     listeners.add(setEntitlements);
     fetchEntitlements().then(e => { if (alive) setEntitlements(e); });
     const refresh = () => { if (document.visibilityState === 'visible') void fetchEntitlements(true); };
@@ -81,4 +88,7 @@ export function resetEntitlementsCache(): void {
   cache = null;
   inflight = null;
   publish(null);
+  // Mounted consumers (RequireAppEnabled waits on a non-null value) would
+  // otherwise sit on null until the next 60 s refresh.
+  if (listeners.size) void fetchEntitlements();
 }

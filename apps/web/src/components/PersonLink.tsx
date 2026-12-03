@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { PersonAvatar } from './PersonAvatar.js';
 import { useAuth } from '../hooks/useAuth.js';
 

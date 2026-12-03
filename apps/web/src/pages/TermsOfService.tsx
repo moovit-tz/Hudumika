@@ -1,21 +1,17 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { useCMSPage } from '../hooks/useCMSPage.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 import { useBranding } from '../hooks/useBranding.js';
+import { extractTOC } from '../lib/cmsToc.js';
+import type { CmsPage } from '@hudumika/types';
 import './LegalPages.css';
 import { SectionLoading } from '../components/ui/spinner.js';
 
-/** Parses `<h2 id="...">Label</h2>` out of CMS HTML to build the sidebar TOC. */
-function extractTOC(html: string): [string, string][] {
-  const container = document.createElement('div');
-  container.innerHTML = html;
-  return Array.from(container.querySelectorAll('h2[id]')).map(h => [h.id, h.textContent || '']);
-}
 
-export const TermsOfService: React.FC = () => {
+export const TermsOfService: React.FC<{ initialPage?: CmsPage | null }> = ({ initialPage }) => {
   const navigate = useNavigate();
-  const { page, loading, error } = useCMSPage('terms');
+  const { page, loading, error } = useCMSPage('terms', initialPage);
   const toc = useMemo(() => (page ? extractTOC(page.content).filter(([, label]) => !/\bai\b/i.test(label)) : []), [page]);
   usePageSEO(
     page?.title || 'Terms of Service',
@@ -90,7 +86,7 @@ export const TermsOfService: React.FC = () => {
             <h1 className="lp-h1">Terms of Service</h1>
             <div className="lp-article-meta">
               {page && (
-                <span>Last updated: <strong>{new Date(page.updated_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</strong></span>
+                <span>Last updated: <strong>{new Date(page.updated_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' })}</strong></span>
               )}
             </div>
             <div className="lp-notice">

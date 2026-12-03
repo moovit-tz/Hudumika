@@ -8,7 +8,7 @@
  * from tokens only.
  */
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { APP_REGISTRY } from '../../lib/appRegistry.js';
 import { Icon, type IconName } from '../../components/Icon.js';
 import { Badge as SABadge, DataTable, KPICard, TD, TR } from '../superadmin/shared.js';

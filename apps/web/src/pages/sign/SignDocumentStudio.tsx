@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';

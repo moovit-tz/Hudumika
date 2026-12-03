@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/badge.js';
 import { Input } from '../components/ui/input.js';
 import { Banner } from '../components/ui/alert.js';
 import React, { useState, useCallback, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { MapContainer, Marker, Polyline, useMapEvents } from 'react-leaflet';
 import { Icon } from '../components/Icon.js';
 import { MapTileLayer } from '../components/MapTileLayer.js';

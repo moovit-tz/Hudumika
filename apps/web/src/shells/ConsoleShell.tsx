@@ -7,7 +7,7 @@
  * role. The API enforces the same rules on every request.
  */
 import React from 'react';
-import { Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useSearchParams } from '../lib/router.js';
 import { STAFF_SECTIONS, STAFF_TOOLS, safeStaffReturnPath } from '@hudumika/types';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { AppSidebar, type SidebarSection } from '../components/AppSidebar.js';
@@ -58,6 +58,7 @@ const TOOL_ELEMENTS: Record<string, React.ComponentType<any>> = {
   activity: lazyNamed(loadSA, 'ActivityView'),
   'platform-settings': lazyNamed(loadSA, 'SettingsView'),
   'app-status': lazyNamed(loadSA, 'AppStatusView'),
+  'dead-letters': lazyNamed(() => import('../pages/console/ConsoleDeadLetters.js'), 'ConsoleDeadLetters'),
   analytics: lazyNamed(() => import('../pages/SuperAdminAnalytics.js'), 'SuperAdminAnalytics'),
   kyb: lazyNamed(() => import('../pages/SuperAdminKyb.js'), 'SuperAdminKyb'),
   referrals: lazyNamed(() => import('../pages/SuperAdminReferrals.js'), 'SuperAdminReferrals'),
@@ -163,7 +164,7 @@ function ConsoleNav() {
         : item;
     }),
   }];
-  if (me?.isSuperAdmin) sections.push({ title: 'ENGINEERING', items: [{ label: 'Lens', icon: 'activity', path: '/lens', opensApp: 'Lens' }] });
+  if (me?.isSuperAdmin) sections.push({ title: 'ENGINEERING', items: [{ label: 'Source', icon: 'activity', path: '/lens', opensApp: 'Source' }] });
   return <AppSidebar appId="admin" sections={sections} loading={!me} />;
 }
 

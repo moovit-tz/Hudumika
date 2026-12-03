@@ -1,6 +1,6 @@
 import { Banner } from '../components/ui/alert.js';
 ﻿import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { apiFetch, apiDownload } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { Icon, type IconName } from '../components/Icon.js';

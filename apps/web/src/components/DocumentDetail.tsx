@@ -1,7 +1,7 @@
 import { PageHeader } from './PageHeader.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 ﻿import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { Icon } from './Icon.js';
 import { SectionCard } from './SectionCard.js';
 import { Button, type ButtonProps } from './ui/button.js';

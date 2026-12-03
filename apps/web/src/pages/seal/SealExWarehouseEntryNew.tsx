@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { SEAL_DECLARATION_PROCEDURE_LABELS } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Button } from '../../components/ui/button.js';

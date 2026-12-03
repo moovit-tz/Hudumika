@@ -117,6 +117,7 @@ export function toApiPayload(c: Partial<TaxCode>) {
 }
 
 let _codes: TaxCode[] = [];
+const SERVER_CODES: TaxCode[] = [];
 const _listeners = new Set<() => void>();
 function notify() { _listeners.forEach(l => l()); }
 function subscribe(cb: () => void) { _listeners.add(cb); return () => _listeners.delete(cb); }
@@ -148,6 +149,7 @@ export function useTaxCodes(): TaxCode[] {
   return useSyncExternalStore(
     (cb) => { ensureLoaded(); return subscribe(cb); },
     () => _codes,
+    () => SERVER_CODES, // fixed: module state is shared on the server
   );
 }
 

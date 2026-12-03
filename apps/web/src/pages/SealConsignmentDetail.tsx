@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from '../lib/router.js';
 import { validateContainerNumber } from '@hudumika/types';
 import { Banner } from '../components/ui/alert.js';
 import { PageLoading } from '../components/ui/spinner.js';

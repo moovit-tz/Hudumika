@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { splitHeading } from './ToolPageHeader.js';
 import { Button } from '../../components/ui/button.js';

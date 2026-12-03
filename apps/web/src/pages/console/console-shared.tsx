@@ -8,9 +8,10 @@
  * section the sidebar hides is also refused by its route.
  */
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { STAFF_SECTIONS, STAFF_TOOLS, type StaffMe } from '@hudumika/types';
 import { apiFetch } from '../../lib/api.js';
+import { useBrowserValue } from '../../lib/hydration.js';
 import { Button } from '../../components/ui/button.js';
 import { SectionLoading } from '../../components/ui/spinner.js';
 import { Icon } from '../../components/Icon.js';
@@ -29,9 +30,19 @@ export function useIsPlatformSuperAdmin(role: string | null | undefined): boolea
   return role === 'SUPER_ADMIN' || !!me?.isSuperAdmin;
 }
 
+/**
+ * The viewer's staff access as the Next server read it with their session
+ * (GET /v1/staff/me, apps/next/app/(products)), so a server-rendered console
+ * starts with its navigation instead of a loading state. Re-read in the
+ * browser on focus, as before.
+ */
+export const StaffSeedContext = createContext<StaffMe | null>(null);
+
 export function StaffProvider({ children }: { children: React.ReactNode }) {
-  const [me, setMe] = useState<StaffMe | null>(null);
-  const [loading, setLoading] = useState(true);
+  const seed = useContext(StaffSeedContext);
+  const [me, setMe] = useState<StaffMe | null>(seed);
+  const [loading, setLoading] = useState(!seed);
+  const [seeded] = useState(!!seed);
   const [error, setError] = useState<string | null>(null);
   const [notStaff, setNotStaff] = useState(false);
   const reload = useCallback(async () => {
@@ -42,7 +53,7 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
       if (/staff console access|own staff sign-in/i.test(msg)) { setNotStaff(true); setMe(null); } else setError(msg || 'Could not load your staff access.');
     } finally { setLoading(false); }
   }, []);
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { if (!seeded) reload(); }, [reload, seeded]);
   // Grants can change at any time; re-read them when the tab regains focus.
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible') reload(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [reload]);
   return <Ctx.Provider value={{ me, loading, error, notStaff, reload }}>{children}</Ctx.Provider>;
@@ -128,18 +139,21 @@ function environmentLabel(): string {
 /** Always-visible statement of what the viewer is acting on. */
 export function ScopeBanner() {
   const { me } = useStaff();
+  // From the browser's host name, which a server render doesn't have: left
+  // out of the server HTML and shown right after mounting, so the banner
+  // never states the wrong environment, even for a moment (lib/hydration.ts).
+  const [env] = useBrowserValue<string | null>(environmentLabel, null);
   if (!me) return null;
   const s = me.scope;
   const products = s.allProducts ? 'All products' : s.productIds.length ? `${s.productIds.length} product${s.productIds.length === 1 ? '' : 's'}` : 'No products';
   const customers = s.allCustomers ? 'All customers' : s.customerIds.length ? `${s.customerIds.length} customer${s.customerIds.length === 1 ? '' : 's'}` : 'No customers';
-  const env = environmentLabel();
   return (
     <div className="console-scope" aria-label="Current scope">
       <span className="console-scope-chip console-scope-chip-role"><Icon name="shield" size={12} color="var(--teal)" /> {me.roles.map(r => r.name).join(' · ') || 'No roles'}</span>
       <span className="console-scope-chip"><Icon name="package" size={12} color="var(--ink3)" /> {products}</span>
       <span className="console-scope-chip"><Icon name="building" size={12} color="var(--ink3)" /> {customers}</span>
       {(s.excludedCustomerIds.length + s.excludedProductIds.length) > 0 && <span className="console-scope-chip">{s.excludedCustomerIds.length + s.excludedProductIds.length} exclusion(s)</span>}
-      <span className={env === 'Production' ? 'console-env console-env-prod' : 'console-env'}>{env}</span>
+      {env && <span className={env === 'Production' ? 'console-env console-env-prod' : 'console-env'}>{env}</span>}
     </div>
   );
 }

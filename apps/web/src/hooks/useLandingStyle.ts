@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '../lib/router.js';
 import { useAuth } from './useAuth.js';
+import { useBrowserValue } from '../lib/hydration.js';
 import { apiFetch } from '../lib/api.js';
 import { resolveLandingStyle, LandingStyle, LANDING_STYLE_EVENT } from '../lib/landingStyle.js';
 
@@ -8,7 +9,10 @@ export function useLandingStyle() {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [currentStyle, setCurrentStyle] = useState<LandingStyle>(() => resolveLandingStyle(user));
+  // This browser's override applies right after mounting on a server-rendered
+  // page (lib/hydration.ts); the account's and workspace's choice is known
+  // to the server.
+  const [currentStyle, setCurrentStyle] = useBrowserValue<LandingStyle>(() => resolveLandingStyle(user), resolveLandingStyle(user, { stored: false }));
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {

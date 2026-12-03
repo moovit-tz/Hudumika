@@ -305,7 +305,7 @@ export async function staffCaseRoutes(fastify: FastifyInstance) {
     const t = await loadCase(ctx, uuid.parse((req.params as any).id));
     const b = z.object({ lens_item_id: uuid }).parse(req.body);
     const item = await dbPlatform.selectFrom('lens_items').select(['id', 'ref']).where('id', '=', b.lens_item_id).executeTakeFirst();
-    if (!item) return reply.status(404).send({ error: 'Lens item not found.' });
+    if (!item) return reply.status(404).send({ error: 'Source item not found.' });
     await dbPlatform.insertInto('lens_links').values({ item_id: item.id, provider: 'hudumika_issue', kind: 'issue', external_id: t.id, url: `/console/cases/${t.id}`, title: t.subject, external_status: null, synced_at: new Date() })
       .onConflict(oc => oc.columns(['item_id', 'provider', 'external_id']).doNothing()).execute();
     await caseEvent(t.id, 'lens_linked', ctx.userId, { lens_ref: item.ref });

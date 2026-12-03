@@ -1,7 +1,7 @@
 import type {PDFDocumentProxy} from 'pdfjs-dist';
 import { FinancePdfViewer } from '../components/FinancePdfViewer.js';
 import React,{useEffect,useRef,useState} from 'react';
-import {Link,useParams,useSearchParams} from 'react-router-dom';
+import {Link,useParams,useSearchParams} from '../lib/router.js';
 import {apiFetch,apiFetchBlob} from '../lib/api.js';
 import {documentLabels,documentPdfUrl,documentFilename,saveBlob,type FinanceDocumentKind} from '../lib/financeDocuments.js';
 import {PageHeader} from '../components/PageHeader.js';

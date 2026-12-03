@@ -14,7 +14,7 @@ import '../pages/AI.css';
 interface ToolInfo { id: string; label: string; description: string; effect: string; risk: string; approvalPolicy: string; appId: string }
 interface GrantsResponse {
   restricted: boolean;
-  grants: { toolId: string; expiresAt: string | null; maxAmountTzs: number | null }[];
+  grants: { toolId: string; expiresAt: string | null; maxAmountTzs: number | null; refuseAboveTzs: number | null }[];
   tools: ToolInfo[];
   amountCappable: string[];
 }
@@ -38,6 +38,7 @@ export const AgentControls: React.FC = () => {
   const [restricted, setRestricted] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [caps, setCaps] = useState<Record<string, string>>({});
+  const [refuse, setRefuse] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setError(null);
@@ -47,6 +48,7 @@ export const AgentControls: React.FC = () => {
       setRestricted(g.restricted);
       setSelected(new Set(g.grants.map(x => x.toolId)));
       setCaps(Object.fromEntries(g.grants.filter(x => x.maxAmountTzs).map(x => [x.toolId, String(x.maxAmountTzs)])));
+      setRefuse(Object.fromEntries(g.grants.filter(x => x.refuseAboveTzs).map(x => [x.toolId, String(x.refuseAboveTzs)])));
       apiFetch('/v1/agent/usage?days=30').then(setUsage).catch(() => setUsage(null));
     } catch (e: any) {
       setError(e?.message || 'Could not load agent controls.');
@@ -74,16 +76,20 @@ export const AgentControls: React.FC = () => {
 
   async function save() {
     if (!data) return;
-    const badCap = data.amountCappable.find(id => selected.has(id) && caps[id] !== undefined && caps[id] !== '' && !(Number(caps[id]) > 0));
-    if (restricted && badCap) { setError('An amount limit must be a number above zero.'); return; }
+    const bad = (m: Record<string, string>) => data.amountCappable.find(id => selected.has(id) && m[id] !== undefined && m[id] !== '' && !(Number(m[id]) > 0));
+    if (restricted && (bad(caps) || bad(refuse))) { setError('An amount limit must be a number above zero.'); return; }
+    const inverted = data.amountCappable.find(id => selected.has(id) && Number(caps[id]) > 0 && Number(refuse[id]) > 0 && Number(refuse[id]) <= Number(caps[id]));
+    if (restricted && inverted) { setError('The "refuse above" amount must be higher than the "needs approval above" amount.'); return; }
     setSaving(true);
     setError(null);
     try {
-      const maxAmountTzs = Object.fromEntries(
-        data.amountCappable.filter(id => selected.has(id) && Number(caps[id]) > 0).map(id => [id, Number(caps[id])]));
+      const pick = (m: Record<string, string>) => Object.fromEntries(
+        data.amountCappable.filter(id => selected.has(id) && Number(m[id]) > 0).map(id => [id, Number(m[id])]));
+      const maxAmountTzs = pick(caps);
+      const refuseAboveTzs = pick(refuse);
       await apiFetch('/v1/agent/grants', {
         method: 'PUT',
-        body: JSON.stringify({ toolIds: restricted ? [...selected] : null, maxAmountTzs: restricted ? maxAmountTzs : {} }),
+        body: JSON.stringify({ toolIds: restricted ? [...selected] : null, maxAmountTzs: restricted ? maxAmountTzs : {}, refuseAboveTzs: restricted ? refuseAboveTzs : {} }),
       });
       setSaved(true);
       await load();
@@ -127,7 +133,7 @@ export const AgentControls: React.FC = () => {
           >
             <SwitchRow
               title="Limit the agent to specific tools"
-              description="Off: the agent can use every tool, still subject to approvals. On: it can only use the tools ticked below."
+              description="Off: the agent can use every tool, still subject to approvals. On: it can only use the tools ticked below, and stays limited even if every grant expires."
               checked={restricted}
               onCheckedChange={toggleRestricted}
             />
@@ -157,6 +163,18 @@ export const AgentControls: React.FC = () => {
                           placeholder="No limit"
                           value={caps[t.id] ?? ''}
                           onChange={e => { setSaved(false); setCaps(prev => ({ ...prev, [t.id]: e.target.value.replace(/[^0-9]/g, '') })); }}
+                          style={{ width: 140 }}
+                        />
+                      </label>
+                    )}
+                    {data.amountCappable.includes(t.id) && restricted && selected.has(t.id) && (
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--ink2)' }}>
+                        Refuse above TZS
+                        <Input
+                          inputMode="numeric"
+                          placeholder="Never refuse"
+                          value={refuse[t.id] ?? ''}
+                          onChange={e => { setSaved(false); setRefuse(prev => ({ ...prev, [t.id]: e.target.value.replace(/[^0-9]/g, '') })); }}
                           style={{ width: 140 }}
                         />
                       </label>

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link} from '../lib/router.js';
 import {useRenewalRegister} from '../hooks/useRenewalFinance.js';
 import {Card,CardHeader,CardTitle,CardDescription,CardContent} from '../components/ui/card.js';
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '../components/ui/select.js';

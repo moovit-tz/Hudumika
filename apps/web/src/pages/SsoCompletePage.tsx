@@ -7,7 +7,7 @@
 // job is to pick that session up from the cookie (useAuth's resumeSession,
 // via GET /v1/identity/me) before entering the app.
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { AuthCard, AuthAlert } from './Login.js';
 

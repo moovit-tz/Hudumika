@@ -11,6 +11,7 @@
 
 import https from 'https';
 import { dbPlatform } from '../db/client.js';
+import { assessLineTaxes } from './landed-cost/tax.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FX Rate (open.er-api.com — truly free, no key required)
@@ -785,24 +786,16 @@ export async function calculateLandedCost(input: LandedCostInput): Promise<Lande
    *  the caller didn't break the value down — that overstates CPF slightly,
    *  so the calculator should send fob_usd whenever it has it. */
   const cpfBaseTzs = (input.fob_usd ?? input.cif_usd) * fxRate;
-  const duty     = cifTzs * dutyRate / 100;
   // Excise (Management and Tariff) Act, Cap.147 R.E. 2019, s.141(1)(a): the
   // excisable value of an IMPORTED scheduled article is the EACCMA s.122
   // customs value "taking into account the import duty payable" — i.e. the
   // excise base is CIF + import duty, not CIF alone. Confirmed against the
-  // Act's own text (fetched from mof.go.tz), not a blog paraphrase — an
-  // earlier version of this calculator omitted duty from the base, which
-  // understated excise (and, since VAT below is assessed on this same
-  // duty-and-excise-inclusive figure, subtly understated VAT too) on every
-  // ad-valorem excisable good (vehicles, plastic/rubber clogs, etc).
-  const excise   = (cifTzs + duty) * effectiveExciseRate / 100;
-  const rdl      = cifTzs * rdlRate / 100;
-  const cpf      = cpfBaseTzs * cpfRate / 100;
-  // VAT is assessed on the duty-inclusive value: CIF plus every duty and levy
-  // charged on it. Excise is included on the same footing as import duty —
-  // omitting it would under-assess VAT on excisable goods (vehicles, alcohol,
-  // sugar), where it is 0 for everything else and so makes no difference.
-  const vat      = (cifTzs + duty + excise + rdl + cpf) * vatRate / 100;
+  // Act's own text (fetched from mof.go.tz), not a blog paraphrase. VAT is
+  // assessed on CIF plus every duty and levy charged on it, excise included.
+  // The arithmetic is shared with the multi-item calculator and the FinOps
+  // landed cost engine — see landed-cost/tax.ts.
+  const { duty, excise, rdl, cpf, vat } = assessLineTaxes(cifTzs, cpfBaseTzs,
+    { duty: dutyRate, excise: effectiveExciseRate, rdl: rdlRate, cpf: cpfRate, vat: vatRate });
   const icd = destCharge.amount_tzs;
   const applyTbs = true;
   const wharfageRate = pickRate(rules.wharfage_import_rate * 100, ov.wharfage_rate, 'wharfage_rate', overriddenFields);
@@ -1168,16 +1161,11 @@ export async function calculateMultiItemLandedCost(input: MultiItemInput): Promi
     const insuranceTzs = insuranceAlloc[i];
     const cifTzs = fobTzs + freightTzs + insuranceTzs;
 
-    // Same bases as the single-item calculator: CPF on FOB, excise on
-    // CIF+duty (Excise Act Cap.147 s.141(1)(a) — see that calculator's own
-    // comment), VAT on the duty-and-excise-inclusive value. These were
-    // duplicated here and drifted once already — any change to one must be
-    // mirrored in the other.
-    const duty = cifTzs * dutyRate / 100;
-    const excise = (cifTzs + duty) * exciseRate / 100;
-    const rdl = cifTzs * rdlRate / 100;
-    const cpf = fobTzs * cpfRate / 100;
-    const vat = (cifTzs + duty + excise + rdl + cpf) * vatRate / 100;
+    // Same bases as the single-item calculator (one shared function, which
+    // the two used to duplicate and drift on): CPF on FOB, excise on
+    // CIF+duty, VAT on the duty-and-excise-inclusive value.
+    const { duty, excise, rdl, cpf, vat } = assessLineTaxes(cifTzs, fobTzs,
+      { duty: dutyRate, excise: exciseRate, rdl: rdlRate, cpf: cpfRate, vat: vatRate });
     const destinationTzs = destinationAlloc[i];
     const wharfage = cifTzs * rules.wharfage_import_rate;
     const statutoryTotal = duty + excise + rdl + cpf + vat;

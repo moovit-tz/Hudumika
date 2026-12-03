@@ -1,6 +1,6 @@
 import { FinanceRoutedPage } from '../components/FinanceRoutedPage.js';
 import React from 'react';
-import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useLocation, useNavigate } from '../lib/router.js';
 import '../pages/FinOps.css';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
@@ -52,6 +52,7 @@ function buildNav(t: TFunction): SidebarSection[] {
         { label: t('finance.nav.invoices'),      icon: 'receipt',   path: '/finance/invoices'       },
         { label: 'Credit Notes',                 icon: 'minusCircle', path: '/finance/credit-notes' },
         { label: t('finance.nav.quotations'),    icon: 'fileText',  path: '/finance/quotations'     },
+        { label: 'Landed cost',                  icon: 'calculator', path: '/finance/landed-cost'   },
         { label: t('finance.nav.deliveryNotes'), icon: 'package',   path: '/finance/delivery-documents' },
       ],
     },
@@ -174,7 +175,7 @@ const CAPABILITY_BY_PATH: Partial<Record<string, FinanceCapabilityKey>> = {
 };
 
 const SALES_FINANCE_PATHS = new Set([
-  '/finance', '/finance/invoices', '/finance/credit-notes', '/finance/quotations',
+  '/finance', '/finance/invoices', '/finance/credit-notes', '/finance/quotations', '/finance/landed-cost',
   '/finance/delivery-documents', '/finance/payments', '/finance/products', '/finance/pos',
   '/finance/reports/sales',
 ]);
@@ -190,6 +191,11 @@ function roleCanSeeFinancePath(role: UserRole | undefined, path: string): boolea
 const FinanceDashboard       = L(() => import('../pages/FinanceDashboard.js'), 'FinanceDashboard');
 const Billing                = L(() => import('../pages/Billing.js'), 'Billing');
 const Quotations             = L(() => import('../pages/Quotations.js'), 'Quotations');
+const LandedCostList         = L(() => import('../pages/finops/landedcost/LandedCostList.js'), 'LandedCostList');
+const LandedCostNew          = L(() => import('../pages/finops/landedcost/LandedCostNew.js'), 'LandedCostNew');
+const LandedCostDetail       = L(() => import('../pages/finops/landedcost/LandedCostDetail.js'), 'LandedCostDetail');
+const LandedCostRateCards    = L(() => import('../pages/finops/landedcost/LandedCostRateCards.js'), 'LandedCostRateCards');
+const LandedCostDeriveRates  = L(() => import('../pages/finops/landedcost/LandedCostRateCards.js'), 'LandedCostDeriveRates');
 const PurchaseOrders         = L(() => import('../pages/PurchaseOrders.js'), 'PurchaseOrders');
 const Expenses               = L(() => import('../pages/Expenses.js'), 'Expenses');
 const FinanceExpenseNew      = L(() => import('../pages/FinanceExpenseNew.js'), 'FinanceExpenseNew');
@@ -298,6 +304,13 @@ export function FinOpsShell() {
           <Route path="credit-notes/new" element={<RequireRoles roles={FIN_ROLES}><FinanceRoutedPage><CreditNotes /></FinanceRoutedPage></RequireRoles>} />
           <Route path="quotations"     element={<RequireRoles roles={FIN_ROLES}><FinanceRoutedPage><Quotations /></FinanceRoutedPage></RequireRoles>} />
           <Route path="quotations/new"     element={<RequireRoles roles={FIN_ROLES}><FinanceRoutedPage><Quotations /></FinanceRoutedPage></RequireRoles>} />
+          {/* Landed cost: estimate → quotation → proforma → final invoice (docs/landed-cost/workflow.md) */}
+          <Route path="landed-cost"                    element={<RequireRoles roles={FIN_ROLES}><LandedCostList /></RequireRoles>} />
+          <Route path="landed-cost/new"                element={<RequireRoles roles={FIN_ROLES}><LandedCostNew /></RequireRoles>} />
+          <Route path="landed-cost/rate-cards"         element={<RequireRoles roles={FIN_ROLES}><LandedCostRateCards /></RequireRoles>} />
+          <Route path="landed-cost/rate-cards/derive"  element={<RequireRoles roles={FIN_ROLES}><LandedCostDeriveRates /></RequireRoles>} />
+          <Route path="landed-cost/:id"                element={<RequireRoles roles={FIN_ROLES}><LandedCostDetail /></RequireRoles>} />
+          <Route path="landed-cost/:id/revise"         element={<RequireRoles roles={FIN_ROLES}><LandedCostNew /></RequireRoles>} />
           <Route path="quotations/:id"     element={<RequireRoles roles={FIN_ROLES}><FinanceRoutedPage><Quotations /></FinanceRoutedPage></RequireRoles>} />
           <Route path="quotations/:id/edit"     element={<RequireRoles roles={FIN_ROLES}><FinanceRoutedPage><Quotations /></FinanceRoutedPage></RequireRoles>} />
           <Route path="delivery-documents" element={<RequireRoles roles={FIN_ROLES}><FinanceRoutedPage><DeliveryDocumentsPage /></FinanceRoutedPage></RequireRoles>} />

@@ -1,0 +1,42 @@
+{
+  "name": "Sea 2×40ft, motorcycles, transport and disbursement fee switched off",
+  "reference": "docs/landed-cost/reference/HANWEI_Motorcycle_Landed_Cost_2x40ft.xlsx, sheet 'Landed Cost'",
+  "input": {
+    "fx": { "tzs_per_usd": 2700 },
+    "shipment": {
+      "mode": "FCL",
+      "containers": [{ "size": "40ft", "count": 2 }],
+      "bills": 1,
+      "freight": { "basis": "per_container", "rate": 4500 },
+      "insurance": { "basis": "pct_of_fob", "rate": 1.5 }
+    },
+    "items": [
+      { "description": "Motorcycles", "hs_code": "8711.20.90", "qty": 1, "unit_price": 40601.29, "duty_rate": 25, "duty_rate_status": "confirmed" }
+    ],
+    "tax": { "rdl_rate": 2, "cpf_rate": 0.6, "cpf_basis": "FOB", "vat_rate": 18, "vat_base_includes_cpf": true, "charges_vat_rate": 18, "tbs_penalty": false, "tbs_penalty_rate": 15 },
+    "rate_items": [
+      { "seed": "TPA_WHARFAGE", "rate": 1.6 },
+      { "seed": "TPA_PIDL", "rate": 4.5 },
+      { "seed": "TPA_GREEN_PORT", "rate": 50, "rate_40ft": 100 },
+      { "seed": "ICD_CORRIDOR", "rate": 6, "rate_40ft": 12 },
+      { "seed": "ICD_VERIFICATION", "rate": 90, "rate_40ft": 180 },
+      { "seed": "ICD_MOVEMENT", "rate": 70, "rate_40ft": 140 },
+      { "seed": "ICD_PORT_HANDLING", "rate": 90, "rate_40ft": 180 },
+      { "seed": "ICD_TRANSFER", "rate": 150, "rate_40ft": 300 },
+      { "seed": "SL_DELIVERY_ORDER", "rate": 400, "vat_applies": false },
+      { "seed": "SL_CONTAINER_DEPOSIT", "rate": 500, "rate_40ft": 1000 },
+      { "seed": "AG_AGENCY_CONTAINER", "rate": 600, "rate_40ft": 600, "vat_applies": false },
+      { "seed": "AG_TRANSPORT_CONTAINER", "rate": 600, "vat_applies": false },
+      { "seed": "AG_DISBURSEMENT", "rate": 5, "vat_applies": false }
+    ],
+    "switches": { "include": { "AG_TRANSPORT_CONTAINER": false, "AG_DISBURSEMENT": false } }
+  },
+  "expected": {
+    "cif_usd": 50210.30935,
+    "tra_usd": 25322.31738,
+    "sections": { "TPA": 2528.585693, "ICD": 1916.32, "SHIPPING_LINE": 400, "AGENT": 1200 },
+    "landed_cost_usd": 81577.53242,
+    "cash_upfront_usd": 83577.53242,
+    "paid_to_agent_usd": 31367.22307
+  }
+}

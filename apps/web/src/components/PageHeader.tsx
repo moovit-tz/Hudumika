@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '../lib/router.js';
 import { BackButton } from './ui/BackButton.js';
 
 /** A crumb is a bare label, or a label with an explicit destination when the

@@ -2,7 +2,7 @@
 // Enterprise-grade identity trust score, transparent factor attribution,
 // real historical snapshot logs, and organizational reliability signals.
 import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';

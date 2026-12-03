@@ -169,7 +169,7 @@ export async function testConnectionInstance(
         headers: {
           Authorization: `Bearer ${credentialPlain}`,
           Accept: 'application/vnd.github+json',
-          'User-Agent': 'Hudumika-Lens/2.0',
+          'User-Agent': 'Hudumika-Source/2.0',
         },
       }, 'github');
     }
@@ -273,12 +273,12 @@ export async function pushToExternalTracker(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'Hudumika-Lens/2.0',
+        'User-Agent': 'Hudumika-Source/2.0',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         title: `[${item.ref}] ${item.title}`,
-        body: `${item.body || ''}\n\n---\n*Tracked in Hudumika Lens as ${item.ref} (${item.kind})*`,
+        body: `${item.body || ''}\n\n---\n*Tracked in Hudumika Source as ${item.ref} (${item.kind})*`,
         labels: [item.kind.toLowerCase(), `sev:${item.severity.toLowerCase()}`],
       }),
     }, 'github');
@@ -315,7 +315,7 @@ export async function pushToExternalTracker(
         variables: {
           input: {
             title: `[${item.ref}] ${item.title}`,
-            description: `${item.body || ''}\n\n*Synced from Hudumika Lens: ${item.ref}*`,
+            description: `${item.body || ''}\n\n*Synced from Hudumika Source: ${item.ref}*`,
             teamId,
           },
         },

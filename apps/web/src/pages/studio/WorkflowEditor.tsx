@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import {
   ReactFlow, Background, Controls, MiniMap, useNodesState, useEdgesState,
   addEdge, type Connection, type Node, type Edge, MarkerType,

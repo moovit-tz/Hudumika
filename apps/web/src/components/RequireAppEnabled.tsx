@@ -1,7 +1,8 @@
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '../lib/router.js';
 import { useEntitlements } from '../hooks/useEntitlements.js';
 import { Icon, type IconName } from './Icon.js';
+import { PageLoading } from './ui/spinner.js';
 
 interface RequireAppEnabledProps {
   children: React.ReactNode;
@@ -40,7 +41,12 @@ export function RequireAppEnabled({ children, appId, bypassPaths, freeAccessPath
 
   if (bypassPaths?.includes(location.pathname)) return <>{children}</>;
 
-  if (entitlements === null) return <>{children}</>; // still loading — don't flash a redirect before we know
+  // Still loading: render neither the block nor the app. Mounting the app
+  // early let its pages call the API first, and a gated app's 403 ("plan
+  // does not include this feature") then popped an error dialog over this
+  // notice (found on /tuma by the 2026-12-02 Next parity baseline). The
+  // entitlements are cached for the session, so this waits only once.
+  if (entitlements === null) return <PageLoading />;
 
   if (entitlements.appStatus[appId] === 'maintenance') {
     return (

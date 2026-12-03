@@ -57,6 +57,7 @@ function toApiPayload(p: Product) {
 }
 
 let _products: Product[] = [];
+const SERVER_PRODUCTS: Product[] = [];
 const _listeners = new Set<() => void>();
 function notify() { _listeners.forEach(l => l()); }
 function subscribe(cb: () => void) { _listeners.add(cb); return () => _listeners.delete(cb); }
@@ -100,6 +101,7 @@ export function useProducts() {
   return useSyncExternalStore(
     (cb) => { ensureLoaded(); return subscribe(cb); },
     () => _products,
+    () => SERVER_PRODUCTS, // fixed: module state is shared on the server
   );
 }
 export function getProducts()  { ensureLoaded(); return _products; }

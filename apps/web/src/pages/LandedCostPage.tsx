@@ -1,5 +1,5 @@
 ﻿import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Banner } from '../components/ui/alert.js';
@@ -496,6 +496,31 @@ export const LandedCostPage: React.FC = () => {
          multiFreight, multiInsurance, mode, container, numContainersVal, containerPayload,
          buildRateOverrides(), fxOverrideVal, cbmVal, weightKgVal],
   );
+
+  /** Hands this calculation to FinOps ▸ Landed cost, which prices it from the
+   *  tenant's rate cards and turns it into the quotation, proforma and invoice. */
+  const billInFinOps = useCallback(() => {
+    const multi = itemMode === 'multi';
+    const qtyN = Math.max(1, Number(qty) || 1);
+    const items = multi
+      ? multiItems.filter(r => !r.excluded && (r.description.trim() || r.hs_code.trim())).map(r => ({
+          description: r.description, hs_code: r.hs_code, qty: r.qty || '1', unit_price: r.unit_price_usd,
+          duty_rate: r.ov_duty, duty_rate_status: 'unconfirmed' as const, origin_certificate: false,
+        }))
+      : [{ description: hsSelected?.description ?? 'Goods', hs_code: hs, qty: String(qtyN), unit_price: fob ? String(Number(fob) / qtyN) : '',
+          duty_rate: ovDuty, duty_rate_status: 'unconfirmed' as const, origin_certificate: false }];
+    const lots = containerLots.map(l => ({ size: l.size, count: Number(l.count) || 0 }));
+    const prefill = {
+      client_name: customerName, destination, origin: originCountry, mode: isAir ? 'AIR' : container === 'lcl' ? 'LCL' : 'FCL',
+      containers20: String(lots.filter(l => l.size === '20ft').reduce((s, l) => s + l.count, 0)),
+      containers40: String(lots.filter(l => l.size === '40ft').reduce((s, l) => s + l.count, 0)),
+      cbm, gross_kg: weightKg, fx_rate: ovFx,
+      freight_basis: (multi ? multiFreight : freight) ? 'amount' : 'none', freight_value: multi ? multiFreight : freight,
+      insurance_basis: multi ? (multiInsurance ? 'amount' : 'pct_of_fob') : 'pct_of_cfr', insurance_value: multi ? (multiInsurance || '1') : insurancePct,
+      items: items.length ? items : undefined,
+    };
+    navigate('/finance/landed-cost/new', { state: { prefill } });
+  }, [itemMode, qty, multiItems, hsSelected, hs, fob, ovDuty, containerLots, customerName, destination, originCountry, isAir, container, cbm, weightKg, ovFx, multiFreight, freight, multiInsurance, insurancePct, navigate]);
 
   const runAi = useCallback(async () => {
     if (!result) return;
@@ -2016,6 +2041,12 @@ export const LandedCostPage: React.FC = () => {
               onClick={() => navigate('/clearos/customs-tools/history')}
               style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "var(--text-base)", border: '1.5px solid var(--border)', color: 'var(--ink2)', background: 'var(--card-bg, var(--white))' }}>
               <Icon name="clock" size={14} color="var(--teal)" /> History
+            </Button>
+            {/* Opens FinOps ▸ Landed cost pre-filled, where the estimate becomes
+                a quotation, proforma and final invoice (docs/landed-cost/workflow.md). */}
+            <Button variant="outline" type="button" onClick={billInFinOps}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "var(--text-base)", border: '1.5px solid var(--border)', color: 'var(--ink2)', background: 'var(--card-bg, var(--white))' }}>
+              <Icon name="receipt" size={14} color="var(--teal)" /> Bill this in FinOps
             </Button>
             {result && (
               <Button variant="outline" type="button"

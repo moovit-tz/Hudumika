@@ -6,7 +6,7 @@ import { complyBadgeVariant } from '../lib/complyPresentation.js';
 import { Badge } from '../components/ui/badge.js';
 import { Card } from '../components/ui/card.js';
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { apiFetch } from '../lib/api.js';
@@ -134,7 +134,7 @@ export function ComplyCompanyDirectory() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Company Directory']}
+        crumbs={['Custodia', 'Company Directory']}
         titlePlain="Company"
         titleEm="directory"
         subtitle="Companies captured from BRELA Search. Drafts are a holding layer only you can see here — review and mark a profile complete to move it into the CRM shared across every Hudumika app."

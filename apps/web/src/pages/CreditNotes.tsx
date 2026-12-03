@@ -3,7 +3,7 @@ import { useFinanceDraft, clearFinanceDrafts, hasFinanceDraft } from '../hooks/u
 import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { showAlert } from '../lib/alert.js';

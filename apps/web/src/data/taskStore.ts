@@ -97,11 +97,11 @@ function emit() {
 
 // ── Store APIs ──
 export function useTasks() {
-  return useSyncExternalStore(subscribe, () => tasks);
+  return useSyncExternalStore(subscribe, () => tasks, () => DEFAULT_TASKS);
 }
 
 export function useTaskLists() {
-  return useSyncExternalStore(subscribe, () => lists);
+  return useSyncExternalStore(subscribe, () => lists, () => DEFAULT_LISTS);
 }
 
 export function addTask(title: string, listId = 'inbox', priority: 'high' | 'medium' | 'low' = 'medium', dueDate?: string) {

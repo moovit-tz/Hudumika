@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AccountingSyncTaskPage } from '@hudumika/types';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { formatDateTime } from '../lib/tenantLocale.js';

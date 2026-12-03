@@ -3,7 +3,7 @@ import { Input } from '../components/ui/input.js';
 import { Button } from '../components/ui/button.js';
 import { Textarea } from '../components/ui/textarea.js';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { useComplyLicenseCatalog, useComplyApplications } from '../hooks/useComply.js';
 import { ComplyWizardPage, WizardField } from './ComplyWizardPage.js';
@@ -83,7 +83,7 @@ export function ComplyLicenseApply() {
   if (!loading && !entry) {
     return (
       <div className="comply-page">
-        <PageHeader crumbs={['ComplyOS', 'Applications']} titlePlain="Licence" titleEm="application" subtitle="Select an available licence from the catalogue to start an application." />
+        <PageHeader crumbs={['Custodia', 'Applications']} titlePlain="Licence" titleEm="application" subtitle="Select an available licence from the catalogue to start an application." />
         <Banner variant="error" icon={false} className="">
           Licence not found. <a href="/complyos/license-catalog">Back to the catalogue</a>.
         </Banner>

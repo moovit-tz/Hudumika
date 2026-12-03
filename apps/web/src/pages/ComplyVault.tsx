@@ -9,7 +9,7 @@ import { Badge } from '../components/ui/badge.js';
 import { Card } from '../components/ui/card.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -162,7 +162,7 @@ export function ComplyVault() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Certificate Vault']}
+        crumbs={['Custodia', 'Certificate Vault']}
         titlePlain="Certificate"
         titleEm="vault"
         subtitle={<> {certs.filter(c => c.status === 'active').length} active ·{' '}
@@ -503,7 +503,7 @@ export function AddCertificatePage() {
           </WizardField>
           {expiryDate && (
             <p style={{ fontSize: 11.5, color: 'var(--ink3)', margin: 0 }}>
-              With an expiry date set, ComplyOS will send a reminder 3 months before and again 1 month before it lapses.
+              With an expiry date set, Custodia will send a reminder 3 months before and again 1 month before it lapses.
             </p>
           )}
           <WizardField label="If not renewed in time (optional)">

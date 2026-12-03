@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '../lib/router.js';
 import type { AppId } from '@hudumika/types';
 
 // ── Active-app detection ──────────────────────────────────────

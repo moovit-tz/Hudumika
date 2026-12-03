@@ -1,6 +1,7 @@
 import { withTenant } from '../db/client.js';
 import { SmsIntegration } from '../integrations/sms.js';
 import { formatTemplate } from '../lib/template.js';
+import { currentRequestId } from '../lib/request-context.js';
 
 export interface SendSmsInput {
   to: string;
@@ -48,7 +49,7 @@ export const SmsService = {
   async sendNow(tenantId: string, userId: string | null, input: SendSmsInput, opts?: { bypassOptOut?: boolean }): Promise<SmsSendResult> {
     const result = await SmsIntegration.sendSms(tenantId, input.to, input.body, { ...opts, gatewayId: input.gatewayId });
     return withTenant(tenantId, async (trx) => {
-      const row = await trx.insertInto('sms_messages').values({
+      const row = await trx.insertInto('sms_messages').values({ request_id: currentRequestId() ?? null, 
         tenant_id: tenantId, user_id: userId, to_number: input.to, body: input.body,
         status: result.success ? 'sent' : 'failed',
         provider: result.provider ?? null,
@@ -78,7 +79,7 @@ export const SmsService = {
    *  handler never blocks on hundreds of gateway round-trips. */
   async enqueue(tenantId: string, userId: string | null, input: SendSmsInput): Promise<string> {
     return withTenant(tenantId, async (trx) => {
-      const row = await trx.insertInto('sms_messages').values({
+      const row = await trx.insertInto('sms_messages').values({ request_id: currentRequestId() ?? null, 
         tenant_id: tenantId, user_id: userId, to_number: input.to, body: input.body,
         status: 'queued', segments: countSegments(input.body), source_app: input.sourceApp,
         gateway_id: input.gatewayId ?? null,
@@ -94,7 +95,7 @@ export const SmsService = {
   async enqueueBulk(tenantId: string, userId: string | null, recipients: { phone: string; name?: string }[], body: string, sourceApp: string, campaignId?: string, templateId?: string, gatewayId?: string): Promise<number> {
     if (recipients.length === 0) return 0;
     return withTenant(tenantId, async (trx) => {
-      const rows = recipients.map(r => ({
+      const rows = recipients.map(r => ({ request_id: currentRequestId() ?? null, 
         tenant_id: tenantId, user_id: userId, to_number: r.phone, body,
         status: 'queued' as const, segments: countSegments(body), source_app: sourceApp,
         gateway_id: gatewayId ?? null,
@@ -108,7 +109,7 @@ export const SmsService = {
   async enqueueBulkPersonalized(tenantId: string, userId: string | null, recipients: { phone: string; body: string; name?: string }[], sourceApp: string, gatewayId?: string): Promise<number> {
     if (recipients.length === 0) return 0;
     return withTenant(tenantId, async (trx) => {
-      const rows = recipients.map(r => ({
+      const rows = recipients.map(r => ({ request_id: currentRequestId() ?? null, 
         tenant_id: tenantId, user_id: userId, to_number: r.phone, body: r.body,
         status: 'queued' as const, segments: countSegments(r.body), source_app: sourceApp,
         gateway_id: gatewayId ?? null, contact_name: r.name ?? null,

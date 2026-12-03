@@ -31,6 +31,7 @@ import {
   type StaffHomeId, type StaffPermission, type StaffScope,
 } from '@hudumika/types';
 import { dbPlatform } from '../db/client.js';
+import { currentRequestId } from '../lib/request-context.js';
 
 export interface StaffContext {
   userId: string;
@@ -227,7 +228,7 @@ export async function staffAudit(ctx: { userId: string; ip?: string } | null, e:
   await dbPlatform.insertInto('staff_audit_log').values({
     actor_user_id: ctx?.userId ?? null, action: e.action, target_type: e.targetType ?? null, target_id: e.targetId ?? null,
     tenant_id: e.tenantId ?? null, app_id: e.appId ?? null, purpose: e.purpose ?? null, outcome: e.outcome ?? 'ok',
-    detail: JSON.stringify(redact(e.detail ?? {})) as any, ip_address: ctx?.ip && /^[0-9a-f:.]+$/i.test(ctx.ip) ? ctx.ip : null,
+    detail: JSON.stringify(redact(e.detail ?? {})) as any, request_id: currentRequestId() ?? null, ip_address: ctx?.ip && /^[0-9a-f:.]+$/i.test(ctx.ip) ? ctx.ip : null,
   }).execute().catch(err => console.error('[staff] audit write failed:', err?.message));
 }
 

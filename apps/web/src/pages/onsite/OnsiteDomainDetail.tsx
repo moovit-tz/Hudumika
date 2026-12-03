@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader.js';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import type { OnsiteDomain, OnsiteSubdomain } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

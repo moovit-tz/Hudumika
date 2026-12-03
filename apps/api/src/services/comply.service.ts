@@ -1068,7 +1068,7 @@ export class ComplyService {
       throw new Error(
         `Jurisdiction "${jurisdiction}" is not yet supported. ` +
         `Supported: ${ComplyService.SUPPORTED_JURISDICTIONS.join(', ')}. ` +
-        `ComplyOS does not substitute another country's rules.`,
+        `Custodia does not substitute another country's rules.`,
       );
     }
 

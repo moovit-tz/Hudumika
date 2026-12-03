@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch, BASE_URL } from '../lib/api.js';
 import { setTitleSuffix } from '../lib/seo.js';
 import { readDesignSystemVersion } from './useDesignSystem.js';
-import { useAuth } from './useAuth.js';
+import { useOptionalAuth } from './useAuth.js';
+import { storageGet, platformBrandingEntries, tenantBrandingEntries, type AppBrandingConfig } from '../lib/brandingEntries.js';
+
+export { platformBrandingEntries, tenantBrandingEntries, type AppBrandingConfig };
+
 
 /** Hudumika's own brand marks and accent, served statically from
  *  apps/web/public/brand. These are the defaults every branding getter falls
@@ -18,6 +22,37 @@ export const BRAND_ACCENT     = '#1257c6';
 function currentBrandAccent(value: string | null | undefined, fallback: string): string {
   return !value || value.toLowerCase() === '#0b1e3a' ? fallback : value;
 }
+
+/**
+ * Platform branding the Next server already has (GET /v1/platform/branding),
+ * for a page it renders itself (phase 2d). Under <BrandingSeedContext> the
+ * first render uses these values instead of this browser's stored copy, so it
+ * matches the server's HTML; the usual refresh then runs after mount.
+ */
+export interface BrandingSeed {
+  platformName?: string; platformTagline?: string; logoLight?: string; logoDark?: string;
+  logoVerticalLight?: string; logoVerticalDark?: string; favicon?: string; accentColor?: string;
+  supportEmail?: string; loginHeadline?: string; loginSubtext?: string; loginBgStyle?: string;
+  /** Stored-branding keys exactly as this browser would hold them after its
+   *  branding sync (platformBrandingEntries + tenantBrandingEntries below):
+   *  per-app colours, names and logos, and the workspace's own branding. A
+   *  key present here wins over the named fields; null means "not set". */
+  values?: Record<string, string | null>;
+}
+export const BrandingSeedContext = createContext<BrandingSeed | null>(null);
+
+const SEED_KEYS: Record<string, Exclude<keyof BrandingSeed, 'values'>> = {
+  hudumika_platform_name: 'platformName', hudumika_platform_tagline: 'platformTagline',
+  hudumika_brand_logo_light: 'logoLight', hudumika_brand_logo_dark: 'logoDark',
+  hudumika_brand_logo_vertical_light: 'logoVerticalLight', hudumika_brand_logo_vertical_dark: 'logoVerticalDark',
+  hudumika_brand_favicon: 'favicon', hudumika_email_accent: 'accentColor', hudumika_support_email: 'supportEmail',
+  hudumika_login_headline: 'loginHeadline', hudumika_login_subtext: 'loginSubtext', hudumika_login_bg: 'loginBgStyle',
+};
+const seedGetter = (seed: BrandingSeed) => (key: string) => {
+  if (seed.values && key in seed.values) return seed.values[key] ?? null;
+  const field = SEED_KEYS[key];
+  return (field && seed[field]) || null;
+};
 
 export interface BrandingState {
   platformName:  string;
@@ -72,35 +107,35 @@ export function applyWorkspaceBranding(state: BrandingState): void {
  * has a perfectly valid session, and would see their own logo there by
  * design if this flag didn't exist.
  */
-function readBranding(platformOnly = false): BrandingState {
+function readBranding(platformOnly = false, get: (key: string) => string | null = storageGet): BrandingState {
   return {
     // A tenant's workspace name wins inside their workspace; the platform
     // name remains the fallback there. Pre-auth pages never see the tenant
     // value at all — see the platformOnly comment above.
-    platformName:    (platformOnly ? null : localStorage.getItem('hudumika_tenant_name'))
-                     ?? localStorage.getItem('hudumika_platform_name')    ?? 'Hudumika',
-    platformTagline: localStorage.getItem('hudumika_platform_tagline') ?? 'Smart Business, Simplified.',
+    platformName:    (platformOnly ? null : get('hudumika_tenant_name'))
+                     ?? get('hudumika_platform_name')    ?? 'Hudumika',
+    platformTagline: get('hudumika_platform_tagline') ?? 'Smart Business, Simplified.',
     // The real brand marks ship as static assets so a cold load — an
     // incognito window, a cleared cache, an unreachable API — paints
     // Hudumika's own logo immediately, instead of nothing (or, as it used
     // to, a stand-in built from Google's four brand colours). The stored
     // branding still wins the moment it arrives, so a tenant/SuperAdmin
     // logo is unaffected — for a page not marked platformOnly, that is.
-    logoLight:       (platformOnly ? null : localStorage.getItem('hudumika_tenant_logo_light'))
-                     ?? localStorage.getItem('hudumika_brand_logo_light') ?? BRAND_LOGO_LIGHT,
-    logoDark:        (platformOnly ? null : localStorage.getItem('hudumika_tenant_logo_dark'))
-                     ?? localStorage.getItem('hudumika_brand_logo_dark')  ?? BRAND_LOGO_DARK,
-    logoVerticalLight: (platformOnly ? null : localStorage.getItem('hudumika_tenant_logo_vertical_light')) ?? localStorage.getItem('hudumika_brand_logo_vertical_light') ?? '',
-    logoVerticalDark: (platformOnly ? null : localStorage.getItem('hudumika_tenant_logo_vertical_dark')) ?? localStorage.getItem('hudumika_brand_logo_vertical_dark') ?? '',
-    favicon:         (platformOnly ? null : localStorage.getItem('hudumika_tenant_favicon'))
-                     ?? localStorage.getItem('hudumika_brand_favicon')    ?? BRAND_ICON,
-    loginHeadline:   localStorage.getItem('hudumika_login_headline')   ?? 'Welcome back',
-    loginSubtext:    localStorage.getItem('hudumika_login_subtext')    ?? 'Sign in to your Hudumika workspace',
-    loginBgStyle:    (localStorage.getItem('hudumika_login_bg') as 'navy'|'teal'|'gradient'|'white') ?? 'white',
+    logoLight:       (platformOnly ? null : get('hudumika_tenant_logo_light'))
+                     ?? get('hudumika_brand_logo_light') ?? BRAND_LOGO_LIGHT,
+    logoDark:        (platformOnly ? null : get('hudumika_tenant_logo_dark'))
+                     ?? get('hudumika_brand_logo_dark')  ?? BRAND_LOGO_DARK,
+    logoVerticalLight: (platformOnly ? null : get('hudumika_tenant_logo_vertical_light')) ?? get('hudumika_brand_logo_vertical_light') ?? '',
+    logoVerticalDark: (platformOnly ? null : get('hudumika_tenant_logo_vertical_dark')) ?? get('hudumika_brand_logo_vertical_dark') ?? '',
+    favicon:         (platformOnly ? null : get('hudumika_tenant_favicon'))
+                     ?? get('hudumika_brand_favicon')    ?? BRAND_ICON,
+    loginHeadline:   get('hudumika_login_headline')   ?? 'Welcome back',
+    loginSubtext:    get('hudumika_login_subtext')    ?? 'Sign in to your Hudumika workspace',
+    loginBgStyle:    (get('hudumika_login_bg') as 'navy'|'teal'|'gradient'|'white') ?? 'white',
     // Hudumika navy — the platform's real accent, and what the stored
     // branding record holds. Was a teal (#0d7a6b) that matched nothing.
-    accentColor:     currentBrandAccent(localStorage.getItem('hudumika_email_accent'), BRAND_ACCENT),
-    supportEmail:    localStorage.getItem('hudumika_support_email')    ?? '',
+    accentColor:     currentBrandAccent(get('hudumika_email_accent'), BRAND_ACCENT),
+    supportEmail:    get('hudumika_support_email')    ?? '',
     /**
      * Resolution order: design system v2's ("Mellon" in the SuperAdmin UI —
      * see useDesignSystem.ts) fixed color (if active — see below), else the
@@ -123,9 +158,9 @@ function readBranding(platformOnly = false): BrandingState {
     getAppColor: (id, fallback = '#64748b') => {
       const dsv = readDesignSystemVersion();
       if (dsv.version === 'v2') return dsv.v2Color;
-      const stored = localStorage.getItem(`hudumika_tenant_app_color_${id}`)
-        ?? localStorage.getItem(`hudumika_app_color_${id}`)
-        ?? localStorage.getItem('hudumika_tenant_accent');
+      const stored = get(`hudumika_tenant_app_color_${id}`)
+        ?? get(`hudumika_app_color_${id}`)
+        ?? get('hudumika_tenant_accent');
       return currentBrandAccent(stored, fallback);
     },
     // Returns the API URL for logos served from the backend so that large
@@ -133,23 +168,15 @@ function readBranding(platformOnly = false): BrandingState {
     // A timestamp token stored on successful save busts the browser cache when
     // a new image is uploaded; absence of the token means no logo is set.
     getAppLogo: (id) => {
-      const ts = localStorage.getItem(`hudumika_app_logo_ts_${id}`);
+      const ts = get(`hudumika_app_logo_ts_${id}`);
       if (ts) return `${BASE_URL}/v1/platform/branding/app-icon/${id}?t=${ts}`;
       return '';
     },
-    getAppName:      (id, fallback = '') => localStorage.getItem(`hudumika_app_name_${id}`) ?? fallback,
-    getAppSlogan:    (id, fallback = '') => localStorage.getItem(`hudumika_app_slogan_${id}`) ?? fallback,
+    getAppName:      (id, fallback = '') => get(`hudumika_app_name_${id}`) ?? fallback,
+    getAppSlogan:    (id, fallback = '') => get(`hudumika_app_slogan_${id}`) ?? fallback,
   };
 }
 
-export interface AppBrandingConfig {
-  name?: string;
-  slogan?: string;
-  color?: string;
-  logo?: string;
-  /** Content hash of the stored logo, so icon URLs only change when the logo does. */
-  logoVersion?: string;
-}
 
 /**
  * Saves branding to the backend. Throws on failure — callers must handle this
@@ -214,6 +241,16 @@ export async function pushTenantBranding(
  * The tenant entry is keyed by tenant and user, and a response that lands after
  * the session moved to another workspace is dropped instead of written.
  */
+
+/** Writes stored-branding entries: a string is stored, null is removed. */
+function writeEntries(entries: Record<string, string | null>): void {
+  for (const [key, value] of Object.entries(entries)) {
+    try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* quota or blocked storage */ }
+  }
+}
+
+
+
 const BRANDING_TTL_MS = 5 * 60_000;
 let platformSync: { at: number; done: Promise<void> } | null = null;
 let tenantSync: { key: string; at: number; done: Promise<void> } | null = null;
@@ -227,49 +264,7 @@ function syncPlatformBranding(): Promise<void> {
   if (platformSync && Date.now() - platformSync.at < BRANDING_TTL_MS) return platformSync.done;
   const done = apiFetch('/v1/platform/branding').then((data: any) => {
     if (!data) return;
-    if (data.platformName) localStorage.setItem('hudumika_platform_name', data.platformName);
-    if (data.platformTagline) localStorage.setItem('hudumika_platform_tagline', data.platformTagline);
-    try { if (data.logoLight) localStorage.setItem('hudumika_brand_logo_light', data.logoLight); } catch {}
-    for (const [field, key] of [['logoVerticalLight', 'hudumika_brand_logo_vertical_light'], ['logoVerticalDark', 'hudumika_brand_logo_vertical_dark']]) {
-      try { if (data[field]) localStorage.setItem(key, data[field]); else localStorage.removeItem(key); } catch {}
-    }
-    try { if (data.logoDark) localStorage.setItem('hudumika_brand_logo_dark', data.logoDark); } catch {}
-    try { if (data.favicon) localStorage.setItem('hudumika_brand_favicon', data.favicon); } catch {}
-    if (data.loginHeadline) localStorage.setItem('hudumika_login_headline', data.loginHeadline);
-    if (data.loginSubtext) localStorage.setItem('hudumika_login_subtext', data.loginSubtext);
-    if (data.loginBgStyle) localStorage.setItem('hudumika_login_bg', data.loginBgStyle);
-    if (data.supportEmail) localStorage.setItem('hudumika_support_email', data.supportEmail);
-    // Only update hudumika_email_accent from the API if it hasn't been
-    // explicitly set to something different via the Identity section — the
-    // Identity "Accent Color" field is an intentional per-tenant override of
-    // brand.primary, and the two are kept in sync by BrandingView's saveIdentity.
-    if (data.accentColor) {
-      const existing = localStorage.getItem('hudumika_email_accent');
-      if (!existing || existing.toLowerCase() === '#0b1e3a') {
-        localStorage.setItem('hudumika_email_accent', data.accentColor);
-      }
-    }
-
-    if (data.apps) {
-      for (const [appId, cfg] of Object.entries(data.apps as Record<string, AppBrandingConfig>)) {
-        if (cfg.name)   try { localStorage.setItem(`hudumika_app_name_${appId}`, cfg.name); } catch {}
-        if (cfg.slogan) try { localStorage.setItem(`hudumika_app_slogan_${appId}`, cfg.slogan); } catch {}
-        if (cfg.color)  try { localStorage.setItem(`hudumika_app_color_${appId}`, cfg.color); } catch {}
-        // Store a timestamp token so getAppLogo() returns the API URL, rather
-        // than writing raw base64 bytes into localStorage (blows the ~5 MB quota).
-        if (cfg.logo) {
-          // The server's content hash keeps the icon URL stable (cacheable) until the
-          // logo actually changes; a per-fetch Date.now() re-downloaded every icon
-          // on every page load. Older servers send no version: keep the token we have.
-          const version = cfg.logoVersion ?? localStorage.getItem(`hudumika_app_logo_ts_${appId}`) ?? String(Date.now());
-          try { localStorage.setItem(`hudumika_app_logo_ts_${appId}`, version); } catch {}
-        } else if (cfg.logo === null || cfg.logo === '') {
-          localStorage.removeItem(`hudumika_app_logo_ts_${appId}`);
-        }
-        // Clean up any stale base64 blob written by an older build.
-        localStorage.removeItem(`hudumika_app_logo_${appId}`);
-      }
-    }
+    writeEntries(platformBrandingEntries(data));
   }).catch(() => { platformSync = null; });
   platformSync = { at: Date.now(), done };
   return done;
@@ -280,20 +275,7 @@ function syncTenantBranding(key: string): Promise<void> {
   const done = apiFetch('/v1/settings/branding').then((t: any) => {
     if (tenantSync?.key !== key) return; // the session changed workspace mid-flight
     if (!t || typeof t !== 'object') return;
-    const put = (key: string, value: unknown) => {
-      if (value) localStorage.setItem(key, String(value));
-      else localStorage.removeItem(key);
-    };
-    put('hudumika_tenant_name', t.workspaceName);
-    put('hudumika_tenant_logo_light', t.logoLight);
-    put('hudumika_tenant_logo_dark', t.logoDark);
-    put('hudumika_tenant_logo_vertical_light', t.logoVerticalLight);
-    put('hudumika_tenant_logo_vertical_dark', t.logoVerticalDark);
-    put('hudumika_tenant_favicon', t.favicon);
-    put('hudumika_tenant_accent', t.accentColor);
-    for (const [appId, cfg] of Object.entries((t.apps ?? {}) as Record<string, { color?: string }>)) {
-      put(`hudumika_tenant_app_color_${appId}`, cfg?.color);
-    }
+    writeEntries(tenantBrandingEntries(t));
   }).catch(() => {
     // A workspace with no branding of its own is the ordinary case, and an
     // unreachable API must not blank the platform's.
@@ -304,10 +286,11 @@ function syncTenantBranding(key: string): Promise<void> {
 }
 
 export function useBranding(platformOnly = false): BrandingState {
-  const { user } = useAuth();
+  const user = useOptionalAuth()?.user ?? null;
+  const seed = useContext(BrandingSeedContext);
   const effectivePlatformOnly = platformOnly || user?.role === 'SUPER_ADMIN';
   const tenantKey = user ? `${(user as any).tenant_id ?? ''}:${user.id}` : '';
-  const [state, setState] = useState<BrandingState>(() => readBranding(effectivePlatformOnly));
+  const [state, setState] = useState<BrandingState>(() => readBranding(effectivePlatformOnly, seed ? seedGetter(seed) : storageGet));
 
   useEffect(() => {
     applyWorkspaceBranding(state);

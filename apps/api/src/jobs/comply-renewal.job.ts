@@ -56,7 +56,7 @@ const REMINDER_STAGES = [
  * both stages so the new date gets its own reminders.
  */
 export async function runComplyExpiryReminderJob(): Promise<void> {
-  console.log('⏳ Running ComplyOS expiry reminder scan...');
+  console.log('⏳ Running Custodia expiry reminder scan...');
   try {
     const certs = await dbPlatform
       .selectFrom('comply_certificates')
@@ -109,14 +109,14 @@ export async function runComplyExpiryReminderJob(): Promise<void> {
           );
           sent++;
         } catch (err) {
-          console.error('⚠️  ComplyOS expiry reminder failed for tenant', cert.tenant_id, err);
+          console.error('⚠️  Custodia expiry reminder failed for tenant', cert.tenant_id, err);
         }
       }
     }
 
-    console.log(`✅ ComplyOS expiry reminder scan done — ${sent} reminder(s) sent.`);
+    console.log(`✅ Custodia expiry reminder scan done — ${sent} reminder(s) sent.`);
   } catch (error) {
-    console.error('❌ ComplyOS expiry reminder job failed:', error);
+    console.error('❌ Custodia expiry reminder job failed:', error);
   }
 }
 
@@ -126,7 +126,7 @@ export async function runComplyExpiryReminderJob(): Promise<void> {
  * Already-pending renewals are skipped.
  */
 export async function runComplyRenewalJob(): Promise<void> {
-  console.log('⏳ Running ComplyOS renewal scan job...');
+  console.log('⏳ Running Custodia renewal scan job...');
   try {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() + RENEWAL_LEAD_DAYS);
@@ -197,12 +197,12 @@ export async function runComplyRenewalJob(): Promise<void> {
           `Renewal started: ${cert.name}`,
           `${cert.cert_number} (${cert.agency_code}) expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} — a renewal workflow has been created and needs review.`,
           '/complyos/workflows',
-        ).catch((err) => console.error('⚠️  ComplyOS renewal notification failed for tenant', cert.tenant_id, err));
+        ).catch((err) => console.error('⚠️  Custodia renewal notification failed for tenant', cert.tenant_id, err));
       }
     }
 
-    console.log(`✅ ComplyOS renewal job done — created: ${created}, skipped (already active): ${skipped}`);
+    console.log(`✅ Custodia renewal job done — created: ${created}, skipped (already active): ${skipped}`);
   } catch (error) {
-    console.error('❌ ComplyOS renewal job failed:', error);
+    console.error('❌ Custodia renewal job failed:', error);
   }
 }

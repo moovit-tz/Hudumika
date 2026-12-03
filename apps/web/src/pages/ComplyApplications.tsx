@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/badge.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Card } from '../components/ui/card.js';
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
@@ -200,7 +200,7 @@ export function ComplyApplications() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Applications']}
+        crumbs={['Custodia', 'Applications']}
         titlePlain="License"
         titleEm="applications"
         subtitle="Track submissions across all government agencies"

@@ -1,5 +1,5 @@
 import {useEffect, useState, type FormEvent} from 'react';
-import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom';
+import {Link, useNavigate, useParams, useSearchParams} from '../lib/router.js';
 import type {RenewalFinanceRecordOption, CostLineCategory} from '@hudumika/types';
 import {apiFetch} from '../lib/api.js';
 import {PageHeader} from '../components/PageHeader.js';
@@ -62,7 +62,7 @@ export function ComplyFinanceEntry() {
     }catch(e){setError(e instanceof Error?e.message:'Unable to save.');}finally{setSaving(false);}
   }
   return <div className="comply-page comply-finance-entry">
-    <PageHeader crumbs={['ComplyOS','Renewal Finance']} titlePlain={action==='cost-line'?'Add cost':action==='budget'?'Request':'Link Finance'} titleEm={action==='cost-line'?'line':action==='budget'?'budget':'record'} subtitle={action==='allocation'?'Link an existing posted supplier bill or recorded payment. This does not send money.':action==='budget'?'A different administrator must approve this request. Your existing approved budget stays active until a replacement is approved.':'Record one charge in its original currency. Estimates do not count as payments.'} actions={<Link to={back}><Button variant="outline" iconOnly aria-label="Cancel">
+    <PageHeader crumbs={['Custodia','Renewal Finance']} titlePlain={action==='cost-line'?'Add cost':action==='budget'?'Request':'Link Finance'} titleEm={action==='cost-line'?'line':action==='budget'?'budget':'record'} subtitle={action==='allocation'?'Link an existing posted supplier bill or recorded payment. This does not send money.':action==='budget'?'A different administrator must approve this request. Your existing approved budget stays active until a replacement is approved.':'Record one charge in its original currency. Estimates do not count as payments.'} actions={<Link to={back}><Button variant="outline" iconOnly aria-label="Cancel">
   <Icon name="x" size={14} />
 </Button></Link>}/>
     <form onSubmit={submit} className="comply-finance-entry-form">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ENV } from '../lib/env.js';
 import { TileLayer } from 'react-leaflet';
 import { useIsDarkMode } from '../hooks/useIsDarkMode.js';
 
@@ -24,7 +25,7 @@ export function getMapboxToken(): string | null {
   try {
     return (
       localStorage.getItem('hudumika_mapbox_token') ||
-      (import.meta as any).env?.VITE_MAPBOX_TOKEN ||
+      ENV.MAPBOX_TOKEN ||
       (window as any).__HUDUMIKA_CONFIG__?.mapboxToken ||
       null
     );

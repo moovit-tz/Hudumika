@@ -1,6 +1,6 @@
 import React from 'react';
 import { OnsiteMailSetup } from '../pages/onsite/OnsiteMailSetup.js';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route } from '../lib/router.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
 import { AppSidebar, type SidebarSection } from '../components/AppSidebar.js';

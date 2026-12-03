@@ -1,5 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Tip } from '../components/ui/tooltip.js';
@@ -79,7 +79,8 @@ const COLOR_OPTIONS: { id: KeepColor; name: string; hex: string }[] = [
  * couldn't see.
  */
 export const NotesApp: React.FC<{ filter: NotesFilterId }> = ({ filter: activeFilter }) => {
-  const deepLinkedNoteRef = useRef<string | null>(new URLSearchParams(window.location.search).get('note'));
+  const [searchParams] = useSearchParams();
+  const deepLinkedNoteRef = useRef<string | null>(searchParams.get('note'));
   const notes = useNotes();
   const labels = useNoteLabels();
   const peopleById = usePeopleById();

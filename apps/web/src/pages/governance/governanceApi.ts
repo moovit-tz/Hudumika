@@ -57,7 +57,7 @@ export const RULE_STATUS: Record<Rule['status'], { label: string; variant: 'succ
   active: { label: 'Active', variant: 'success' }, pending_approval: { label: 'Awaiting approval', variant: 'warning' },
   draft: { label: 'Draft', variant: 'gray' }, retired: { label: 'Retired', variant: 'gray' },
 };
-export const SOURCE_APP: Record<string, string> = { finops: 'FinOps', projects: 'Projects', complyos: 'ComplyOS', petti: 'Petti', hr: 'NexusHR', ondi: 'Ondi' };
+export const SOURCE_APP: Record<string, string> = { finops: 'FinOps', projects: 'Projects', complyos: 'Custodia', petti: 'Petti', hr: 'NexusHR', ondi: 'Ondi' };
 
 /** Deep link to the record a decision came from, when the app has a page for it. */
 export function sourceLink(d: { source_app: string; source_type: string; source_id: string }): string | null {

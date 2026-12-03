@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
@@ -49,7 +49,7 @@ function ComplyOSPromoCard() {
         Need more than a quick check?
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--ink3)', marginTop: 6, lineHeight: 1.55 }}>
-        <strong style={{ color: 'var(--ink)' }}>ComplyOS</strong> is Hudumika's complete compliance engine, built for complex enterprise workflows.
+        <strong style={{ color: 'var(--ink)' }}>Custodia</strong> is Hudumika's complete compliance engine, built for complex enterprise workflows.
       </div>
 
       {/* Feature rows */}
@@ -77,7 +77,7 @@ function ComplyOSPromoCard() {
         onClick={() => navigate('/complyos')}
        
         style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: "var(--action-h)", fontSize: "var(--text-base)", fontWeight: 700, marginTop: 20 }}>
-        <span>{enabled ? 'Open ComplyOS' : 'Explore ComplyOS'}</span>
+        <span>{enabled ? 'Open Custodia' : 'Explore Custodia'}</span>
         <Icon name="arrowRight" size={15} color="#fff" />
       </Button>
     </div>

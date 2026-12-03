@@ -86,7 +86,7 @@ const APP_META: Record<AppId, { name: string; color: string }> = {
   finops:       { name: 'FinOps',       color: '#0284c7' },
   nexushr:        { name: 'Axis',      color: '#0d9488' },
   bliss:        { name: 'Bliss',        color: '#7c3aed' },
-  complyos:     { name: 'ComplyOS',     color: '#059669' },
+  complyos:     { name: 'Custodia',     color: '#059669' },
   crm:          { name: 'CRM',          color: '#059669' },
   tracking:     { name: 'HuduFreight',  color: '#0891b2' },
   cargotracker: { name: 'CargoTracker', color: '#4f46e5' },

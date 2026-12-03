@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useRef, useCallback, createContext, useContext, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link } from '../../lib/router.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { Icon } from '../../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
@@ -54,7 +54,7 @@ export const MODULE_CATALOG: Record<string, ModuleCatalogEntry> = {
   demurrage:    { name: 'Demurrage',     desc: 'Container dwell time and demurrage cost tracking.',               category: 'Logistics & Trade', color: '#f59e0b' },
   finops:       { name: 'FinOps',        desc: 'Financial accounts, TRA EFDMS integration, bills & ledgers.',     category: 'Finance & Accounts', color: '#0284c7' },
   petti:        { name: 'Petti',         desc: 'Tenant petty-cash wallets — deposit, request, approve & disburse.', category: 'Finance & Accounts', color: '#16a34a' },
-  complyos:     { name: 'ComplyOS',      desc: 'Compliance tracking, BRELA business search, permits & audits.',   category: 'Compliance & Legal', color: 'var(--green)' },
+  complyos:     { name: 'Custodia',      desc: 'Compliance tracking, BRELA business search, permits & audits.',   category: 'Compliance & Legal', color: 'var(--green)' },
   sign:         { name: 'eSign',         desc: 'Secure electronic document signatures, approvals & audit logs.',  category: 'Compliance & Legal', color: '#2563eb' },
   nexushr:      { name: 'Axis',       desc: 'People operations, payroll, attendance & shift rosters.',         category: 'People & HR', color: '#0d9488' },
   contacts:     { name: 'Contacts',      desc: 'Shared customer, vendor and partner contact directory.',          category: 'People & HR', color: '#1a73e8' },

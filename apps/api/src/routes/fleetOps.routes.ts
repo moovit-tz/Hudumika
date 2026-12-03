@@ -96,7 +96,7 @@ export async function assertDispatchable(
     .where('d.tenant_id', '=', tenantId).where('c.tenant_id', '=', tenantId).where('d.vehicle_id', '=', vehicleId)
     .where((eb: any) => eb.or([eb('c.status', 'in', ['revoked', 'expired']), eb('c.expiry_date', '<', now)]))
     .executeTakeFirst();
-  if (invalidCertificate) return `${invalidCertificate.name} is expired or revoked in ComplyOS. Renew it before dispatch.`;
+  if (invalidCertificate) return `${invalidCertificate.name} is expired or revoked in Custodia. Renew it before dispatch.`;
   const expiredDoc = await trx.selectFrom('vehicle_documents').select(['doc_type', 'expiry_date'])
     .where('comply_certificate_id', 'is', null)
     .where('vehicle_id', '=', vehicleId).where('tenant_id', '=', tenantId)

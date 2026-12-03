@@ -9,7 +9,7 @@
 //      has approved AND the cooldown has elapsed, a "set a new password"
 //      form (POST /auth/recovery/complete).
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { AuthCard, AuthAlert, AuthField } from './Login.js';

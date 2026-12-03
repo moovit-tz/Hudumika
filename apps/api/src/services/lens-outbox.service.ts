@@ -127,7 +127,7 @@ async function dispatchOutboxEvent(eventName: string, payload: any): Promise<voi
     });
   } else if (eventName === 'lens.item.created') {
     await sendSlackAlert(slackConn.id, {
-      title: `🛠️ Lens Item Opened: ${payload.ref} — ${payload.title}`,
+      title: `🛠️ Source Item Opened: ${payload.ref} — ${payload.title}`,
       text: `${payload.body || 'No description provided'}\n*Kind:* ${payload.kind} | *Severity:* ${payload.severity} | *Confidence:* ${payload.confidence}`,
     });
   }

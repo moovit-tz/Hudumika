@@ -133,7 +133,7 @@ export function LensReleases() {
 
   return (
     <div className="lens-workspace roadmap lens-releases">
-      <PageHeader titleEm="Releases" crumbs={[{ label: 'Lens', to: '/lens' }, 'Releases']}
+      <PageHeader titleEm="Releases" crumbs={[{ label: 'Source', to: '/lens' }, 'Releases']}
         actions={<Button size="sm" onClick={() => setOpenModal(true)}><Icon name="plus" size={15} />Plan release</Button>} />
       <Input type="search" className="release-search" aria-label="Search releases" placeholder="Search version, title, tag or commit…"
         value={search} onChange={event => setSearch(event.target.value)} />

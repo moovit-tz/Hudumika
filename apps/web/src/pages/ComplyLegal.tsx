@@ -8,7 +8,7 @@ import { Input } from '../components/ui/input.js';
 import { complyBadgeVariant } from '../lib/complyPresentation.js';
 import { Badge } from '../components/ui/badge.js';
 import React, { useState } from 'react';
-import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
+import { useSearchParams, useNavigate, useParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { useComplyLegalFirms, useComplyLegalEngagements } from '../hooks/useComply.js';
@@ -212,7 +212,7 @@ export function ComplyLegal() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Legal firms']}
+        crumbs={['Custodia', 'Legal firms']}
         titlePlain="Legal"
         titleEm="firms"
         subtitle="Engage vetted legal firms to handle your compliance applications"
@@ -446,12 +446,12 @@ export function EngageFirmPage() {
   }
 
   if (firmsLoading) {
-    return <div className="comply-page"><PageHeader crumbs={['ComplyOS', 'Legal']} titlePlain="Legal" titleEm="engagement" /><SectionLoading label="Loading firm…" /></div>;
+    return <div className="comply-page"><PageHeader crumbs={['Custodia', 'Legal']} titlePlain="Legal" titleEm="engagement" /><SectionLoading label="Loading firm…" /></div>;
   }
   if (!firm) {
     return (
       <div className="comply-page">
-        <PageHeader crumbs={['ComplyOS', 'Legal']} titlePlain="Legal" titleEm="engagement" subtitle="Select an available legal firm to start an engagement." />
+        <PageHeader crumbs={['Custodia', 'Legal']} titlePlain="Legal" titleEm="engagement" subtitle="Select an available legal firm to start an engagement." />
         <Banner variant="error" icon={false} className="">Firm not found.</Banner>
         <Button variant="outline" size="sm" type="button"  style={{marginTop: 12}} onClick={() => navigate('/complyos/legal')} >
           <Icon name="chevronLeft" size={13} /> Back to Legal Marketplace
@@ -526,7 +526,7 @@ export function EngageFirmPage() {
           <Banner variant="info" icon={false} className=""><strong>Brief: </strong>{brief}</Banner>
           {error && <div style={{ fontSize: 12.5, color: 'var(--red)' }}>{error}</div>}
           <div style={{ background: 'var(--comply-l)', border: '1px solid var(--comply-edge)', borderRadius: 'var(--r)', padding: '11px 14px', fontSize: 12.5, color: 'var(--ink2)' }}>
-            <strong style={{ color: 'var(--comply)' }}>Milestone tracked</strong> — Payment milestones are tracked in-app as pending/paid/released; ComplyOS does not process payment directly.
+            <strong style={{ color: 'var(--comply)' }}>Milestone tracked</strong> — Payment milestones are tracked in-app as pending/paid/released; Custodia does not process payment directly.
           </div>
         </div>
       )}

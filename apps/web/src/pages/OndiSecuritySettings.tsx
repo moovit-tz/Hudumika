@@ -1,6 +1,6 @@
 ﻿// ─── OndiSecuritySettings.tsx — Ondi Personal · Security Hub ───
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { QRCodeSVG } from 'qrcode.react';
 import { startRegistration } from '@simplewebauthn/browser';
 import { useAuth } from '../hooks/useAuth.js';

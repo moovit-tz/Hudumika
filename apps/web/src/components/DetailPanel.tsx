@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { PersonAvatar } from './PersonAvatar.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import type { ClearanceStage } from '@hudumika/types';
 import { CLEARANCE_STAGES, STAGE_LABELS } from '@hudumika/types';
 import { apiFetch } from '../lib/api.js';

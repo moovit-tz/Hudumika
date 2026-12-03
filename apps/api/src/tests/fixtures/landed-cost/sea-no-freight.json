@@ -1,0 +1,28 @@
+{
+  "name": "Sea, 400 cooking stoves, no freight or insurance, flat agency fee outside customs value",
+  "reference": "docs/landed-cost/reference/Ecoa_Stoves_Import_Cost_Estimate_Arusha.xlsx, sheet 'Import Cost Estimate'",
+  "input": {
+    "fx": { "tzs_per_usd": 2700 },
+    "shipment": {
+      "mode": "LCL",
+      "freight": { "basis": "none" },
+      "insurance": { "basis": "none" }
+    },
+    "items": [
+      { "description": "Charcoal stove, black", "hs_code": "7321.19.00", "qty": 100, "unit_price": 17.41, "duty_rate": 10, "duty_rate_status": "unconfirmed" },
+      { "description": "Charcoal stove, plus", "hs_code": "7321.19.00", "qty": 300, "unit_price": 22.11, "duty_rate": 10, "duty_rate_status": "unconfirmed" }
+    ],
+    "tax": { "rdl_rate": 2, "cpf_rate": 1, "cpf_basis": "CIF", "vat_rate": 18, "vat_base_includes_cpf": true, "charges_vat_rate": 18, "tbs_penalty": false, "tbs_penalty_rate": 15 },
+    "rate_items": [
+      { "seed": "AG_AGENCY_CONSIGNMENT", "rate": 250, "vat_applies": false }
+    ]
+  },
+  "expected": {
+    "cif_usd": 8374,
+    "tra_usd": 2791.8916,
+    "sections": { "AGENT": 250 },
+    "landed_cost_usd": 11415.8916,
+    "landed_cost_tzs": 30822907.32,
+    "average_per_unit_usd": 28.539729
+  }
+}

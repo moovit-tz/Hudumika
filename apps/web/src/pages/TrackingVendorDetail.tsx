@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate } from '../lib/router.js';
 import { FLEET_PARTNER_CATEGORIES, type FleetPartnerCategory } from '@hudumika/types';
 import { apiFetch } from '../lib/api.js';
 import { Icon, type IconName } from '../components/Icon.js';

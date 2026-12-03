@@ -13,6 +13,7 @@ import { MailService } from '../services/mail.service.js';
 import { encryptSecret, MASKED_VALUE } from '../services/onsite-secrets.service.js';
 import { tenantHasEntitlement } from '../middleware/entitlement.js';
 import { registerWorkspaceMailProviders } from './workspace-mail-provider.routes.js';
+import { storeCompanyLogos } from '../lib/tenant-logos.js';
 
 const DOC_TYPES: DocType[] = ['invoice', 'quotation', 'purchase_order'];
 
@@ -377,6 +378,12 @@ export async function settingsRoutes(fastify: FastifyInstance) {
         else if (section[field]) section[field] = encryptSecret(section[field]);
       }
       updates = { ...updates, [key]: section };
+    }
+
+    // Inline (data URI) company logos go to tenant_logo_assets; the settings and
+    // tenants.logo_url keep their URLs (migration 938, lib/tenant-logos.ts).
+    if (updates.company && typeof updates.company === 'object') {
+      updates = { ...updates, company: await storeCompanyLogos(trx, tenantId, updates.company) };
     }
 
     // FOR UPDATE: a read-modify-write needs the row held for the transaction, or

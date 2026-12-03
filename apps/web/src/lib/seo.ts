@@ -34,7 +34,7 @@ export function setTitleSuffix(next: string) {
 
 function apply(title: string, description?: string) {
   lastTitle = title;
-  document.title = title ? `${title} · ${suffix}` : suffix;
+  document.title = fullTitle(title, suffix);
   if (description === undefined) return;
   let meta = document.querySelector('meta[name="description"]');
   if (!meta) {
@@ -72,6 +72,32 @@ export function titleFromPath(pathname: string): string | null {
   return ACRONYMS[last.toLowerCase()] ?? last
     .replace(/[-_]+/g, ' ')
     .replace(/\b\w/g, ch => ch.toUpperCase());
+}
+
+/**
+ * The derived title for a route, without the platform suffix:
+ * /nexushr/employment → "Employment · Axis", /complyos → "Custodia".
+ *
+ * Shared by <AutoSEO/> in the browser and by the Next server's
+ * generateMetadata, so the title in the first HTML is the one the browser
+ * keeps. `appName` returns the display name for a known first path segment,
+ * or null when the segment is not an app.
+ */
+export function routeTitle(pathname: string, appName: (segment: string) => string | null): string {
+  const parts = pathname.split('/').filter(Boolean);
+  const name = parts[0] ? appName(parts[0]) : null;
+  // An app's own index route reads as just the app, not "Nexushr · Axis" —
+  // also when the path segment is an old name (/complyos is Custodia).
+  const pageName = name && parts.length === 1 ? null : titleFromPath(pathname);
+  if (!pageName) return name ?? '';
+  if (!name || pageName.toLowerCase() === name.toLowerCase()) return name ?? pageName;
+  return `${pageName} · ${name}`;
+}
+
+/** The full document title, as apply() writes it. */
+export function fullTitle(title: string, platformName: string): string {
+  const suffix = platformName || 'Hudumika';
+  return title ? `${title} · ${suffix}` : suffix;
 }
 
 /** uuids, numeric ids and hashes carry nothing a reader wants in a tab. */

@@ -4,7 +4,7 @@ import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
 import { SearchToolbar } from '../components/ui/filter-dropdown.js';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MetricsRow } from '../components/MetricCard.js';
 import { FormPage } from '../components/FormPage.js';

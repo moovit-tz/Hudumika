@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { COUNTRIES, expandSignDocument, type SignGeneratedDocument, type SignDocumentLanguage } from '@hudumika/types';
 import { useLocale } from '../../hooks/useLocale.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../components/ui/select.js';

@@ -86,7 +86,7 @@ export function LensReports() {
         titlePlain="Defect reports"
         titleEm="intake"
         subtitle="Review runtime defect submissions and convert them to tracked engineering items."
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Reports' }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: 'Reports' }]}
         actions={
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <Select value={filterStatus || 'all'} onValueChange={value => setFilterStatus(value === 'all' ? '' : value)}>
@@ -284,7 +284,7 @@ export function LensReports() {
                     onClick={() => handleTriage(true, 'LINKED')}
                   >
                     <Icon name="plus" size={14} />
-                    {triaging ? 'Creating...' : 'Create Lens Issue'}
+                    {triaging ? 'Creating...' : 'Create Source Issue'}
                   </Button>
                 </div>
               </div>

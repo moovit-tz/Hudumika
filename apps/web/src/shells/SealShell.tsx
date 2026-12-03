@@ -4,7 +4,7 @@ import { SealCompartmentSwitcher } from '../components/SealCompartmentSwitcher.j
 import { SealStockOverview } from '../pages/SealStockOverview.js';
 import { SealCountDetailPage } from '../pages/SealCountDetailPage.js';
 import { SealMovementHistory } from '../pages/SealMovementHistory.js';
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams } from '../lib/router.js';
 import '../pages/Seal.css';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';

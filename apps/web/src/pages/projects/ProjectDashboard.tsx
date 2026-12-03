@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useCanCreateProjects } from './projectPowers.js';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';

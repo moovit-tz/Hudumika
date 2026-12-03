@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon.js';
 import { Button } from '../../components/ui/button.js';
 import { Badge } from '../../components/ui/badge.js';
 import { ButtonSpinner } from '../../components/ui/spinner.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import './Onsite.css';
 
 /**

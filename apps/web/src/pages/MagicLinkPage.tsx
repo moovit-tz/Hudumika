@@ -9,7 +9,7 @@
 // (OndiLogin.tsx), alongside its sibling passwordless mechanisms
 // (phone code, authenticator, passkey), not duplicated here.
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { Icon } from '../components/Icon.js';
 import { AuthCard, AuthAlert, AuthField } from './Login.js';

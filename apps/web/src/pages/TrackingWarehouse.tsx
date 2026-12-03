@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { Banner } from '../components/ui/alert.js';
 import './FreightOperations.css';
 import { ResponsiveTable } from '../components/ui/responsive-table.js';

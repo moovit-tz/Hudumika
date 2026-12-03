@@ -5,6 +5,7 @@ import type { Transaction } from 'kysely';
 import type { Database } from '../db/client.js';
 import { safeFetch } from '../lib/ssrf-guard.js';
 import { TRIGGERS_BY_ID } from '../studio/triggers.js';
+import { currentRequestId } from '../lib/request-context.js';
 
 export interface DomainEvent {
   type: string;
@@ -67,6 +68,7 @@ export async function emitDomainEvent(trx: Transaction<Database>, tenantId: stri
     entity_id: event.entityId,
     payload: JSON.stringify(event.payload),
     actor_id: event.actorId ?? null,
+    request_id: currentRequestId() ?? null,
   }).returning('id').executeTakeFirstOrThrow();
   await queueForZentra(trx, tenantId, event, row.id);
   if (TRIGGERS_BY_ID.get(event.type)?.kind === 'DOMAIN_EVENT') {

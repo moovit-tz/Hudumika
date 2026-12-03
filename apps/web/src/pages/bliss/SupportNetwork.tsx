@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { showConfirm } from '../../lib/confirm.js';
@@ -17,7 +17,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Icon } from '../../components/Icon.js';
 import { PersonAvatar } from '../../components/PersonAvatar.js';
 import { usePageSEO } from '../../hooks/usePageSEO.js';
-import { NetworkMap } from './NetworkMap.js';
+import { Skeleton } from '../../components/ui/skeleton.js';
+
+// Leaflet touches `window` when it loads and is only needed for the map view:
+// loaded with it, not with every Bliss page (or on the server).
+const NetworkMap = React.lazy(() => import('./NetworkMap.js').then(m => ({ default: m.NetworkMap })));
 import {
   useSupportNetwork, setCentreScope, zoneTree, DAYS, PRIORITIES, ZONE_KIND_LABEL, ROLE_LABEL,
   FIELD_TYPE_LABEL, CARRIER_LABEL, PROVIDER_LABEL,
@@ -200,8 +204,10 @@ function ControlRoom({ data }: { data: NetworkData }) {
       </div>
 
       {view === 'map' ? (
-        <NetworkMap centres={rows} zones={data.zones.filter(z => !zone || zoneOf(z.id).has(zone) || z.id === zone)}
-          onOpenInbox={id => { setCentreScope({ kind: 'centre', id }); navigate('/bliss/inbox'); }} />
+        <React.Suspense fallback={<Skeleton className="h-[480px] w-full" />}>
+          <NetworkMap centres={rows} zones={data.zones.filter(z => !zone || zoneOf(z.id).has(zone) || z.id === zone)}
+            onOpenInbox={id => { setCentreScope({ kind: 'centre', id }); navigate('/bliss/inbox'); }} />
+        </React.Suspense>
       ) : (
       <SectionCard title={`Centres (${rows.length})`} padded={false} collapsible={false}>
         <div style={{ overflowX: 'auto' }}>

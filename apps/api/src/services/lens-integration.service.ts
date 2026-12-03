@@ -83,7 +83,7 @@ export const PROVIDER_SETUP: Record<Provider, {
       { key: 'project_slug', label: 'Project slug', placeholder: 'gh/owner/repo', required: true },
     ],
     docs: 'https://circleci.com/docs/api/v2/',
-    note: 'Read-only. Lens attaches build status to an item; it never triggers a pipeline.',
+    note: 'Read-only. Source attaches build status to an item; it never triggers a pipeline.',
   },
 };
 
@@ -241,7 +241,7 @@ export async function createExternalIssue(
   const description = [
     item.body ?? '',
     item.evidence ? `\n\n**How it is known**\n\n${item.evidence}` : '',
-    `\n\n— opened from Lens ${item.ref}`,
+    `\n\n— opened from Source ${item.ref}`,
   ].join('');
 
   switch (provider) {

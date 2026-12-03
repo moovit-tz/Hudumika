@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from '../../lib/router.js';
 import { COUNTRIES, type SignDocumentDefinition, type SignGeneratedDocument, type SignDocumentType } from '@hudumika/types';
 import { showConfirm } from '../../lib/confirm.js';
 import { apiFetch, apiFetchBlob } from '../../lib/api.js';

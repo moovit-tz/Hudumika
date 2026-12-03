@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { CrmChainPartners } from './CrmChainPartners.js';
 import { CrmVendors } from './CrmVendors.js';
 import { PageHeader } from '../components/PageHeader.js';

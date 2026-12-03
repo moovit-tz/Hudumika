@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { ENV } from '../lib/env.js';
+import { useLocation, useNavigate } from '../lib/router.js';
+import { useBrowserValue } from '../lib/hydration.js';
 import { Icon } from '../components/Icon.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
@@ -670,7 +672,8 @@ export const EmailApp: React.FC = () => {
   }, [location.search]);
 
   // Mobile (for list/detail split only — sidebar handled by AppSidebar)
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  // Server-rendered pages start as desktop and switch after mounting.
+  const [isMobile, setIsMobile] = useBrowserValue(() => window.innerWidth < 768, false);
 
   useEffect(() => {
     const fn = () => setIsMobile(window.innerWidth < 768);
@@ -2155,7 +2158,7 @@ export const EmailApp: React.FC = () => {
                 <div className="em-rows-empty">
                   <Icon name="mail" size={36} color="var(--border)" />
                   <span>No emails</span>
-                  {import.meta.env.DEV && activeFolder === 'inbox' && !search && filter === 'all' && (
+                  {ENV.DEV && activeFolder === 'inbox' && !search && filter === 'all' && (
                     <button type="button" className="em-text-btn" onClick={loadSampleMessages} disabled={seedingDemo} data-ui-native-button="">
                       {seedingDemo ? 'Loading…' : 'Load sample messages (dev only)'}
                     </button>

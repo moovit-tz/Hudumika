@@ -78,7 +78,7 @@ async function getGeminiApiKey(): Promise<string | null> {
   return settings?.ocr?.geminiApiKey || process.env.GEMINI_API_KEY || null;
 }
 
-const TAUSI_SYSTEM_PROMPT = `You are a document-extraction specialist for Tanzania's TAMISEMI "Tausi" local government portal. A user has logged into their own Tausi account directly on the government site, exported or screenshotted their business license and levy/payment statement, and uploaded that document here for ComplyOS to file automatically.
+const TAUSI_SYSTEM_PROMPT = `You are a document-extraction specialist for Tanzania's TAMISEMI "Tausi" local government portal. A user has logged into their own Tausi account directly on the government site, exported or screenshotted their business license and levy/payment statement, and uploaded that document here for Custodia to file automatically.
 
 Return ONLY valid JSON matching this exact schema — no markdown, no explanation:
 {
@@ -96,7 +96,7 @@ Rules:
 - Monetary values (cost, amount) must be plain numbers without currency symbols or commas.
 `;
 
-const TRA_SYSTEM_PROMPT = `You are a document-extraction specialist for Tanzania Revenue Authority (TRA) taxpayer portal exports. A user has logged into their own TRA account directly on the government site, exported or screenshotted their taxpayer profile / obligations / Tax Compliance Certificate / filing history, and uploaded that document here for ComplyOS to file automatically.
+const TRA_SYSTEM_PROMPT = `You are a document-extraction specialist for Tanzania Revenue Authority (TRA) taxpayer portal exports. A user has logged into their own TRA account directly on the government site, exported or screenshotted their taxpayer profile / obligations / Tax Compliance Certificate / filing history, and uploaded that document here for Custodia to file automatically.
 
 Return ONLY valid JSON matching this exact schema — no markdown, no explanation:
 {
@@ -125,7 +125,7 @@ function buildTausiWorkflows(licenses: any[], levies: any[]) {
     if (lic.status === 'Lapsed' || lic.status === 'Pending') {
       workflows.push({
         name: `${lic.name || 'License'} Renewal`,
-        description: `Suggested by ComplyOS: renew ${lic.name || 'this license'}${lic.license_number ? ` (${lic.license_number})` : ''} at ${lic.lga || 'the issuing council'}.`,
+        description: `Suggested by Custodia: renew ${lic.name || 'this license'}${lic.license_number ? ` (${lic.license_number})` : ''} at ${lic.lga || 'the issuing council'}.`,
         steps: [
           { name: 'Prepare renewal application & supporting documents', order: 1, type: 'Document' },
           { name: `Submit renewal application to ${lic.lga || 'the council'}`, order: 2, type: 'Form' },
@@ -139,10 +139,10 @@ function buildTausiWorkflows(licenses: any[], levies: any[]) {
     if (lev.status === 'Unpaid') {
       workflows.push({
         name: `${lev.name || 'Levy'} Payment`,
-        description: `Suggested by ComplyOS: settle the outstanding ${lev.name || 'levy'}${lev.control_number ? ` (control number ${lev.control_number})` : ''}.`,
+        description: `Suggested by Custodia: settle the outstanding ${lev.name || 'levy'}${lev.control_number ? ` (control number ${lev.control_number})` : ''}.`,
         steps: [
           ...(lev.control_number ? [{ name: `Pay via GePG using control number ${lev.control_number}`, order: 1, type: 'Payment' }] : [{ name: 'Generate GePG control number on the Tausi portal', order: 1, type: 'Payment' }]),
-          { name: 'Upload payment receipt to ComplyOS', order: 2, type: 'Archiving' },
+          { name: 'Upload payment receipt to Custodia', order: 2, type: 'Archiving' },
         ],
       });
     }

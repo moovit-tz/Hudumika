@@ -1,5 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { useSessionDraft, clearSessionDrafts } from '../hooks/useSessionDraft.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useBranding } from '../hooks/useBranding.js';
@@ -13,7 +13,7 @@ const CATEGORIES = [
   'Account & Login',
   'Shipment & Clearance',
   'Finance & Invoicing',
-  'ComplyOS & Compliance',
+  'Custodia & Compliance',
   'Tracking & Fleet',
   'CRM & Customers',
   'HR & Payroll',

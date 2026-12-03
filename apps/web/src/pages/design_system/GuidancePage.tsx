@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../../lib/router.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,7 @@ import { formatAmount } from '../../lib/currency.js';
 import { useBranding } from '../../hooks/useBranding.js';
 import { DesignSystemStudioBar, useDesignStudioController } from './helpers.js';
 import './DesignSystemApp.css';
+import { useCanUseDom } from '../../lib/hydration.js';
 
 const GUIDANCE_TABS = [
   { id: 'principles', label: 'Product Principles', tip: 'Shared 2026 Hudumika standard across all teams and products' },
@@ -221,6 +222,8 @@ const MARKETERS_CAMPAIGN_CHECKLIST = [
 ];
 
 export function GuidancePage() {
+  // Stored app colours apply once hydrated (lib/hydration.ts).
+  const canUseDom = useCanUseDom();
   const { role } = useParams<{ role?: string }>();
   const navigate = useNavigate();
   const studio = useDesignStudioController();
@@ -897,7 +900,7 @@ export function GuidancePage() {
           >
             <div className="dsa-grid-3">
               {CONFIGURABLE_APP_REGISTRY.slice(0, 12).map(app => {
-                const details = resolveAppColorDetails(app.id);
+                const details = resolveAppColorDetails(app.id, { stored: canUseDom });
                 const liveName = branding.getAppName(app.id, app.name);
                 const liveSlogan = branding.getAppSlogan(app.id, app.slogan);
                 return (

@@ -32,6 +32,7 @@ import { fetchPeople, type Person } from '../lib/identity.js';
 import { apiFetch } from '../lib/api.js';
 import { useEntitlements } from '../hooks/useEntitlements.js';
 import './CalendarApp.css';
+import { useSearchParams } from '../lib/router.js';
 
 type ViewMode = 'month' | 'week' | 'day' | 'agenda';
 
@@ -137,7 +138,8 @@ const HOUR_ROW_PX = 80;
 
 export const CalendarApp: React.FC = () => {
   const allEvents = useEvents();
-  const deepLinkedEventRef = useRef<string | null>(new URLSearchParams(window.location.search).get('event'));
+  const [searchParams] = useSearchParams();
+  const deepLinkedEventRef = useRef<string | null>(searchParams.get('event'));
   const allTodos = useTodos();
   const appSettings = useAppSettings();
   const meetWithPeople = useMeetWithPeople();

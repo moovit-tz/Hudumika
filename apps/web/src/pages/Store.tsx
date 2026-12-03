@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import type { IconName } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
@@ -140,7 +140,7 @@ const PLATFORM_APPS: { id: string; label: string; icon: IconName }[] = [
   { id: 'calendar',    label: 'Calendar',     icon: 'calendar'      },
   { id: 'projects',    label: 'Projects',     icon: 'layoutDashboard'},
   { id: 'cargotracker',label: 'CargoTracker', icon: 'truck'         },
-  { id: 'complyos',    label: 'ComplyOS',     icon: 'checkCircle'   },
+  { id: 'complyos',    label: 'Custodia',     icon: 'checkCircle'   },
   { id: 'drive',       label: 'Drive',        icon: 'folder'        },
   { id: 'sms',         label: 'SMS',          icon: 'mail'          },
 ];

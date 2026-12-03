@@ -2,6 +2,7 @@ import type { PartStockMovement } from '@hudumika/types';
 import pg from 'pg';
 import { Kysely, PostgresDialect, sql, Generated, ColumnType, Transaction } from 'kysely';
 import { env } from '../config/env.js';
+import { currentRequestId } from '../lib/request-context.js';
 import type { 
   TenantPlan, 
   UserRole, 
@@ -1786,6 +1787,8 @@ export interface DeclarationEventsTable {
 }
 
 export interface DomainEventsTable {
+  /** The request that wrote this row (migration 939); NULL for jobs. */
+  request_id: string | null;
   id: Generated<string>;
   tenant_id: string;
   event_type: string;
@@ -2666,6 +2669,8 @@ export interface QuotationsTable {
   notes: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** Migration 932 — the FinOps landed cost estimate this quotation was built from. */
+  landed_cost_estimate_id: Generated<string | null>;
 }
 
 export interface QuotationLinesTable {
@@ -3252,6 +3257,8 @@ export interface SalesInvoicesTable {
   tra_total_incl: number | null;             // Tax-inclusive total submitted to TRA
   stamped_file_url: string | null;
   stamped_at: Date | null;
+  /** Migration 932 — the FinOps landed cost estimate this invoice bills. */
+  landed_cost_estimate_id: Generated<string | null>;
 }
 
 export interface SalesInvoiceLinesTable {
@@ -5638,6 +5645,8 @@ export interface SmsCampaignsTable {
 }
 
 export interface SmsMessagesTable {
+  /** The request that wrote this row (migration 939); NULL for jobs. */
+  request_id: string | null;
   id: Generated<string>;
   tenant_id: string;
   user_id: string | null;
@@ -5760,6 +5769,50 @@ export interface ApiKeysTable {
   /** Safe methods only (GET/HEAD/OPTIONS) when true (migration 212). */
   read_only: Generated<boolean>;
   created_at: Generated<Date>;
+}
+
+export interface PlatformBrandingAssetsTable {
+  app_id: string;
+  mime: string;
+  data: Buffer;
+  version: string;
+  updated_at: Generated<Date>;
+}
+
+/** Migration 938: workspace logos as bytes (lib/tenant-logos.ts). */
+export interface TenantLogoAssetsTable {
+  tenant_id: string;
+  slot: string;
+  mime: string;
+  data: Buffer;
+  version: string;
+  updated_at: Generated<Date>;
+}
+
+export interface DeadLetterActionsTable {
+  id: Generated<string>;
+  queue: 'email' | 'studio' | 'zentra' | 'lens' | 'durable_job' | 'accounting';
+  item_id: string;
+  tenant_id: string | null;
+  action: 'replay' | 'discard';
+  reason: string | null;
+  last_error: string | null;
+  actor_user_id: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface HttpIdempotencyKeysTable {
+  id: Generated<string>;
+  tenant_id: string;
+  actor: string;
+  idem_key: string;
+  request_hash: string;
+  state: Generated<'in_flight' | 'done'>;
+  response_status: number | null;
+  content_type: string | null;
+  response_body: string | null;
+  created_at: Generated<Date>;
+  completed_at: Date | null;
 }
 
 export interface ApiUsageEventsTable {
@@ -7943,6 +7996,13 @@ export interface Database {
   depot_equipment: DepotEquipmentTable;
   equipment_interchange_receipts: EquipmentInterchangeReceiptsTable;
   landed_cost_records: LandedCostRecordsTable;
+  lc_rate_cards: LcRateCardsTable;
+  lc_rate_card_items: LcRateCardItemsTable;
+  lc_estimates: LcEstimatesTable;
+  lc_estimate_items: LcEstimateItemsTable;
+  lc_estimate_lines: LcEstimateLinesTable;
+  lc_document_checks: LcDocumentChecksTable;
+  lc_proformas: LcProformasTable;
   hudubi_widget_definitions: HuduBIWidgetDefinitionsTable;
   hs_classification_events: HsClassificationEventsTable;
   trade_wizard_outcomes: TradeWizardOutcomesTable;
@@ -8065,6 +8125,10 @@ export interface Database {
   // Public/partner API layer
   api_keys: ApiKeysTable;
   api_usage_events: ApiUsageEventsTable;
+  http_idempotency_keys: HttpIdempotencyKeysTable;
+  dead_letter_actions: DeadLetterActionsTable;
+  platform_branding_assets: PlatformBrandingAssetsTable;
+  tenant_logo_assets: TenantLogoAssetsTable;
   // eSign — signature envelopes, recipients, fields, audit trail, templates
   sign_envelopes: SignEnvelopesTable;
   sign_recipients: SignRecipientsTable;
@@ -10198,6 +10262,164 @@ export interface ComplianceOutcomesTable {
   created_at: Generated<Date>;
 }
 
+// ── FinOps ▸ Landed cost (migration 932) — see docs/landed-cost/workflow.md ──
+type LcJson = ColumnType<unknown, string | undefined, string>;
+
+export interface LcRateCardsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  provider_kind: 'TPA' | 'ICD' | 'SWISSPORT' | 'SHIPPING_LINE' | 'COURIER' | 'TBS' | 'AGENT';
+  provider_name: string;
+  version: Generated<number>;
+  status: Generated<'draft' | 'active' | 'retired'>;
+  effective_from: string;
+  source_document: string | null;
+  currency: Generated<string>;
+  billing_fx_rate: number | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface LcRateCardItemsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  rate_card_id: string;
+  code: string;
+  label: string;
+  charge_group: 'TPA' | 'ICD' | 'SHIPPING_LINE' | 'AIRPORT' | 'TBS' | 'AGENT' | 'DEPOSIT';
+  unit: 'per_awb' | 'per_bl' | 'per_kg' | 'per_cbm' | 'per_mt' | 'per_container' | 'per_consignment' | 'pct';
+  pct_basis: 'CIF' | 'FOB' | 'CUSTOMS_TAXES' | 'DISBURSED' | null;
+  rate: number;
+  rate_40ft: number | null;
+  currency: Generated<string>;
+  minimum: number | null;
+  vat_applies: Generated<boolean>;
+  modes: Generated<string[]>;
+  dg_only: Generated<boolean>;
+  include: Generated<'base' | 'if_applicable'>;
+  confidence: Generated<'confirmed' | 'estimate' | 'placeholder'>;
+  source: string | null;
+  assumption_note: string | null;
+  sort_order: Generated<number>;
+}
+
+export interface LcEstimatesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  estimate_number: string;
+  root_id: string | null;
+  version: Generated<number>;
+  status: Generated<'draft' | 'quoted' | 'accepted' | 'proforma' | 'invoiced' | 'superseded' | 'cancelled'>;
+  title: string | null;
+  customer_id: string | null;
+  client_name: string | null;
+  consignee_name: string | null;
+  consignee_tin: string | null;
+  mode: 'FCL' | 'LCL' | 'AIR' | 'COURIER';
+  incoterm: string | null;
+  origin: string | null;
+  destination: string | null;
+  transport_doc_no: string | null;
+  declaration_date: DateOnlyNull;
+  shipment: LcJson;
+  tax_settings: LcJson;
+  switches: LcJson;
+  fx_rate: number;
+  fx_source: string | null;
+  rate_snapshot: LcJson;
+  document_facts: LcJson;
+  totals: LcJson;
+  warnings: LcJson;
+  landed_cost_usd: Generated<number>;
+  confidential: Generated<boolean>;
+  created_via: Generated<'manual' | 'agent'>;
+  quotation_id: string | null;
+  invoice_id: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface LcEstimateItemsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  estimate_id: string;
+  line_no: number;
+  description: string;
+  hs_code: string;
+  qty: number;
+  unit_price: number;
+  duty_rate: number;
+  duty_rate_status: Generated<'confirmed' | 'unconfirmed'>;
+  excise_rate: Generated<number>;
+  origin_certificate: Generated<boolean>;
+  result: LcJson;
+}
+
+export interface LcEstimateLinesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  estimate_id: string;
+  sort_order: number;
+  charge_group: string;
+  code: string;
+  label: string;
+  basis: string;
+  qty: number;
+  rate: number;
+  amount_usd: number;
+  amount_tzs: number;
+  vat_applies: Generated<boolean>;
+  line_class: 'goods' | 'statutory' | 'third_party' | 'agent_revenue' | 'deposit';
+  source: string | null;
+  confidence: 'confirmed' | 'estimate' | 'placeholder';
+  assumption_note: string | null;
+  overridden: Generated<boolean>;
+  actual_amount_usd: number | null;
+  actual_reference: string | null;
+  actual_recorded_by: string | null;
+  actual_recorded_at: Date | null;
+}
+
+export interface LcDocumentChecksTable {
+  id: Generated<string>;
+  tenant_id: string;
+  estimate_id: string;
+  code: string;
+  severity: 'info' | 'warning' | 'blocker';
+  message: string;
+  field: string | null;
+  resolved: Generated<boolean>;
+  resolution: string | null;
+  resolved_by: string | null;
+  resolved_at: Date | null;
+}
+
+export interface LcProformasTable {
+  id: Generated<string>;
+  tenant_id: string;
+  estimate_id: string;
+  proforma_number: string;
+  status: Generated<'draft' | 'issued' | 'paid' | 'cancelled'>;
+  currency: Generated<string>;
+  lines: LcJson;
+  disbursements_total: Generated<number>;
+  agent_fees_total: Generated<number>;
+  agent_vat_total: Generated<number>;
+  deposits_total: Generated<number>;
+  advance_requested: Generated<number>;
+  advance_received: Generated<number>;
+  received_at: DateOnlyNull;
+  received_reference: string | null;
+  valid_until: DateOnlyNull;
+  issued_at: Date | null;
+  sent_at: Date | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+}
+
 export interface LandedCostRecordsTable {
   id: Generated<string>;
   tenant_id: string;
@@ -11159,6 +11381,8 @@ export interface EmailSystemTemplateLayoutsTable {
 }
 
 export interface EmailOutboxTable {
+  /** The request that wrote this row (migration 939); NULL for jobs. */
+  request_id: string | null;
   id:              Generated<string>;
   tenant_id:       string;
   to_address:      string;
@@ -12043,6 +12267,8 @@ export interface StaffAccessSessionEventsTable {
   detail: Generated<unknown>; created_at: Generated<Date>;
 }
 export interface StaffAuditLogTable {
+  /** The request that wrote this row (migration 939); NULL for jobs. */
+  request_id: string | null;
   id: Generated<string>; actor_user_id: string | null; action: string; target_type: string | null; target_id: string | null;
   tenant_id: string | null; app_id: string | null; purpose: string | null; outcome: 'ok' | 'denied' | 'error';
   detail: Generated<unknown>; ip_address: string | null; created_at: Generated<Date>;
@@ -12121,6 +12347,8 @@ export interface JournalEntriesTable {
   // reverseBySource() can tell a reversal apart from a normal source-tagged
   // entry and never re-reverse its own reversal on a subsequent edit.
   reverses_entry_id: string | null;
+  /** Migration 936 — the business event this entry records; unique per tenant among POSTED entries. */
+  posting_key: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -14349,6 +14577,8 @@ export interface AgentIdentitiesTable {
   status:        Generated<'active' | 'disabled'>;
   owner_user_id: string | null;
   version:       Generated<number>;
+  /** Migration 933. 'restricted' = only unexpired grants count, zero usable grants = no tools. */
+  tool_access:   Generated<'unrestricted' | 'restricted'>;
   created_at:    Generated<Date>;
   updated_at:    Generated<Date>;
 }
@@ -14366,6 +14596,8 @@ export interface AgentToolGrantsTable {
 }
 
 export interface AgentRunsTable {
+  /** The request that wrote this row (migration 939); NULL for jobs. */
+  request_id: string | null;
   id:                Generated<string>;
   tenant_id:         string;
   agent_id:          string | null;
@@ -15479,11 +15711,11 @@ export async function withTenant<T>(
   callback: (trx: Transaction<Database>) => Promise<T>
 ): Promise<T> {
   return await db.transaction().execute(async (trx) => {
-    if (tenantId) {
-      await sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`.execute(trx);
-    } else {
-      await sql`SELECT set_config('app.tenant_id', '', true)`.execute(trx);
-    }
+    // Same statement, no extra round trip: the tenant for RLS, and the
+    // request id as application_name so pg_stat_activity and slow-query logs
+    // name the request (lib/request-context.ts). Both end with the transaction.
+    const requestId = currentRequestId();
+    await sql`SELECT set_config('app.tenant_id', ${tenantId ?? ''}, true), set_config('application_name', ${requestId ? `hudumika ${requestId}` : 'hudumika'}, true)`.execute(trx);
     return await callback(trx);
   });
 }

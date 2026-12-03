@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import type { OnsiteDomain } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

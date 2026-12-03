@@ -119,7 +119,7 @@ async function governanceHold(trx: Transaction<Database>, tenantId: string, poId
   return gate.blocked ? gate : null;
 }
 const holdBody = (g: { reasons: string[]; decision_number: string; decision_id: string }) => ({
-  error: `This order can't be sent yet: ${g.reasons.join(' ')} An approver can sign it on this order, or in ComplyOS ▸ Governance (${g.decision_number}), where an exception can also be recorded.`,
+  error: `This order can't be sent yet: ${g.reasons.join(' ')} An approver can sign it on this order, or in Custodia ▸ Governance (${g.decision_number}), where an exception can also be recorded.`,
   code: 'GOVERNANCE_HOLD', reasons: g.reasons, decision_number: g.decision_number, decision_id: g.decision_id,
 });
 

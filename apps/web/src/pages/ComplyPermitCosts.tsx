@@ -5,7 +5,7 @@ import React, {useState} from 'react';
 import {apiFetch} from '../lib/api.js';
 import {useAuth} from '../hooks/useAuth.js';
 import {Select, SelectTrigger, SelectValue, SelectContent, SelectItem} from '../components/ui/select.js';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { formatAmount } from '../lib/currency.js';
@@ -88,7 +88,7 @@ export function ComplyPermitCosts() {
   return (
     <div className="comply-page comply-permit-costs">
       <PageHeader
-        crumbs={['ComplyOS', 'Finance', 'Cycle Detail']}
+        crumbs={['Custodia', 'Finance', 'Cycle Detail']}
         titlePlain="Costs &"
         titleEm="payments"
         subtitle="Line-item budget, authority assessments, invoices, payments and receipts for this renewal cycle."

@@ -227,7 +227,7 @@ For support inquiries: <a href="/support-ticket">Open a Support Ticket</a></p>
 // qualitatively here rather than restated as a specific number that was never fixed).
 const WHY_COMPLYOS_CONTENT = `
 <h2 id="overview">Your BRELA, TRA and NSSF filings — handled, not chased</h2>
-<p>ComplyOS replaces spreadsheets, missed deadlines, and manual follow-ups with a structured system that tracks due dates, auto-fills filings, and manages renewals before penalties occur. It covers 8+ Tanzanian government agencies, requires no credit card to try, and sets up in about 5 minutes.</p>
+<p>Custodia replaces spreadsheets, missed deadlines, and manual follow-ups with a structured system that tracks due dates, auto-fills filings, and manages renewals before penalties occur. It covers 8+ Tanzanian government agencies, requires no credit card to try, and sets up in about 5 minutes.</p>
 
 <h2 id="the-problem">Why compliance management in East Africa needs structure, not spreadsheets</h2>
 <ul>
@@ -239,17 +239,17 @@ const WHY_COMPLYOS_CONTENT = `
 <h2 id="how-it-works">A structured 7-phase compliance lifecycle</h2>
 <p>The phases running behind every certificate in your vault:</p>
 <ul>
-<li><strong>1. Obligation Mapping</strong> — Register your entity, select your industry and jurisdiction, and ComplyOS cross-references live regulatory requirements across BRELA, TRA, NSSF, WCF, OSHA, TBS, and TMDA to build a complete compliance schedule in minutes.</li>
+<li><strong>1. Obligation Mapping</strong> — Register your entity, select your industry and jurisdiction, and Custodia cross-references live regulatory requirements across BRELA, TRA, NSSF, WCF, OSHA, TBS, and TMDA to build a complete compliance schedule in minutes.</li>
 <li><strong>2. Document Extraction</strong> — Upload existing PDFs or official documents (TIN certificates, business licences, BRELA filings) and the extraction engine parses registration numbers, issue dates, and expiry deadlines into your secure vault.</li>
 <li><strong>3. Unified Submission</strong> — Direct API connections where supported (BRELA ORS, TRA EFD/TIN), automated portal workflows where APIs are absent, and verified dispatch tracking for specialised agencies — all filings managed from one dashboard.</li>
 <li><strong>4. Live Tracking</strong> — Continuous status updates with instant notifications via WhatsApp, email, and dashboard alerts the moment an official approves, queries, or updates your filing status.</li>
 <li><strong>5. Resolution Engine</strong> — If an agency issues a query or rejection, the system prepares a structured response with legal citations, ready for team review or direct escalation to partner law firms.</li>
 <li><strong>6. Encrypted Vault</strong> — Role-based permissions for leadership, finance, and legal teams, with audit-ready compliance packages exportable instantly for banks, investors, or enterprise procurement audits.</li>
-<li><strong>7. Auto-Renewals</strong> — 90, 60, and 30 days before expiration, ComplyOS prepares renewal filings pre-populated from past submissions — review and approve with one click.</li>
+<li><strong>7. Auto-Renewals</strong> — 90, 60, and 30 days before expiration, Custodia prepares renewal filings pre-populated from past submissions — review and approve with one click.</li>
 </ul>
 
 <h2 id="sectors">Sector-specific obligations</h2>
-<p>ComplyOS configures your compliance calendar according to your specific line of business. Representative obligations by sector:</p>
+<p>Custodia configures your compliance calendar according to your specific line of business. Representative obligations by sector:</p>
 
 <h3>General Trade &amp; Commercial</h3>
 <table>
@@ -301,7 +301,7 @@ const WHY_COMPLYOS_CONTENT = `
 
 <h2 id="agencies">Government agencies monitored</h2>
 <table>
-<thead><tr><th>Agency</th><th>What ComplyOS tracks</th></tr></thead>
+<thead><tr><th>Agency</th><th>What Custodia tracks</th></tr></thead>
 <tbody>
 <tr><td>BRELA — Business Registrations and Licensing Agency</td><td>Company incorporation, annual returns, beneficial ownership &amp; name searches.</td></tr>
 <tr><td>TRA — Tanzania Revenue Authority</td><td>TIN registration, Tax Compliance Certificates (TCC), VAT &amp; EFD integration.</td></tr>
@@ -315,14 +315,14 @@ const WHY_COMPLYOS_CONTENT = `
 </table>
 
 <h2 id="faqs">Frequently asked questions</h2>
-<p><strong>Does ComplyOS submit filings directly to BRELA, TRA, and NSSF?</strong><br/>
-Yes. ComplyOS integrates directly with government portals (including BRELA ORS, TRA EFD/TCC system, and NSSF portal). Where automated APIs exist, submissions occur in real-time. Where manual processing is required, ComplyOS manages dispatch with official tracking references.</p>
-<p><strong>Can I search company details directly from BRELA inside ComplyOS?</strong><br/>
-Yes. ComplyOS includes a built-in BRELA Public Search tool. You can search any registered business name or incorporation number directly inside ComplyOS to verify standing, incorporation dates, and director records.</p>
+<p><strong>Does Custodia submit filings directly to BRELA, TRA, and NSSF?</strong><br/>
+Yes. Custodia integrates directly with government portals (including BRELA ORS, TRA EFD/TCC system, and NSSF portal). Where automated APIs exist, submissions occur in real-time. Where manual processing is required, Custodia manages dispatch with official tracking references.</p>
+<p><strong>Can I search company details directly from BRELA inside Custodia?</strong><br/>
+Yes. Custodia includes a built-in BRELA Public Search tool. You can search any registered business name or incorporation number directly inside Custodia to verify standing, incorporation dates, and director records.</p>
 <p><strong>What happens if a government agency queries or rejects a submission?</strong><br/>
-ComplyOS alerts you immediately via WhatsApp, email, and dashboard notifications. The system prepares a structured response referencing applicable East African legislation, ready for your review or direct escalation to partner law firms.</p>
-<p><strong>Can ComplyOS manage compliance for multiple companies or subsidiaries?</strong><br/>
-Yes. ComplyOS is designed for holding companies, corporate groups, and legal or accounting firms. You can manage multiple entities under a single master account with granular role-based access control.</p>
+Custodia alerts you immediately via WhatsApp, email, and dashboard notifications. The system prepares a structured response referencing applicable East African legislation, ready for your review or direct escalation to partner law firms.</p>
+<p><strong>Can Custodia manage compliance for multiple companies or subsidiaries?</strong><br/>
+Yes. Custodia is designed for holding companies, corporate groups, and legal or accounting firms. You can manage multiple entities under a single master account with granular role-based access control.</p>
 <p><strong>How does the free trial work?</strong><br/>
 You receive a 14-day full access trial with no credit card required. Upon sign-up, the system inventories your obligations and generates your compliance schedule in under 5 minutes.</p>
 
@@ -356,10 +356,10 @@ async function main() {
 
   const whyComplyos = await CMSService.upsertPlatformPage(authorId, {
     slug: 'why-complyos',
-    title: 'Why ComplyOS',
+    title: 'Why Custodia',
     content: WHY_COMPLYOS_CONTENT,
     status: 'published',
-    seo_description: 'ComplyOS automates BRELA, TRA, NSSF and other Tanzanian regulatory filings.',
+    seo_description: 'Custodia automates BRELA, TRA, NSSF and other Tanzanian regulatory filings.',
   });
   console.log('Seeded platform page:', whyComplyos.slug, '—', whyComplyos.status);
 

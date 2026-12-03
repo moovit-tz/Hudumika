@@ -4,6 +4,7 @@ import { AI_TOOL_DEFINITIONS, runAiTool } from './ai-tools.service.js';
 import { ACTIONS, type ActionContext } from '../studio/actions.js';
 import { zodToJsonSchema, EMPTY_OBJECT_SCHEMA } from '../lib/zod-json-schema.js';
 import { listMyOpenTasks, listDeals, addCrmNote, listUnpaidInvoices, listMyOpenTickets } from './agent-tools-extra.service.js';
+import { LANDED_COST_TOOL_WRAPPERS } from './landed-cost/agent-tools.js';
 
 /**
  * Milestone 1 of the agentic platform build (see
@@ -37,7 +38,7 @@ import { listMyOpenTasks, listDeals, addCrmNote, listUnpaidInvoices, listMyOpenT
 /** A real record a tool result was built from — what a run's "evidence" list shows. */
 export interface EvidenceRef { claim: string; entityType: string; entityId: string }
 
-interface AgentToolWrapper extends AgentToolSummary {
+export interface AgentToolWrapper extends AgentToolSummary {
   /** Turns this tool's own output into the records it grounds — recorded to agent_evidence automatically. Every value comes straight from the output (or the call's own input for a tool whose output carries no id), nothing inferred. */
   evidence?(output: unknown, input?: Record<string, unknown>): EvidenceRef[];
   /** JSON Schema for this tool's arguments, sent to the model so it knows what to pass. Server-only — deliberately stripped from AGENT_TOOL_REGISTRY. */
@@ -244,7 +245,7 @@ const listMyOpenTicketsTool: AgentToolWrapper = {
 
 const MILESTONE_4_TOOL_WRAPPERS: AgentToolWrapper[] = [listMyOpenTasksTool, listDealsTool, addCrmNoteTool, listUnpaidInvoicesTool, listMyOpenTicketsTool];
 
-export const AGENT_TOOL_WRAPPERS: AgentToolWrapper[] = [...AI_TOOL_WRAPPERS, ...STUDIO_TOOL_WRAPPERS, ...MILESTONE_4_TOOL_WRAPPERS];
+export const AGENT_TOOL_WRAPPERS: AgentToolWrapper[] = [...AI_TOOL_WRAPPERS, ...STUDIO_TOOL_WRAPPERS, ...MILESTONE_4_TOOL_WRAPPERS, ...LANDED_COST_TOOL_WRAPPERS];
 
 /** Client-safe catalogue — never the schema or execution logic. */
 export const AGENT_TOOL_REGISTRY: AgentToolSummary[] = AGENT_TOOL_WRAPPERS.map(

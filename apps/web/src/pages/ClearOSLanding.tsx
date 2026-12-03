@@ -7,7 +7,7 @@ import { CommandCenter } from './CommandCenter.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Button } from '../components/ui/button.js';
 import { Icon } from '../components/Icon.js';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 
 /**
  * Landing page for /clearos. Managers/admins land on the operations metrics

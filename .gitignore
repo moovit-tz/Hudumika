@@ -65,3 +65,6 @@ coverage/
 # Misc
 *.bak
 *.tmp
+
+# Landed cost reference workbooks: client and supplier pricing (NDA). Fixtures in apps/api/src/tests/fixtures/landed-cost hold only the numbers.
+docs/landed-cost/reference/*.xlsx

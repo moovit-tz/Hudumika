@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Card } from '../../components/ui/card.js';
 import { Button } from '../../components/ui/button.js';

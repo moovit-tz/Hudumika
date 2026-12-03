@@ -3,7 +3,7 @@
 // Architecture Decisions 1, 2, 3: Two Customer Types, Dual Gateway, Sole Pricing Control
 
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../../lib/router.js';
 import { apiFetch, BASE_URL } from '../../lib/api.js';
 import { Icon, type IconName } from '../../components/Icon.js';
 import { Badge } from '../../components/ui/badge.js';

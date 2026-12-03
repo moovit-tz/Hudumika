@@ -5,7 +5,7 @@
 // still share the same ticket+metrics fetch and the same
 // KPI-card/section-header/bar-row look.
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { useCentreScope, withScope } from '../lib/supportNetwork.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import {
@@ -297,7 +297,7 @@ export function ComplyDashboard() {
     <div className="comply-perspective-dashboard">
       {/* ── 1. PageHeader (CLAUDE.md standard) ────────────────────────── */}
       <PageHeader
-        crumbs={['ComplyOS', 'Overview']}
+        crumbs={['Custodia', 'Overview']}
         titlePlain="Compliance"
         titleEm="overview"
         subtitle="Operational compliance command deck: track statutory filings, agency pipelines, and regulatory obligations."

@@ -5,7 +5,7 @@ import { Badge } from '../../components/ui/badge.js';
 import { apiFetch } from '../../lib/api.js';
 import type { OnsiteDeployment } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import './Onsite.css';
 
 export function OnsiteDeployments() {

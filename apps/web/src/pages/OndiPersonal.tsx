@@ -2,7 +2,7 @@
 // Enterprise-grade identity overview, security posture & trust metrics.
 // Real data bindings only — no simulated encryption or fabricated scores.
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { apiFetch } from '../lib/api.js';
 import { PageHeader } from '../components/PageHeader.js';

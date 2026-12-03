@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { CUSTOMS_STATUS_LABELS, sealFacilityInfo, sealNonWarehousableReason, type CustomsStatus, type SealCatalogProduct } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
 import { Banner } from '../components/ui/alert.js';

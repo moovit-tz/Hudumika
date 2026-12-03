@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import {
   Plus, ArrowUp, ArrowDown, Trash2, Settings, Kanban,
   CheckCircle2, XCircle, Clock, Search, Layers,

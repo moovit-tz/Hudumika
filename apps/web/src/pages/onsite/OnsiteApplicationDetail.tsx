@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader.js';
 import { showAlert } from '../../lib/alert.js';
 import { showConfirm } from '../../lib/confirm.js';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import type { OnsiteApplication, OnsiteSecretPublic } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

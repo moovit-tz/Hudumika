@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import type { SealMovementHistoryPage } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
 import { Button } from '../components/ui/button.js';

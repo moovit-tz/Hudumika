@@ -4,7 +4,7 @@ import { CARRIER_ASSETS } from '../components/container/carrierAssets.js';
 import { detectShippingLine } from '../components/container/shippingLines.js';
 import { ContainerIdentity } from '../components/container/ContainerIdentity.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';

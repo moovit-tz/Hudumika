@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { useBrowserValue, useCanUseDom } from '../lib/hydration.js';
+import { Link } from '../lib/router.js';
 import { Icon, type IconName } from './Icon.js';
 import { useBranding } from '../hooks/useBranding.js';
 import { LauncherAppSvg } from './LauncherApps.js';
@@ -26,7 +27,7 @@ export const LAUNCHER_APP_META: Record<string, { icon: IconName; color: string; 
   petti:        { icon: 'wallet',        color: '#16a34a', label: 'Petti' },
   bliss:        { icon: 'ticket',        color: '#b91c1c', label: 'Tickets' },
   clearos:      { icon: 'ship',          color: '#ea580c', label: 'ClearOS' },
-  complyos:     { icon: 'shield',        color: '#059669', label: 'ComplyOS' },
+  complyos:     { icon: 'shield',        color: '#059669', label: 'Custodia' },
   nexushr:      { icon: 'users',         color: '#0d9488', label: 'Axis' },
   seal:         { icon: 'shield',        color: '#0f766e', label: 'SEAL' },
   sign:         { icon: 'edit',          color: '#2563eb', label: 'eSign' },
@@ -43,7 +44,7 @@ export const LAUNCHER_APP_META: Record<string, { icon: IconName; color: string; 
   cargotracker: { icon: 'package',       color: '#4f46e5', label: 'Cargo' },
   ondi:         { icon: 'userCheck',     color: '#4253d1', label: 'Account' },
   workspace:    { icon: 'settings',      color: '#64748b', label: 'Settings' },
-  lens:         { icon: 'eye',           color: '#475569', label: 'Lens' },
+  lens:         { icon: 'eye',           color: '#475569', label: 'Source' },
   tuma:         { icon: 'truck',         color: '#0891b2', label: 'Tuma' },
   lexcore:      { icon: 'scale',         color: '#7c3aed', label: 'LexCore' },
   ngao:         { icon: 'shield',        color: '#059669', label: 'Ngao' },
@@ -69,14 +70,15 @@ export function AppLauncher({ renderTrigger, variant = 'icon' }: AppLauncherProp
   const isStaff = !!user?.role && (ALL_STAFF as readonly string[]).includes(user.role);
 
   const [editMode, setEditMode] = useState(false);
-  const [appOrder, setAppOrder] = useState<string[]>(() => {
+  const canUseDom = useCanUseDom();
+  const [appOrder, setAppOrder] = useBrowserValue<string[]>(() => {
     try {
       const saved = localStorage.getItem('hudumika_launcher_order');
       const parsed = saved ? JSON.parse(saved) : null;
       if (Array.isArray(parsed)) return parsed;
     } catch {}
     return LAUNCHER_APPS.map(a => a.id);
-  });
+  }, LAUNCHER_APPS.map(a => a.id));
   const dragItemId = useRef<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [recentApps, setRecentApps] = useState<(typeof LAUNCHER_APPS)[0][]>([]);
@@ -341,7 +343,7 @@ export function AppLauncher({ renderTrigger, variant = 'icon' }: AppLauncherProp
   return (
     <>
       {trigger}
-      {createPortal(overlay, document.body)}
+      {canUseDom && createPortal(overlay, document.body)}
     </>
   );
 }

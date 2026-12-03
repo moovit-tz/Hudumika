@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';
@@ -420,7 +420,7 @@ export function LensItemDetail() {
   if (error || !item) {
     return (
       <div className="lens-page">
-        <PageHeader titlePlain="Item not" titleEm="found" crumbs={[{ label: 'Lens', to: '/lens' }, { label: ref ?? 'Item' }]}
+        <PageHeader titlePlain="Item not" titleEm="found" crumbs={[{ label: 'Source', to: '/lens' }, { label: ref ?? 'Item' }]}
           backTo="/lens" backLabel="Board" />
         <SectionCard>
           <div style={{ textAlign: 'center', padding: 30, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
@@ -451,7 +451,7 @@ export function LensItemDetail() {
         titlePlain={[item.ref, ...words].join(' ')}
         titleEm={lastWord}
         subtitle={`${item.environment || 'production'} · opened ${new Date(item.created_at).toLocaleDateString()}${item.updated_at ? ` · updated ${new Date(item.updated_at).toLocaleDateString()}` : ''}`}
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: item.ref }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: item.ref }]}
         onBack={() => { if (window.history.length > 1) navigate(-1); else navigate('/lens'); }}
         backLabel="Board"
         actions={

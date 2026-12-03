@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { isMeteredPath, checkUsageLimit } from '../lib/usage.js';
 import { verifyCsrf } from './csrf.js';
+import { enforceIdempotency, registerIdempotencyHooks } from './idempotency.js';
 import { getPlatformSecuritySettings, ipMatchesAllowlist, isPlatformInMaintenance } from '../lib/platform-settings.js';
 import { verifyJwt, issuerUrl } from '../lib/oidc.js';
 import { isOauthAccessTokenRevoked } from '../routes/ondi-oauth.routes.js';
@@ -59,6 +60,7 @@ const TWOFA_SETUP_ALLOWED_ROUTES: { method: string; url: string }[] = [
 ];
 
 const ORG_ALLOWED_ROUTES: { method: string; url: string }[] = [
+  { method: 'GET', url: '/v1/org/me' },
   { method: 'GET', url: '/v1/org/workspaces' },
   { method: 'GET', url: '/v1/org/customers' },
   { method: 'POST', url: '/v1/org/claim' },
@@ -222,6 +224,7 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
       if (await enforceIpAllowlist(request, reply)) return;
       if (await enforceMaintenanceGate(request, reply)) return;
       if (await enforceUsageGate(request, reply)) return;
+      if (await enforceIdempotency(request, reply)) return;
       return;
     }
 
@@ -302,6 +305,7 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
       if (await enforceIpAllowlist(request, reply)) return;
       if (await enforceMaintenanceGate(request, reply)) return;
       if (await enforceUsageGate(request, reply)) return;
+      if (await enforceIdempotency(request, reply)) return;
       return;
     }
 
@@ -411,6 +415,9 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
     if (await enforceTenantSuspension(request, reply)) return;
     if (await enforceIpAllowlist(request, reply)) return;
     if (await enforceMaintenanceGate(request, reply)) return;
-    await enforceUsageGate(request, reply);
+    if (await enforceUsageGate(request, reply)) return;
+    await enforceIdempotency(request, reply);
   });
+
+  registerIdempotencyHooks(fastify);
 });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import type { IconName } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
@@ -1609,7 +1609,7 @@ curl "https://carimagesapi.com/api/v1/signed-url?api_key=${carimages.apiKey}&mak
    APP STATUS VIEW — per-app maintenance kill switch
 ══════════════════════════════════════════════════ */
 const APP_LABELS: Record<string, string> = {
-  ai: 'AI', clearos: 'ClearOS', cloud: 'Cloud', complyos: 'ComplyOS',
+  ai: 'AI', clearos: 'ClearOS', cloud: 'Cloud', complyos: 'Custodia',
   contacts: 'Contacts', email: 'Email', finops: 'FinOps', ondi: 'Ondi',
   nexushr: 'Axis', tracking: 'Tracking', demurrage: 'Demurrage', cargotracker: 'CargoTracker',
   petti: 'Petti', notes: 'Notes', sign: 'eSign', sms: 'SMS', onsite: 'Onsite', onesite: 'CMS',

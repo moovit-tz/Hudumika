@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { APP_REGISTRY, APP_DEFAULT_COLORS } from '../lib/appRegistry.js';
 import { DEFAULT_BRAND_ACCENT } from '../lib/appDefaults.js';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';

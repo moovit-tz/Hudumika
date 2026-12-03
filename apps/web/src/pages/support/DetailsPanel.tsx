@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { OPS_ROLES } from '../../lib/permissions.js';
@@ -38,7 +38,7 @@ function SendToComplyOSModal({ ticket, onClose }: { ticket: Ticket; onClose: () 
       });
       navigate(`/complyos/applications?opened=${app.id}`);
     } catch (e: any) {
-      setError(e.message || 'Could not open a ComplyOS application for this ticket.');
+      setError(e.message || 'Could not open a Custodia application for this ticket.');
     } finally {
       setSending(false);
     }
@@ -48,7 +48,7 @@ function SendToComplyOSModal({ ticket, onClose }: { ticket: Ticket; onClose: () 
     <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
       <DialogContent className="w-110 max-w-full p-0 gap-0">
         <DialogHeader style={{ padding: '18px 22px', borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-          <DialogTitle style={{ fontSize: 15 }}>Send to ComplyOS</DialogTitle>
+          <DialogTitle style={{ fontSize: 15 }}>Send to Custodia</DialogTitle>
           <div style={{ fontSize: 12, color: 'var(--ink3)', marginTop: 2 }}>Opens a draft compliance application pre-filled from this ticket — {ticket.ref}.</div>
         </DialogHeader>
         <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -338,7 +338,7 @@ export function DetailsPanel({ ticket, agents, onReassign, onStatusChange, onUpd
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setShowComplyModal(true)}>
                 <Icon name="shield" size={13} style={{ marginRight: 8 }} />
-                Send to ComplyOS
+                Send to Custodia
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigator.clipboard.writeText(ticket.ref)}>
                 <Icon name="copy" size={13} style={{ marginRight: 8 }} />

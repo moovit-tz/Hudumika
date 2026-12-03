@@ -1,7 +1,7 @@
 import {Banner} from '../components/ui/alert.js';
 import { Input } from '../components/ui/input.js';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { useComplyObligationScan } from '../hooks/useComply.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';

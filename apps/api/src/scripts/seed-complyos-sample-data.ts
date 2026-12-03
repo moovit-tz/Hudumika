@@ -15,7 +15,7 @@ const TENANT_ID = '15b7d313-5ab9-47d1-b9b3-eaa90cd90bdf'; // Moovit Mobility Lim
 const USER_ID   = 'f7c30a8f-b30f-47a1-9fe7-3b0340eb34d7'; // Super Admin, same tenant
 
 async function main() {
-  console.log('🌱 Seeding ComplyOS sample data for tenant', TENANT_ID);
+  console.log('🌱 Seeding Custodia sample data for tenant', TENANT_ID);
 
   const customers = await db
     .selectFrom('customers')
@@ -143,7 +143,7 @@ async function main() {
     }
   });
 
-  console.log('✅ ComplyOS sample data seed complete.');
+  console.log('✅ Custodia sample data seed complete.');
   process.exit(0);
 }
 

@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
+import { useBrowserValue } from '../lib/hydration.js';
 
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  // Server-rendered pages start unmatched and update right after mounting.
+  const [matches, setMatches] = useBrowserValue(() => window.matchMedia(query).matches, false);
 
   useEffect(() => {
     const mql = window.matchMedia(query);

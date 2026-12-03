@@ -4,7 +4,7 @@ import {Table, TableHeader, TableRow, TableHead, TableBody, TableCell} from '../
 import { SectionLoading } from '../components/ui/spinner.js';
 
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 
 import { PageHeader } from '../components/PageHeader.js';
 import { SkeletonPage } from '../components/ui/skeleton.js';
@@ -56,7 +56,7 @@ export function ComplyRenewalFinance() {
   return (
     <div className="comply-page comply-renewal-finance">
       <PageHeader
-        crumbs={['ComplyOS', 'Finance']}
+        crumbs={['Custodia', 'Finance']}
         titlePlain="Renewal"
         titleEm="finance"
         subtitle="Plan renewal funding, review recorded costs and trace payments to each permit."

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Routes, Route, Link, useLocation, useParams, useNavigate } from 'react-router-dom';
+import { Routes, Route, Link, useLocation, useParams, useNavigate } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Combobox } from '../../components/ui/combobox.js';

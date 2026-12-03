@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { Card } from '../../components/ui/card.js';
 import { MetricsRow } from '../../components/MetricCard.js';
 import { SkeletonTable } from '../../components/ui/skeleton.js';

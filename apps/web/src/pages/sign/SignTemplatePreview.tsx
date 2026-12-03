@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { expandSignDocument, type SignDocumentLanguage } from '@hudumika/types';
 import { apiFetch } from '../../lib/api.js';
 import { PageHeader } from '../../components/PageHeader.js';

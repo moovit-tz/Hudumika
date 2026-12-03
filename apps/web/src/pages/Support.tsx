@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '../lib/router.js';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { useCentreScope, withScope, useSupportNetwork } from '../lib/supportNetwork.js';
 import { ProductFormFields, type FormValues } from '../components/ProductFormFields.js';
@@ -30,6 +30,7 @@ import { PRIORITY_CFG, STATUS_CFG, CHANNEL_CFG, relTime, channelKey, ticketOrigi
 import { ConvList } from './support/ConvList.js';
 import { ThreadPanel } from './support/ThreadPanel.js';
 import { DetailsPanel } from './support/DetailsPanel.js';
+import { useBrowserValue } from '../lib/hydration.js';
 // -- re-exports for external callers ------------------------------------------
 export type { ViewMode } from './support/shared.js';
 
@@ -397,7 +398,7 @@ export const Support: React.FC<{
     }
   };
 
-  const [localViewMode, setLocalViewMode] = useState<ViewMode>(() => (localStorage.getItem('bliss_tix_view') as ViewMode) || 'chat');
+  const [localViewMode, setLocalViewMode] = useBrowserValue<ViewMode>(() => (localStorage.getItem('bliss_tix_view') as ViewMode) || 'chat', 'chat');
   const viewMode = viewModeProp ?? localViewMode;
   const setViewMode = (v: ViewMode) => {
     localStorage.setItem('bliss_tix_view', v);

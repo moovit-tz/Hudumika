@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { apiFetch } from '../../lib/api.js';
 import { PaginationBar } from '../../components/PaginationBar.js';

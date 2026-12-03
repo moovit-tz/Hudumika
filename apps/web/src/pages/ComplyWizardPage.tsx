@@ -2,7 +2,7 @@ import { Card } from '../components/ui/card.js';
 import { Button } from '../components/ui/button.js';
 import { ButtonSpinner } from '../components/ui/spinner.js';
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
 import './ComplyOS.css';
@@ -36,7 +36,7 @@ export function ComplyWizardPage({
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Wizard']}
+        crumbs={['Custodia', 'Wizard']}
         title={title}
         subtitle={subtitle}
         backTo={backTo}

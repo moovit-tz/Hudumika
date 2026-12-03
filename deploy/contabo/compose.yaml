@@ -7,6 +7,9 @@ x-api-environment: &api-environment
   TZ: ${TZ:-Africa/Dar_es_Salaam}
   LOG_LEVEL: info
   TRUST_PROXY: '1'
+  # libuv's pool (password hashing, crypto, file and DNS work) is 4 threads by
+  # default; a few slow hashes would queue every other file read behind them.
+  UV_THREADPOOL_SIZE: '16'
   DATABASE_URL: postgresql://hudumika_app:${DB_APP_PASSWORD:?Run init.py}@db:5432/hudumika
   DATABASE_URL_APP: postgresql://hudumika_app:${DB_APP_PASSWORD}@db:5432/hudumika
   DATABASE_URL_PLATFORM: postgresql://hudumika_platform:${DB_PLATFORM_PASSWORD:?Run init.py}@db:5432/hudumika
@@ -18,7 +21,14 @@ x-api-environment: &api-environment
   FILE_SIGNING_SECRET: ${FILE_SIGNING_SECRET:?Run init.py}
   CORS_ORIGINS: https://${APP_DOMAIN:?Set your domain}
   PUBLIC_APP_URL: https://${APP_DOMAIN}
-  PLATFORM_BASE_DOMAIN: ${PLATFORM_BASE_DOMAIN:-hudumika.tz}
+  PLATFORM_BASE_DOMAIN: ${PLATFORM_BASE_DOMAIN:-hudumika.com}
+  # Extra hosts in single-app mode (custodia.hudumika.com …); the gateway serves
+  # them and the API trusts their origins. Space-separated; add after DNS moves.
+  APP_HOSTS: ${APP_HOSTS:-}
+  # Passkeys shared by every host above (e.g. hudumika.com). Empty: they are
+  # tied to APP_DOMAIN. Set before people register passkeys; changing it later
+  # invalidates the ones registered under the old value.
+  WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
   API_BASE_URL: https://${APP_DOMAIN}
   OPS_BOARD_URL: https://${APP_DOMAIN}/clearos/ops
   GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
@@ -160,15 +170,40 @@ services:
     profiles: [tools]
     networks: [private, edge]
 
+  # Next.js web app (apps/next, standalone server). The gateway routes every
+  # non-API path on every app host here.
+  next:
+    image: hudumika-next:${RELEASE_TAG:-local}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: next}
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-Africa/Dar_es_Salaam}
+      # Where server-rendered pages read the API (branding, page content, the
+      # signed-in user). Without it they fall back to 127.0.0.1 inside this
+      # container and every page silently loads its data in the browser.
+      HUDUMIKA_API_ORIGIN: http://api:3001
+    networks: [edge]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: ${NEXT_MEMORY:-768m}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/login").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
+  # nginx + certbot (deploy/contabo/nginx). ADMIN_DOMAIN empty = no admin site.
   gateway:
     image: hudumika-web:${RELEASE_TAG:-local}
     build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: web}
     restart: unless-stopped
-    # ADMIN_DOMAIN empty = no admin site (see gateway-entrypoint.sh).
-    environment: {APP_DOMAIN: '${APP_DOMAIN}', ACME_EMAIL: '${ACME_EMAIL:?Set certificate email}', ADMIN_DOMAIN: '${ADMIN_DOMAIN:-}', ADMIN_ALLOWED_CIDRS: '${ADMIN_ALLOWED_CIDRS:-}'}
-    ports: ['80:80', '443:443', '443:443/udp']
-    volumes: [caddy_data:/data, caddy_config:/config]
-    depends_on: {api: {condition: service_healthy}}
+    environment: {APP_DOMAIN: '${APP_DOMAIN}', APP_HOSTS: '${APP_HOSTS:-}', ACME_EMAIL: '${ACME_EMAIL:?Set certificate email}', ADMIN_DOMAIN: '${ADMIN_DOMAIN:-}', ADMIN_ALLOWED_CIDRS: '${ADMIN_ALLOWED_CIDRS:-}', HSTS_MAX_AGE: '${HSTS_MAX_AGE:-}', HSTS_INCLUDE_SUBDOMAINS: '${HSTS_INCLUDE_SUBDOMAINS:-}'}
+    ports: ['80:80', '443:443']
+    volumes: [letsencrypt:/etc/letsencrypt, acme_webroot:/var/www/certbot]
+    depends_on: {api: {condition: service_healthy}, next: {condition: service_healthy}}
     networks: [edge]
 
   backup:
@@ -201,8 +236,8 @@ volumes:
   redis_data:
   clamav_data:
   uploads:
-  caddy_data:
-  caddy_config:
+  letsencrypt:
+  acme_webroot:
   backup_cache:
 networks:
   private: {internal: true}

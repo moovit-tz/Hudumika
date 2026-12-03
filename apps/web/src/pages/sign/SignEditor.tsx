@@ -5,7 +5,7 @@
 
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import React, { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '../../lib/router.js';
 import { apiFetch, apiFetchBlob } from '../../lib/api.js';
 import { COUNTRIES, type SignFieldType } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

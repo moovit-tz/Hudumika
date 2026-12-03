@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from '../lib/router.js';
 import { sealFacilityInfo, SEAL_FACILITY_FUNCTION_INFO, CUSTOMS_STATUS_LABELS, type CustomsStatus } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
 import { MetricsRow } from '../components/MetricCard.js';

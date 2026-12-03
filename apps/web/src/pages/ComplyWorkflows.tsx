@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '../lib/router.js';
 import { Banner } from '../components/ui/alert.js';
 import { MetricsRow } from '../components/MetricCard.js';
 import { Card } from '../components/ui/card.js';
@@ -161,7 +161,7 @@ export function ComplyWorkflows() {
 
       {/* ── Header ── */}
       <PageHeader
-        crumbs={['ComplyOS', 'Renewal Workflows']}
+        crumbs={['Custodia', 'Renewal Workflows']}
         titlePlain="Renewal"
         titleEm="workflows"
         subtitle="Certificate renewal automation — review, approve and track submissions."
@@ -419,7 +419,7 @@ export function RenewalWorkflowWizardPage() {
     return (
       <div className="comply-page">
         <PageHeader
-          crumbs={['ComplyOS', 'Renewal Workflows']}
+          crumbs={['Custodia', 'Renewal Workflows']}
           titlePlain="Renewal"
           titleEm="workflow"
           backTo="/complyos/workflows"
@@ -436,7 +436,7 @@ export function RenewalWorkflowWizardPage() {
     return (
       <div className="comply-page">
         <PageHeader
-          crumbs={['ComplyOS', 'Renewal Workflows']}
+          crumbs={['Custodia', 'Renewal Workflows']}
           titlePlain="Renewal"
           titleEm="workflow"
           subtitle="Review and approve certificate renewal workflows."

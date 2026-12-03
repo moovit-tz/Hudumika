@@ -1,6 +1,6 @@
 // ─── SignInbox.tsx — Inbox + Sent + Drafts + Completed views ─────────────────
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { apiFetch, apiFetchBlob, apiDownload, BASE_URL } from '../../lib/api.js';
 import type { SignEnvelope, SignRecipient } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

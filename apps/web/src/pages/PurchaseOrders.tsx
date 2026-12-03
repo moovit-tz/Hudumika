@@ -1,6 +1,6 @@
 import { FinanceDocumentListExport } from '../components/FinanceDocumentListExport.js';
 import { useFinanceDraft, clearFinanceDrafts, hasFinanceDraft } from '../hooks/useFinanceDraft.js';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../lib/router.js';
 import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { downloadDocument } from '../lib/financeDocuments.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';

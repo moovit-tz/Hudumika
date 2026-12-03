@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link } from '../lib/router.js';
+import { useBrowserValue } from '../lib/hydration.js';
 import { Icon } from './Icon.js';
 import type { IconName } from './Icon.js';
 import { APP_LABELS, APP_COLORS, MobileNavContext, type ShellAppId } from '../shells/WorkspaceApp.js';
@@ -142,9 +143,12 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
   }
 
   // Sidebar is open/expanded by default, and only collapses when the user explicitly closes it
-  const [collapsed, setCollapsed] = useState(() => {
-    return localStorage.getItem(`${appId}-sidebar-closed-user`) === 'true';
-  });
+  // Per-browser preferences: on a server-rendered page they apply right
+  // after mounting (lib/hydration.ts); in the Vite app, straight away.
+  const [collapsed, setCollapsed] = useBrowserValue(
+    () => localStorage.getItem(`${appId}-sidebar-closed-user`) === 'true',
+    false,
+  );
   // `collapsed` is the desktop rail's own persisted preference — real for a
   // rail sharing the screen with page content, meaningless for the mobile
   // drawer (a full-screen overlay with nothing beside it to make room for).
@@ -162,7 +166,7 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
   }, [mobileOpen, setMobileOpen]);
 
   const railCollapsed = collapsed && !mobileOpen;
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
+  const [openSections, setOpenSections] = useBrowserValue<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     for (const section of sections) {
       if (!section.title) continue;
@@ -170,7 +174,7 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
       initial[section.title] = stored === null ? true : stored === 'open';
     }
     return initial;
-  });
+  }, {});
 
   function toggleSection(title: string) {
     setOpenSections(prev => {
@@ -187,8 +191,9 @@ export function AppSidebar({ appId, sections, beforeNav, fillNav, afterNav, load
   function toggleParent(path: string, isOpen: boolean) {
     setOpenParents(prev => ({ ...prev, [path]: !isOpen }));
   }
-  const [isDark, setIsDark] = useState(
-    () => document.documentElement.getAttribute('data-theme') === 'dark'
+  const [isDark, setIsDark] = useBrowserValue(
+    () => document.documentElement.getAttribute('data-theme') === 'dark',
+    false,
   );
 
   // The actual theme toggle button lives in AppHeader, not here — watch the

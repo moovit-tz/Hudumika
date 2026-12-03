@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import type { CustomerShipmentGroup, ShipmentCase } from '@hudumika/types';
 import { ShipmentRow } from './ShipmentRow.js';
 import { Icon } from './Icon.js';

@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { useComplyObligations } from '../hooks/useComply.js';
 import { apiFetch } from '../lib/api.js';
 
-import {Link} from 'react-router-dom';
+import {Link} from '../lib/router.js';
 import type {SaveTausiLicensesResult,TausiLicenseRecord} from '@hudumika/types';
 import {Input} from '../components/ui/input.js';
 import {Checkbox} from '../components/ui/checkbox.js';
@@ -108,7 +108,7 @@ export function ComplyLicenseAutomation() {
     setUploadError(null);
     setFileName(file.name);
     addLog(`Document received: ${file.name}`, 'observe');
-    addLog('Reading document with ComplyOS AI extraction...', 'agent');
+    addLog('Reading document with Custodia AI extraction...', 'agent');
 
     try {
       const dataUrl: string = await new Promise((resolve, reject) => {
@@ -213,13 +213,13 @@ export function ComplyLicenseAutomation() {
   return (
     <div className="comply-page" data-layout="full">
       <PageHeader
-        crumbs={['ComplyOS', 'Licence automation']}
+        crumbs={['Custodia', 'Licence automation']}
         titlePlain="Licence"
         titleEm="automation"
-        subtitle="Sign in to Tausi, capture the licence page or upload its statement, then review and save records to ComplyOS."
+        subtitle="Sign in to Tausi, capture the licence page or upload its statement, then review and save records to Custodia."
       />
 
-      <Banner variant="info">ComplyOS does not read portal passwords or silently access this embedded page. Capture shares one screenshot with the configured OCR provider after you approve it. Only visible records are extracted; capture additional pages separately.</Banner>
+      <Banner variant="info">Custodia does not read portal passwords or silently access this embedded page. Capture shares one screenshot with the configured OCR provider after you approve it. Only visible records are extracted; capture additional pages separately.</Banner>
       {captureFile&&capturePreview&&!resultData&&<Card className="comply-card" style={{padding:16}}><h2 className="comply-card-title">Review captured screenshot</h2><p>Check that this shows licence details, not login credentials or unrelated information.</p><img src={capturePreview} alt="Captured tab ready for extraction" style={{maxWidth:'100%',maxHeight:420,objectFit:'contain'}}/><div className="comply-action-row"><Button disabled={uploading} onClick={()=>void handleUploadDocument(captureFile,'tab_capture')}>Extract this screenshot</Button><Button variant="outline" disabled={uploading} onClick={()=>{setCaptureFile(null);setCapturePreview(null);}}>Discard capture</Button></div></Card>}
       {!resultData ? (
         <div className="comply-automation-grid" style={{ display: 'grid', gridTemplateColumns: '500px 1fr', gap: 20, alignItems: 'start' }}>
@@ -233,7 +233,7 @@ export function ComplyLicenseAutomation() {
                 </FeaturedIcon>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)' }}>Import &amp; Extract Statement</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink3)' }}>ComplyOS AI parses licenses &amp; GePG payment statements.</div>
+                  <div style={{ fontSize: 12, color: 'var(--ink3)' }}>Custodia AI parses licenses &amp; GePG payment statements.</div>
                 </div>
               </div>
 
@@ -532,7 +532,7 @@ export function ComplyLicenseAutomation() {
             {activeTab === 'workflows' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontSize: 13, color: 'var(--ink2)' }}>ComplyOS suggests these next steps based on your captured license and levy statuses:</div>
+                  <div style={{ fontSize: 13, color: 'var(--ink2)' }}>Custodia suggests these next steps based on your captured license and levy statuses:</div>
                 </div>
 
                 {!resultData.workflows?.length ? (

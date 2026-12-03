@@ -20,7 +20,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
   {
     key: 'app-guides',
     title: 'Application Guides',
-    shortDescription: 'Deep-dive workflows, settings, and step-by-step instructions across ClearOS, FinOps, ComplyOS, NexusHR, and all 36 apps.',
+    shortDescription: 'Deep-dive workflows, settings, and step-by-step instructions across ClearOS, FinOps, Custodia, NexusHR, and all 36 apps.',
     icon: 'grid',
     audiences: ['all', 'staff', 'admins'],
   },

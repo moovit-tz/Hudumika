@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 import { apiFetch } from '../lib/api.js';

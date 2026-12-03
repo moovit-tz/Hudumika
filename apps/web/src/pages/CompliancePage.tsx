@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 

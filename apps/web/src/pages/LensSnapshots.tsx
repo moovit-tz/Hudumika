@@ -145,7 +145,7 @@ export function LensSnapshots() {
         titlePlain="Code & File"
         titleEm="snapshots"
         subtitle="Immutable manifests, working-tree patches, and verified recovery artifacts in object storage."
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Snapshots' }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: 'Snapshots' }]}
         actions={
           <Button size="sm" onClick={() => setOpenModal(true)}>
             <Icon name="plus" size={16} />

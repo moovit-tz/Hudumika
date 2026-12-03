@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Banner } from '../components/ui/alert.js';
 import { FileUploader } from '../components/ui/file-uploader.js';

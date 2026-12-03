@@ -48,10 +48,10 @@ const PERMISSION_LABEL: Record<string, string> = {
   'groups.manage': 'Create and manage org groups',
   'projects.equipment.manage': 'Run the equipment register: reserve, issue, return, inspect (Projects)',
   'projects.portfolios.manage': 'Create and edit project portfolios and programs (Projects)',
-  'governance.view': 'See the decision register, procurement checks and policy changes (ComplyOS Governance)',
-  'governance.approve': 'Be named as an approver in the authority matrix and decide requests (ComplyOS Governance)',
-  'governance.resolve': 'Explain, accept or dismiss process deviations (ComplyOS Governance)',
-  'governance.rules.manage': 'Draft and edit the authority matrix (ComplyOS Governance)',
+  'governance.view': 'See the decision register, procurement checks and policy changes (Custodia Governance)',
+  'governance.approve': 'Be named as an approver in the authority matrix and decide requests (Custodia Governance)',
+  'governance.resolve': 'Explain, accept or dismiss process deviations (Custodia Governance)',
+  'governance.rules.manage': 'Draft and edit the authority matrix (Custodia Governance)',
 };
 const ALL_PERMISSIONS = Object.keys(PERMISSION_LABEL);
 

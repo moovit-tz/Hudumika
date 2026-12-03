@@ -1,6 +1,6 @@
 import { useLocale } from '../../hooks/useLocale.js';
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { OndiSignInPanel } from '../../components/OndiSignInPanel.js';
 import type { StepProps } from './types.js';

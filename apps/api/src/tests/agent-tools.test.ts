@@ -444,7 +444,7 @@ describe('generation parameters per model (documented, Sept 2026)', () => {
     await runAgentLoop('t', 'u', 'k', 'gpt-5.6-terra', 'openai', 'TENANT_ADMIN', [{ role: 'user', content: 'x' }]);
     spy.mockRestore();
     expect(seen[0]).not.toHaveProperty('temperature');
-    expect(seen[1]).toHaveProperty('max_completion_tokens', 1024);
+    expect(seen[1]).toHaveProperty('max_completion_tokens', 4096);
     expect(seen[1]).not.toHaveProperty('max_tokens');
     expect(seen[1]).not.toHaveProperty('temperature');
   });

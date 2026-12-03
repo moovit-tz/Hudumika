@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useBrowserValue } from '../lib/hydration.js';
 
 // Reads --mobile-breakpoint (set by useDesignSystem's applyDesignTokens, see
 // the "Mobile" tab in /admin/design-system) instead of a hardcoded number —
@@ -13,7 +14,9 @@ function readBreakpoint(): number {
 
 export function useIsMobile(): boolean {
   const [breakpoint, setBreakpoint] = useState(readBreakpoint);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < breakpoint);
+  // The server can't know the screen: a server-rendered page starts as
+  // desktop and switches right after mounting (lib/hydration.ts).
+  const [isMobile, setIsMobile] = useBrowserValue(() => window.innerWidth < breakpoint, false);
 
   // SuperAdmin can change the breakpoint live from the Design System panel —
   // 'hudumika-ds-updated' is the same event applyDesignTokens already fires

@@ -115,7 +115,7 @@ export async function lensRoutes(fastify: FastifyInstance) {
         const staff = await loadStaffContext(request.user!.sub, request.ip);
         if (staff?.permissions.has('lens.view')) return;
       }
-      return reply.status(403).send({ error: 'SUPER_ADMIN role required for Lens management' });
+      return reply.status(403).send({ error: 'SUPER_ADMIN role required for Source management' });
     }
   });
 

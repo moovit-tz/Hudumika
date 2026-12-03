@@ -4,7 +4,7 @@ import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { ContainerIdentity } from '../components/container/ContainerIdentity.js';
 import { detectShippingLine } from '../components/container/shippingLines.js';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Icon } from '../components/Icon.js';

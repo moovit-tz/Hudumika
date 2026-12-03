@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from '../lib/router.js';
 import { lazyPage } from '../lib/lazyPage.js';
 import '../pages/OnePi.css';
 import { WorkspaceApp } from './WorkspaceApp.js';

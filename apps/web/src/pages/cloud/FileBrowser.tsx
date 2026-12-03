@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { Banner } from '../../components/ui/alert.js';
 import { showConfirm } from '../../lib/confirm.js';
@@ -24,6 +24,7 @@ import type { FileMenuHandlers } from './components/FileMenu.js';
 import { CloudHome } from './CloudHome.js';
 import { useCloudStrings } from './locale/index.js';
 import { Button } from '../../components/ui/button.js';
+import { useBrowserValue } from '../../lib/hydration.js';
 
 const PROVIDER_VIEWS: StorageProvider[] = ['box', 'dropbox', 'mega', 'onedrive'];
 
@@ -53,11 +54,11 @@ export const FileBrowser: React.FC = () => {
   } = useCloud();
 
   const t = useCloudStrings();
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => localStorage.getItem('hudumika_cloud_view') === 'list' ? 'list' : 'grid');
-  const [sortBy, setSortBy] = useState<'name' | 'size' | 'modified'>(() => {
+  const [viewMode, setViewMode] = useBrowserValue<'grid' | 'list'>(() => localStorage.getItem('hudumika_cloud_view') === 'list' ? 'list' : 'grid', 'grid');
+  const [sortBy, setSortBy] = useBrowserValue<'name' | 'size' | 'modified'>(() => {
     const saved = localStorage.getItem('hudumika_cloud_sort');
     return saved === 'name' || saved === 'size' ? saved : 'modified';
-  });
+  }, 'modified');
 
   useEffect(() => { localStorage.setItem('hudumika_cloud_view', viewMode); }, [viewMode]);
   useEffect(() => { localStorage.setItem('hudumika_cloud_sort', sortBy); }, [sortBy]);

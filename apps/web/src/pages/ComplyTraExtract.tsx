@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { Card } from '../components/ui/card.js';
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { useComplyCertificates, useComplyObligations } from '../hooks/useComply.js';
@@ -95,7 +95,7 @@ export function ComplyTraExtract() {
       let media_type: string | undefined;
       if (uploadFile) {
         addLog(`Document received: ${uploadFile.name}`, 'info');
-        addLog('Reading document with ComplyOS AI extraction...', 'info');
+        addLog('Reading document with Custodia AI extraction...', 'info');
         const dataUrl: string = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = ev => resolve(ev.target?.result as string);
@@ -174,7 +174,7 @@ export function ComplyTraExtract() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'TRA Portal']}
+        crumbs={['Custodia', 'TRA Portal']}
         titlePlain="TRA"
         titleEm="portal"
         subtitle="TRA has no public API — this previews the shape of a taxpayer compliance profile by TIN. It never asks for your portal password and does not log in to the live TRA site."
@@ -307,7 +307,7 @@ export function ComplyTraExtract() {
             {simulated ? (
               <Banner variant="warning" icon={false} className="comply-note--icon" style={{ margin: '16px 24px 0' }}>
                 <Icon name="alertTriangle" size={15} />
-                <span><strong>Simulated data.</strong> TRA has no public API for ComplyOS to query, and no document was uploaded (or OCR isn't configured for this platform) — the profile, obligations, TCC and filing history below are a fixed demo dataset for previewing this feature, not a live extraction for this specific TIN. Verify anything you import against your actual TRA records.</span>
+                <span><strong>Simulated data.</strong> TRA has no public API for Custodia to query, and no document was uploaded (or OCR isn't configured for this platform) — the profile, obligations, TCC and filing history below are a fixed demo dataset for previewing this feature, not a live extraction for this specific TIN. Verify anything you import against your actual TRA records.</span>
               </Banner>
             ) : (
               <Banner variant="info" icon={false} className="comply-note--icon" style={{ margin: '16px 24px 0' }}>

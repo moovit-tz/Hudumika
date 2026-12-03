@@ -2,7 +2,7 @@
 // Every app this user has granted OAuth access to, backed by working
 // consent rows (ondi_oauth_consents).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useEntitlements } from '../hooks/useEntitlements.js';

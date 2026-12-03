@@ -52,7 +52,7 @@ function printPreflight(r: Awaited<ReturnType<typeof preflight>>) {
   }
   console.log('');
   console.log(r.ok
-    ? '  Ready — this connection can do what Lens will ask of it.'
+    ? '  Ready — this connection can do what Source will ask of it.'
     : `  Next: ${r.nextStep}`);
 }
 

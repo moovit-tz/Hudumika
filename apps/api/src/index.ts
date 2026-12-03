@@ -12,7 +12,7 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 
-import { env } from './config/env.js';
+import { env, trustedOrigins } from './config/env.js';
 import { antivirusConfigured, pingClamd, checkAntivirusAtBoot } from './integrations/antivirus.js';
 import { db, withTenant } from './db/client.js';
 import { authPlugin } from './middleware/auth.js';
@@ -101,8 +101,10 @@ import { activityRoutes } from './routes/activity.routes.js';
 import { activityMonitorRoutes } from './routes/activity-monitor.routes.js';
 import { orgChartRoutes }   from './routes/org-chart.routes.js';
 import { permissionsRoutes } from './routes/permissions.routes.js';
+import { tenantLogoRoutes } from './routes/tenant-logo.routes.js';
 import { invoicePaymentRoutes } from './routes/invoice-payment.routes.js';
 import { invoiceRoutes }  from './routes/invoices.routes.js';
+import { finopsLandedCostRoutes } from './routes/finops-landed-cost.routes.js';
 import { creditNoteRoutes } from './routes/credit-notes.routes.js';
 import { fixedAssetRoutes } from './routes/fixed-assets.routes.js';
 import { budgetRoutes } from './routes/budgets.routes.js';
@@ -314,6 +316,11 @@ import { dsrRoutes } from './routes/data-subject-requests.routes.js';
 import { consentRoutes } from './routes/consent.routes.js';
 import { privacyAdminRoutes } from './routes/privacy-admin.routes.js';
 import { isDriverError, driverErrorResponse } from './utils/db-errors.js';
+import { requestIdFrom, runWithRequest } from './lib/request-context.js';
+import { installOutboundTimeout } from './lib/outbound-timeout.js';
+
+// No outbound call waits forever for a silent provider (lib/outbound-timeout.ts).
+installOutboundTimeout();
 
 const server = fastify({
   logger: {
@@ -337,6 +344,17 @@ const server = fastify({
   // actually came through nginx — so it can't be spoofed by a request that
   // reaches the app directly from the public internet.
   trustProxy: env.TRUST_PROXY === '1' ? (_address: string, hop: number) => hop < 1 : 'loopback',
+  // One id per request, end to end (lib/request-context.ts): the gateway's
+  // X-Request-ID when it is a plain token, else a new one.
+  genReqId: (req) => requestIdFrom(req.headers['x-request-id']),
+});
+
+// Every hook and handler after this runs inside the request's context, and
+// every response says which request it was.
+server.addHook('onRequest', (request, _reply, done) => runWithRequest({ requestId: String(request.id) }, done));
+server.addHook('onSend', async (request, reply, payload) => {
+  reply.header('x-request-id', String(request.id));
+  return payload;
 });
 
 // Bootstrap fastify server setup.
@@ -375,7 +393,7 @@ export async function registerApp() {
     // never a replacement for it — so a mistake in that field can add an
     // unwanted extra origin but can never break the SPA's own known-good
     // origin from talking to its own API.
-    const baseCorsOrigins = env.CORS_ORIGINS.split(',').map(o => o.trim());
+    const baseCorsOrigins = trustedOrigins();
     await server.register(cors, {
       origin: (origin, cb) => {
         if (!origin || baseCorsOrigins.includes(origin)) return cb(null, true);
@@ -565,7 +583,7 @@ export async function registerApp() {
     // how this endpoint used to work.
     server.get('/ws', { websocket: true }, (socket: any, req) => {
       const origin = String(req.headers?.origin || '');
-      if (origin && !env.CORS_ORIGINS.split(',').map(o => o.trim()).includes(origin)) {
+      if (origin && !trustedOrigins().includes(origin)) {
         try { socket.close(4001, 'unauthorized'); } catch { /* ignore */ }
         return;
       }
@@ -730,6 +748,7 @@ export async function registerApp() {
     await server.register(permissionsRoutes, { prefix: '/v1/permissions' });
     await server.register(invoicePaymentRoutes, { prefix: '/v1/invoice-payment' });
     await server.register(invoiceRoutes,  { prefix: '/v1/invoices' });
+    await server.register(finopsLandedCostRoutes, { prefix: '/v1/finops/landed-cost' });
     await server.register(creditNoteRoutes, { prefix: '/v1/credit-notes' });
     await server.register(fixedAssetRoutes, { prefix: '/v1/fixed-assets' });
     await server.register(budgetRoutes, { prefix: '/v1/budgets' });
@@ -900,6 +919,7 @@ export async function registerApp() {
     await server.register(onsitePlanRoutes, { prefix: '/v1/onsite/plan' });
     await server.register(onsiteBackupsRoutes, { prefix: '/v1/onsite/backups' });
     await server.register(onsiteAgencyDirectoryPublicRoutes, { prefix: '/v1/agency-directory' });
+    await server.register(tenantLogoRoutes, { prefix: '/v1/public/tenant-logo' });
     await server.register(onsiteAgencyDirectoryManageRoutes, { prefix: '/v1/onsite/agency/directory' });
     await server.register(signRoutes, { prefix: '/v1/sign' });
     await server.register(signDocumentsRoutes, { prefix: '/v1/sign' });

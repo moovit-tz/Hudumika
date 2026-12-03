@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ENV } from '../../lib/env.js';
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 
@@ -70,7 +71,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const unnamedIcon = effectiveSize === 'icon' && !asChild && !hasTextChild
       && !props['aria-label'] && !props['aria-labelledby'] && !title
     React.useEffect(() => {
-      if (import.meta.env.DEV && unnamedIcon) {
+      if (ENV.DEV && unnamedIcon) {
         console.warn('[design-system] Icon-only <Button> has no accessible name. Add aria-label, or wrap it in <Tip label="…">.')
       }
     }, [unnamedIcon])

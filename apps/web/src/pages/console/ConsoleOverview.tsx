@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '../../lib/router.js';
 import { Icon, type IconName } from '../../components/Icon.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/button.js';
 import { LoadState, fmtDate, fmtRel, hasPerm, useStaff, useStaffData } from './console-shared.js';
 import { DataTable, Empty, KpiGrid, KpiLink, Panel, Pill, TD, TR, appName } from './console-ui.js';
 
-const DELIVERY_LABEL: Record<string, string> = { email: 'Email', zentraEvents: 'Zentra events', studioEvents: 'Studio events', lensEvents: 'Lens events' };
+const DELIVERY_LABEL: Record<string, string> = { email: 'Email', zentraEvents: 'Zentra events', studioEvents: 'Studio events', lensEvents: 'Source events' };
 
 export function ConsoleOverview() {
   const { me } = useStaff();
@@ -148,12 +148,12 @@ function ServiceHealth() {
               <li><span className="console-muted">{data.jobs.scheduler}</span></li>
             </ul>
           </Panel>
-          <Panel title="Recent deployments" sub="From Lens" icon="package" flush>
+          <Panel title="Recent deployments" sub="From Source" icon="package" flush>
             {data.deployments.length ? (
               <ul className="console-list">
                 {data.deployments.map((d: any) => <li key={d.id}><div className="console-list-main"><div className="console-list-title">{d.version} {d.title}</div><div className="console-list-meta">{fmtDate(d.released_at)}</div></div><span className="console-muted" style={{ textTransform: 'capitalize' }}>{d.status}</span></li>)}
               </ul>
-            ) : <Empty icon="package" title="No releases recorded in Lens" />}
+            ) : <Empty icon="package" title="No releases recorded in Source" />}
           </Panel>
           <Panel title="Configuration changes" icon="settings" flush>
             {data.configChanges.length ? (

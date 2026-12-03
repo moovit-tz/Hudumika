@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { splitHeading } from './ToolPageHeader.js';
 import { Button } from '../../components/ui/button.js';
@@ -27,7 +27,7 @@ function Choice({ label, value, options, onChange, disabled }: { label: string; 
 const EVENT_LABEL: Record<string, string> = {
   routed: 'Routed', rerouted: 'Routing re-run', claimed: 'Claimed', assigned: 'Assigned', updated: 'Updated',
   first_response: 'First reply to customer', replied: 'Replied to customer', internal_note: 'Internal note added',
-  lens_linked: 'Linked to Lens', incident_linked: 'Linked to an incident', incident_unlinked: 'Removed from an incident',
+  lens_linked: 'Linked to Source', incident_linked: 'Linked to an incident', incident_unlinked: 'Removed from an incident',
   outcome_confirmed: 'Customer outcome confirmed', outcome_not_resolved: 'Customer said not resolved',
 };
 
@@ -199,7 +199,7 @@ export function ConsoleCaseDetail() {
               </Panel>
             )}
 
-            <Panel title="Engineering" sub="A Lens fix doesn't close the case" icon="activity">
+            <Panel title="Engineering" sub="A Source fix doesn't close the case" icon="activity">
               {data.lens?.restricted ? <span className="console-muted">Not visible with your access.</span> : (
                 <>
                   {data.lens.length ? (
@@ -211,11 +211,11 @@ export function ConsoleCaseDetail() {
                         </li>
                       ))}
                     </ul>
-                  ) : <span className="console-muted">No linked Lens item.</span>}
-                  {data.allowed.link && !data.lens.length && <div><Button size="sm" variant="outline" loading={busy === 'lens'} onClick={() => act('lens', 'Sent to Lens as a new bug.', () => apiFetch(`/v1/staff/cases/${id}/lens/new`, { method: 'POST' }))}>Send to Lens</Button></div>}
+                  ) : <span className="console-muted">No linked Source item.</span>}
+                  {data.allowed.link && !data.lens.length && <div><Button size="sm" variant="outline" loading={busy === 'lens'} onClick={() => act('lens', 'Sent to Source as a new bug.', () => apiFetch(`/v1/staff/cases/${id}/lens/new`, { method: 'POST' }))}>Send to Source</Button></div>}
                   {data.allowed.link && (
                     <form className="console-row" onSubmit={e => { e.preventDefault(); act('link', 'Linked.', () => apiFetch(`/v1/staff/cases/${id}/lens`, { method: 'POST', body: JSON.stringify({ lens_item_id: lensId.trim() }) })); }}>
-                      <Input aria-label="Existing Lens item id" placeholder="Existing Lens item id" value={lensId} onChange={e => setLensId(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+                      <Input aria-label="Existing Source item id" placeholder="Existing Source item id" value={lensId} onChange={e => setLensId(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
                       <Button size="sm" variant="outline" type="submit" disabled={!lensId.trim()}>Link</Button>
                     </form>
                   )}

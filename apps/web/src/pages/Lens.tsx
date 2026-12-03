@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import { MetricsRow } from '../components/MetricCard.js';
@@ -306,7 +306,7 @@ export function Lens() {
   return (
     <div className="lens-page">
       <PageHeader
-        crumbs={activeProject ? ['Lens', activeProject.name] : ['Lens']}
+        crumbs={activeProject ? ['Source', activeProject.name] : ['Source']}
         titlePlain={activeProject ? activeProject.name : "Developer"}
         titleEm={activeProject ? activeProject.key : "record"}
         subtitle={activeProject ? `Project record: what is pending, broken, or decided in ${activeProject.name}.` : "What is pending, what is broken, and what was decided — across the whole platform."}
@@ -986,7 +986,7 @@ function Compose({ areas, onClose, onSaved }: {
 
   return (
     <div className="lens-page">
-      <PageHeader crumbs={['Lens', 'New']} titlePlain="New" titleEm="item"
+      <PageHeader crumbs={['Source', 'New']} titlePlain="New" titleEm="item"
         subtitle="Say what it is, and say how you know." />
 
       <div className="card" style={{ maxWidth: 760, width: '100%', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14, boxSizing: 'border-box' }}>

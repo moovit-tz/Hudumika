@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { MetricsRow, type MetricCardProps } from '../components/MetricCard.js';
 import { Button } from '../components/ui/button.js';

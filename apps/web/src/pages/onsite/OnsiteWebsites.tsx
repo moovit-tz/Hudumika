@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import { openInAppBrowser } from '../../lib/in-app-browser.js';
 import { showAlert } from '../../lib/alert.js';

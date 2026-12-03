@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useContext, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useIdleLock } from '../hooks/useIdleLock.js';
 import { PersonAvatar } from './PersonAvatar.js';
@@ -32,6 +32,7 @@ import { Popover, PopoverAnchor, PopoverContent } from './ui/popover.js';
 import { Tip } from './ui/tooltip.js';
 import { toggleThemeWithAnimation } from '../lib/theme.js';
 import { isRightSidebarCollapsed, toggleRightSidebar, RIGHT_SIDEBAR_TOGGLE_EVENT } from '../lib/rightSidebarState.js';
+import { useBrowserValue } from '../lib/hydration.js';
 import { getSingleAppEntry } from '../lib/appEntry.js';
 import './AppHeader.css';
 
@@ -173,7 +174,7 @@ export function AppHeader({
     return () => clearInterval(timer);
   }, [isCheckedIn]);
 
-  const [rightSidebarCollapsed, setRightSidebarCollapsed] = useState(isRightSidebarCollapsed);
+  const [rightSidebarCollapsed, setRightSidebarCollapsed] = useBrowserValue(isRightSidebarCollapsed, false);
 
   useEffect(() => {
     function handleToggle(e: Event) {
@@ -203,8 +204,9 @@ export function AppHeader({
     : 'var(--teal)';
 
   // ── Dark mode ──
-  const [isDark, setIsDark] = useState(
-    () => document.documentElement.getAttribute('data-theme') === 'dark'
+  const [isDark, setIsDark] = useBrowserValue(
+    () => document.documentElement.getAttribute('data-theme') === 'dark',
+    false,
   );
 
   useEffect(() => {
@@ -224,12 +226,14 @@ export function AppHeader({
   // on a normal desktop left a third of the window empty beside tables that
   // then scrolled horizontally. A tenant can still switch back — this changes
   // which way the toggle starts, not whether it exists.
-  const [isFullLayout, setIsFullLayout] = useState(() => {
+  // The effect below writes data-layout; on a Next route the layout's
+  // pre-paint script has already set it from the same stored preference.
+  const [isFullLayout, setIsFullLayout] = useBrowserValue(() => {
     const saved = localStorage.getItem('layout');
     const full = saved ? saved === 'full' : true;
     if (full) document.documentElement.setAttribute('data-layout', 'full');
     return full;
-  });
+  }, true);
   useEffect(() => {
     if (isFullLayout) {
       document.documentElement.setAttribute('data-layout', 'full');
@@ -273,7 +277,7 @@ export function AppHeader({
   // State is read back from the document rather than kept locally: Esc and F11
   // leave fullscreen without going through this handler, and an icon that
   // still showed "minimise" after that would be lying about where you are.
-  const [isFs, setIsFs] = useState(() => !!document.fullscreenElement);
+  const [isFs, setIsFs] = useBrowserValue(() => !!document.fullscreenElement, false);
   useEffect(() => {
     const onChange = () => {
       const now = !!document.fullscreenElement;

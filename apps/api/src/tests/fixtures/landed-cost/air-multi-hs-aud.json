@@ -1,0 +1,50 @@
+{
+  "name": "Air, 10 lines on an AUD invoice, duty 0/10/25% per HS line, volumetric weight",
+  "reference": "docs/landed-cost/reference/Nexora_Import_Tax_Estimate.xlsx, sheets 'Summary', 'Air Weight' and 'Tax Computation'",
+  "input": {
+    "fx": { "tzs_per_usd": 2630 },
+    "shipment": {
+      "mode": "AIR",
+      "invoice_currency": "AUD",
+      "invoice_to_usd": 0.71,
+      "packages": [
+        { "count": 2, "gross_kg": 5, "l_cm": 30, "w_cm": 30, "h_cm": 35 },
+        { "count": 1, "gross_kg": 8, "l_cm": 60, "w_cm": 30, "h_cm": 25 },
+        { "count": 1, "gross_kg": 3, "l_cm": 40, "w_cm": 20, "h_cm": 15 },
+        { "count": 2, "gross_kg": 13, "l_cm": 40, "w_cm": 30, "h_cm": 30 },
+        { "count": 1, "gross_kg": 0.5, "l_cm": 20, "w_cm": 15, "h_cm": 10 },
+        { "count": 1, "gross_kg": 0.5, "l_cm": 20, "w_cm": 15, "h_cm": 10 },
+        { "count": 1, "gross_kg": 25, "l_cm": 117.5, "w_cm": 55, "h_cm": 67 },
+        { "count": 1, "gross_kg": 2.5, "l_cm": 40, "w_cm": 30, "h_cm": 30 },
+        { "count": 1, "gross_kg": 0.2, "l_cm": 10, "w_cm": 10, "h_cm": 5 },
+        { "count": 1, "gross_kg": 0.5, "l_cm": 15, "w_cm": 10, "h_cm": 10 }
+      ],
+      "freight": { "basis": "per_kg", "rate": 8 },
+      "insurance": { "basis": "pct_of_fob", "rate": 1.5 }
+    },
+    "items": [
+      { "description": "Sealant bucket", "hs_code": "3901.20.00", "qty": 2, "unit_price": 2400, "duty_rate": 0, "duty_rate_status": "unconfirmed" },
+      { "description": "Applicator gun", "hs_code": "8424.20.00", "qty": 1, "unit_price": 650, "duty_rate": 10, "duty_rate_status": "confirmed" },
+      { "description": "Stand refill", "hs_code": "3926.90.90", "qty": 1, "unit_price": 40, "duty_rate": 25, "duty_rate_status": "confirmed" },
+      { "description": "Ready-to-use sealant, 12 units", "hs_code": "3907.20.00", "qty": 2, "unit_price": 150, "duty_rate": 0, "duty_rate_status": "unconfirmed" },
+      { "description": "Bag of plungers", "hs_code": "3926.90.90", "qty": 1, "unit_price": 28, "duty_rate": 25, "duty_rate_status": "confirmed" },
+      { "description": "Bag of screw caps", "hs_code": "3923.50.00", "qty": 1, "unit_price": 50, "duty_rate": 25, "duty_rate_status": "confirmed" },
+      { "description": "Storage box", "hs_code": "3923.10.00", "qty": 1, "unit_price": 600, "duty_rate": 25, "duty_rate_status": "confirmed" },
+      { "description": "Empty cartridges, 12 units", "hs_code": "3923.30.90", "qty": 1, "unit_price": 120, "duty_rate": 25, "duty_rate_status": "confirmed" },
+      { "description": "Coupling", "hs_code": "7307.99.00", "qty": 1, "unit_price": 22, "duty_rate": 25, "duty_rate_status": "confirmed" },
+      { "description": "Swivel, stainless steel", "hs_code": "7307.29.00", "qty": 1, "unit_price": 55, "duty_rate": 25, "duty_rate_status": "confirmed" }
+    ],
+    "tax": { "rdl_rate": 2, "cpf_rate": 0.6, "cpf_basis": "FOB", "vat_rate": 18, "vat_base_includes_cpf": true, "charges_vat_rate": 18, "tbs_penalty": false, "tbs_penalty_rate": 15 },
+    "rate_items": []
+  },
+  "expected": {
+    "fob_usd": 4732.15,
+    "freight_usd": 891.983333333333,
+    "insurance_usd": 70.98225,
+    "cif_usd": 5695.11558333333,
+    "chargeable_kg": 111.497916666667,
+    "tra_usd": 1489.2136167431,
+    "landed_cost_usd": 7184.32920007643,
+    "item_duty_tzs": [0, 146073.519725556, 22472.8491885471, 0, 15730.994431983, 28091.0614856839, 337092.737828207, 67418.5475656414, 12360.0670537009, 30900.1676342523]
+  }
+}

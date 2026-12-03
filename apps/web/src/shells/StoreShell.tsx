@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useSearchParams, Link } from 'react-router-dom';
+import { Routes, Route, Navigate, useSearchParams, Link } from '../lib/router.js';
 import '../pages/Store.css';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';

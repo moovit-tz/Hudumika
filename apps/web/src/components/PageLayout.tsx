@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet, Link } from 'react-router-dom';
+import { Outlet, Link } from '../lib/router.js';
 import { SkeletonPage } from './ui/skeleton.js';
 export const PageLayout: React.FC = () => {
 

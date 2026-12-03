@@ -97,6 +97,7 @@ function applyFaviconToDOM(url: string | null): void {
 }
 
 let _company: CompanyInfo = loadFromStorage();
+const SERVER_COMPANY: CompanyInfo = { ...DEFAULTS };
 let _hydrated = false;
 let _persistTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -153,7 +154,8 @@ export function subscribeCompany(fn: () => void): () => void {
 }
 
 export function useCompany(): CompanyInfo {
-  return useSyncExternalStore(subscribeCompany, getCompany);
+  // Server snapshot: the defaults, as for a browser with nothing stored.
+  return useSyncExternalStore(subscribeCompany, getCompany, () => SERVER_COMPANY);
 }
 
 /** Pulls the tenant's real company record from the server and merges it in (called once per session, from AuthProvider). */

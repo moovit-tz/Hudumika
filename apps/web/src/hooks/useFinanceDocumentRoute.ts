@@ -1,4 +1,4 @@
-import {useLocation,useNavigate} from 'react-router-dom';
+import {useLocation,useNavigate} from '../lib/router.js';
 export function useFinanceDocumentRoute(collection:string){
  const location=useLocation();const navigate=useNavigate();const base=`/finance/${collection}`;
  const parts=location.pathname.slice(base.length).split('/').filter(Boolean);

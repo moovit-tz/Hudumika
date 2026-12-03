@@ -195,7 +195,7 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
   'complyos.renewal_alert': {
     category: 'transactional',
     subject: '{{title}}',
-    body: `<p>{{message}}</p><p><a href="{{link}}">View in ComplyOS</a></p>`,
+    body: `<p>{{message}}</p><p><a href="{{link}}">View in Custodia</a></p>`,
   },
 
   'support.ticket_update': {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import type { IconLibraryId } from '../hooks/useDesignSystem.js';
 
 // Loaded on demand, not from the main bundle — see IconAlt.tsx's own header
@@ -14,17 +14,30 @@ function readIconLibrary(): IconLibraryId {
   return attr === 'twotone' || attr === 'hugeicons' ? attr : 'stroke';
 }
 
-// Same 'hudumika-ds-updated' event useIsMobile.ts already keys off — every
-// mounted <Icon> switches libraries live the moment a SuperAdmin changes it
-// in /admin/design-system, no reload.
+// Every mounted <Icon> follows the library on <html data-icon-library>,
+// which useDesignSystem's applyDesignTokens sets: when the platform's tokens
+// arrive after the icons have mounted (the usual case on a cold load), and
+// the moment a SuperAdmin changes it in /admin/design-system. One shared
+// observer for all icons. The server snapshot is the default set, so a
+// server-rendered page hydrates on it and switches right after
+// (lib/hydration.ts).
+const libraryListeners = new Set<() => void>();
+let libraryObserver: MutationObserver | null = null;
+function subscribeIconLibrary(listener: () => void): () => void {
+  libraryListeners.add(listener);
+  if (!libraryObserver && typeof MutationObserver !== 'undefined') {
+    libraryObserver = new MutationObserver(() => libraryListeners.forEach(l => l()));
+    libraryObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-icon-library'] });
+  }
+  window.addEventListener('hudumika-ds-updated', listener);
+  return () => {
+    libraryListeners.delete(listener);
+    window.removeEventListener('hudumika-ds-updated', listener);
+  };
+}
+const serverIconLibrary = (): IconLibraryId => 'stroke';
 function useIconLibrary(): IconLibraryId {
-  const [library, setLibrary] = useState<IconLibraryId>(readIconLibrary);
-  useEffect(() => {
-    const onUpdate = () => setLibrary(readIconLibrary());
-    window.addEventListener('hudumika-ds-updated', onUpdate);
-    return () => window.removeEventListener('hudumika-ds-updated', onUpdate);
-  }, []);
-  return library;
+  return useSyncExternalStore(subscribeIconLibrary, readIconLibrary, serverIconLibrary);
 }
 
 /* Stroke-only SVG icon set — 24×24 viewBox, rounded caps/joins, no fill.

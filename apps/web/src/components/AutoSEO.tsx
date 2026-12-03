@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import { APP_LABELS } from '../shells/WorkspaceApp.js';
+import { useLocation } from '../lib/router.js';
+import { APP_LABELS } from '../lib/appDefaults.js';
 import { useBranding } from '../hooks/useBranding.js';
-import { fallbackSEO, titleFromPath } from '../lib/seo.js';
+import { fallbackSEO, routeTitle } from '../lib/seo.js';
 import type { AppId } from '@hudumika/types';
 
 /**
@@ -24,23 +24,10 @@ export function AutoSEO() {
   const branding = useBranding();
 
   useEffect(() => {
-    const appSegment = pathname.split('/').filter(Boolean)[0] as AppId | undefined;
-    const known = appSegment && appSegment in APP_LABELS;
-    const appName = known
-      ? branding.getAppName(appSegment as AppId, APP_LABELS[appSegment as AppId])
-      : null;
-
-    const pageName = titleFromPath(pathname);
-
-    // An app's own index route reads as just the app, not "Nexushr · NexusHR".
-    const title = !pageName
-      ? (appName ?? '')
-      : appName && pageName.toLowerCase() === appName.toLowerCase()
-        ? appName
-        : appName
-          ? `${pageName} · ${appName}`
-          : pageName;
-
+    // Same rule as the Next server's generateMetadata (lib/seo.ts routeTitle).
+    const title = routeTitle(pathname, segment => segment in APP_LABELS
+      ? branding.getAppName(segment as AppId, APP_LABELS[segment as AppId])
+      : null);
     fallbackSEO(pathname, title);
   }, [pathname, branding]);
 

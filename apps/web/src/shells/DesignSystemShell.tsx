@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams } from '../lib/router.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { AppSidebar, type SidebarSection } from '../components/AppSidebar.js';
 import { AppHeader } from '../components/AppHeader.js';
@@ -11,6 +11,8 @@ import { ComponentsCatalogPage } from '../pages/design_system/ComponentsCatalogP
 import { PatternsPage } from '../pages/design_system/PatternsPage.js';
 import { AppConfiguratorPage } from '../pages/design_system/AppConfiguratorPage.js';
 import { QualityGovernancePage } from '../pages/design_system/QualityGovernancePage.js';
+import { ClientOnly } from '../lib/hydration.js';
+import { SectionLoading } from '../components/ui/spinner.js';
 
 const NAV: SidebarSection[] = [
   {
@@ -85,8 +87,9 @@ export function DesignSystemShell() {
                 <Route path="components/:layer" element={<ComponentsCatalogPage />} />
                 <Route path="patterns" element={<PatternsPage />} />
                 <Route path="patterns/:patternId" element={<PatternsPage />} />
-                <Route path="configurator" element={<AppConfiguratorPage />} />
-                <Route path="configurator/:appId" element={<AppConfiguratorPage />} />
+                {/* An editor whose state is this browser's stored branding: browser-only (lib/hydration.ts). */}
+                <Route path="configurator" element={<ClientOnly fallback={<SectionLoading />}><AppConfiguratorPage /></ClientOnly>} />
+                <Route path="configurator/:appId" element={<ClientOnly fallback={<SectionLoading />}><AppConfiguratorPage /></ClientOnly>} />
                 <Route path="quality" element={<QualityGovernancePage />} />
                 <Route path="quality/:tab" element={<QualityGovernancePage />} />
                 <Route path="settings" element={<Navigate to="/design-system/foundations/color" replace />} />

@@ -1,36 +1,24 @@
 import { InvoicePaymentPage } from './pages/InvoicePaymentPage.js';
-import React, { useState, useEffect, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useParams, Link } from 'react-router-dom';
-import { AuthProvider, useAuth } from './hooks/useAuth.js';
+import React, { useState, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useParams } from './lib/router.js';
+import { useAuth } from './hooks/useAuth.js';
 import { getOndiConfig } from './lib/ondiConfig.js';
-import { getSingleAppEntry } from './lib/appEntry.js';
-import { OrgAuthProvider, useOrgAuth } from './hooks/useOrgAuth.js';
-import { IdleLockProvider, useIdleLock } from './hooks/useIdleLock.js';
-import { LockScreen } from './components/LockScreen.js';
-import { useBranding } from './hooks/useBranding.js';
+import { useOrgAuth } from './hooks/useOrgAuth.js';
 import { AutoSEO } from './components/AutoSEO.js';
 import type { UserRole } from '@hudumika/types';
 import { ALL_STAFF, OPS_ROLES, FIN_ROLES } from './lib/permissions.js';
-import { WorkspaceProvider } from './contexts/WorkspaceContext.js';
-import { Icon, type IconName } from './components/Icon.js';
 import { SkeletonPage } from './components/ui/skeleton.js';
-import { CheckInWidget } from './components/CheckInWidget.js';
-import { ClockInProvider } from './contexts/ClockInContext.js';
 import { DesignSystemProvider } from './components/DesignSystemProvider.js';
-import { SeoAnalyticsProvider } from './components/SeoAnalyticsProvider.js';
-import { AlertHost } from './components/AlertHost.js';
-import { ConfirmHost } from './components/ConfirmHost.js';
-import { PromptHost } from './components/PromptHost.js';
-import { InAppBrowserHost } from './components/InAppBrowserHost.js';
-import { hasSnapshot, restorePageState } from './lib/pageState.js';
+import { AppProviders, AppHosts } from './components/AppProviders.js';
+import { HubPage } from './pages/HubPage.js';
+import { CustomerPortalShell } from './shells/CustomerPortalShell.js';
+import { SignedInFrame, PageStateRestorer, LockScreenGate } from './components/SignedInFrame.js';
 import { AppHeader } from './components/AppHeader.js';
 import { PageLayout } from './components/PageLayout.js';
 import { Welcome } from './pages/Welcome.js';
-import { TourProvider } from './components/WalkthroughTour.js';
 
 // Standalone routes use the same shell even when no sidebar has been loaded.
 import './components/AppSidebar.css';
-import { useLandingStyle } from './hooks/useLandingStyle.js';
 
 // Fast critical auth pages kept eagerly loaded for instant initial render
 import { Login }           from './pages/Login.js';
@@ -51,8 +39,6 @@ const OnboardingWizard = React.lazy(() => import('./pages/onboarding/OnboardingW
 const OnboardingFinalizing = React.lazy(() => import('./pages/onboarding/OnboardingFinalizing.js').then(m => ({ default: m.OnboardingFinalizing })));
 const OrgLogin = React.lazy(() => import('./pages/OrgLogin.js').then(m => ({ default: m.OrgLogin })));
 const OrgShell = React.lazy(() => import('./pages/OrgShell.js').then(m => ({ default: m.OrgShell })));
-const WorkspaceHome = React.lazy(() => import('./pages/WorkspaceHome.js').then(m => ({ default: m.WorkspaceHome })));
-const AgenticHome = React.lazy(() => import('./pages/AgenticHome.js').then(m => ({ default: m.AgenticHome })));
 const ComplyOSSales = React.lazy(() => import('./pages/ComplyOSSales.js').then(m => ({ default: m.ComplyOSSales })));
 const AgencyDirectory = React.lazy(() => import('./pages/AgencyDirectory.js').then(m => ({ default: m.AgencyDirectory })));
 const CommandCenter = React.lazy(() => import('./pages/CommandCenter.js').then(m => ({ default: m.CommandCenter })));
@@ -77,14 +63,9 @@ const PenaltyPage = React.lazy(() => import('./pages/PenaltyPage.js').then(m => 
 const CarbonCreditsPage = React.lazy(() => import('./pages/CarbonCreditsPage.js').then(m => ({ default: m.CarbonCreditsPage })));
 const TasksApp = React.lazy(() => import('./pages/TasksApp.js').then(m => ({ default: m.TasksApp })));
 const CalendarApp = React.lazy(() => import('./pages/CalendarApp.js').then(m => ({ default: m.CalendarApp })));
-const CustomerDashboard = React.lazy(() => import('./pages/CustomerDashboard.js').then(m => ({ default: m.CustomerDashboard })));
 const CustomerSupport = React.lazy(() => import('./pages/CustomerSupport.js').then(m => ({ default: m.CustomerSupport })));
 // MCP account linking (consent) and the customer's own connected-apps list.
 const McpAuthorize = React.lazy(() => import('./pages/mcp/McpAuthorize.js').then(m => ({ default: m.McpAuthorize })));
-const CustomerConnectedApps = React.lazy(() => import('./pages/mcp/CustomerConnectedApps.js').then(m => ({ default: m.CustomerConnectedApps })));
-const CustomerInvoices = React.lazy(() => import('./pages/CustomerInvoices.js').then(m => ({ default: m.CustomerInvoices })));
-const CustomerDocuments = React.lazy(() => import('./pages/CustomerDocuments.js').then(m => ({ default: m.CustomerDocuments })));
-const CustomerQuotations = React.lazy(() => import('./pages/CustomerQuotations.js').then(m => ({ default: m.CustomerQuotations })));
 const TermsOfService = React.lazy(() => import('./pages/TermsOfService.js').then(m => ({ default: m.TermsOfService })));
 const PrivacyPolicy = React.lazy(() => import('./pages/PrivacyPolicy.js').then(m => ({ default: m.PrivacyPolicy })));
 const SupportTicket = React.lazy(() => import('./pages/SupportTicket.js').then(m => ({ default: m.SupportTicket })));
@@ -135,47 +116,11 @@ const GerejiShell = React.lazy(() => import('./shells/GerejiShell.js').then(m =>
 const ZentraShell = React.lazy(() => import('./shells/ZentraShell.js').then(m => ({ default: m.ZentraShell })));
 const PulseShell = React.lazy(() => import('./shells/PulseShell.js').then(m => ({ default: m.PulseShell })));
 
+const AgenticHome = React.lazy(() => import('./pages/AgenticHome.js').then(m => ({ default: m.AgenticHome })));
 const HelpCentreHome = React.lazy(() => import('./pages/help/HelpCentreHome.js').then(m => ({ default: m.HelpCentreHome })));
 const HelpCategoryView = React.lazy(() => import('./pages/help/HelpCategoryView.js').then(m => ({ default: m.HelpCategoryView })));
 const HelpArticleView = React.lazy(() => import('./pages/help/HelpArticleView.js').then(m => ({ default: m.HelpArticleView })));
 
-/* ── Hub page — shares search state between header and workspace.
-   Branches between the Advanced hub (WorkspaceHome, under the shared
-   AppHeader, unchanged) and the Basic/Agentic landing (AgenticHome, which
-   owns its own bespoke header/shell entirely — a deliberately different
-   chrome, not just different page content) on the resolved landing style.
-   See lib/landingStyle.ts for the per-user-override-beats-tenant-default
-   rule. ── */
-const HubPage: React.FC = () => {
-  const [hubSearch, setHubSearch] = React.useState('');
-  const { isAgentic } = useLandingStyle();
-  // Single-app entry (lib/appEntry.ts) — a dedicated subdomain (or the
-  // ?app_entry= dev override) lands directly in that product instead of
-  // the generic multi-app launcher. See the standalone-apps plan, M1.
-  const singleApp = getSingleAppEntry();
-  if (singleApp) {
-    return <Navigate to={`/${singleApp}`} replace />;
-  }
-  if (isAgentic) {
-    return (
-      <Suspense fallback={<SkeletonPage />}>
-        <AgenticHome />
-      </Suspense>
-    );
-  }
-  return (
-    <div className="app-shell">
-      <div className="app-main">
-        <AppHeader hubSearch={hubSearch} onHubSearchChange={setHubSearch} />
-        <div className="app-shell-content">
-          <Suspense fallback={<SkeletonPage />}>
-            <WorkspaceHome externalSearch={hubSearch} />
-          </Suspense>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 /* Redirects the legacy bare /clearance/:id(/edit) paths into the ClearOS-
    shell-wrapped route so the shipment page always keeps its sidebar/header
@@ -226,140 +171,8 @@ function RequireRoles({ children, roles }: { children: React.ReactNode; roles: U
   return <>{children}</>;
 }
 
-/* ── Impersonation banner ── */
-const ImpersonationBanner: React.FC = () => {
-  const { user, isImpersonating, stopImpersonating } = useAuth();
-  if (!isImpersonating) return null;
-  return (
-    <div style={{ background:'#7c3aed', color:'#fff', padding:'8px 20px', display:'flex', alignItems:'center', justifyContent:'space-between', fontSize:13, fontWeight:600, zIndex:1000, flexShrink:0 }}>
-      <span>👁 Impersonating: <strong>{user?.name}</strong> ({user?.email}) — {user?.role}</span>
-      <button type="button" title="Stop impersonating" onClick={stopImpersonating}
-        style={{ background:'rgba(255,255,255,0.2)', border:'1px solid rgba(255,255,255,0.4)', color:'#fff', borderRadius:'var(--r)', padding:'var(--ds-btn-py-xs) 14px', cursor:'pointer', fontWeight:700, fontSize:12, fontFamily:'var(--font)', minHeight: 'var(--ctl-h-xs)', boxSizing: 'border-box', lineHeight: 1.25}}>
-        Exit Impersonation
-      </button>
-    </div>
-  );
-};
 
-/* ── Customer bottom nav ── */
-const CustomerBottomNav: React.FC = () => {
-  const location = useLocation();
-  const tabs: { path: string; icon: IconName; label: string }[] = [
-    { path: '/',                  icon: 'home',       label: 'Home'     },
-    { path: '/billing',           icon: 'invoice',    label: 'Invoices' },
-    { path: '/quotations',        icon: 'clipboard',  label: 'Quotes'   },
-    { path: '/support/tickets',   icon: 'headphones', label: 'Support'  },
-    { path: '/profile',           icon: 'user',       label: 'Profile'  },
-  ];
-  return (
-    <nav style={{
-      position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 200,
-      background: 'var(--white)', borderTop: '1px solid var(--border)',
-      display: 'flex', padding: '6px 0 env(safe-area-inset-bottom, 6px)',
-    }}>
-      {tabs.map(t => {
-        const active = t.path === '/'
-          ? location.pathname === '/'
-          : location.pathname.startsWith(t.path);
-        return (
-          <Link key={t.path} to={t.path} title={t.label}
-            style={{
-              flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',
-              gap: 2, background: 'none', border: 'none', cursor: 'pointer',
-              padding: '6px 0', fontFamily: 'var(--font)', textDecoration: 'none',
-            }}>
-            <Icon name={t.icon} size={18} color={active ? 'var(--teal)' : 'var(--ink3)'} />
-            <span style={{ fontSize: 10, fontWeight: active ? 700 : 400, color: active ? 'var(--teal)' : 'var(--ink3)' }}>
-              {t.label}
-            </span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-};
 
-/* ── Customer portal shell ── */
-const CustomerShell: React.FC = () => {
-  const { user, logout } = useAuth();
-  const branding = useBranding();
-  
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg)', fontFamily: 'var(--font)' }}>
-      <ImpersonationBanner />
-      {/* Branded top bar */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 100,
-        background: branding.accentColor || '#E8521A', color: '#fff',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '10px 18px', flexShrink: 0,
-        boxShadow: `0 2px 12px ${branding.accentColor || '#E8521A'}50`,
-      }}>
-        {branding.logoDark ? (
-          <img src={branding.logoDark} alt={branding.platformName} style={{ height: 30, objectFit: 'contain' }} />
-        ) : (
-          <div style={{ fontSize: 18, fontWeight: 800 }}>{branding.platformName}</div>
-        )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link to="/connected-apps" title="Connected apps" aria-label="Connected apps"
-            style={{ color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36 }}>
-            <Icon name="link" size={18} color="#fff" />
-          </Link>
-          <Link to="/profile" title="Profile"
-            style={{
-              background: 'rgba(255,255,255,0.2)', border: '1.5px solid rgba(255,255,255,0.3)',
-              borderRadius: '50%', width: 36, height: 36, cursor: 'pointer', color: '#fff',
-              fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'var(--font)', textDecoration: 'none', boxSizing: 'border-box',
-            }}>
-            {user?.name?.[0] ?? '?'}
-          </Link>
-          <button type="button" title="Sign out" onClick={logout}
-            style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', fontSize: 14, fontFamily: 'var(--font)', padding: 'var(--ds-btn-py-xs) 0', minHeight: 'var(--ctl-h-xs)', boxSizing: 'border-box', lineHeight: 1.25}}>
-            Sign out
-          </button>
-        </div>
-      </div>
-      {/* Page content */}
-      <main style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
-        <Suspense fallback={<SkeletonPage />}>
-          <Routes>
-            <Route path="/"                element={<CustomerDashboard />} />
-            <Route path="/billing"         element={<CustomerInvoices />} />
-            <Route path="/quotations"      element={<CustomerQuotations />} />
-            <Route path="/documents"       element={<CustomerDocuments />} />
-            <Route path="/support/tickets" element={<CustomerSupport />} />
-            <Route path="/support"         element={<CustomerSupport />} />
-            <Route path="/chat"            element={<Chat />} />
-            <Route path="/mcp/authorize"   element={<McpAuthorize />} />
-            <Route element={<PageLayout />}>
-              <Route path="/profile" element={<UserProfile />} />
-              <Route path="/connected-apps" element={<CustomerConnectedApps />} />
-              <Route path="/pay/invoice/:id" element={<InvoicePaymentPage />} />
-            </Route>
-            <Route path="/clearance/:id"   element={<ShipmentDetail />} />
-            <Route path="comply"      element={<CompliancePage />} />
-            <Route path="penalty"     element={<PenaltyPage />} />
-            <Route path="carbon-credits" element={<CarbonCreditsPage />} />
-            <Route path="*"           element={<Navigate to="overview" replace />} />
-          </Routes>
-        </Suspense>
-      </main>
-      <CustomerBottomNav />
-    </div>
-  );
-};
-
-/** Restores scroll + form inputs saved by capturePageState() before a 401 redirect. */
-const PageStateRestorer: React.FC = () => {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    if (!hasSnapshot(pathname)) return;
-    const t = setTimeout(restorePageState, 300);
-    return () => clearTimeout(t);
-  }, [pathname]);
-  return null;
-};
 
 /* ── Main app shell ── */
 const AppContentBody: React.FC = () => {
@@ -471,13 +284,11 @@ const AppContentBody: React.FC = () => {
 
   /* ── Customer portal — dedicated mobile shell ── */
   if (user.role === 'CUSTOMER') {
-    return <CustomerShell />;
+    return <CustomerPortalShell />;
   }
 
   return (
-    <div className="app-container">
-      <ImpersonationBanner />
-      <main className={`main-content${isHub ? ' main-content-hub' : ''}`}>
+    <SignedInFrame isHub={isHub}>
         <Suspense fallback={<SkeletonPage />}>
           <Routes>
             {/* Hub — WorkspaceHome with shared search state */}
@@ -679,62 +490,35 @@ const AppContentBody: React.FC = () => {
 
           </Routes>
         </Suspense>
-      </main>
-      <CheckInWidget />
-    </div>
+    </SignedInFrame>
   );
 };
 
-/**
- * Renders the lock overlay *alongside* whichever branch AppContentBody
- * picked (main shell, customer portal, org shell) rather than swapping it
- * out — anything already polling underneath keeps running while locked,
- * which is what keeps the session genuinely alive rather than merely
- * hidden. Gated on a real staff/customer session existing at all; the
- * Organization portal (useOrgAuth) is a separate session this doesn't cover.
- */
-const LockScreenGate: React.FC = () => {
-  const { user } = useAuth();
-  const { locked } = useIdleLock();
-  if (!user || !locked) return null;
-  return <LockScreen />;
-};
 
 const AppContent: React.FC = () => (
-  <IdleLockProvider>
+  <>
     <PageStateRestorer />
     <AppContentBody />
     <LockScreenGate />
-  </IdleLockProvider>
+  </>
 );
 
+// The provider stack lives in components/AppProviders.tsx, shared with the
+// pages on their own Next routes (phase 2d).
 const App: React.FC = () => (
   <>
     <BrowserRouter>
-      <SeoAnalyticsProvider>
-        <AuthProvider>
-          <OrgAuthProvider>
-            <ClockInProvider>
-              <WorkspaceProvider>
-                <DesignSystemProvider>
-                  {/* Every route gets a derived title; pages calling usePageSEO
-                      override it. Mounted here so new routes are covered the
-                      moment they exist, rather than when someone remembers. */}
-                  <AutoSEO />
-                  <TourProvider>
-                    <AppContent />
-                  </TourProvider>
-                </DesignSystemProvider>
-              </WorkspaceProvider>
-            </ClockInProvider>
-          </OrgAuthProvider>
-        </AuthProvider>
-      </SeoAnalyticsProvider>
+      <DesignSystemProvider>
+        <AppProviders>
+          {/* Every route gets a derived title; pages calling usePageSEO
+              override it. Mounted here so new routes are covered the
+              moment they exist, rather than when someone remembers. */}
+          <AutoSEO />
+          <AppContent />
+        </AppProviders>
+      </DesignSystemProvider>
     </BrowserRouter>
-    <AlertHost />
-    <ConfirmHost />
-    <PromptHost />
-    <InAppBrowserHost />
+    <AppHosts />
   </>
 );
 

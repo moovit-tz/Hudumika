@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { PersonAvatar } from '../../components/PersonAvatar.js';
 import { SectionCard } from '../../components/SectionCard.js';
@@ -98,7 +98,7 @@ export function GovernanceRules() {
 
   return (
     <div className="gov-page">
-      <PageHeader crumbs={[{ label: 'ComplyOS', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, 'Authority matrix']} titlePlain="Authority" titleEm="matrix"
+      <PageHeader crumbs={[{ label: 'Custodia', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, 'Authority matrix']} titlePlain="Authority" titleEm="matrix"
         subtitle="Who must approve what, by kind of decision, amount, entity and department. Group-wide rules apply everywhere; a rule for one entity or department overrides them there, except where the group has reserved a decision."
         actions={meta?.can.manage_rules ? <div className="gov-actions"><Button variant="outline" size="sm" onClick={addStarter}><Icon name="sparkle" size={14} />Add starter rules</Button><Button size="sm" onClick={() => navigate('/complyos/governance/rules/new')}><Icon name="plus" size={14} />New rule</Button></div> : undefined} />
       {error && <Banner variant="error">{error}</Banner>}
@@ -221,7 +221,7 @@ export function GovernanceRuleEditor() {
     finally { setSaving(false); }
   }
 
-  const crumbs = [{ label: 'ComplyOS', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, { label: 'Authority matrix', to: '/complyos/governance/rules' }];
+  const crumbs = [{ label: 'Custodia', to: '/complyos' }, { label: 'Governance', to: '/complyos/governance' }, { label: 'Authority matrix', to: '/complyos/governance/rules' }];
   const title = !id ? 'New rule' : rule ? `${rule.rule_code} v${rule.version}` : 'Rule';
   return (
     <div className="gov-page">

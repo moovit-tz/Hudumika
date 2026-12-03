@@ -1,4 +1,4 @@
-import { env } from '../config/env.js';
+import { env, trustedOrigins } from '../config/env.js';
 
 /** Same "public origin the app is actually reachable at" derivation
  *  landed-cost-share.routes.ts already uses for its QR codes — PUBLIC_APP_URL
@@ -10,9 +10,36 @@ export function webauthnOrigin(): string {
   return (env.PUBLIC_APP_URL || env.CORS_ORIGINS.split(',')[0] || '').trim().replace(/\/+$/, '');
 }
 
+const underDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+
+/** The RP ID for an app hosted at `appHost`: `configured` when it is that
+ *  host or a parent domain of it (browsers refuse anything else), else the
+ *  host itself. Returns whether `configured` had to be ignored. */
+export function resolveRpID(appHost: string, configured?: string | null): { rpID: string; ignored: boolean } {
+  const c = configured?.trim().toLowerCase();
+  if (!c) return { rpID: appHost, ignored: false };
+  return underDomain(appHost, c) ? { rpID: c, ignored: false } : { rpID: appHost, ignored: true };
+}
+
+/** The origins (deduplicated) whose host is the RP ID or under it. */
+export function originsUnder(rpID: string, origins: string[]): string[] {
+  return [...new Set(origins)].filter(origin => {
+    try { return underDomain(new URL(origin).hostname, rpID); } catch { return false; }
+  });
+}
+
+/**
+ * The RP ID every passkey is bound to. WEBAUTHN_RP_ID, when set, must be the
+ * app host's own name or a parent of it (browsers refuse anything else); then
+ * a passkey registered on app.hudumika.com also works on custodia.hudumika.com.
+ * Otherwise the app host itself, as before.
+ */
 export function webauthnRpID(): string {
   try {
-    return new URL(webauthnOrigin()).hostname;
+    const host = new URL(webauthnOrigin()).hostname;
+    const { rpID, ignored } = resolveRpID(host, env.WEBAUTHN_RP_ID);
+    if (ignored) console.error(`[webauthn-config] WEBAUTHN_RP_ID "${env.WEBAUTHN_RP_ID}" is not ${host} or a parent domain of it — ignored; passkeys use ${host}.`);
+    return rpID;
   } catch {
     // Falling back silently used to hide a real deployment misconfiguration
     // (neither PUBLIC_APP_URL nor CORS_ORIGINS set/parseable): every passkey
@@ -25,6 +52,17 @@ export function webauthnRpID(): string {
 }
 
 export const WEBAUTHN_RP_NAME = 'Hudumika';
+
+/**
+ * Every origin a passkey ceremony may come from: the app's own, plus each
+ * trusted app host (CORS origins, APP_HOSTS) under the RP ID. With
+ * WEBAUTHN_RP_ID=hudumika.com that is app., custodia., source. …; without it,
+ * only hosts equal to the app's own name (in development: every localhost
+ * port, so the Vite and Next servers both work).
+ */
+export function webauthnExpectedOrigins(): string[] {
+  return originsUnder(webauthnRpID(), [webauthnOrigin(), ...trustedOrigins()]);
+}
 
 /**
  * Validates a request's `Origin`/`Referer`-derived value against

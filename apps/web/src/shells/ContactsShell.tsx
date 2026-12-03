@@ -1,5 +1,5 @@
 import { Fragment, useRef, useEffect, useState, type ReactNode } from 'react';
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from '../lib/router.js';
 import '../pages/Contacts.css';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { AppSidebar } from '../components/AppSidebar.js';

@@ -342,7 +342,7 @@ export async function preflight(provider: Provider): Promise<Preflight> {
 
       checks.push({
         name: 'Write permission', ok: true,
-        detail: 'Not applicable — Lens only reads build status from CircleCI and never triggers a pipeline.',
+        detail: 'Not applicable — Source only reads build status from CircleCI and never triggers a pipeline.',
       });
       break;
     }

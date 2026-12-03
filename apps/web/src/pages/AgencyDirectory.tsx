@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { showAlert } from '../lib/alert.js';
@@ -14,9 +14,13 @@ const TIER_LABEL: Record<AgencyPricingTier, string> = {
   premium: 'Premium',
 };
 
-export function AgencyDirectory() {
-  const [profiles, setProfiles] = useState<OnsiteAgencyProfile[]>([]);
-  const [loading, setLoading] = useState(true);
+/** `initialProfiles` is the unfiltered listing the Next server already loaded
+ *  (apps/next/app/agency-directory); the page then skips its first fetch and
+ *  only calls the API again when a filter changes. */
+export function AgencyDirectory({ initialProfiles }: { initialProfiles?: OnsiteAgencyProfile[] } = {}) {
+  const [profiles, setProfiles] = useState<OnsiteAgencyProfile[]>(initialProfiles ?? []);
+  const [loading, setLoading] = useState(!initialProfiles);
+  const seeded = useRef(!!initialProfiles);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [tier, setTier] = useState<AgencyPricingTier | ''>('');
@@ -39,6 +43,7 @@ export function AgencyDirectory() {
   };
 
   useEffect(() => {
+    if (seeded.current) { seeded.current = false; return; }
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

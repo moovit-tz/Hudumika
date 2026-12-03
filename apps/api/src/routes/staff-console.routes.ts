@@ -26,6 +26,7 @@ import { tenantHasEntitlement } from '../middleware/entitlement.js';
 import { appIdForPath } from '../services/zentra-telemetry.service.js';
 import { currentAccessSession } from './staff-cases.routes.js';
 import { hasPlatformWideScope } from '../services/platform-admin-access.js';
+import { DEAD_LETTER_QUEUES, DeadLetterError, deadLetterHistory, discardDeadLetter, listDeadLetters, queueLabel, replayDeadLetter } from '../services/dead-letters.service.js';
 
 const uuid = z.string().uuid();
 const APP_IDS = new Set<string>(ALL_APP_IDS.filter(a => a !== 'lens'));
@@ -587,7 +588,7 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
       dbPlatform.selectFrom('app_status').select(['app_id', 'status', 'message', 'updated_at']).execute(),
       dbPlatform.selectFrom('email_outbox').select([sql<number>`count(*) FILTER (WHERE status = 'failed')::int`.as('failed'), sql<number>`count(*) FILTER (WHERE status IN ('pending','sending'))::int`.as('pending'), sql<Date>`min(created_at) FILTER (WHERE status = 'pending')`.as('oldest_pending')]).where('created_at', '>', sql<Date>`now() - interval '24 hours'`).executeTakeFirstOrThrow(),
       dbPlatform.selectFrom('zentra_event_outbox').select([sql<number>`count(*) FILTER (WHERE status = 'failed')::int`.as('failed'), sql<number>`count(*) FILTER (WHERE status = 'pending')::int`.as('pending')]).where('created_at', '>', sql<Date>`now() - interval '24 hours'`).executeTakeFirstOrThrow(),
-      dbPlatform.selectFrom('studio_event_outbox').select([sql<number>`count(*) FILTER (WHERE status = 'failed')::int`.as('failed'), sql<number>`count(*) FILTER (WHERE status = 'pending')::int`.as('pending')]).where('created_at', '>', sql<Date>`now() - interval '24 hours'`).executeTakeFirst().catch(() => null),
+      dbPlatform.selectFrom('studio_event_outbox').select([sql<number>`count(*) FILTER (WHERE status = 'dead')::int`.as('failed'), sql<number>`count(*) FILTER (WHERE status = 'pending')::int`.as('pending')]).where('created_at', '>', sql<Date>`now() - interval '24 hours'`).executeTakeFirst().catch(() => null),
       dbPlatform.selectFrom('lens_outbox_events').select([sql<number>`count(*) FILTER (WHERE status = 'failed')::int`.as('failed'), sql<number>`count(*) FILTER (WHERE status = 'pending')::int`.as('pending')]).where('created_at', '>', sql<Date>`now() - interval '24 hours'`).executeTakeFirst().catch(() => null),
       dbPlatform.selectFrom('durable_jobs').select(['job_type', sql<number>`count(*) FILTER (WHERE status = 'failed')::int`.as('failed'), sql<number>`count(*) FILTER (WHERE status IN ('pending','queued'))::int`.as('pending')]).where('scheduled_at', '>', sql<Date>`now() - interval '24 hours'`).groupBy('job_type').limit(100).execute(),
       dbPlatform.selectFrom('platform_incidents').select(['id', 'ref', 'app_id', 'title', 'severity', 'status', 'started_at', sql<number>`(SELECT count(*)::int FROM platform_incident_customers c WHERE c.incident_id = platform_incidents.id)`.as('customers')]).where('status', '<>', 'resolved').limit(50).execute(),
@@ -618,7 +619,7 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
         { metric: 'p95 latency', definition: '95th percentile request duration, worst route segment of the app.', source: 'api_usage_events.duration_ms', window: '1 hour', refresh: 'on load', coverage: 'Same as App state.' },
         { metric: 'Deliveries', definition: 'Failed and pending outbox rows.', source: 'email_outbox, zentra_event_outbox, studio_event_outbox, lens_outbox_events', window: '24 hours', refresh: 'on load', coverage: 'SMS and WhatsApp delivery are not summarised here (sms_messages carries per-message status).' },
         { metric: 'Durable jobs', definition: 'Failed and pending durable jobs by type.', source: 'durable_jobs', window: '24 hours by scheduled_at', refresh: 'on load', coverage: 'BullMQ scheduled jobs keep no run history; their health is unknown.' },
-        { metric: 'Deployments', definition: 'Most recent Lens releases.', source: 'lens_releases', window: 'last 10', refresh: 'on load', coverage: 'Only releases recorded in Lens; container deploys on the server are not reported back.' },
+        { metric: 'Deployments', definition: 'Most recent Source releases.', source: 'lens_releases', window: 'last 10', refresh: 'on load', coverage: 'Only releases recorded in Source; container deploys on the server are not reported back.' },
         { metric: 'Config changes', definition: 'Recent system-category platform activity.', source: 'platform_activity_log', window: 'last 20', refresh: 'on load', coverage: 'Only changes made through SuperAdmin endpoints that log activity.' },
       ],
     };
@@ -789,5 +790,45 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
       .onConflict(oc => oc.column('app_id').doUpdateSet({ status, ...(b.message !== undefined ? { message: b.message || null } : {}), updated_by: ctx.userId, updated_at: new Date() })).execute();
     await staffAudit(ctx, { action: b.maintenance ? 'maintenance.started' : 'maintenance.ended', targetType: 'product', targetId: app, appId: app, purpose: b.reason });
     return { app, status };
+  }));
+
+  // ── Dead letters (migration 935) ────────────────────────────────────────
+  // Every queue's given-up rows, cross-tenant, so platform-wide scope only.
+  const deadLetterScope = (ctx: StaffContext) => {
+    if (!hasPlatformWideScope(ctx)) throw new StaffAccessError(403, 'Dead letters span every customer, so they need platform-wide scope.');
+  };
+  const deadLetterReply = (reply: any, e: unknown) => {
+    if (e instanceof DeadLetterError) return reply.status(e.status).send({ error: e.message });
+    throw e;
+  };
+  const dlParams = z.object({ queue: z.enum(DEAD_LETTER_QUEUES), id: uuid });
+
+  fastify.get('/dead-letters', h(async req => {
+    const ctx = S(req); assertCan(ctx, 'monitoring.view'); deadLetterScope(ctx);
+    const q = z.object({ queue: z.enum(DEAD_LETTER_QUEUES).optional() }).parse(req.query);
+    const [list, history] = await Promise.all([listDeadLetters({ queue: q.queue, limit: 200 }), deadLetterHistory(30)]);
+    return { ...list, history, queues: DEAD_LETTER_QUEUES.map(id => ({ id, label: queueLabel(id) })) };
+  }));
+
+  fastify.post('/dead-letters/:queue/:id/replay', h(async (req, reply) => {
+    const ctx = S(req); assertCan(ctx, 'deliveries.manage'); deadLetterScope(ctx);
+    const p = dlParams.parse(req.params);
+    const b = z.object({ reason: z.string().trim().max(500).optional() }).parse(req.body ?? {});
+    try {
+      const item = await replayDeadLetter(p.queue, p.id, ctx.userId, b.reason || null);
+      await staffAudit(ctx, { action: 'dead_letter.replayed', targetType: `dead_letter.${p.queue}`, targetId: p.id, tenantId: item.tenant_id, purpose: b.reason || null, detail: { label: item.label, error: item.error } });
+      return { ok: true };
+    } catch (e) { return deadLetterReply(reply, e); }
+  }));
+
+  fastify.post('/dead-letters/:queue/:id/discard', h(async (req, reply) => {
+    const ctx = S(req); assertCan(ctx, 'deliveries.manage'); deadLetterScope(ctx);
+    const p = dlParams.parse(req.params);
+    const b = z.object({ reason: z.string().trim().min(3, 'Say why it is being discarded.').max(500) }).parse(req.body ?? {});
+    try {
+      const item = await discardDeadLetter(p.queue, p.id, ctx.userId, b.reason);
+      await staffAudit(ctx, { action: 'dead_letter.discarded', targetType: `dead_letter.${p.queue}`, targetId: p.id, tenantId: item.tenant_id, purpose: b.reason, detail: { label: item.label, error: item.error } });
+      return { ok: true };
+    } catch (e) { return deadLetterReply(reply, e); }
   }));
 }

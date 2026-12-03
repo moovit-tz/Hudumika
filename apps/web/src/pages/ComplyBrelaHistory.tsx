@@ -5,7 +5,7 @@ import { Badge } from '../components/ui/badge.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Card } from '../components/ui/card.js';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { useComplyBrelaHistory } from '../hooks/useComply.js';
 import type { CompBrelaSearchHistoryEntry } from '@hudumika/types';
@@ -33,7 +33,7 @@ export function ComplyBrelaHistory() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'BRELA history']}
+        crumbs={['Custodia', 'BRELA history']}
         titlePlain="BRELA"
         titleEm="history"
         subtitle="Every BRELA search run by your team, with what it found."

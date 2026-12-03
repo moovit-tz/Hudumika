@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useCallback } from 'react';
+import { useBrowserValue } from '../lib/hydration.js';
 
 /**
  * Drop-in useState replacement that persists to sessionStorage.
@@ -11,7 +12,10 @@ import { useState, useEffect, useCallback } from 'react';
 export function useSessionDraft<T>(key: string, initial: T) {
   const storageKey = `draft:${key}`;
 
-  const [state, setState] = useState<T>(() => {
+  // A saved draft applies right after mounting on a server-rendered page
+  // (lib/hydration.ts). It is read before the effect below first saves, so
+  // the default never overwrites it.
+  const [state, setState] = useBrowserValue<T>(() => {
     try {
       const raw = sessionStorage.getItem(storageKey);
       if (raw != null) {
@@ -23,7 +27,7 @@ export function useSessionDraft<T>(key: string, initial: T) {
       }
     } catch { /* private browsing / storage full / corrupt JSON */ }
     return initial;
-  });
+  }, initial);
 
   useEffect(() => {
     try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch {}

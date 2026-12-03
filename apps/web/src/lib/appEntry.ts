@@ -22,42 +22,56 @@
 // 'onesite', eSign is '/sign', the tenant Admin console is '/workspace',
 // SuperAdmin is '/admin'). Keep this in sync with LauncherApps.tsx's own
 // LAUNCHER_APPS paths — that file is the other place these are listed.
-const SINGLE_APP_HOSTS: Record<string, string> = {
-  'onsite.hudumika.tz': 'onsite',
-  'lens.hudumika.tz': 'lens',
-  'complyos.hudumika.tz': 'complyos',
-  'nexushr.hudumika.tz': 'nexushr',
-  'developer.hudumika.tz': 'developer',
-  'petti.hudumika.tz': 'petti',
-  'pos.hudumika.tz': 'pos',
-  'clearos.hudumika.tz': 'clearos',
-  'finops.hudumika.tz': 'finance',
-  'bliss.hudumika.tz': 'bliss',
-  'crm.hudumika.tz': 'crm',
-  'cloud.hudumika.tz': 'cloud',
-  'email.hudumika.tz': 'email',
-  'contacts.hudumika.tz': 'contacts',
-  'ondi.hudumika.tz': 'ondi',
+// Subdomain → first path segment. Since 2026-12-01 the canonical domain is
+// hudumika.com (docs/NEXT_MIGRATION.md), using the product names the live
+// standalone apps use: ComplyOS is Custodia (custodia.), Lens is Source
+// (source.), eSign is sign. — their routes keep the old internal paths.
+const APP_SUBDOMAINS: Record<string, string> = {
+  onsite: 'onsite',
+  source: 'lens',
+  custodia: 'complyos',
+  nexushr: 'nexushr',
+  developer: 'developer',
+  petti: 'petti',
+  pos: 'pos',
+  clearos: 'clearos',
+  finops: 'finance',
+  bliss: 'bliss',
+  crm: 'crm',
+  cloud: 'cloud',
+  email: 'email',
+  contacts: 'contacts',
+  ondi: 'ondi',
   // HuduFreight and SafeTracker are the same product (freight/container
   // tracking, route /tracking) under two names used in different places —
   // both hostnames land on it, there is no separate SafeTracker route.
-  'hudufreight.hudumika.tz': 'tracking',
-  'safetracker.hudumika.tz': 'tracking',
-  'calendar.hudumika.tz': 'calendar',
-  'tasks.hudumika.tz': 'tasks',
-  'seal.hudumika.tz': 'seal',
-  'studio.hudumika.tz': 'studio',
-  'cms.hudumika.tz': 'cms',
-  'hudubi.hudumika.tz': 'hudubi',
-  'esign.hudumika.tz': 'sign',
-  'sms.hudumika.tz': 'sms',
-  'projects.hudumika.tz': 'projects',
+  hudufreight: 'tracking',
+  safetracker: 'tracking',
+  calendar: 'calendar',
+  tasks: 'tasks',
+  notes: 'notes',
+  seal: 'seal',
+  studio: 'studio',
+  cms: 'cms',
+  hudubi: 'hudubi',
+  sign: 'sign',
+  sms: 'sms',
+  projects: 'projects',
   // Tenant admin console ('Admin' in the product list) vs. the platform
   // console ('SuperAdmin') — kept on deliberately distinct hostnames so
   // neither name reads as the other.
-  'workspace.hudumika.tz': 'workspace',
-  'superadmin.hudumika.tz': 'admin',
+  workspace: 'workspace',
+  superadmin: 'admin',
 };
+
+// The names these apps had on hudumika.tz before the rename, still answered
+// there until that domain is retired.
+const LEGACY_TZ_SUBDOMAINS: Record<string, string> = { lens: 'lens', complyos: 'complyos', esign: 'sign' };
+
+const SINGLE_APP_HOSTS: Record<string, string> = Object.fromEntries([
+  ...Object.entries(APP_SUBDOMAINS).map(([sub, app]) => [`${sub}.hudumika.com`, app]),
+  ...Object.entries({ ...APP_SUBDOMAINS, ...LEGACY_TZ_SUBDOMAINS }).map(([sub, app]) => [`${sub}.hudumika.tz`, app]),
+]);
 
 // Standalone Ondi issuer origins this web app will ever call back directly
 // (OndiAuthorize.tsx's api_base handling) — an explicit allowlist, not a
@@ -69,7 +83,7 @@ const SINGLE_APP_HOSTS: Record<string, string> = {
 // src/ondi-standalone-server.ts, ONDI_STANDALONE_PORT) is the only entry
 // today; a real deployment adds its real identity subdomain here, never a
 // pattern or wildcard.
-export const TRUSTED_ONDI_ISSUERS = new Set(['http://localhost:3010', 'https://id.hudumika.tz']);
+export const TRUSTED_ONDI_ISSUERS = new Set(['http://localhost:3010', 'https://ondi.hudumika.com', 'https://id.hudumika.tz']);
 
 // The only app IDs the ?app_entry= dev override may ever select — an
 // arbitrary string here would persist to localStorage and silently hijack
@@ -88,9 +102,16 @@ function isLocalDev(): boolean {
   return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 }
 
+/** The app a product host serves (custodia.hudumika.com → 'complyos'), or
+ *  null for the main app host. Pure, so the Next server (proxy.ts, page
+ *  metadata) reads the same table the browser does. */
+export function appForHost(hostname: string): string | null {
+  return SINGLE_APP_HOSTS[hostname.toLowerCase().replace(/:\d+$/, '')] ?? null;
+}
+
 export function getSingleAppEntry(): string | null {
   if (typeof window === 'undefined') return null;
-  const hostMatch = SINGLE_APP_HOSTS[window.location.hostname] ?? null;
+  const hostMatch = appForHost(window.location.hostname);
   if (hostMatch) return hostMatch;
   if (!isLocalDev()) return null;
   try {

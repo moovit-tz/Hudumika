@@ -43,8 +43,8 @@ const envSchema = z.object({
   // the server, same reasoning as every other secret in this file.
   SIGN_CERT_PASSWORD: z.string().default('change-this-in-production-hudumika-sign'),
   // Session-cookie migration (security checklist #9). 'lax' is correct when
-  // the frontend and API share a registrable domain (e.g. app.hudumika.tz /
-  // api.hudumika.tz) — the expected production topology. Override to 'none'
+  // the frontend and API share a registrable domain (app.hudumika.com and
+  // the {app}.hudumika.com hosts) — the production topology. Override to 'none'
   // (requires `secure`, which APP_ENV=production already forces) only if a
   // deployment ever puts the frontend on a genuinely unrelated domain.
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
@@ -131,7 +131,11 @@ const envSchema = z.object({
   MEETING_MAX_DURATION_DEFAULT_MINUTES: z.coerce.number().default(60),
   MEETING_MAX_DURATION_CEILING_MINUTES: z.coerce.number().default(480),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('debug'),
-  CORS_ORIGINS: z.string().default('http://localhost:5180,http://localhost:5173'),
+  CORS_ORIGINS: z.string().default('http://localhost:5180,http://localhost:5173,http://localhost:5190'),
+  /** Extra hosts serving the app in single-app mode (custodia.hudumika.com …),
+   *  space-separated — the same value the nginx gateway reads
+   *  (deploy/contabo/nginx). Each is trusted as https://<host>; see trustedOrigins(). */
+  APP_HOSTS: z.string().default(''),
   // Staff console deployment split (docs/STAFF_CONSOLE.md). 'all' (default)
   // serves everything, as before. 'customer' refuses the staff/platform APIs so
   // a public instance never exposes them. 'admin' serves only the staff
@@ -147,12 +151,17 @@ const envSchema = z.object({
    *  link can't be recalled. Leave unset and it falls back to the first
    *  CORS origin, which is already the frontend URL in every deployment. */
   PUBLIC_APP_URL: z.string().url().optional(),
+  // Passkeys' relying party: the registrable domain the app's hosts share
+  // (e.g. hudumika.com), so one passkey works on app., custodia., source. …
+  // Unset: the host of PUBLIC_APP_URL, as before. Changing it invalidates
+  // passkeys registered under the previous one (lib/webauthn-config.ts).
+  WEBAUTHN_RP_ID: z.preprocess(v => (v === '' ? undefined : v), z.string().regex(/^[a-z0-9.-]+$/i).optional()),
 
   /** The domain each workspace's signup subdomain lives under
    *  ({subdomain}.PLATFORM_BASE_DOMAIN). The apps already sit on it as
-   *  {app}.hudumika.tz (deploy/contabo/Caddyfile), which is why every app
+   *  {app}.hudumika.com (deploy/contabo/nginx), which is why every app
    *  name is reserved at signup (onboarding.service.ts). */
-  PLATFORM_BASE_DOMAIN: z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i).default('hudumika.tz'),
+  PLATFORM_BASE_DOMAIN: z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i).default('hudumika.com'),
 
   OPS_BOARD_URL: z.string().url().default('http://localhost:5180'),
 
@@ -338,4 +347,13 @@ if (env.APP_ENV === 'production') {
     console.error('\nSet real values for these before deploying.');
     process.exit(1);
   }
+}
+
+/**
+ * Browser origins the API trusts for credentialed CORS and the /ws socket:
+ * CORS_ORIGINS plus https://<host> for every APP_HOSTS entry.
+ */
+export function trustedOrigins(): string[] {
+  const hosts = env.APP_HOSTS.split(/[\s,]+/).map(h => h.trim().toLowerCase()).filter(h => /^[a-z0-9.-]+$/.test(h));
+  return [...env.CORS_ORIGINS.split(',').map(o => o.trim()).filter(Boolean), ...hosts.map(h => `https://${h}`)];
 }

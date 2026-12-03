@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { Icon } from './Icon.js';
 import { useLocale } from '../hooks/useLocale.js';
 import { NotificationListItem } from './NotificationListItem.js';

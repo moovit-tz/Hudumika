@@ -6,7 +6,7 @@
  * in packages/types/src/staff.ts); an unknown /admin path opens the console
  * landing, which resolves the viewer's home.
  */
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from '../lib/router.js';
 import { consolePathForLegacyAdmin } from '@hudumika/types';
 
 export function SuperAdminShell() {

@@ -5,7 +5,7 @@
 // envelopes across every user in the tenant, the same disclosure shape as
 // "All Documents".
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, Link } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import { Icon } from '../../components/Icon.js';
 import { SectionLoading } from '../../components/ui/spinner.js';

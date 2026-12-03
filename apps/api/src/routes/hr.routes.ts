@@ -4871,7 +4871,7 @@ export async function hrRoutes(fastify: FastifyInstance) {
         for (const row of rows) {
           result.push({
             app_id: 'complyos',
-            app_name: 'ComplyOS',
+            app_name: 'Custodia',
             type: 'obligation',
             id: row.id,
             ref: row.obligation_code || null,

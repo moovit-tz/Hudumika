@@ -28,48 +28,9 @@ interface WorkspaceAppProps {
 }
 
 // Map app id → brand label shown next to the Hudumika logo
-export const APP_LABELS: Record<ShellAppId, string> = {
-  'design-system': 'Design System',
-  lens:      'Lens',
-  studio:    'Studio',
-  clearos:   'ClearOS',
-  finops:    'FinOps',
-  complyos:  'ComplyOS',
-  bliss:     'Bliss',
-  nexushr:     'Axis',
-  onesite:   'CMS',
-  onsite:    'Onsite',
-  ondi:     'Ondi',
-  tracking:  'HuduFreight',
-  cloud:     'Cloud',
-  ai:        'AI',
-  workspace: 'Admin',
-  admin:     'Platform Admin',
-  email:     'Hudumika Email',
-  crm:       'CRM',
-  contacts:  'Contacts',
-  store:     'Store',
-  calendar:  'Calendar',
-  tasks:     'Tasks',
-  demurrage:     'Demurrage',
-  cargotracker:  'CargoTracker',
-  seal:          'SEAL',
-  hudubi:        'HuduBI',
-  petti:         'Petti',
-  pos:           'POS',
-  notes:         'Notes',
-  sign:          'eSign',
-  sms:           'SMS',
-  projects:      'Projects',
-  developer:     'Developer',
-  travel:        'Travel',
-  tuma:          'Tuma',
-  lexcore:       'LexCore',
-  ngao:          'Ngao',
-  gereji:        'Gereji',
-  zentra:        'Zentra',
-  pulse:         'Pulse',
-};
+// The app names live in lib/appDefaults.ts so the Next server (page titles)
+// can read them without importing this shell.
+export { APP_LABELS } from '../lib/appDefaults.js';
 
 // Canonical per-app default accents live in lib/appDefaults.ts so the shell,
 // launcher grid, BrandingView, and App Configurator stay in exact sync.
@@ -140,7 +101,8 @@ export function WorkspaceApp({ appId, children, bypassGatePaths, freeAccessPaths
   // from one place, not a copy of this check at each call site.
   const appColor = branding.getAppColor(appId, APP_COLORS[appId] ?? '#64748b');
   const [isDark, setIsDark] = useState(
-    () => document.documentElement.getAttribute('data-theme') === 'dark'
+    // Only read by the effect below; false on the server.
+    () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
   );
 
   useEffect(() => {

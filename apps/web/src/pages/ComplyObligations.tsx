@@ -6,7 +6,7 @@ import { Badge } from '../components/ui/badge.js';
 import { Card,CardHeader,CardTitle,CardDescription,CardContent } from '../components/ui/card.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useComplyObligations, useComplyAgencyDirectory } from '../hooks/useComply.js';
@@ -111,7 +111,7 @@ export function ComplyObligations() {
 
   return (
     <div className="comply-page comply-obligations-page">
-      <PageHeader crumbs={['ComplyOS','Obligations']} titlePlain="Compliance" titleEm="obligations" subtitle="Track recurring requirements, review deadlines and record fulfilment."
+      <PageHeader crumbs={['Custodia','Obligations']} titlePlain="Compliance" titleEm="obligations" subtitle="Track recurring requirements, review deadlines and record fulfilment."
         actions={<div className="comply-action-row"><Button variant="outline" size="icon" disabled={loading} onClick={()=>void refresh()} aria-label="Refresh obligations"><Icon name="refresh" size={14}/></Button><Button size="sm" onClick={()=>navigate('/complyos/obligations/new')}><Icon name="plus" size={14}/>Add obligation</Button></div>}/>
       {error&&<Banner variant="error" action={<Button variant="outline" size="sm" onClick={()=>void refresh()}>Retry obligations</Button>}>Failed to load obligations: {error}</Banner>}
       <Card className="obligations-register">

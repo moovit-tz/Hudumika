@@ -2,7 +2,7 @@ import { FLEET_PARTNER_CATEGORIES } from '@hudumika/types';
 import { Checkbox } from '../components/ui/checkbox.js';
 import { vendorCategory, vendorActivity } from '../lib/vendor-category.js';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';

@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { apiFetch, BASE_URL } from '../lib/api.js';
 import { useEntitlements, resetEntitlementsCache } from '../hooks/useEntitlements.js';
@@ -27,7 +27,7 @@ export const APP_META: Record<string, { name: string; desc: string; icon: IconNa
   finops:       { name: 'FinOps',        desc: 'Invoicing, bills, ledgers and financial reports.',     icon: 'dollarSign' },
   contacts:     { name: 'Contacts',      desc: 'Shared customer, vendor and partner contact directory.', icon: 'users' },
   cloud:        { name: 'Cloud',         desc: 'File manager and cloud storage integrations.',         icon: 'folder' },
-  complyos:     { name: 'ComplyOS',      desc: 'Compliance applications and legal document tracking.', icon: 'clipboardList' },
+  complyos:     { name: 'Custodia',      desc: 'Compliance applications and legal document tracking.', icon: 'clipboardList' },
   email:        { name: 'Email',         desc: 'Team inbox and email workspace.',                       icon: 'mail' },
   ai:           { name: 'AI',            desc: 'AI automations and document extraction.',               icon: 'sparkle' },
   ondi:         { name: 'Ondi',          desc: 'Single sign-on and identity management.',               icon: 'key' },

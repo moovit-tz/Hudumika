@@ -485,3 +485,83 @@ export async function renderVendorStatementPdf(tenantId: string, id: string): Pr
   });
   return renderTableSpec(spec);
 }
+
+// ── FinOps ▸ Landed cost (migration 932) ──────────────────────────────────
+// The client's estimate and the proforma (advance request). Same layout as
+// the other finance documents; every figure comes from the saved estimate
+// lines, which the engine produced (services/landed-cost/engine.ts).
+
+const CONFIDENCE_NOTE: Record<string, string> = { confirmed: '', estimate: ' · estimate', placeholder: ' · no rate yet' };
+
+export async function renderLandedCostEstimatePdf(tenantId: string, estimateId: string): Promise<Buffer> {
+  const spec = await withTenant(tenantId, async (trx): Promise<PdfSpec> => {
+    const e = await trx.selectFrom('lc_estimates').selectAll().where('id', '=', estimateId).where('tenant_id', '=', tenantId).executeTakeFirst();
+    if (!e) throw new Error('Estimate not found');
+    const lines = await trx.selectFrom('lc_estimate_lines').selectAll().where('estimate_id', '=', estimateId).where('tenant_id', '=', tenantId).orderBy('sort_order').execute();
+    const checks = await trx.selectFrom('lc_document_checks').select(['message', 'resolved']).where('estimate_id', '=', estimateId).where('tenant_id', '=', tenantId).execute();
+    const co = await company(trx, tenantId, 'quotation');
+    const totals = (typeof e.totals === 'string' ? JSON.parse(e.totals) : e.totals) as any;
+    const warnings = (typeof e.warnings === 'string' ? JSON.parse(e.warnings) : e.warnings) as string[];
+    const sectionLabel: Record<string, string> = { GOODS: 'Goods value (CIF)', TRA: 'Customs duties and taxes (TRA)', TPA: 'Port charges (TPA)', ICD: 'ICD charges', SHIPPING_LINE: 'Shipping line', AIRPORT: 'Airport and courier charges', TBS: 'TBS', AGENT: 'Agency, transport and disbursement fee', DEPOSIT: 'Refundable deposits' };
+    const pdfLines = lines.filter(l => Number(l.amount_usd) !== 0 || l.confidence === 'placeholder').map(l => ({
+      description: `${sectionLabel[l.charge_group] ?? l.charge_group} — ${l.label}\n${l.basis}${CONFIDENCE_NOTE[l.confidence] ?? ''}`,
+      qty: 1, rate: Number(l.amount_usd), taxPct: 0, amount: Number(l.amount_usd),
+    }));
+    const sec = totals.sections ?? {};
+    const notes = [
+      `Exchange rate: TZS ${Number(e.fx_rate).toLocaleString('en-US')} per USD (${e.fx_source ?? 'as entered'}). Landed cost in TZS: ${money(Number(totals.landed_cost_tzs ?? 0))}.`,
+      totals.deposits_usd ? `Cash needed upfront including refundable deposits: USD ${money(Number(totals.cash_upfront_usd))}.` : '',
+      ...(Array.isArray(totals.sensitivity) && totals.sensitivity.length ? [`If TRA assesses a different duty rate on the unconfirmed lines: ${totals.sensitivity.map((s: any) => `${s.duty_rate}% → USD ${money(s.landed_cost_usd)}`).join('; ')}.`] : []),
+      ...checks.filter(c => !c.resolved).map(c => `Check: ${c.message}`),
+      ...warnings,
+      'This is an estimate. Lines marked "estimate" use rates not yet confirmed by the provider; TRA taxes are final only when assessed in TANCIS.',
+    ].filter(Boolean).join('\n');
+    return {
+      branding: co.branding,
+      title: 'LANDED COST ESTIMATE', number: `${e.estimate_number}${e.version > 1 ? ` v${e.version}` : ''}`,
+      companyName: co.name, companyAddress: co.address,
+      partyLabel: 'PREPARED FOR', partyName: e.client_name || '',
+      meta: [
+        ['Date', dateFmt(e.created_at)], ['Mode', e.mode],
+        ...(e.incoterm ? [['Incoterm', e.incoterm] as [string, string]] : []),
+        ...(e.transport_doc_no ? [['B/L or AWB', e.transport_doc_no] as [string, string]] : []),
+        ...(e.origin || e.destination ? [['Route', `${e.origin || '—'} → ${e.destination || '—'}`] as [string, string]] : []),
+      ],
+      currency: 'USD',
+      lines: pdfLines,
+      totals: [
+        ['Goods value (CIF)', Number(sec.GOODS ?? 0)], ['TRA duties and taxes', Number(sec.TRA ?? 0)],
+        ['Port, ICD, airport and shipping line', Number(totals.third_party_usd ?? 0)], ['Agency and fees', Number(sec.AGENT ?? 0)],
+      ],
+      grandLabel: 'Total landed cost', grandTotal: Number(totals.landed_cost_usd ?? 0), notes,
+    };
+  });
+  return renderSpec(spec);
+}
+
+export async function renderLandedCostProformaPdf(tenantId: string, proformaId: string): Promise<Buffer> {
+  const spec = await withTenant(tenantId, async (trx): Promise<PdfSpec> => {
+    const p = await trx.selectFrom('lc_proformas').selectAll().where('id', '=', proformaId).where('tenant_id', '=', tenantId).executeTakeFirst();
+    if (!p) throw new Error('Proforma not found');
+    const e = await trx.selectFrom('lc_estimates').select(['estimate_number', 'version', 'client_name', 'mode', 'transport_doc_no']).where('id', '=', p.estimate_id).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow();
+    const co = await company(trx, tenantId, 'quotation');
+    const lines = (typeof p.lines === 'string' ? JSON.parse(p.lines) : p.lines) as { kind: string; label: string; amount_usd: number; vat_rate?: number }[];
+    return {
+      branding: co.branding,
+      title: 'PROFORMA INVOICE', number: p.proforma_number, companyName: co.name, companyAddress: co.address,
+      partyLabel: 'BILL TO', partyName: e.client_name || '',
+      meta: [['Date', dateFmt(p.created_at)], ['Valid Until', dateFmt(p.valid_until)], ['Estimate', `${e.estimate_number}${e.version > 1 ? ` v${e.version}` : ''}`], ['Mode', e.mode],
+        ...(e.transport_doc_no ? [['B/L or AWB', e.transport_doc_no] as [string, string]] : [])],
+      currency: p.currency,
+      lines: lines.map(l => ({
+        description: l.kind === 'disbursement' ? `${l.label} (paid on your behalf, at cost)` : l.label,
+        qty: 1, rate: l.amount_usd, taxPct: l.vat_rate ?? 0, amount: l.amount_usd * (1 + (l.vat_rate ?? 0) / 100),
+      })),
+      totals: [['Disbursements (at cost)', Number(p.disbursements_total)], ['Our fees', Number(p.agent_fees_total)], ['VAT on our fees', Number(p.agent_vat_total)],
+        ...(Number(p.deposits_total) > 0 ? [['Refundable deposits', Number(p.deposits_total)] as [string, number]] : [])],
+      grandLabel: 'Advance requested', grandTotal: Number(p.advance_requested),
+      notes: 'This proforma requests an advance so that TRA, port and other third-party charges can be paid on your behalf. It is not a tax invoice. The final invoice will show the actual amounts paid, with receipts, and deduct this advance.',
+    };
+  });
+  return renderSpec(spec);
+}

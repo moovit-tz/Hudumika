@@ -77,6 +77,12 @@ export interface PostingRequest {
   createdBy?: string;
   /** Tags this entry to one of the tenant's accounting_entities (M8, multi-entity accounting). Omit for a tenant with no branches — unchanged from before this field existed. */
   entityId?: string;
+  /**
+   * The business event this entry records ("ar.invoice:<id>", "ar.payment:<id>").
+   * Posting the same key again while its entry is live returns that entry
+   * instead of booking a second one (migration 936). Voiding frees the key.
+   */
+  postingKey?: string;
   lines: PostingLineInput[];
 }
 

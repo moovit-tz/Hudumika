@@ -5,7 +5,7 @@
 // authenticated /v1/calls ones, and hands off to GuestMeetingRoom (a lean,
 // guest-scoped room UI) rather than the full MeetingRoom.
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../../lib/router.js';
 import { guestFetch } from '../../lib/guestCallApi.js';
 import { MeetingLobby } from './MeetingLobby.js';
 import { GuestMeetingRoom } from './GuestMeetingRoom.js';

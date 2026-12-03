@@ -1,5 +1,5 @@
 import {ComplyFinanceEntry} from '../pages/ComplyFinanceEntry.js';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route } from '../lib/router.js';
 import '../pages/ComplyOS.css';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';

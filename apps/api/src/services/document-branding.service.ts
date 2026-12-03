@@ -2,6 +2,7 @@ import sharp from 'sharp';
 import { readFile } from 'node:fs/promises';
 import { dbPlatform } from '../db/client.js';
 import { documentLogo, documentTemplate, type DocumentKind, type DocumentTemplateId } from '@hudumika/types';
+import { parseTenantLogoUrl, readTenantLogo } from '../lib/tenant-logos.js';
 export interface DocumentBranding { layout: DocumentTemplateId; accent: string; logo: Buffer | null; fonts?: { regular: Buffer; bold: Buffer } }
 let fontAssets: Promise<{ regular: Buffer; bold: Buffer }> | undefined;
 export async function documentFonts(font: string) {
@@ -24,10 +25,16 @@ export async function documentBranding(settings: any, kind: DocumentKind): Promi
   const layout = documentTemplate(settings ?? {}, kind);
   const source = documentLogo(settings?.company ?? {}, layout);
   let logo: Buffer | null = null;
+  let bytes: Buffer | null = null;
   const match = source?.match(/^data:image\/(png|jpeg|jpg|svg\+xml);base64,([A-Za-z0-9+/=\s]+)$/);
-  if (match && match[2].length <= 3 * 1024 * 1024) {
+  if (match && match[2].length <= 3 * 1024 * 1024) bytes = Buffer.from(match[2], 'base64');
+  // A logo moved into tenant_logo_assets (migration 938): our own stored
+  // bytes, read by key — still never a fetch of a tenant-supplied URL.
+  const own = parseTenantLogoUrl(source);
+  if (!bytes && own) bytes = (await readTenantLogo(own.tenantId, own.slot))?.data ?? null;
+  if (bytes) {
     try {
-      logo = await sharp(Buffer.from(match[2], 'base64'), { limitInputPixels: 16_000_000 })
+      logo = await sharp(bytes, { limitInputPixels: 16_000_000 })
         .resize({ width: 320, height: 240, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
     } catch { /* An unsupported image leaves the company name as the document identity. */ }
   }

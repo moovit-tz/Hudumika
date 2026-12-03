@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 
 /**
  * Makes an entire row/card a real, ctrl/cmd/middle-clickable link without

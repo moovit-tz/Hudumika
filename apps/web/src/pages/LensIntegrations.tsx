@@ -177,7 +177,7 @@ export function LensIntegrations() {
   return (
     <div className="lens-workspace">
       <PageHeader
-        crumbs={[{ label: 'Lens', to: '/lens' }, { label: 'Integrations' }]}
+        crumbs={[{ label: 'Source', to: '/lens' }, { label: 'Integrations' }]}
         titlePlain="Connected"
         titleEm="tools"
         subtitle="Where the work actually happens — GitHub, Slack, Jira, Linear, CircleCI."

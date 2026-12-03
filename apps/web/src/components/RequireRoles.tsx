@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import type { UserRole } from '@hudumika/types';
 import { roleHomePath } from '../lib/permissions.js';

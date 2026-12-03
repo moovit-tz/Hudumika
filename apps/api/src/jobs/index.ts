@@ -63,6 +63,7 @@ import { runDataQualityJob } from './data-quality.job.js';
 import { runSignForensicVerifyJob, runSignForensicJobCleanupJob } from './sign-forensic-verify.job.js';
 import { runAgentApprovalExpiryJob } from './agent-approval-expiry.job.js';
 import { runDocumentRetentionJob } from './document-retention.job.js';
+import { exclusive, runExclusive } from '../lib/job-lock.js';
 
 /**
  * Real registry of every background job this file actually schedules —
@@ -276,9 +277,12 @@ function startBullMQ(): void {
     ));
 
     // Worker for reminders & daily statuses
+    // ~40 job types share this queue. Concurrency 4 keeps one slow job
+    // (sanctions sync, backups) from holding up every reminder; the
+    // per-name lock keeps a slow job from overlapping its own next run.
     track(new Worker(
       'reminders',
-      async (job) => {
+      async (job) => { await runExclusive(`reminders:${job.name}`, async () => {
         if (job.name === 'doc-reminder') {
           await runMissingDocReminderJob();
         } else if (job.name === 'stale-checkin') {
@@ -357,8 +361,8 @@ function startBullMQ(): void {
         } else if (job.name === 'document-retention') {
           await runDocumentRetentionJob();
         }
-      },
-      { connection: redisConnection as any }
+      }); },
+      { connection: redisConnection as any, concurrency: 4 }
     ));
 
     // Worker for GPSWOX device sync — its own queue since it polls far more
@@ -822,75 +826,75 @@ function startIntervalFallback(): void {
   console.log('🕒 Fallback: Starting background jobs using in-app interval timers (for standalone development)...');
 
   // Immediately run first pass
-  runRiskScanJob().catch(console.error);
-  runMissingDocReminderJob().catch(console.error);
-  runComplyRenewalJob().catch(console.error);
-  runComplyExpiryReminderJob().catch(console.error);
-  runSupportRulesJob().catch(console.error);
-  runMetricAlertsJob().catch(console.error);
-  runDataQualityJob().catch(console.error);
-  runGpswoxSyncJob().catch(console.error);
-  runWorkflowCommQueueJob().catch(console.error);
-  runAccountingOutboxJob().catch(console.error);
-  runMailOutboxJob().catch(console.error);
-  runScheduledEmailSendJob().catch(console.error);
-  runSmsOutboxJob().catch(console.error);
-  runMeetingDurationLimitJob().catch(console.error);
-  runSignForensicVerifyJob().catch(console.error);
-  runSignExpiryJob().catch(console.error);
-  runSignReminderJob().catch(console.error);
-  runSignAnchorStampJob().catch(console.error);
-  runNotesReminderJob().catch(console.error);
-  runTaskReminderJob().catch(console.error);
-  runCalendarReminderJob().catch(console.error);
-  runContactBirthdayReminderJob().catch(console.error);
-  runCalendarExternalSyncJob().catch(console.error);
-  runRecurringDocumentsJob().catch(console.error);
-  runTaskRecurrenceJob().catch(console.error);
-  runFixedAssetDepreciationJob().catch(console.error);
-  runFxRateSyncJob().catch(console.error);
+  exclusive('runRiskScanJob', runRiskScanJob);
+  exclusive('runMissingDocReminderJob', runMissingDocReminderJob);
+  exclusive('runComplyRenewalJob', runComplyRenewalJob);
+  exclusive('runComplyExpiryReminderJob', runComplyExpiryReminderJob);
+  exclusive('runSupportRulesJob', runSupportRulesJob);
+  exclusive('runMetricAlertsJob', runMetricAlertsJob);
+  exclusive('runDataQualityJob', runDataQualityJob);
+  exclusive('runGpswoxSyncJob', runGpswoxSyncJob);
+  exclusive('runWorkflowCommQueueJob', runWorkflowCommQueueJob);
+  exclusive('runAccountingOutboxJob', runAccountingOutboxJob);
+  exclusive('runMailOutboxJob', runMailOutboxJob);
+  exclusive('runScheduledEmailSendJob', runScheduledEmailSendJob);
+  exclusive('runSmsOutboxJob', runSmsOutboxJob);
+  exclusive('runMeetingDurationLimitJob', runMeetingDurationLimitJob);
+  exclusive('runSignForensicVerifyJob', runSignForensicVerifyJob);
+  exclusive('runSignExpiryJob', runSignExpiryJob);
+  exclusive('runSignReminderJob', runSignReminderJob);
+  exclusive('runSignAnchorStampJob', runSignAnchorStampJob);
+  exclusive('runNotesReminderJob', runNotesReminderJob);
+  exclusive('runTaskReminderJob', runTaskReminderJob);
+  exclusive('runCalendarReminderJob', runCalendarReminderJob);
+  exclusive('runContactBirthdayReminderJob', runContactBirthdayReminderJob);
+  exclusive('runCalendarExternalSyncJob', runCalendarExternalSyncJob);
+  exclusive('runRecurringDocumentsJob', runRecurringDocumentsJob);
+  exclusive('runTaskRecurrenceJob', runTaskRecurrenceJob);
+  exclusive('runFixedAssetDepreciationJob', runFixedAssetDepreciationJob);
+  exclusive('runFxRateSyncJob', runFxRateSyncJob);
 
   // Set interval timers
   fallbackTimer = setInterval(() => {
-    runRiskScanJob().catch(console.error);
-    runSupportRulesJob().catch(console.error);
-    runMetricAlertsJob().catch(console.error);
+    exclusive('runRiskScanJob', runRiskScanJob);
+    exclusive('runSupportRulesJob', runSupportRulesJob);
+    exclusive('runMetricAlertsJob', runMetricAlertsJob);
   }, 10 * 60 * 1000); // Poll every 10 minutes in fallback mode
 
   // Notes reminders — every 5 minutes, same reasoning as the BullMQ
   // schedule above: set-to-the-minute reminders need finer resolution than
   // the daily/10-minute fallback groups.
   setInterval(() => {
-    runNotesReminderJob().catch(console.error);
+    exclusive('runNotesReminderJob', runNotesReminderJob);
   }, 5 * 60 * 1000);
 
   // Task reminders — same 5-minute resolution reasoning.
   setInterval(() => {
-    runTaskReminderJob().catch(console.error);
+    exclusive('runTaskReminderJob', runTaskReminderJob);
   }, 5 * 60 * 1000);
 
   // Calendar reminders — same 5-minute resolution reasoning.
   setInterval(() => {
-    runCalendarReminderJob().catch(console.error);
+    exclusive('runCalendarReminderJob', runCalendarReminderJob);
   }, 5 * 60 * 1000);
 
   // CMS scheduled publish — same 5-minute resolution reasoning.
   setInterval(() => {
-    runCmsScheduledPublishJob().catch(console.error);
+    exclusive('runCmsScheduledPublishJob', runCmsScheduledPublishJob);
   }, 5 * 60 * 1000);
 
   // Contact birthday reminders — day-granularity, not minute-granularity;
   // every 6 hours is plenty, and birthday_notified_year (439) makes a
   // repeat call within the same day a safe no-op.
   setInterval(() => {
-    runContactBirthdayReminderJob().catch(console.error);
-    runAppRemindersJob().catch(console.error);
+    exclusive('runContactBirthdayReminderJob', runContactBirthdayReminderJob);
+    exclusive('runAppRemindersJob', runAppRemindersJob);
   }, 6 * 60 * 60 * 1000);
 
   // External Google/Outlook calendar pull — see the BullMQ registration
   // above for why 15 minutes.
   setInterval(() => {
-    runCalendarExternalSyncJob().catch(console.error);
+    exclusive('runCalendarExternalSyncJob', runCalendarExternalSyncJob);
   }, 15 * 60 * 1000);
 
   // Daily jobs: status + comply renewals — once every 24 hours.
@@ -901,47 +905,47 @@ function startIntervalFallback(): void {
   // now also enforces its own cooldown, so the two schedules cannot drift
   // into that again.
   setInterval(() => {
-    runDailyStatusJob().catch(console.error);
-    runMissingDocReminderJob().catch(console.error);
-    runComplyRenewalJob().catch(console.error);
-    runComplyExpiryReminderJob().catch(console.error);
-    runEquipmentReminderJob().catch(console.error); // deduplicated per asset and due date
-    runTRAZReportJob().catch(console.error);
-    runCloudTrashExpiryJob().catch(console.error);
-    runPendingSignupsExpiryJob().catch(console.error);
-    runCloudStorageMaintenanceJob().catch(console.error);
-    runSubscriptionBillingJob().catch(console.error);
-    runOnsiteBackupJob().catch(console.error);
-    runSanctionsSyncJob().catch(console.error);
+    exclusive('runDailyStatusJob', runDailyStatusJob);
+    exclusive('runMissingDocReminderJob', runMissingDocReminderJob);
+    exclusive('runComplyRenewalJob', runComplyRenewalJob);
+    exclusive('runComplyExpiryReminderJob', runComplyExpiryReminderJob);
+    exclusive('runEquipmentReminderJob', runEquipmentReminderJob); // deduplicated per asset and due date
+    exclusive('runTRAZReportJob', runTRAZReportJob);
+    exclusive('runCloudTrashExpiryJob', runCloudTrashExpiryJob);
+    exclusive('runPendingSignupsExpiryJob', runPendingSignupsExpiryJob);
+    exclusive('runCloudStorageMaintenanceJob', runCloudStorageMaintenanceJob);
+    exclusive('runSubscriptionBillingJob', runSubscriptionBillingJob);
+    exclusive('runOnsiteBackupJob', runOnsiteBackupJob);
+    exclusive('runSanctionsSyncJob', runSanctionsSyncJob);
     // No tz support on a plain setInterval — this fallback only runs when
     // Redis/BullMQ is unavailable (standalone dev), so a same-day drift from
     // the real 21:00 EAT target is an acceptable gap, not a production risk.
-    runDailyShipmentReportJob().catch(console.error);
-    runDataQualityJob().catch(console.error);
-    runSignExpiryJob().catch(console.error);
-    runSignReminderJob().catch(console.error);
-    runNotesPurgeJob().catch(console.error);
-    runCmsTrashPurgeJob().catch(console.error);
-    runRecurringDocumentsJob().catch(console.error);
-    runTaskRecurrenceJob().catch(console.error);
+    exclusive('runDailyShipmentReportJob', runDailyShipmentReportJob);
+    exclusive('runDataQualityJob', runDataQualityJob);
+    exclusive('runSignExpiryJob', runSignExpiryJob);
+    exclusive('runSignReminderJob', runSignReminderJob);
+    exclusive('runNotesPurgeJob', runNotesPurgeJob);
+    exclusive('runCmsTrashPurgeJob', runCmsTrashPurgeJob);
+    exclusive('runRecurringDocumentsJob', runRecurringDocumentsJob);
+    exclusive('runTaskRecurrenceJob', runTaskRecurrenceJob);
     // Idempotent per (asset_id, period_date), so a daily fallback check is
     // safe — it just no-ops after the month's entry is already posted,
     // same reasoning as every other monthly-in-spirit job that lacks real
     // cron scheduling in standalone dev.
-    runFixedAssetDepreciationJob().catch(console.error);
-    runFxRateSyncJob().catch(console.error);
-    runDocumentRetentionJob().catch(console.error);
+    exclusive('runFixedAssetDepreciationJob', runFixedAssetDepreciationJob);
+    exclusive('runFxRateSyncJob', runFxRateSyncJob);
+    exclusive('runDocumentRetentionJob', runDocumentRetentionJob);
   }, 24 * 60 * 60 * 1000);
 
   // GPSWOX device sync — every 2 minutes, its own timer since it's far more
   // frequent than the other fallback intervals.
   setInterval(() => {
-    runGpswoxSyncJob().catch(console.error);
+    exclusive('runGpswoxSyncJob', runGpswoxSyncJob);
   }, 2 * 60 * 1000);
 
   // Delayed workflow-step auto-comms — every 2 minutes, same cadence as GPSWOX.
   setInterval(() => {
-    runWorkflowCommQueueJob().catch(console.error);
+    exclusive('runWorkflowCommQueueJob', runWorkflowCommQueueJob);
   }, 2 * 60 * 1000);
 
   // Onsite deployments in flight — every minute. This is what actually moves a
@@ -950,28 +954,28 @@ function startIntervalFallback(): void {
   // usually watching the screen while it runs, and cheap because it does
   // nothing at all when no deployment is open.
   setInterval(() => {
-    runOnsiteDeploymentSyncJob().catch(console.error);
+    exclusive('runOnsiteDeploymentSyncJob', runOnsiteDeploymentSyncJob);
   }, 60 * 1000);
 
   // Onsite uptime monitors — every minute. The job honours each monitor's own
   // interval_s, so this is the scheduler's resolution, not the rate anything
   // actually gets probed at.
   setInterval(() => {
-    runOnsiteUptimeJob().catch(console.error);
+    exclusive('runOnsiteUptimeJob', runOnsiteUptimeJob);
   }, 60 * 1000);
 
   // Onsite VPS reachability — every minute; the job itself honours a 5-minute
   // per-server floor (SERVER_PROBE_INTERVAL_MS), same "scheduler resolution
   // vs. actual probe rate" split as the uptime job above.
   setInterval(() => {
-    runOnsiteServerReachabilityJob().catch(console.error);
+    exclusive('runOnsiteServerReachabilityJob', runOnsiteServerReachabilityJob);
   }, 60 * 1000);
 
   // Onsite certificate sweep — every six hours. Each pass is a real TLS
   // handshake per domain, and an expiry date does not move; running it more
   // often is load on other people's servers for no new information.
   setInterval(() => {
-    runOnsiteSslSweepJob().catch(console.error);
+    exclusive('runOnsiteSslSweepJob', runOnsiteSslSweepJob);
   }, 6 * 60 * 60 * 1000);
 
   // SEAL ledger anchoring — deliberately NOT run in the "immediately on
@@ -981,19 +985,19 @@ function startIntervalFallback(): void {
   // on every save. Daily stamp pass, same cadence group as the other daily
   // jobs above but its own timer to keep this comment self-contained.
   setInterval(() => {
-    runSealLedgerAnchorJob().catch(console.error);
+    exclusive('runSealLedgerAnchorJob', runSealLedgerAnchorJob);
   }, 24 * 60 * 60 * 1000);
 
   // Confirmation sweep — hourly, independent of the daily stamp cadence
   // (real Bitcoin confirmation takes hours to days).
   setInterval(() => {
-    runSealLedgerAnchorConfirmationSweepJob().catch(console.error);
+    exclusive('runSealLedgerAnchorConfirmationSweepJob', runSealLedgerAnchorConfirmationSweepJob);
   }, 60 * 60 * 1000);
 
   // Sign envelope anchor confirmation — hourly (real Bitcoin confirmation
   // takes hours to days regardless of how soon it's submitted).
   setInterval(() => {
-    runSignAnchorConfirmJob().catch(console.error);
+    exclusive('runSignAnchorConfirmJob', runSignAnchorConfirmJob);
   }, 60 * 60 * 1000);
 
   // Agent approval expiry sweep — hourly. Approvals get a 24h window
@@ -1001,7 +1005,7 @@ function startIntervalFallback(): void {
   // after it lapses without the daily cadence letting a stuck run sit for
   // up to a day past its own deadline.
   setInterval(() => {
-    runAgentApprovalExpiryJob().catch(console.error);
+    exclusive('runAgentApprovalExpiryJob', runAgentApprovalExpiryJob);
   }, 60 * 60 * 1000);
 
   // Sign envelope anchor stamp submission — every 15 minutes, not daily
@@ -1012,38 +1016,38 @@ function startIntervalFallback(): void {
   // mail-outbox/imap-ticket-ingest are: each envelope is claimed by its
   // own ots_proof IS NULL check and only ever submitted once.
   setInterval(() => {
-    runSignAnchorStampJob().catch(console.error);
+    exclusive('runSignAnchorStampJob', runSignAnchorStampJob);
   }, 15 * 60 * 1000);
 
   // ClearOS declaration ledger anchoring — same "not on startup" reasoning
   // as SEAL's anchor job above (each stamp is a real external network call
   // and a permanent DB row; tsx watch restarts frequently in dev).
   setInterval(() => {
-    runDeclarationLedgerAnchorJob().catch(console.error);
+    exclusive('runDeclarationLedgerAnchorJob', runDeclarationLedgerAnchorJob);
   }, 24 * 60 * 60 * 1000);
 
   setInterval(() => {
-    runDeclarationLedgerAnchorConfirmationSweepJob().catch(console.error);
+    exclusive('runDeclarationLedgerAnchorConfirmationSweepJob', runDeclarationLedgerAnchorConfirmationSweepJob);
   }, 60 * 60 * 1000);
 
   // Self-learning workflow analysis — daily, not on startup (tsx watch restarts
   // frequently in dev; a fresh proposal on every save would be noise).
   setInterval(() => {
-    runWorkflowLearningJob().catch(console.error);
+    exclusive('runWorkflowLearningJob', runWorkflowLearningJob);
   }, 24 * 60 * 60 * 1000);
 
-  setInterval(() => { runAccountingOutboxJob().catch(console.error); }, 60 * 1000);
-  setInterval(() => { runStudioOutboxJob().catch(console.error); }, 30 * 1000);
+  setInterval(() => { exclusive('runAccountingOutboxJob', runAccountingOutboxJob); }, 60 * 1000);
+  setInterval(() => { exclusive('runStudioOutboxJob', runStudioOutboxJob); }, 30 * 1000);
   // Zentra outbox — every minute; claiming with SKIP LOCKED makes overlap safe.
-  setInterval(() => { runZentraOutboxJob().catch(console.error); }, 60 * 1000);
+  setInterval(() => { exclusive('runZentraOutboxJob', runZentraOutboxJob); }, 60 * 1000);
   setInterval(() => { evaluateZentraTelemetryGaps().catch(console.error); }, 60 * 60 * 1000);
-  setInterval(() => { runZentraRetentionJob().catch(console.error); }, 24 * 60 * 60 * 1000);
-  setInterval(() => { runPulseCampaignJob().catch(console.error); }, 30 * 1000);
-  setInterval(() => { runPulseJourneyJob().catch(console.error); }, 60 * 1000);
-  setInterval(() => { runPulseSocialJob().catch(console.error); }, 60 * 1000);
-  setInterval(() => { runPulseAdsJob().catch(console.error); }, 30 * 60 * 1000);
-  setInterval(() => { runPulseAbmJob().catch(console.error); }, 60 * 60 * 1000);
-  setInterval(() => { runAxisLifecycleJob().catch(console.error); }, 60 * 60 * 1000);
+  setInterval(() => { exclusive('runZentraRetentionJob', runZentraRetentionJob); }, 24 * 60 * 60 * 1000);
+  setInterval(() => { exclusive('runPulseCampaignJob', runPulseCampaignJob); }, 30 * 1000);
+  setInterval(() => { exclusive('runPulseJourneyJob', runPulseJourneyJob); }, 60 * 1000);
+  setInterval(() => { exclusive('runPulseSocialJob', runPulseSocialJob); }, 60 * 1000);
+  setInterval(() => { exclusive('runPulseAdsJob', runPulseAdsJob); }, 30 * 60 * 1000);
+  setInterval(() => { exclusive('runPulseAbmJob', runPulseAbmJob); }, 60 * 60 * 1000);
+  setInterval(() => { exclusive('runAxisLifecycleJob', runAxisLifecycleJob); }, 60 * 60 * 1000);
 
   // Mail outbox sweep — every minute. Safe to also run immediately on
   // startup (above): each row is processed exactly once and marked sent/
@@ -1051,12 +1055,12 @@ function startIntervalFallback(): void {
   // whatever's already due faster, unlike the ledger-anchor jobs' external/
   // irreversible actions.
   setInterval(() => {
-    runMailOutboxJob().catch(console.error);
+    exclusive('runMailOutboxJob', runMailOutboxJob);
   }, 60 * 1000);
 
   // SMS outbox sweep — same 1-minute cadence and re-run-is-safe reasoning as mail outbox above.
   setInterval(() => {
-    runSmsOutboxJob().catch(console.error);
+    exclusive('runSmsOutboxJob', runSmsOutboxJob);
   }, 60 * 1000);
 
   // Digital Execution Seal forensic verify queue — 10s, the fastest sweep
@@ -1066,10 +1070,10 @@ function startIntervalFallback(): void {
   // any work starts, so re-running this on every tsx-watch restart is safe
   // the same way the other sweeps here already are.
   setInterval(() => {
-    runSignForensicVerifyJob().catch(console.error);
+    exclusive('runSignForensicVerifyJob', runSignForensicVerifyJob);
   }, 10 * 1000);
   setInterval(() => {
-    runSignForensicJobCleanupJob().catch(console.error);
+    exclusive('runSignForensicJobCleanupJob', runSignForensicJobCleanupJob);
   }, 60 * 60 * 1000);
 
   // IMAP-to-ticket ingest — every 3 minutes. Safe on startup too: a message
@@ -1077,33 +1081,33 @@ function startIntervalFallback(): void {
   // restart can't double-process or double-create a ticket from the same
   // message.
   setInterval(() => {
-    runImapTicketIngestJob().catch(console.error);
+    exclusive('runImapTicketIngestJob', runImapTicketIngestJob);
   }, 3 * 60 * 1000);
 
   // IMAP-to-Email ingest — same 3-minute cadence and \Seen-guarded safe-
   // rerun reasoning as the ticket ingest above, one opted-in mailbox per
   // user instead of one shared tenant inbox.
   setInterval(() => {
-    runImapEmailIngestJob().catch(console.error);
+    exclusive('runImapEmailIngestJob', runImapEmailIngestJob);
   }, 3 * 60 * 1000);
 
   // Scheduled-send / undo-send sweep — every 15 seconds, safe to also run
   // immediately on startup (below): each row is claimed by its own
   // folder='scheduled' check and flips to 'sent' or 'drafts' exactly once.
   setInterval(() => {
-    runScheduledEmailSendJob().catch(console.error);
+    exclusive('runScheduledEmailSendJob', runScheduledEmailSendJob);
   }, 15 * 1000);
 
   // Finance document filing sweep — every minute; idempotent by design (see
   // finance-document-filing.job.ts), safe to overlap the inline invoice path.
   setInterval(() => {
-    runFinanceDocumentFilingJob().catch(console.error);
+    exclusive('runFinanceDocumentFilingJob', runFinanceDocumentFilingJob);
   }, 60 * 1000);
 
   // Meeting duration limit sweep — every 1 minute, same cadence and
   // safe-to-rerun reasoning as mail/SMS outbox: each meeting is only ever
   // ended once (status flips to 'ENDED', excluded from the next pass).
   setInterval(() => {
-    runMeetingDurationLimitJob().catch(console.error);
+    exclusive('runMeetingDurationLimitJob', runMeetingDurationLimitJob);
   }, 60 * 1000);
 }

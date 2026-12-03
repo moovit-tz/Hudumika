@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import type { LensItem } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
 import { Badge } from '../components/ui/badge.js';
@@ -126,7 +126,7 @@ export function LensRoadmap() {
 
   return (
     <div className="lens-workspace roadmap">
-      <PageHeader crumbs={[{ label: 'Lens', to: '/lens' }, 'Roadmap']} titlePlain="Product" titleEm="roadmap"
+      <PageHeader crumbs={[{ label: 'Source', to: '/lens' }, 'Roadmap']} titlePlain="Product" titleEm="roadmap"
         actions={<Button size="sm" onClick={() => setOpenModal(true)}><Icon name="plus" size={15} />New epic</Button>} />
       <div className="roadmap-controls">
         <Input type="search" aria-label="Search epics" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search epics by title or reference…" />

@@ -5,7 +5,7 @@ import { FormPage } from '../components/FormPage.js';
 import { useFinanceDraft, clearFinanceDrafts, hasFinanceDraft } from '../hooks/useFinanceDraft.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../lib/router.js';
 import type { FinanceExpenseReport, FinanceExpenseReportItem } from '@hudumika/types';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';

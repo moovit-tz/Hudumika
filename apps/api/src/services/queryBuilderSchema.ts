@@ -129,7 +129,7 @@ export const ALLOWED_TABLES: AllowedTable[] = [
     ],
   },
   {
-    table: 'comply_certificates', label: 'Certificates', category: 'ComplyOS',
+    table: 'comply_certificates', label: 'Certificates', category: 'Custodia',
     columns: [
       col('id', 'ID'), col('tenant_id', 'Tenant'), col('cert_number', 'Certificate Number'), col('name', 'Name'),
       col('agency_code', 'Agency Code'), col('agency_name', 'Agency Name'), col('issued_date', 'Issued Date', 'date'),
@@ -137,7 +137,7 @@ export const ALLOWED_TABLES: AllowedTable[] = [
     ],
   },
   {
-    table: 'comply_applications', label: 'Applications', category: 'ComplyOS',
+    table: 'comply_applications', label: 'Applications', category: 'Custodia',
     columns: [
       col('id', 'ID'), col('tenant_id', 'Tenant'), col('app_number', 'Application Number'), col('cert_type', 'Cert Type'),
       col('agency_code', 'Agency Code'), col('status', 'Status'), col('submitted_at', 'Submitted At', 'date'),

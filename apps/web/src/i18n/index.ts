@@ -7,18 +7,31 @@ import ar from '../locales/ar/common.js';
 import pt from '../locales/pt/common.js';
 import zh from '../locales/zh/common.js';
 
-export const SUPPORTED_LOCALES = ['en', 'sw', 'fr', 'ar', 'pt', 'zh'] as const;
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
+import { SUPPORTED_LOCALES, LANGUAGE_COOKIE, resolveLocale, type SupportedLocale } from './locale.js';
 
-function resolveInitialLocale(): SupportedLocale {
-  const stored = localStorage.getItem('hudumika_locale');
-  if (stored && (SUPPORTED_LOCALES as readonly string[]).includes(stored)) return stored as SupportedLocale;
-  const browser = navigator.language?.slice(0, 2);
-  if (browser && (SUPPORTED_LOCALES as readonly string[]).includes(browser)) return browser as SupportedLocale;
-  return 'en';
+export { SUPPORTED_LOCALES, LANGUAGE_COOKIE, resolveLocale, type SupportedLocale };
+
+const inBrowser = typeof window !== 'undefined';
+
+function readCookie(name: string): string | null {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
-const initialLocale = resolveInitialLocale();
+function writeLanguageCookie(lng: string): void {
+  try { document.cookie = `${LANGUAGE_COOKIE}=${encodeURIComponent(lng.slice(0, 2))}; path=/; max-age=31536000; samesite=lax`; } catch { /* blocked */ }
+}
+
+// On the server this module is shared by every request: it stays in English,
+// and a server render gets its own copy in the visitor's language
+// (serverI18n below), never a changeLanguage on this one.
+const initialLocale: SupportedLocale = inBrowser
+  ? resolveLocale({
+      stored: (() => { try { return localStorage.getItem('hudumika_locale'); } catch { return null; } })(),
+      cookie: readCookie(LANGUAGE_COOKIE),
+      acceptLanguage: navigator.language,
+    })
+  : 'en';
 
 i18n.use(initReactI18next).init({
   resources: {
@@ -35,7 +48,23 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
-document.documentElement.lang = initialLocale;
-document.documentElement.dir = initialLocale === 'ar' ? 'rtl' : 'ltr';
+if (inBrowser) {
+  document.documentElement.lang = initialLocale;
+  document.documentElement.dir = initialLocale === 'ar' ? 'rtl' : 'ltr';
+  writeLanguageCookie(initialLocale);
+  i18n.on('languageChanged', writeLanguageCookie);
+  // The browser's own date/number locale and timezone, so pages the Next
+  // server renders format dates exactly as this browser will
+  // (apps/next/lib/visitor-intl.ts).
+  try {
+    const { locale, timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+    document.cookie = `hudumika_intl=${encodeURIComponent(`${locale}|${timeZone}`)}; path=/; max-age=31536000; samesite=lax`;
+  } catch { /* blocked */ }
+}
+
+/** A separate i18n instance in `lng` for one server render (I18nextProvider). */
+export function serverI18n(lng: SupportedLocale): typeof i18n {
+  return i18n.cloneInstance({ lng });
+}
 
 export default i18n;

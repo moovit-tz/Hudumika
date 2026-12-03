@@ -4,7 +4,7 @@ import { complyBadgeVariant } from '../lib/complyPresentation.js';
 import { Card } from '../components/ui/card.js';
 import { Input } from '../components/ui/input.js';
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { Badge } from '../components/ui/badge.js';
@@ -388,7 +388,7 @@ export function ComplyBrelaSearch() {
   };
 
   const handlePrintCertificate = (entity: BrelaEntity) => {
-    const footerHtml = getHudumikaFooterHtml('ComplyOS');
+    const footerHtml = getHudumikaFooterHtml('Custodia');
     const html = `
 <!DOCTYPE html>
 <html>
@@ -408,7 +408,7 @@ export function ComplyBrelaSearch() {
   <div class="header">
     <div>
       <div style="font-size: 20px; font-weight: 800; color: #0b1e3a;">BRELA ONLINE REGISTRATION SYSTEM (ORS)</div>
-      <div style="font-size: 12px; color: #64748b;">Public Business Registry Verification Result · Captured via ComplyOS</div>
+      <div style="font-size: 12px; color: #64748b;">Public Business Registry Verification Result · Captured via Custodia</div>
     </div>
     <div class="badge">${entity.status}</div>
   </div>
@@ -450,10 +450,10 @@ export function ComplyBrelaSearch() {
     <div className="comply-page">
       {/* Page Title Header */}
       <PageHeader
-        crumbs={['ComplyOS', 'BRELA Search']}
+        crumbs={['Custodia', 'BRELA Search']}
         titlePlain="BRELA"
         titleEm="search"
-        subtitle="Search Tanzania's BRELA business registry and capture verified company records into ComplyOS."
+        subtitle="Search Tanzania's BRELA business registry and capture verified company records into Custodia."
         actions={
         <div className="comply-action-row">
           <Button type="button" variant="outline" size="sm" onClick={() => navigate('/complyos/brela-search/history')}>
@@ -667,7 +667,7 @@ export function ComplyBrelaSearch() {
                       {importingRegNumber === entity.reg_number
                         ? <span style={{ display: 'inline-flex', animation: 'ds-spin 0.8s linear infinite' }}><Icon name="refresh" size={13} /></span>
                         : <Icon name="plus" size={13} />}
-                      <span>{importingRegNumber === entity.reg_number ? 'Importing…' : 'Import to ComplyOS'}</span>
+                      <span>{importingRegNumber === entity.reg_number ? 'Importing…' : 'Import to Custodia'}</span>
                     </Button>
                     <Button aria-label="Share" variant="ghost" size="icon" type="button" className="comply-result-action-icon" onClick={() => handleShareEntity(entity)} title="Share" >
                       <Icon name="copy" size={14} />

@@ -2,7 +2,7 @@ import { ContainerIdentity } from '../components/container/ContainerIdentity.js'
 import { CarrierLogo } from '../components/container/CarrierLogo.js';
 import { detectShippingLine } from '../components/container/shippingLines.js';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from '../lib/router.js';
 import { useSessionDraft, clearSessionDrafts } from '../hooks/useSessionDraft.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 import { Icon, type IconName } from '../components/Icon.js';

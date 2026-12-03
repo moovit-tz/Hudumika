@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../lib/router.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,7 @@ import {
 } from './helpers.js';
 import './DesignSystemApp.css';
 import { useIsPlatformSuperAdmin } from '../console/console-shared.js';
+import { useCanUseDom } from '../../lib/hydration.js';
 
 interface SearchResult {
   id: string;
@@ -162,8 +163,10 @@ export function DesignSystemOverviewPage() {
     return results.slice(0, 12);
   }, [query]);
 
-  const sampleFinops = resolveAppColorDetails('finops');
-  const sampleAxis = resolveAppColorDetails('nexushr');
+  // Stored colours apply once hydrated (lib/hydration.ts).
+  const stored = useCanUseDom();
+  const sampleFinops = resolveAppColorDetails('finops', { stored });
+  const sampleAxis = resolveAppColorDetails('nexushr', { stored });
 
   return (
     <div className="dsa-page">

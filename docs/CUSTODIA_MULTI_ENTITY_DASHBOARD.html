@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Custodia — Multi-Entity &amp; Portfolio Centralized Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #f4f6f5;
+    --surface: #ffffff;
+    --surface-2: #f8faf9;
+    --surface-3: #eef3f1;
+    --ink: #111b18;
+    --ink-2: #42544f;
+    --ink-3: #6c7f79;
+    --border: #dfe6e3;
+    --border-strong: #c5d2cd;
+    --teal: #0f6e63;
+    --teal-hover: #0b584f;
+    --teal-soft: #e6f4f1;
+    --teal-border: #b8dfd8;
+    --green: #16794b;
+    --green-soft: #e7f6ee;
+    --amber: #b4690e;
+    --amber-soft: #fef4e4;
+    --red: #c02e2e;
+    --red-soft: #fdecec;
+    --blue: #1d5fa7;
+    --blue-soft: #e9f2fc;
+    --purple: #6344b5;
+    --purple-soft: #f2eefc;
+    --shadow-sm: 0 1px 2px rgba(17, 27, 24, 0.05);
+    --shadow-md: 0 6px 20px rgba(17, 27, 24, 0.06);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-display: "Fraunces", Georgia, serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0c1412;
+    --surface: #121d1a;
+    --surface-2: #172521;
+    --surface-3: #1d2f2a;
+    --ink: #eaf2ef;
+    --ink-2: #adc0b9;
+    --ink-3: #7c948c;
+    --border: #233630;
+    --border-strong: #324c44;
+    --teal: #1fb8a6;
+    --teal-hover: #2bd0bc;
+    --teal-soft: rgba(31, 184, 166, 0.14);
+    --teal-border: rgba(31, 184, 166, 0.32);
+    --green: #3cd08b;
+    --green-soft: rgba(60, 208, 139, 0.14);
+    --amber: #f3ae4b;
+    --amber-soft: rgba(243, 174, 75, 0.15);
+    --red: #f16a6a;
+    --red-soft: rgba(241, 106, 106, 0.15);
+    --blue: #6aa9f5;
+    --blue-soft: rgba(106, 169, 245, 0.14);
+    --purple: #a78bfa;
+    --purple-soft: rgba(167, 139, 250, 0.14);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.32);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top App Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0f6e63, #179b8b);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 18px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(15, 110, 99, 0.28);
+  }
+  .brand-title {
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .brand-sub {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-weight: 500;
+  }
+
+  .top-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .top-tab {
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .top-tab:hover { color: var(--ink); background: var(--surface-3); }
+  .top-tab.active {
+    background: var(--teal);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .mode-btn {
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-btn.active {
+    background: var(--surface);
+    color: var(--teal);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    border-radius: 8px;
+    height: 34px;
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+
+  /* Main Container */
+  .container {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 22px 24px 64px;
+  }
+
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
+  /* Context Hero Banner */
+  .context-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    box-shadow: var(--shadow-sm);
+  }
+  .context-left h1 {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .context-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .b-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+  .b-green { background: var(--green-soft); color: var(--green); }
+  .b-amber { background: var(--amber-soft); color: var(--amber); }
+  .b-red { background: var(--red-soft); color: var(--red); }
+  .b-blue { background: var(--blue-soft); color: var(--blue); }
+  .b-purple { background: var(--purple-soft); color: var(--purple); }
+  .b-muted { background: var(--surface-3); color: var(--ink-2); }
+
+  .mono { font-family: var(--font-mono); font-size: 12px; }
+
+  /* Filter Toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .search-wrap {
+    position: relative;
+    flex: 1 1 260px;
+    max-width: 360px;
+  }
+  .search-wrap input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px 0 34px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .search-wrap input:focus { border-color: var(--teal); }
+  .search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink-3);
+    font-size: 13px;
+    pointer-events: none;
+  }
+
+  .filter-select {
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .pill-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .pill-btn.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1200px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+  .kpi-val {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--ink-2);
+    line-height: 1.35;
+  }
+
+  /* Layout Grids */
+  .dash-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1100px) { .dash-grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    margin-bottom: 18px;
+  }
+  .panel-hdr {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .panel-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .panel-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin: 2px 0 0;
+  }
+  .panel-body { padding: 16px 18px; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
+    background: var(--surface-2);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.clickable { cursor: pointer; transition: background 0.12s ease; }
+  tbody tr.clickable:hover { background: var(--surface-2); }
+  tbody tr.selected { background: var(--teal-soft); }
+
+  .company-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .co-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--teal);
+    flex-shrink: 0;
+  }
+  .co-name { font-weight: 700; color: var(--ink); line-height: 1.25; }
+  .co-meta { font-size: 11.5px; color: var(--ink-3); }
+
+  /* Progress / Coverage Bar */
+  .meter {
+    width: 110px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .meter-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .meter-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    overflow: hidden;
+  }
+  .meter-fill { height: 100%; border-radius: 999px; }
+  .meter-cov { font-size: 10.5px; color: var(--ink-3); }
+
+  /* Authority Matrix Pills */
+  .auth-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .auth-chip {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+  }
+  .st-ok { background: var(--green-soft); color: var(--green); }
+  .st-warn { background: var(--amber-soft); color: var(--amber); }
+  .st-bad { background: var(--red-soft); color: var(--red); }
+  .st-unk { background: var(--surface-3); color: var(--ink-3); border-color: var(--border); }
+
+  .btn-link {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--teal);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-link:hover { background: var(--teal); color: #fff; border-color: var(--teal); }
+
+  /* Heatmap */
+  .heatmap-table th, .heatmap-table td {
+    text-align: center;
+    padding: 9px 10px;
+  }
+  .heatmap-table th:first-child, .heatmap-table td:first-child { text-align: left; }
+  .hm-cell {
+    display: inline-block;
+    min-width: 68px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .hm-cell:hover { transform: scale(1.04); }
+  .hm-high { background: var(--green-soft); color: var(--green); }
+  .hm-mid { background: var(--amber-soft); color: var(--amber); }
+  .hm-low { background: var(--red-soft); color: var(--red); }
+  .hm-na { background: var(--surface-3); color: var(--ink-3); cursor: default; }
+
+  /* Escalation / Calendar Feed */
+  .feed-item {
+    display: flex;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .feed-item:first-child { padding-top: 0; }
+  .feed-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .feed-date {
+    width: 48px;
+    flex-shrink: 0;
+    text-align: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 4px;
+  }
+  .feed-day { font-size: 15px; font-weight: 800; line-height: 1.1; }
+  .feed-mon { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--ink-3); }
+  .feed-content { flex: 1; min-width: 0; }
+  .feed-title { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+  .feed-meta { font-size: 11.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  /* Inline Drill-Down Page (No Modal Popup!) */
+  .drilldown {
+    background: var(--surface);
+    border: 1px solid var(--teal-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .drill-top {
+    background: var(--teal-soft);
+    border-bottom: 1px solid var(--teal-border);
+    padding: 16px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .breadcrumb {
+    font-size: 12px;
+    color: var(--teal);
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .drill-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 10px 20px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .drill-tab {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 9px 14px;
+    cursor: pointer;
+  }
+  .drill-tab.active {
+    color: var(--teal);
+    border-bottom-color: var(--teal);
+  }
+  .drill-body { padding: 18px 20px; }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 800px) { .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .mini-stat {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 11px 13px;
+  }
+  .mini-stat .lbl { font-size: 11px; color: var(--ink-3); font-weight: 600; text-transform: uppercase; }
+  .mini-stat .val { font-size: 17px; font-weight: 800; margin-top: 2px; }
+
+  /* Architecture & Spec Views */
+  .spec-hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px 28px;
+    margin-bottom: 20px;
+  }
+  .spec-hero h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 600;
+  }
+  .spec-hero p { margin: 0; color: var(--ink-2); max-width: 860px; font-size: 14.5px; }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 960px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+  .spec-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+  }
+  .spec-card h3 { margin: 8px 0 8px; font-size: 16px; font-weight: 700; }
+  .spec-card p { margin: 0 0 10px; color: var(--ink-2); font-size: 13.5px; }
+  .spec-card ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+  .spec-card li { margin-bottom: 6px; }
+
+  .callout {
+    border-left: 4px solid var(--teal);
+    background: var(--teal-soft);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 14px 18px;
+    margin: 16px 0;
+    font-size: 13.5px;
+  }
+  .callout.warn { border-left-color: var(--amber); background: var(--amber-soft); }
+  .callout.risk { border-left-color: var(--red); background: var(--red-soft); }
+
+  pre.code-block {
+    background: #0f1715;
+    color: #d7e7e2;
+    border: 1px solid #243631;
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.55;
+    margin: 12px 0 0;
+  }
+
+  .arch-flow {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+  }
+  @media (max-width: 900px) { .arch-flow { grid-template-columns: 1fr; } }
+  .flow-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    position: relative;
+  }
+  .flow-step {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--teal);
+    margin-bottom: 4px;
+  }
+  .flow-box h4 { margin: 0 0 6px; font-size: 13.5px; }
+  .flow-box p { margin: 0; font-size: 12px; color: var(--ink-2); }
+
+  .footer {
+    margin-top: 32px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">C</div>
+    <div>
+      <div class="brand-title">Custodia Multi-Entity Command Center</div>
+      <div class="brand-sub">Centralized Governance for Groups, Holdings &amp; Compliance Agencies · Hudumika</div>
+    </div>
+  </div>
+
+  <nav class="top-tabs" aria-label="Document views">
+    <button class="top-tab active" data-view="dashboard">Centralized Dashboard</button>
+    <button class="top-tab" data-view="architecture">Tenancy &amp; Mandates</button>
+    <button class="top-tab" data-view="spec">Data Model &amp; API Spec</button>
+  </nav>
+
+  <div class="top-actions">
+    <div class="mode-switch" role="group" aria-label="Operating mode">
+      <button class="mode-btn active" data-mode="group">Group / Holding</button>
+      <button class="mode-btn" data-mode="agency">Agency Portfolio</button>
+    </div>
+    <button class="icon-btn" id="themeToggle" type="button" title="Toggle light/dark theme">Dark</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ==================== VIEW 1: CENTRALIZED DASHBOARD ==================== -->
+  <section id="view-dashboard" class="view-panel active">
+
+    <div class="context-bar">
+      <div class="context-left">
+        <h1 id="ctxTitle">Kilimanjaro Holdings Group — Consolidated Compliance Cockpit</h1>
+        <div class="context-meta" id="ctxMeta">
+          <span class="badge b-teal">Group &amp; Branch Mode</span>
+          <span>1 Parent Tenant · 6 Monitored Companies · 14 Operational Sites (TZ, KE, UG, RW)</span>
+          <span>·</span>
+          <span>Base Currency: <strong class="mono">TZS</strong> (FX Ref: BoT 01 Dec 2026)</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="badge b-green" id="ctxIsolation">RLS Active · Entity-Scoped Roles</span>
+        <span class="badge b-muted">Sample Interactive Data</span>
+      </div>
+    </div>
+
+    <!-- Inline Drill-Down Page (Hidden until a company is selected — zero modal popups) -->
+    <div id="drilldownContainer" style="display:none;"></div>
+
+    <!-- Filter Toolbar -->
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">&#128269;</span>
+        <input id="searchInput" type="search" placeholder="Search company, TIN, BRELA/licence #, custodian..." />
+      </div>
+      <select id="countryFilter" class="filter-select" aria-label="Filter by jurisdiction">
+        <option value="ALL">All Jurisdictions (EAC)</option>
+        <option value="TZ">Tanzania (TZ)</option>
+        <option value="KE">Kenya (KE)</option>
+        <option value="UG">Uganda (UG)</option>
+        <option value="RW">Rwanda (RW)</option>
+      </select>
+      <select id="authorityFilter" class="filter-select" aria-label="Filter by authority">
+        <option value="ALL">All Authorities</option>
+        <option value="brela">BRELA / TAUSI Licences</option>
+        <option value="tra">TRA / Tax Clearance</option>
+        <option value="osha">OSHA / NSSF / Sector</option>
+        <option value="pdpc">PDPC / Data Privacy</option>
+      </select>
+      <div class="filter-pills" id="riskPills">
+        <button class="pill-btn active" data-risk="ALL">All Entities</button>
+        <button class="pill-btn" data-risk="critical">Critical / Lapsed</button>
+        <button class="pill-btn" data-risk="watch">Watchlist</button>
+        <button class="pill-btn" data-risk="healthy">Healthy (90%+)</button>
+        <button class="pill-btn" data-risk="unresolved">Unresolved Queue</button>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="dash-grid">
+      <div>
+        <!-- Monitored Companies Matrix -->
+        <div class="panel">
+          <div class="panel-hdr">
+            <div>
+              <h2 class="panel-title" id="matrixTitle">Monitored Companies Compliance Matrix</h2>
+              <p class="panel-sub">Click any company row to open its full-page drill-down (permits, TAUSI control numbers, PDPC privacy, finances &amp; mandate scope).</p>
+            </div>
+            <span class="badge b-muted" id="matrixCount">6 companies</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Company &amp; Jurisdiction</th>
+                  <th>Scope / Access</th>
+                  <th>Compliance &amp; Coverage</th>
+                  <th>Authority Status</th>
+                  <th>Next Deadline</th>
+                  <th>Penalty Exposure</th>
+                  <th>Custodian</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="companyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Country x Permit Family Heatmap -->
+        <div class="panel">
+          <div class="panel-hdr">
+            <div>
+              <h2 class="panel-title">Compliance Heatmap: Jurisdiction &times; Permit Family</h2>
+              <p class="panel-sub">Share of required permits held and valid. Click a jurisdiction row to filter the company matrix above.</p>
+            </div>
+            <div style="display:flex; gap:8px; font-size:11.5px;">
+              <span class="badge b-green">90%+ Healthy</span>
+              <span class="badge b-amber">60&ndash;89% Watch</span>
+              <span class="badge b-red">&lt;60% Critical</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="heatmap-table">
+              <thead>
+                <tr>
+                  <th>Jurisdiction</th>
+                  <th>BRELA / Registry</th>
+                  <th>TAUSI / Municipal</th>
+                  <th>Tax Clearance</th>
+                  <th>OSHA &amp; Fire</th>
+                  <th>Sector Permits</th>
+                  <th>PDPC / Privacy</th>
+                </tr>
+              </thead>
+              <tbody id="heatmapBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Escalations, Calendar & Mandates -->
+      <div>
+        <div class="panel">
+          <div class="panel-hdr">
+            <div>
+              <h2 class="panel-title">Centralized Deadlines &amp; Escalations</h2>
+              <p class="panel-sub">Unified feed across all monitored companies &amp; GePG control numbers.</p>
+            </div>
+            <span class="badge b-red" id="urgentCount">3 Urgent</span>
+          </div>
+          <div class="panel-body" id="escalationFeed"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-hdr">
+            <div>
+              <h2 class="panel-title" id="mandatePanelTitle">Entity Access &amp; Delegation Mandates</h2>
+              <p class="panel-sub" id="mandatePanelSub">Active cross-tenant mandates &amp; entity-scoped role assignments.</p>
+            </div>
+            <span class="badge b-teal">Migration 648</span>
+          </div>
+          <div class="panel-body" id="mandateList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-hdr">
+            <div>
+              <h2 class="panel-title">Unresolved Queue (Anti-Blindspot Rule)</h2>
+              <p class="panel-sub">Sites or entities with missing baseline evidence are never shown as "Compliant".</p>
+            </div>
+          </div>
+          <div class="panel-body" id="unresolvedBox"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: TENANCY & MANDATES ARCHITECTURE ==================== -->
+  <section id="view-architecture" class="view-panel">
+    <div class="spec-hero">
+      <span class="badge b-teal" style="margin-bottom:10px;">Custodia Architecture · Multi-Company Governance</span>
+      <h2>One Centralized Dashboard, Three Strict Tenancy Shapes</h2>
+      <p>
+        Entities that manage multiple companies fall into two primary operating models &mdash; a <strong>Holding Group / Conglomerate</strong> managing its own subsidiaries and branches, or a <strong>Compliance / Legal / Advisory Agency</strong> managing independent client companies &mdash; plus a <strong>Hybrid Group</strong> where certain subsidiaries operate as separate Hudumika tenants. Custodia serves all three from one centralized dashboard without ever weakening Postgres Row-Level Security (<code>FORCE ROW LEVEL SECURITY</code>).
+      </p>
+    </div>
+
+    <div class="grid-3">
+      <div class="spec-card">
+        <span class="badge b-teal">Shape 1 · Same-Tenant Group</span>
+        <h3>Group &amp; Branch Mode</h3>
+        <p>One parent Hudumika tenant owning multiple <code>tenant_entities</code> (subsidiaries, regional branches) and operational sites across TZ, KE, UG, RW, BI, and SS.</p>
+        <ul>
+          <li>Data partitioned by <code>entity_id</code> and <code>site_id</code> inside the group tenant.</li>
+          <li>No delegation mandates needed for internal branches; access governed by entity- and site-scoped roles.</li>
+          <li>Group Compliance Head sees consolidated rollups; branch managers see only their assigned entities.</li>
+          <li>Optional external agency appointed per country or permit family via narrow mandate.</li>
+        </ul>
+      </div>
+
+      <div class="spec-card">
+        <span class="badge b-purple">Shape 2 · Cross-Tenant Agency</span>
+        <h3>Agency Portfolio Mode</h3>
+        <p>Law firms, corporate secretaries, tax/audit firms, and compliance bureaus running an agency tenant while each client company retains its own isolated tenant.</p>
+        <ul>
+          <li>Zero implicit access: every cross-tenant read or write passes through the <strong>Mandate Guard</strong>.</li>
+          <li>Client admin must explicitly authorize each <code>delegation_mandates</code> record (no auto-activation).</li>
+          <li>Named staff assigned in <code>mandate_staff_assignments</code>; revoking a mandate or removing staff cuts access immediately.</li>
+          <li>Supports unclaimed "AgencyHost" onboarding until the client company claims its workspace.</li>
+        </ul>
+      </div>
+
+      <div class="spec-card">
+        <span class="badge b-blue">Shape 3 · Hybrid Holding</span>
+        <h3>Separately Tenanted Subsidiaries</h3>
+        <p>A holding company whose operating subsidiaries have independent Hudumika tenants (e.g. joint ventures, regulated banks, or acquired entities).</p>
+        <ul>
+          <li>Treated identically to Agency mode at the database boundary: parent access requires an explicit subsidiary-approved mandate.</li>
+          <li>Parent compliance cockpit aggregates both same-tenant branches and mandated subsidiary tenants in one unified portfolio table.</li>
+          <li>Prevents silent cross-tenant privilege escalation even inside a conglomerate.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hdr">
+        <div>
+          <h2 class="panel-title">Cross-Tenant Request Lifecycle (Mandate Guard + Postgres RLS)</h2>
+          <p class="panel-sub">How the centralized dashboard reads monitored company data safely without bypassing Hudumika's multi-tenant isolation.</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="arch-flow">
+          <div class="flow-box">
+            <div class="flow-step">Step 1 · Request</div>
+            <h4>Centralized Cockpit Call</h4>
+            <p>Portfolio Manager requests <code>GET /v1/comply/portfolio/summary</code> or drills into <code>/clients/:clientTenantId/certificates</code> using their JWT (<code>sub</code>, <code>tenant_id</code>).</p>
+          </div>
+          <div class="flow-box">
+            <div class="flow-step">Step 2 · Mandate Guard</div>
+            <h4>Scope &amp; Staff Verification</h4>
+            <p>Audited <code>dbPlatform</code> lookup verifies active <code>delegation_mandates</code> row: effective dates, app (<code>comply</code> / <code>privacy</code>), action, <code>scope_entities</code>, <code>scope_sites</code>, and <code>mandate_staff_assignments</code>.</p>
+          </div>
+          <div class="flow-box">
+            <div class="flow-step">Step 3 · RLS Execution</div>
+            <h4><code>withTenant(clientTenantId)</code></h4>
+            <p>Sets <code>app.tenant_id</code> session variable and executes explicit <code>.where('tenant_id', '=', clientTenantId)</code> + entity/site scope filters under <code>hudumika_app</code> role.</p>
+          </div>
+          <div class="flow-box">
+            <div class="flow-step">Step 4 · Immutable Audit</div>
+            <h4><code>delegation_audit_log</code></h4>
+            <p>Every allowed and denied cross-tenant call records actor <code>sub</code>, <code>mandate_id</code>, target client, action, and row count into the delegation log and Ondi audit chain.</p>
+          </div>
+        </div>
+
+        <div class="callout warn">
+          <strong>Honest Compliance &amp; Anti-Blindspot Rule:</strong> "Compliant" is never displayed as a bare percentage. Every company row and KPI tile pairs the score with <strong>Coverage</strong> (<code>requirements_known &divide; requirements_applicable</code>) and <strong>Evidence Freshness</strong> (date of newest verified document). Companies or sites with zero captured baseline permits are routed to the <strong>Unresolved Queue</strong> so missing data is never misread as 100% compliance.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hdr">
+        <div>
+          <h2 class="panel-title">Role-Based Access Control (RBAC) &amp; Segregation of Duties</h2>
+          <p class="panel-sub">Clear separation between Managing Entity leadership, operational custodians, and monitored company administrators.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Scope</th>
+              <th>Centralized Portfolio View</th>
+              <th>Filing &amp; Renewals</th>
+              <th>Budgets &amp; FinOps</th>
+              <th>Mandate Control</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Group Compliance Director / Agency Partner</strong></td>
+              <td>All entities / all mandated clients</td>
+              <td>Full consolidated cockpit &amp; heatmap</td>
+              <td>Approve submissions &amp; reassign staff</td>
+              <td>Consolidated budget, margin &amp; penalties</td>
+              <td>Request mandates; assign staff</td>
+            </tr>
+            <tr>
+              <td><strong>Assigned Custodian / Entity Officer</strong></td>
+              <td>Named entities or assigned mandates only</td>
+              <td>Filtered to assigned companies</td>
+              <td>Prepare, request evidence, file, upload cert</td>
+              <td>View renewal budget; submit disbursements</td>
+              <td>Read-only scope view</td>
+            </tr>
+            <tr>
+              <td><strong>Subsidiary / Client Company Admin</strong></td>
+              <td>Own company tenant / entity only</td>
+              <td>Single-company view only</td>
+              <td>Upload evidence, approve above-cap budgets</td>
+              <td>Own invoices &amp; statutory fees (no agency margin)</td>
+              <td><strong>Sole authority</strong> to authorize or revoke mandates</td>
+            </tr>
+            <tr>
+              <td><strong>Board / Executive Viewer</strong></td>
+              <td>Group-level read-only</td>
+              <td>KPIs, heatmap, penalty exposure, PDPC summary</td>
+              <td>None</td>
+              <td>Consolidated budget vs actual</td>
+              <td>None</td>
+            </tr>
+            <tr>
+              <td><strong>External Auditor</strong></td>
+              <td>Time-boxed read-only mandate</td>
+              <td>Assigned audit scope only</td>
+              <td>None (read evidence &amp; audit trail)</td>
+              <td>Statutory fees &amp; assessed penalties only</td>
+              <td>Expires automatically on audit end date</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: DATA MODEL & API SPEC ==================== -->
+  <section id="view-spec" class="view-panel">
+    <div class="spec-hero">
+      <span class="badge b-blue" style="margin-bottom:10px;">Engineering Blueprint · Aligned with Custodia v3.5 &amp; Hudumika</span>
+      <h2>Data Model, API Contract &amp; Platform Integrations</h2>
+      <p>
+        Built directly on Hudumika's existing Fastify + Kysely + Postgres stack and Custodia's core tables (<code>tenant_entities</code>, <code>delegation_mandates</code>, <code>comply_certificates</code>, <code>comply_lifecycle_cycles</code>, <code>comply_obligations</code>). No parallel ledger or separate auth system is introduced.
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <div class="spec-card">
+        <span class="badge b-teal">PostgreSQL · RLS Enforced</span>
+        <h3>Core Multi-Entity Tables</h3>
+        <p>Reuses migration 648 mandates and extends entity/site scoping for consolidated rollups:</p>
+<pre class="code-block">-- 1. Group &amp; subsidiary hierarchy (same-tenant)
+tenant_entities (
+  id UUID PRIMARY KEY,
+  tenant_id UUID NOT NULL,
+  parent_entity_id UUID REFERENCES tenant_entities(id),
+  legal_name TEXT NOT NULL,
+  aliases TEXT[], -- e.g. 'Ltd' vs 'Limited' for TAUSI matching
+  jurisdiction_code CHAR(2) NOT NULL, -- TZ, KE, UG, RW, BI, SS
+  tin TEXT, brela_reg_no TEXT,
+  base_currency CHAR(3) NOT NULL
+);
+
+-- 2. Cross-tenant delegation mandates (migration 648)
+delegation_mandates (
+  id UUID PRIMARY KEY,
+  client_tenant_id UUID NOT NULL,
+  provider_tenant_id UUID NOT NULL,
+  status TEXT CHECK (status IN ('pending','active','suspended','revoked','expired')),
+  scope_apps TEXT[] NOT NULL,       -- ['comply'] or ['comply','privacy']
+  scope_entities UUID[],            -- narrow entity scope
+  scope_sites UUID[],               -- narrow site scope
+  scope_actions TEXT[] NOT NULL,    -- e.g. 'certificates.read','renewals.manage'
+  effective_from TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ NOT NULL,
+  authorized_by UUID,               -- must be client tenant admin
+  authorized_at TIMESTAMPTZ
+);
+
+-- 3. Staff assignment &amp; immutable audit trail
+mandate_staff_assignments (mandate_id, provider_user_id, role, assigned_at);
+delegation_audit_log (id, mandate_id, actor_sub, client_tenant_id, action, outcome, row_count, created_at);</pre>
+      </div>
+
+      <div class="spec-card">
+        <span class="badge b-purple">Fastify · /v1/comply/*</span>
+        <h3>Centralized Portfolio &amp; Group API</h3>
+        <p>All routes run through <code>authenticate</code>, <code>requireEntitlement('comply')</code>, and the Mandate Guard for cross-tenant targets:</p>
+<pre class="code-block"># Consolidated Portfolio / Group Rollups
+GET  /v1/comply/portfolio/summary
+     ?mode=group|agency&amp;jurisdiction=TZ&amp;risk=critical
+     -&gt; KPIs, coverage %, freshness, penalty exposure (est vs assessed)
+
+GET  /v1/comply/portfolio/entities
+     -&gt; Paginated matrix of monitored companies + authority status chips
+
+GET  /v1/comply/portfolio/heatmap
+     -&gt; Jurisdiction x Permit Family compliance matrix
+
+GET  /v1/comply/portfolio/calendar
+     -&gt; Unified deadlines, GePG control numbers, PDPC 72h/DSR clocks
+
+# Company-Scoped Drill-Down (Protected by Mandate Guard)
+GET  /v1/comply/clients/:clientTenantId/certificates
+GET  /v1/comply/clients/:clientTenantId/renewals
+GET  /v1/comply/clients/:clientTenantId/tausi-applications
+GET  /v1/comply/clients/:clientTenantId/financials
+POST /v1/comply/clients/:clientTenantId/evidence-requests
+
+# Mandate Lifecycle
+POST /v1/comply/mandates                 # provider creates (status='pending')
+POST /v1/comply/mandates/:id/authorize   # client admin activates
+POST /v1/comply/mandates/:id/revoke      # immediate cutoff + cancels open tasks</pre>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hdr">
+        <div>
+          <h2 class="panel-title">Hudumika Platform Integration Map</h2>
+          <p class="panel-sub">How Custodia Multi-Entity reuses existing Hudumika apps instead of duplicating capabilities.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hudumika Module</th>
+              <th>Role in Multi-Entity Custodia</th>
+              <th>Data &amp; Security Boundary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>FinOps</strong></td>
+              <td>Consolidated renewal budgets (FX rate date shown), service fee invoicing, statutory disbursements, and client-funds trust separation.</td>
+              <td>Tagged by <code>client_tenant_id</code>, <code>entity_id</code>, <code>lifecycle_cycle_id</code>. Agency cost rates &amp; margins never leak to client tenants.</td>
+            </tr>
+            <tr>
+              <td><strong>Custodia Privacy (Ngao / PDPC)</strong></td>
+              <td>Monitors PDPC controller/processor registration, ROPA completeness, DSR queues, and 72-hour breach clocks across companies.</td>
+              <td>Requires explicit <code>privacy.*</code> mandate scope; a standard <code>comply</code> permit mandate never exposes personal data or HR records.</td>
+            </tr>
+            <tr>
+              <td><strong>Drive &amp; eSign</strong></td>
+              <td>Shared evidence vaults per company/mandate, OCR certificate ingestion, and signed Statements of Work / board resolutions.</td>
+              <td>Shared links expire immediately upon mandate revocation; superseded certificates are retained as immutable history.</td>
+            </tr>
+            <tr>
+              <td><strong>Bliss &amp; Tasks</strong></td>
+              <td>Engagement chat channels between custodians and company contacts; automated 90/60/30/14/7-day renewal and GePG payment reminders.</td>
+              <td>Removing a custodian from a mandate reassigns open tasks back to the portfolio lead automatically.</td>
+            </tr>
+            <tr>
+              <td><strong>HuduBI &amp; Zentra</strong></td>
+              <td>Executive board packs, multi-quarter compliance trend widgets, and cross-company escalation oversight.</td>
+              <td>Consumes aggregated, coverage-annotated read models respecting entity &amp; mandate filters.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="callout risk">
+      <strong>Client Money &amp; Payment Control Number Rule:</strong> A TAUSI / GePG payment control number is a payment reference, not proof of payment. Cash is posted in FinOps only on verified settlement evidence. Advance disbursement funds held by an agency are posted to a designated client-funds / trust account and never counted as agency revenue.
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>Custodia Multi-Entity Command Center · Specification &amp; Interactive Prototype</span>
+    <span>Aligned with <code>CUSTODIA_BUILD_SPEC.html</code> &amp; <code>CUSTODIA_AGENCY_AND_PDPC.html</code> · Hudumika Platform</span>
+  </footer>
+</main>
+
+<script>
+(function() {
+  const DATA = {
+    group: {
+      title: "Kilimanjaro Holdings Group — Consolidated Compliance Cockpit",
+      metaHtml: `<span class="badge b-teal">Group &amp; Branch Mode</span>
+        <span>1 Parent Tenant &middot; 6 Monitored Companies (4 Same-Tenant Subsidiaries + 2 Mandated JV Tenants) &middot; 14 Sites</span>
+        <span>&middot;</span>
+        <span>Base Currency: <strong class="mono">TZS</strong> (FX Ref: BoT 01 Dec 2026)</span>`,
+      isolation: "RLS Active · Entity-Scoped Roles + 2 JV Mandates",
+      matrixTitle: "Group Subsidiaries & Monitored Companies Matrix",
+      mandateTitle: "Subsidiary Access & External Agency Mandates",
+      mandateSub: "Same-tenant entity scopes plus explicit mandates for separately tenanted JVs and appointed local agencies.",
+      companies: [
+        {
+          id: "gmtl",
+          code: "GM",
+          name: "GM Technosolution Ltd",
+          sector: "Engineering & Electrical Contracting",
+          country: "TZ",
+          tin: "120-774-786",
+          regNo: "BRELA-139690",
+          sites: 4,
+          scopeType: "Same-Tenant Subsidiary",
+          scopeBadge: "b-teal",
+          score: 94,
+          coverage: 96,
+          knownReq: 25,
+          totalReq: 26,
+          freshness: "2 days ago",
+          risk: "healthy",
+          authorities: { brela: "ok", tra: "ok", osha: "ok", pdpc: "warn" },
+          nextDeadline: "14 Dec 2026",
+          nextItem: "PDPC Annual Return",
+          penaltyEst: 0,
+          penaltyAssessed: 0,
+          budgetTzs: 14800000,
+          spentTzs: 9200000,
+          custodian: "Amina Mushi",
+          permits: [
+            { name: "Electrical Contractors — Class I", auth: "TAUSI / Ilala MC", number: "BL01207862026-2700001391", expiry: "31 Oct 2027", status: "Active", gepg: "Paid" },
+            { name: "Civil Contractor — Class IV", auth: "TAUSI / CRB", number: "BL01396902026-2700003519", expiry: "20 Jul 2027", status: "Active", gepg: "Paid" },
+            { name: "TRA Tax Clearance Certificate", auth: "TRA", number: "TCC-2026-88412", expiry: "31 Dec 2026", status: "Renewal Preparing", gepg: "991048271640 (Unpaid)" },
+            { name: "PDPC Data Controller Registration", auth: "PDPC Tanzania", number: "PDPC-TZ-00419", expiry: "14 Dec 2026", status: "Due in 13d", gepg: "991048299011 (Unpaid)" }
+          ],
+          privacy: { reg: "Registered (Controller)", ropa: "18 / 20 processes", dsrOpen: 1, breachOpen: 0 },
+          mandateInfo: "Internal subsidiary under Group Tenant. Entity Officer role scoped to entity_id=gmtl (4 sites: Dar HQ, Arusha, Mwanza, Dodoma)."
+        },
+        {
+          id: "klogs",
+          code: "KL",
+          name: "Kilimanjaro Logistics & ICD Ltd",
+          sector: "Freight Forwarding & Bonded ICD",
+          country: "TZ",
+          tin: "108-442-910",
+          regNo: "BRELA-088421",
+          sites: 3,
+          scopeType: "Same-Tenant Subsidiary",
+          scopeBadge: "b-teal",
+          score: 54,
+          coverage: 88,
+          knownReq: 21,
+          totalReq: 24,
+          freshness: "19 days ago",
+          risk: "critical",
+          authorities: { brela: "bad", tra: "warn", osha: "bad", pdpc: "ok" },
+          nextDeadline: "Lapsed 11d",
+          nextItem: "OSHA Workplace Cert (Kurasini ICD)",
+          penaltyEst: 4250000,
+          penaltyAssessed: 1500000,
+          budgetTzs: 22400000,
+          spentTzs: 16100000,
+          custodian: "Joseph Kweka",
+          permits: [
+            { name: "OSHA Workplace Registration (Kurasini)", auth: "OSHA Tanzania", number: "OSHA-DAR-2025-1192", expiry: "20 Nov 2026", status: "Lapsed", gepg: "991047901122 (Expired)" },
+            { name: "TAUSI Municipal Business Licence (Warehousing)", auth: "Temeke MC", number: "BL0119022025-26000412", expiry: "28 Nov 2026", status: "Lapsed", gepg: "991048100293 (Unpaid)" },
+            { name: "TASAC Clearing & Forwarding Licence", auth: "TASAC", number: "TASAC-CF-2026-309", expiry: "31 Dec 2026", status: "Submitted", gepg: "Paid" },
+            { name: "Fire & Rescue Safety Certificate", auth: "Fire Force TZ", number: "FR-DSM-8810", expiry: "18 Mar 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Registered (Controller)", ropa: "12 / 12 processes", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "Internal subsidiary under Group Tenant. External legal agency (Mkono & Co) holds narrow mandate for TASAC & Temeke MC renewals."
+        },
+        {
+          id: "mombasa",
+          code: "KM",
+          name: "Kilimanjaro Marine Kenya Ltd",
+          sector: "Coastal Logistics & Agency",
+          country: "KE",
+          tin: "P051482910K",
+          regNo: "PVT-884129",
+          sites: 2,
+          scopeType: "Mandated JV Tenant",
+          scopeBadge: "b-purple",
+          score: 82,
+          coverage: 91,
+          knownReq: 20,
+          totalReq: 22,
+          freshness: "5 days ago",
+          risk: "watch",
+          authorities: { brela: "ok", tra: "warn", osha: "ok", pdpc: "ok" },
+          nextDeadline: "19 Dec 2026",
+          nextItem: "KRA Tax Compliance Certificate",
+          penaltyEst: 620000,
+          penaltyAssessed: 0,
+          budgetTzs: 11900000,
+          spentTzs: 7400000,
+          custodian: "Grace Wanjiku",
+          permits: [
+            { name: "Mombasa County Single Business Permit", auth: "Mombasa County", number: "SBP-MSA-2026-4410", expiry: "31 Dec 2026", status: "Preparing", gepg: "eCitizen Pending" },
+            { name: "KRA Tax Compliance Certificate", auth: "KRA", number: "KRAMSA11920442", expiry: "19 Dec 2026", status: "Awaiting Client", gepg: "N/A" },
+            { name: "ODPC Data Controller Registration", auth: "ODPC Kenya", number: "ODPC-KE-09182", expiry: "15 Aug 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Registered (ODPC KE)", ropa: "14 / 14 processes", dsrOpen: 2, breachOpen: 0 },
+          mandateInfo: "Separate Hudumika tenant (JV). Active Delegation Mandate #MND-648-019 authorized by JV Admin; expires 30 Jun 2027 (comply + privacy read)."
+        },
+        {
+          id: "uganda",
+          code: "KA",
+          name: "Kilimanjaro Agro-Processing (U) Ltd",
+          sector: "Food Processing & Export",
+          country: "UG",
+          tin: "1009482716",
+          regNo: "URSB-80020014",
+          sites: 2,
+          scopeType: "Same-Tenant Subsidiary",
+          scopeBadge: "b-teal",
+          score: 91,
+          coverage: 95,
+          knownReq: 19,
+          totalReq: 20,
+          freshness: "4 days ago",
+          risk: "healthy",
+          authorities: { brela: "ok", tra: "ok", osha: "ok", pdpc: "ok" },
+          nextDeadline: "28 Jan 2027",
+          nextItem: "UNBS Q-Mark Annual Audit",
+          penaltyEst: 0,
+          penaltyAssessed: 0,
+          budgetTzs: 9600000,
+          spentTzs: 6100000,
+          custodian: "David Ochieng",
+          permits: [
+            { name: "KCCA Trading Licence", auth: "KCCA Kampala", number: "KCCA-TL-2026-7712", expiry: "31 Dec 2026", status: "Submitted", gepg: "PRN Paid" },
+            { name: "UNBS Product Certification", auth: "UNBS Uganda", number: "UNBS-Q-4410", expiry: "28 Jan 2027", status: "Upcoming", gepg: "Pending" },
+            { name: "PDPO Registration", auth: "PDPO Uganda", number: "PDPO-UG-2201", expiry: "10 Oct 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Registered (PDPO UG)", ropa: "9 / 9 processes", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "Internal subsidiary under Group Tenant. Kampala & Jinja sites mapped cleanly."
+        },
+        {
+          id: "rwanda",
+          code: "KT",
+          name: "Kigali Tech & Metering Rwanda Ltd",
+          sector: "Smart Metering & Telecom",
+          country: "RW",
+          tin: "104882911",
+          regNo: "RDB-104882911",
+          sites: 1,
+          scopeType: "Mandated JV Tenant",
+          scopeBadge: "b-purple",
+          score: 76,
+          coverage: 82,
+          knownReq: 14,
+          totalReq: 17,
+          freshness: "9 days ago",
+          risk: "watch",
+          authorities: { brela: "ok", tra: "ok", osha: "warn", pdpc: "warn" },
+          nextDeadline: "12 Dec 2026",
+          nextItem: "RURA Type Approval Renewal",
+          penaltyEst: 380000,
+          penaltyAssessed: 0,
+          budgetTzs: 7200000,
+          spentTzs: 3900000,
+          custodian: "Claudine Uwimana",
+          permits: [
+            { name: "RURA Equipment Type Approval", auth: "RURA Rwanda", number: "RURA-TA-2025-882", expiry: "12 Dec 2026", status: "Query Raised", gepg: "Paid" },
+            { name: "NCSA Data Protection Certificate", auth: "NCSA Rwanda", number: "NCSA-DP-1104", expiry: "22 Feb 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Registered (NCSA RW)", ropa: "7 / 10 processes", dsrOpen: 1, breachOpen: 0 },
+          mandateInfo: "Separate Hudumika tenant. Active Delegation Mandate #MND-648-024 (comply.read, renewals.manage); renewal due in 24 days."
+        },
+        {
+          id: "dodoma",
+          code: "KS",
+          name: "Kilimanjaro Solar SPV (Dodoma)",
+          sector: "Renewable Energy SPV (Newly Acquired)",
+          country: "TZ",
+          tin: "144-901-223",
+          regNo: "BRELA-201944",
+          sites: 2,
+          scopeType: "Same-Tenant Subsidiary",
+          scopeBadge: "b-amber",
+          score: null,
+          coverage: 22,
+          knownReq: 4,
+          totalReq: 18,
+          freshness: "No baseline",
+          risk: "unresolved",
+          authorities: { brela: "ok", tra: "unk", osha: "unk", pdpc: "unk" },
+          nextDeadline: "Baseline Due",
+          nextItem: "EWURA / NEMC Obligation Scan",
+          penaltyEst: 0,
+          penaltyAssessed: 0,
+          budgetTzs: 8500000,
+          spentTzs: 1100000,
+          custodian: "Unassigned",
+          permits: [
+            { name: "Certificate of Incorporation", auth: "BRELA", number: "BRELA-201944", expiry: "Perpetual", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Not Assessed", ropa: "0 / 6 processes", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "Newly acquired SPV. Routed to Unresolved Queue until EWURA, NEMC, and Dodoma CC baseline permits are captured."
+        }
+      ],
+      heatmap: [
+        { country: "Tanzania (TZ)", code: "TZ", vals: [94, 72, 85, 58, 76, 80] },
+        { country: "Kenya (KE)", code: "KE", vals: [96, 84, 78, 92, 88, 95] },
+        { country: "Uganda (UG)", code: "UG", vals: [95, 90, 92, 88, 91, 90] },
+        { country: "Rwanda (RW)", code: "RW", vals: [92, 86, 94, 74, 65, 78] }
+      ],
+      escalations: [
+        { day: "02", mon: "DEC", urgency: "b-red", title: "OSHA Workplace Cert Lapsed (11d) — Kurasini ICD", company: "Kilimanjaro Logistics & ICD Ltd", meta: "Est. Penalty TZS 2.4M · GePG 991047901122 Expired" },
+        { day: "05", mon: "DEC", urgency: "b-red", title: "GePG Control Number Expiring in 48h (TZS 1.85M)", company: "Kilimanjaro Logistics & ICD Ltd", meta: "Temeke MC Business Licence · Awaiting FinOps disbursement" },
+        { day: "12", mon: "DEC", urgency: "b-amber", title: "RURA Query Response Due — Metering Type Approval", company: "Kigali Tech & Metering Rwanda Ltd", meta: "Mandate #MND-648-024 · Assigned: Claudine Uwimana" },
+        { day: "14", mon: "DEC", urgency: "b-amber", title: "PDPC Annual Controller Return & Fee Due", company: "GM Technosolution Ltd", meta: "GePG 991048299011 · PDPC Tanzania" },
+        { day: "19", mon: "DEC", urgency: "b-blue", title: "KRA Tax Compliance Certificate Renewal", company: "Kilimanjaro Marine Kenya Ltd", meta: "Awaiting withholding VAT schedule from JV Finance" }
+      ],
+      mandates: [
+        { ref: "MND-648-019", target: "Kilimanjaro Marine Kenya Ltd (JV)", scope: "comply.read, renewals.manage, privacy.read", status: "Active", badge: "b-green", expiry: "30 Jun 2027" },
+        { ref: "MND-648-024", target: "Kigali Tech & Metering Rwanda Ltd", scope: "comply.read, renewals.manage", status: "Expiring 24d", badge: "b-amber", expiry: "25 Dec 2026" },
+        { ref: "MND-648-031", target: "External Counsel: Mkono & Co (TASAC)", scope: "entity=klogs, permit=TASAC/Temeke", status: "Active", badge: "b-teal", expiry: "31 Mar 2027" }
+      ],
+      unresolved: [
+        { company: "Kilimanjaro Solar SPV (Dodoma)", reason: "2 operational sites have only 4/18 applicable permits captured (22% coverage). EWURA & NEMC evidence missing." },
+        { company: "Kilimanjaro Logistics — Mwanza Depot", reason: "Legacy municipal fire certificate lacks site_id binding; held in unresolved queue for placement." }
+      ]
+    },
+
+    agency: {
+      title: "Savannah Corporate & Compliance Advisory — Agency Portfolio Desk",
+      metaHtml: `<span class="badge b-purple">Agency Portfolio Mode</span>
+        <span>1 Agency Tenant &middot; 6 Client Company Tenants &middot; 100% Mandate-Guarded (Migration 648)</span>
+        <span>&middot;</span>
+        <span>Avg Renewal Margin: <strong class="mono">66.4%</strong> &middot; Unrecovered Disbursements: <strong class="mono" style="color:var(--red)">TZS 3.1M</strong></span>`,
+      isolation: "Zero Implicit Access · Strict Mandate Guard + Client Trust Ledger",
+      matrixTitle: "Mandated Client Companies Portfolio",
+      mandateTitle: "Active Client Delegation Mandates",
+      mandateSub: "Every client read/write requires a client-authorized mandate and named staff assignment.",
+      companies: [
+        {
+          id: "c1",
+          code: "BA",
+          name: "Bakhresa Cold Chain Ltd",
+          sector: "Food Manufacturing & Cold Storage",
+          country: "TZ",
+          tin: "101-294-881",
+          regNo: "BRELA-044192",
+          sites: 5,
+          scopeType: "Mandate #MND-901",
+          scopeBadge: "b-green",
+          score: 96,
+          coverage: 100,
+          knownReq: 34,
+          totalReq: 34,
+          freshness: "Today",
+          risk: "healthy",
+          authorities: { brela: "ok", tra: "ok", osha: "ok", pdpc: "ok" },
+          nextDeadline: "15 Jan 2027",
+          nextItem: "TMDA Cold Storage Renewal",
+          penaltyEst: 0,
+          penaltyAssessed: 0,
+          budgetTzs: 31000000,
+          spentTzs: 22800000,
+          custodian: "Neema Shayo",
+          permits: [
+            { name: "TMDA Food Premises Licence", auth: "TMDA", number: "TMDA-FP-2026-991", expiry: "15 Jan 2027", status: "Preparing", gepg: "Paid" },
+            { name: "TBS Standard Mark Permit", auth: "TBS", number: "TBS-SM-4481", expiry: "30 Sep 2027", status: "Active", gepg: "Paid" },
+            { name: "PDPC Controller Certificate", auth: "PDPC Tanzania", number: "PDPC-TZ-00112", expiry: "12 Nov 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Registered (Controller)", ropa: "28 / 28 processes", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "Client-authorized Mandate #MND-901 (comply.*, renewals.manage, privacy.read). Auto-approve disbursement cap: TZS 5.0M."
+        },
+        {
+          id: "c2",
+          code: "TZ",
+          name: "Tanga Cement Haulage Co.",
+          sector: "Heavy Transport & Mining Logistics",
+          country: "TZ",
+          tin: "115-662-094",
+          regNo: "BRELA-112008",
+          sites: 3,
+          scopeType: "Mandate #MND-904",
+          scopeBadge: "b-amber",
+          score: 58,
+          coverage: 86,
+          knownReq: 19,
+          totalReq: 22,
+          freshness: "14 days ago",
+          risk: "critical",
+          authorities: { brela: "bad", tra: "ok", osha: "bad", pdpc: "unk" },
+          nextDeadline: "Lapsed 8d",
+          nextItem: "LATRA Fleet Permits (12 Trucks)",
+          penaltyEst: 5100000,
+          penaltyAssessed: 1800000,
+          budgetTzs: 19500000,
+          spentTzs: 12400000,
+          custodian: "Baraka John",
+          permits: [
+            { name: "LATRA Goods Carrying Permits (Batch)", auth: "LATRA", number: "LATRA-GC-2025-882", expiry: "23 Nov 2026", status: "Lapsed", gepg: "991048112200 (Unpaid)" },
+            { name: "TAUSI Tanga CC Business Licence", auth: "Tanga CC", number: "BL0419022025-2600091", expiry: "29 Nov 2026", status: "Lapsed", gepg: "991048199401 (Unpaid)" },
+            { name: "NEMC Environmental Audit", auth: "NEMC", number: "NEMC-EA-2026-102", expiry: "30 Apr 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Out of Mandate Scope", ropa: "N/A (No privacy mandate)", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "Client-authorized Mandate #MND-904 (comply.* only). Privacy records intentionally blocked by Mandate Guard."
+        },
+        {
+          id: "c3",
+          code: "NP",
+          name: "Nairobi FinTech Payments Ltd",
+          sector: "Payment Service Provider",
+          country: "KE",
+          tin: "P051992014M",
+          regNo: "PVT-991044",
+          sites: 2,
+          scopeType: "Mandate #MND-912",
+          scopeBadge: "b-green",
+          score: 88,
+          coverage: 95,
+          knownReq: 21,
+          totalReq: 22,
+          freshness: "3 days ago",
+          risk: "watch",
+          authorities: { brela: "ok", tra: "ok", osha: "ok", pdpc: "warn" },
+          nextDeadline: "09 Dec 2026",
+          nextItem: "ODPC Cross-Border Transfer Filing",
+          penaltyEst: 900000,
+          penaltyAssessed: 0,
+          budgetTzs: 26000000,
+          spentTzs: 18200000,
+          custodian: "Wambui Njoroge",
+          permits: [
+            { name: "CBK PSP Authorization", auth: "Central Bank of Kenya", number: "CBK-PSP-2026-014", expiry: "30 Jun 2027", status: "Active", gepg: "Paid" },
+            { name: "ODPC Cross-Border Transfer Assessment", auth: "ODPC Kenya", number: "ODPC-CBT-2026-88", expiry: "09 Dec 2026", status: "Awaiting Client", gepg: "N/A" }
+          ],
+          privacy: { reg: "Registered (Controller & Processor)", ropa: "31 / 33 processes", dsrOpen: 4, breachOpen: 0 },
+          mandateInfo: "Dual-app Mandate #MND-912 covering both comply.* and privacy.* (DPO-as-a-Service retainer)."
+        },
+        {
+          id: "c4",
+          code: "KR",
+          name: "Kigali Health Diagnostics SARL",
+          sector: "Clinical Laboratory & Imaging",
+          country: "RW",
+          tin: "107721904",
+          regNo: "RDB-107721904",
+          sites: 2,
+          scopeType: "Mandate #MND-918",
+          scopeBadge: "b-green",
+          score: 92,
+          coverage: 94,
+          knownReq: 16,
+          totalReq: 17,
+          freshness: "6 days ago",
+          risk: "healthy",
+          authorities: { brela: "ok", tra: "ok", osha: "ok", pdpc: "ok" },
+          nextDeadline: "21 Jan 2027",
+          nextItem: "Rwanda FDA Lab Accreditation",
+          penaltyEst: 0,
+          penaltyAssessed: 0,
+          budgetTzs: 12400000,
+          spentTzs: 8900000,
+          custodian: "Claudine Uwimana",
+          permits: [
+            { name: "Rwanda FDA Diagnostic Permit", auth: "Rwanda FDA", number: "RFDA-DX-2026-412", expiry: "21 Jan 2027", status: "Submitted", gepg: "Paid" },
+            { name: "NCSA Sensitive Health Data Auth", auth: "NCSA Rwanda", number: "NCSA-HD-0092", expiry: "15 Nov 2027", status: "Active", gepg: "Paid" }
+          ],
+          privacy: { reg: "Registered (High-Risk Health)", ropa: "16 / 16 processes", dsrOpen: 1, breachOpen: 0 },
+          mandateInfo: "Client-authorized Mandate #MND-918 (comply + privacy). Client disbursed TZS 4.2M advance into trust account."
+        },
+        {
+          id: "c5",
+          code: "EP",
+          name: "Entebbe Packaging Industries Ltd",
+          sector: "Industrial Packaging",
+          country: "UG",
+          tin: "1004819201",
+          regNo: "URSB-80019204",
+          sites: 1,
+          scopeType: "AgencyHost (Unclaimed)",
+          scopeBadge: "b-amber",
+          score: 68,
+          coverage: 75,
+          knownReq: 12,
+          totalReq: 16,
+          freshness: "11 days ago",
+          risk: "watch",
+          authorities: { brela: "ok", tra: "warn", osha: "warn", pdpc: "unk" },
+          nextDeadline: "16 Dec 2026",
+          nextItem: "NEMA Effluent Discharge Permit",
+          penaltyEst: 750000,
+          penaltyAssessed: 0,
+          budgetTzs: 8900000,
+          spentTzs: 4100000,
+          custodian: "David Ochieng",
+          permits: [
+            { name: "NEMA Effluent Discharge Permit", auth: "NEMA Uganda", number: "NEMA-ED-2025-332", expiry: "16 Dec 2026", status: "Budget Approval", gepg: "PRN Issued" }
+          ],
+          privacy: { reg: "Pending Client Claim", ropa: "Not in scope", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "AgencyHost provisional mandate. Client admin invitation sent 24 Nov 2026; full authority unlocks upon claim."
+        },
+        {
+          id: "c6",
+          code: "ZN",
+          name: "Zanzibar Reef Resort Ltd",
+          sector: "Hospitality & Tourism",
+          country: "TZ",
+          tin: "139-882-110",
+          regNo: "BPRA-ZNZ-8821",
+          sites: 1,
+          scopeType: "Pending Mandate",
+          scopeBadge: "b-red",
+          score: null,
+          coverage: 15,
+          knownReq: 3,
+          totalReq: 20,
+          freshness: "Onboarding",
+          risk: "unresolved",
+          authorities: { brela: "unk", tra: "unk", osha: "unk", pdpc: "unk" },
+          nextDeadline: "Awaiting Auth",
+          nextItem: "Client Admin Mandate Approval",
+          penaltyEst: 0,
+          penaltyAssessed: 0,
+          budgetTzs: 14000000,
+          spentTzs: 0,
+          custodian: "Neema Shayo",
+          permits: [],
+          privacy: { reg: "Blocked (Pending Mandate)", ropa: "0 / 10", dsrOpen: 0, breachOpen: 0 },
+          mandateInfo: "Marketplace job awarded & SOW signed, but Mandate #MND-925 is still 'pending' client admin authorization."
+        }
+      ],
+      heatmap: [
+        { country: "Tanzania (TZ)", code: "TZ", vals: [88, 69, 91, 64, 78, 84] },
+        { country: "Kenya (KE)", code: "KE", vals: [95, 92, 96, 90, 94, 82] },
+        { country: "Uganda (UG)", code: "UG", vals: [84, 76, 72, 68, 70, 55] },
+        { country: "Rwanda (RW)", code: "RW", vals: [96, 91, 95, 90, 92, 94] }
+      ],
+      escalations: [
+        { day: "03", mon: "DEC", urgency: "b-red", title: "LATRA Fleet Permits Lapsed (8d) — 12 Trucks", company: "Tanga Cement Haulage Co.", meta: "Est. Penalty TZS 3.9M · GePG 991048112200 Unpaid" },
+        { day: "04", mon: "DEC", urgency: "b-red", title: "Unrecovered Disbursement > 30d (TZS 3.1M)", company: "Tanga Cement Haulage Co.", meta: "FinOps Invoice #INV-2026-418 overdue · Escalate to Partner" },
+        { day: "09", mon: "DEC", urgency: "b-amber", title: "ODPC Cross-Border Transfer Filing + 4 Open DSRs", company: "Nairobi FinTech Payments Ltd", meta: "DPO Mandate #MND-912 · Assigned: Wambui Njoroge" },
+        { day: "16", mon: "DEC", urgency: "b-amber", title: "Budget Approval Needed Above Client Cap", company: "Entebbe Packaging Industries Ltd", meta: "NEMA Permit TZS 2.8M (Cap: TZS 2.0M)" },
+        { day: "18", mon: "DEC", urgency: "b-blue", title: "Mandate Activation Reminder Sent", company: "Zanzibar Reef Resort Ltd", meta: "Pending client admin authorization for #MND-925" }
+      ],
+      mandates: [
+        { ref: "MND-901", target: "Bakhresa Cold Chain Ltd", scope: "comply.*, renewals.manage, privacy.read", status: "Active", badge: "b-green", expiry: "31 Dec 2027" },
+        { ref: "MND-904", target: "Tanga Cement Haulage Co.", scope: "comply.*, renewals.manage (No Privacy)", status: "Active", badge: "b-teal", expiry: "30 Apr 2027" },
+        { ref: "MND-912", target: "Nairobi FinTech Payments Ltd", scope: "comply.*, privacy.* (DPO Retainer)", status: "Active", badge: "b-purple", expiry: "30 Sep 2027" },
+        { ref: "MND-925", target: "Zanzibar Reef Resort Ltd", scope: "comply.read, renewals.manage", status: "Pending Client", badge: "b-red", expiry: "Awaiting Auth" }
+      ],
+      unresolved: [
+        { company: "Zanzibar Reef Resort Ltd", reason: "Mandate #MND-925 awaits client admin authorization. ZCT, ZRA & BPRA baseline locked until approved." },
+        { company: "Entebbe Packaging Industries Ltd", reason: "AgencyHost tenant unclaimed; 4 of 16 NEMA/OSHA baseline records still awaiting client upload." }
+      ]
+    }
+  };
+
+  let state = {
+    mode: "group",
+    search: "",
+    country: "ALL",
+    authority: "ALL",
+    risk: "ALL",
+    selectedId: null,
+    drillTab: "permits"
+  };
+
+  const fmtTzs = (n) => {
+    if (!n) return "TZS 0";
+    if (n >= 1000000) return "TZS " + (n / 1000000).toFixed(1) + "M";
+    if (n >= 1000) return "TZS " + Math.round(n / 1000) + "K";
+    return "TZS " + n.toLocaleString();
+  };
+
+  const statusChip = (label, code) => {
+    const map = { ok: "st-ok", warn: "st-warn", bad: "st-bad", unk: "st-unk" };
+    return `<span class="auth-chip ${map[code] || "st-unk"}" title="${label}: ${code.toUpperCase()}">${label}</span>`;
+  };
+
+  function getFiltered() {
+    const list = DATA[state.mode].companies;
+    return list.filter(c => {
+      if (state.country !== "ALL" && c.country !== state.country) return false;
+      if (state.risk !== "ALL" && c.risk !== state.risk) return false;
+      if (state.authority !== "ALL") {
+        const st = c.authorities[state.authority];
+        if (!st || st === "ok") return false;
+      }
+      if (state.search.trim()) {
+        const q = state.search.toLowerCase();
+        const hay = `${c.name} ${c.sector} ${c.tin} ${c.regNo} ${c.custodian} ${c.nextItem}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderKpis(allCompanies) {
+    const totalSites = allCompanies.reduce((s, c) => s + c.sites, 0);
+    const scored = allCompanies.filter(c => c.score !== null);
+    const avgScore = scored.length ? Math.round(scored.reduce((s, c) => s + c.score, 0) / scored.length) : 0;
+    const avgCov = Math.round(allCompanies.reduce((s, c) => s + c.coverage, 0) / allCompanies.length);
+    const criticalCount = allCompanies.filter(c => c.risk === "critical").length;
+    const unresolvedCount = allCompanies.filter(c => c.risk === "unresolved").length;
+    const totalPenEst = allCompanies.reduce((s, c) => s + c.penaltyEst, 0);
+    const totalPenAss = allCompanies.reduce((s, c) => s + c.penaltyAssessed, 0);
+    const totalBudget = allCompanies.reduce((s, c) => s + c.budgetTzs, 0);
+    const totalSpent = allCompanies.reduce((s, c) => s + c.spentTzs, 0);
+    const openDsrs = allCompanies.reduce((s, c) => s + (c.privacy ? c.privacy.dsrOpen : 0), 0);
+
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Monitored Entities</div>
+        <div class="kpi-val">${allCompanies.length}</div>
+        <div class="kpi-sub">${totalSites} operational sites across 4 EAC countries</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio Compliance</div>
+        <div class="kpi-val" style="color:var(--teal)">${avgScore}%</div>
+        <div class="kpi-sub"><strong>${avgCov}% coverage</strong> &middot; Excludes unresolved sites</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Critical / Lapsed</div>
+        <div class="kpi-val" style="color:var(--red)">${criticalCount}</div>
+        <div class="kpi-sub">Entities with overdue permits or active penalties</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Penalty Exposure</div>
+        <div class="kpi-val" style="color:var(--amber)">${fmtTzs(totalPenEst)}</div>
+        <div class="kpi-sub">Assessed facts: <strong>${fmtTzs(totalPenAss)}</strong></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Consolidated Budget</div>
+        <div class="kpi-val">${fmtTzs(totalBudget)}</div>
+        <div class="kpi-sub">Posted actuals: <strong>${fmtTzs(totalSpent)}</strong> (${Math.round(totalSpent/totalBudget*100)}%)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Privacy &amp; Unresolved</div>
+        <div class="kpi-val">${openDsrs} <span style="font-size:13px;font-weight:600;color:var(--ink-3)">DSRs</span></div>
+        <div class="kpi-sub"><strong>${unresolvedCount}</strong> entity in Unresolved Queue</div>
+      </div>
+    `;
+  }
+
+  function renderTable() {
+    const filtered = getFiltered();
+    document.getElementById("matrixCount").textContent = `${filtered.length} of ${DATA[state.mode].companies.length} companies`;
+    const tbody = document.getElementById("companyTableBody");
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--ink-3);">No monitored companies match the current filters.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(c => {
+      const barColor = c.score === null ? "var(--ink-3)" : c.score >= 90 ? "var(--green)" : c.score >= 70 ? "var(--amber)" : "var(--red)";
+      const scoreText = c.score === null ? "Unresolved" : `${c.score}%`;
+      const isSelected = state.selectedId === c.id;
+      return `
+        <tr class="clickable ${isSelected ? "selected" : ""}" data-id="${c.id}">
+          <td>
+            <div class="company-cell">
+              <div class="co-avatar">${c.code}</div>
+              <div>
+                <div class="co-name">${c.name}</div>
+                <div class="co-meta">${c.country} &middot; ${c.sector} &middot; <span class="mono">${c.tin}</span> &middot; ${c.sites} sites</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge ${c.scopeBadge}">${c.scopeType}</span></td>
+          <td>
+            <div class="meter">
+              <div class="meter-top">
+                <span style="color:${barColor}">${scoreText}</span>
+                <span style="color:var(--ink-3); font-weight:500;">${c.knownReq}/${c.totalReq}</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" style="width:${c.score === null ? c.coverage : c.score}%; background:${barColor};"></div>
+              </div>
+              <div class="meter-cov">Cov: ${c.coverage}% &middot; ${c.freshness}</div>
+            </div>
+          </td>
+          <td>
+            <div class="auth-dots">
+              ${statusChip("BRELA", c.authorities.brela)}
+              ${statusChip("TRA", c.authorities.tra)}
+              ${statusChip("OSHA", c.authorities.osha)}
+              ${statusChip("PDPC", c.authorities.pdpc)}
+            </div>
+          </td>
+          <td>
+            <div style="font-weight:700; font-size:12.5px; color:${c.risk === "critical" ? "var(--red)" : "var(--ink)"}">${c.nextDeadline}</div>
+            <div style="font-size:11.5px; color:var(--ink-3);">${c.nextItem}</div>
+          </td>
+          <td>
+            <div class="mono" style="font-weight:600; color:${c.penaltyEst > 0 ? "var(--red)" : "var(--ink-3)"}">${fmtTzs(c.penaltyEst)}</div>
+            <div style="font-size:11px; color:var(--ink-3);">${c.penaltyAssessed > 0 ? "Assessed: " + fmtTzs(c.penaltyAssessed) : "No assessed fine"}</div>
+          </td>
+          <td style="font-size:12.5px; font-weight:600;">${c.custodian}</td>
+          <td style="text-align:right;">
+            <button class="btn-link" type="button" data-inspect="${c.id}">Inspect &rarr;</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderHeatmap() {
+    const rows = DATA[state.mode].heatmap;
+    const cellCls = v => v === null ? "hm-na" : v >= 90 ? "hm-high" : v >= 60 ? "hm-mid" : "hm-low";
+    document.getElementById("heatmapBody").innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${r.country}</strong></td>
+        ${r.vals.map(v => `<td><span class="hm-cell ${cellCls(v)}" data-hm-country="${r.code}">${v === null ? "N/A" : v + "%"}</span></td>`).join("")}
+      </tr>
+    `).join("");
+  }
+
+  function renderSidePanels() {
+    const d = DATA[state.mode];
+    const urgent = d.escalations.filter(e => e.urgency === "b-red").length;
+    document.getElementById("urgentCount").textContent = `${urgent} Urgent`;
+
+    document.getElementById("escalationFeed").innerHTML = d.escalations.map(e => `
+      <div class="feed-item">
+        <div class="feed-date">
+          <div class="feed-day">${e.day}</div>
+          <div class="feed-mon">${e.mon}</div>
+        </div>
+        <div class="feed-content">
+          <div class="feed-title">${e.title}</div>
+          <div class="feed-meta">
+            <span class="badge ${e.urgency}">${e.company}</span>
+            <span>${e.meta}</span>
+          </div>
+        </div>
+      </div>
+    `).join("");
+
+    document.getElementById("mandatePanelTitle").textContent = d.mandateTitle;
+    document.getElementById("mandatePanelSub").textContent = d.mandateSub;
+    document.getElementById("mandateList").innerHTML = d.mandates.map(m => `
+      <div class="feed-item">
+        <div class="feed-content">
+          <div style="display:flex; justify-content:space-between; gap:8px; align-items:center; margin-bottom:4px;">
+            <strong style="font-size:13px;">${m.target}</strong>
+            <span class="badge ${m.badge}">${m.status}</span>
+          </div>
+          <div class="mono" style="color:var(--ink-2); margin-bottom:3px;">${m.ref} &middot; ${m.scope}</div>
+          <div style="font-size:11.5px; color:var(--ink-3);">Expires: ${m.expiry}</div>
+        </div>
+      </div>
+    `).join("");
+
+    document.getElementById("unresolvedBox").innerHTML = d.unresolved.map(u => `
+      <div class="callout warn" style="margin:0 0 10px; padding:10px 12px; font-size:12.5px;">
+        <strong>${u.company}</strong><br/>${u.reason}
+      </div>
+    `).join("");
+  }
+
+  function renderDrilldown() {
+    const wrap = document.getElementById("drilldownContainer");
+    if (!state.selectedId) {
+      wrap.style.display = "none";
+      wrap.innerHTML = "";
+      return;
+    }
+    const c = DATA[state.mode].companies.find(x => x.id === state.selectedId);
+    if (!c) { wrap.style.display = "none"; return; }
+
+    let tabHtml = "";
+    if (state.drillTab === "permits") {
+      tabHtml = c.permits.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Permit / Certificate</th><th>Authority</th><th>Licence / Ref #</th><th>Expiry</th><th>Status</th><th>GePG / Payment</th></tr></thead>
+            <tbody>
+              ${c.permits.map(p => `
+                <tr>
+                  <td><strong>${p.name}</strong></td>
+                  <td>${p.auth}</td>
+                  <td class="mono">${p.number}</td>
+                  <td>${p.expiry}</td>
+                  <td><span class="badge ${p.status === "Active" ? "b-green" : p.status === "Lapsed" ? "b-red" : "b-amber"}">${p.status}</span></td>
+                  <td class="mono">${p.gepg}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="callout warn">No baseline permits captured yet (or mandate pending client authorization).</div>`;
+    } else if (state.drillTab === "privacy") {
+      tabHtml = `
+        <div class="stat-row">
+          <div class="mini-stat"><div class="lbl">PDPC / DPA Status</div><div class="val" style="font-size:14px;">${c.privacy.reg}</div></div>
+          <div class="mini-stat"><div class="lbl">ROPA Completeness</div><div class="val" style="font-size:14px;">${c.privacy.ropa}</div></div>
+          <div class="mini-stat"><div class="lbl">Open DSR Requests</div><div class="val">${c.privacy.dsrOpen}</div></div>
+          <div class="mini-stat"><div class="lbl">Active 72h Breaches</div><div class="val" style="color:var(--green)">${c.privacy.breachOpen}</div></div>
+        </div>
+        <p style="font-size:13px; color:var(--ink-2); margin:0;">
+          Custodia Privacy (Ngao) enforces strict separation: personal data records and DSR payloads are accessible only when the entity role or <code>delegation_mandates</code> explicitly grants <code>privacy.*</code> actions.
+        </p>
+      `;
+    } else if (state.drillTab === "money") {
+      const avail = Math.max(0, c.budgetTzs - c.spentTzs);
+      tabHtml = `
+        <div class="stat-row">
+          <div class="mini-stat"><div class="lbl">Annual Renewal Budget</div><div class="val">${fmtTzs(c.budgetTzs)}</div></div>
+          <div class="mini-stat"><div class="lbl">Posted Actuals (FinOps)</div><div class="val">${fmtTzs(c.spentTzs)}</div></div>
+          <div class="mini-stat"><div class="lbl">Budget Available</div><div class="val" style="color:var(--teal)">${fmtTzs(avail)}</div></div>
+          <div class="mini-stat"><div class="lbl">Est. vs Assessed Penalty</div><div class="val" style="color:${c.penaltyEst ? "var(--red)" : "var(--green)"}">${fmtTzs(c.penaltyEst)} / ${fmtTzs(c.penaltyAssessed)}</div></div>
+        </div>
+        <p style="font-size:13px; color:var(--ink-2); margin:0;">
+          Sourced live from FinOps lines tagged with <code>entity_id=${c.id}</code>. Agency internal cost rates and margins are strictly excluded from client-visible exports.
+        </p>
+      `;
+    } else {
+      tabHtml = `
+        <div class="callout" style="margin-top:0;">
+          <strong>Access &amp; Mandate Boundary:</strong> ${c.mandateInfo}
+        </div>
+        <p style="font-size:13px; color:var(--ink-2); margin:0;">
+          Assigned Custodian: <strong>${c.custodian}</strong> &middot; Registration: <span class="mono">${c.regNo}</span> &middot; TIN: <span class="mono">${c.tin}</span> &middot; Every read and filing action is recorded in <code>delegation_audit_log</code> and the Ondi audit chain.
+        </p>
+      `;
+    }
+
+    wrap.style.display = "block";
+    wrap.innerHTML = `
+      <div class="drilldown">
+        <div class="drill-top">
+          <div>
+            <div class="breadcrumb">Portfolio &rsaquo; ${c.country} &rsaquo; ${c.name}</div>
+            <h2 style="margin:0; font-size:19px;">${c.name} <span class="badge ${c.scopeBadge}" style="vertical-align:middle; margin-left:6px;">${c.scopeType}</span></h2>
+            <div style="font-size:12.5px; color:var(--ink-2); margin-top:3px;">${c.sector} &middot; TIN <span class="mono">${c.tin}</span> &middot; ${c.sites} Sites &middot; Coverage ${c.coverage}% (${c.knownReq}/${c.totalReq})</div>
+          </div>
+          <button class="icon-btn" type="button" id="closeDrilldown">&larr; Back to Portfolio</button>
+        </div>
+        <div class="drill-tabs">
+          <button class="drill-tab ${state.drillTab === "permits" ? "active" : ""}" data-dtab="permits">Permits &amp; TAUSI (${c.permits.length})</button>
+          <button class="drill-tab ${state.drillTab === "privacy" ? "active" : ""}" data-dtab="privacy">PDPC Privacy</button>
+          <button class="drill-tab ${state.drillTab === "money" ? "active" : ""}" data-dtab="money">Money &amp; Penalties</button>
+          <button class="drill-tab ${state.drillTab === "mandate" ? "active" : ""}" data-dtab="mandate">Mandate &amp; Audit Scope</button>
+        </div>
+        <div class="drill-body">${tabHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    const d = DATA[state.mode];
+    document.getElementById("ctxTitle").textContent = d.title;
+    document.getElementById("ctxMeta").innerHTML = d.metaHtml;
+    document.getElementById("ctxIsolation").textContent = d.isolation;
+    document.getElementById("matrixTitle").textContent = d.matrixTitle;
+    renderKpis(d.companies);
+    renderTable();
+    renderHeatmap();
+    renderSidePanels();
+    renderDrilldown();
+  }
+
+  // Event Delegation
+  document.querySelectorAll(".top-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".top-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const v = btn.dataset.view;
+      document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("view-" + v).classList.add("active");
+    });
+  });
+
+  document.querySelectorAll(".mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.mode = btn.dataset.mode;
+      state.selectedId = null;
+      state.risk = "ALL";
+      state.country = "ALL";
+      state.authority = "ALL";
+      document.getElementById("countryFilter").value = "ALL";
+      document.getElementById("authorityFilter").value = "ALL";
+      document.querySelectorAll("#riskPills .pill-btn").forEach(p => p.classList.toggle("active", p.dataset.risk === "ALL"));
+      renderAll();
+    });
+  });
+
+  document.getElementById("searchInput").addEventListener("input", e => {
+    state.search = e.target.value;
+    renderTable();
+  });
+
+  document.getElementById("countryFilter").addEventListener("change", e => {
+    state.country = e.target.value;
+    renderTable();
+  });
+
+  document.getElementById("authorityFilter").addEventListener("change", e => {
+    state.authority = e.target.value;
+    renderTable();
+  });
+
+  document.querySelectorAll("#riskPills .pill-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#riskPills .pill-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.risk = btn.dataset.risk;
+      renderTable();
+    });
+  });
+
+  document.getElementById("companyTableBody").addEventListener("click", e => {
+    const row = e.target.closest("tr[data-id]");
+    if (!row) return;
+    state.selectedId = row.dataset.id;
+    state.drillTab = "permits";
+    renderTable();
+    renderDrilldown();
+    document.getElementById("drilldownContainer").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  document.getElementById("heatmapBody").addEventListener("click", e => {
+    const cell = e.target.closest("[data-hm-country]");
+    if (!cell) return;
+    state.country = cell.dataset.hmCountry;
+    document.getElementById("countryFilter").value = state.country;
+    renderTable();
+  });
+
+  document.getElementById("drilldownContainer").addEventListener("click", e => {
+    if (e.target.id === "closeDrilldown") {
+      state.selectedId = null;
+      renderTable();
+      renderDrilldown();
+      return;
+    }
+    const tab = e.target.closest("[data-dtab]");
+    if (tab) {
+      state.drillTab = tab.dataset.dtab;
+      renderDrilldown();
+    }
+  });
+
+  // Theme toggle
+  const themeBtn = document.getElementById("themeToggle");
+  const applyTheme = (t) => {
+    document.documentElement.setAttribute("data-theme", t);
+    themeBtn.textContent = t === "dark" ? "Light" : "Dark";
+    try { localStorage.setItem("custodia_doc_theme", t); } catch (_) {}
+  };
+  themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "light";
+    applyTheme(cur === "dark" ? "light" : "dark");
+  });
+  try {
+    const saved = localStorage.getItem("custodia_doc_theme");
+    if (saved === "dark" || saved === "light") applyTheme(saved);
+  } catch (_) {}
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

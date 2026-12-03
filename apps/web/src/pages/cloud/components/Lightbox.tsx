@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../../lib/router.js';
 import { Icon } from '../../../components/Icon.js';
 import { apiFetchBlob } from '../../../lib/api.js';
 import { Dialog, DialogContent } from '../../../components/ui/dialog.js';

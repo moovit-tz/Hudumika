@@ -15,21 +15,35 @@ function parseHeaders(value: unknown): Record<string, string> | undefined {
   return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, string> : undefined;
 }
 
-/** Claim one item at a time so a waiting batch cannot outlive its leases. */
+/** A tenant that has had this many sends in one run yields to other tenants. */
+export const MAIL_FAIR_SHARE = 10;
+
+/**
+ * Claim one item at a time so a waiting batch cannot outlive its leases.
+ * Fair across tenants: once a tenant has had MAIL_FAIR_SHARE sends this run,
+ * other tenants' mail goes first, so one tenant's 5,000-recipient month-end
+ * run can't hold up another tenant's password reset. A tenant alone in the
+ * queue still drains at full speed.
+ */
 export async function runMailOutboxJob(tenantId?: string): Promise<void> {
+  const served = new Map<string, number>();
   for (let count = 0; count < 50; count++) {
     const claimToken = randomUUID();
+    const busy = [...served].filter(([, n]) => n >= MAIL_FAIR_SHARE).map(([t]) => t);
     const item = await dbPlatform.transaction().execute(async trx => {
-      const row = await trx.selectFrom('email_outbox').selectAll()
+      const pick = (exclude: string[]) => trx.selectFrom('email_outbox').selectAll()
         .$if(!!tenantId, query => query.where('tenant_id', '=', tenantId!))
+        .$if(exclude.length > 0, query => query.where('tenant_id', 'not in', exclude))
         .where(sql<boolean>`(status = 'pending' AND next_attempt_at <= now()) OR (status = 'sending' AND next_attempt_at <= now()) OR (status = 'failed' AND attempts < max_attempts AND next_attempt_at <= now())`)
         .orderBy('created_at', 'asc').limit(1).forUpdate().skipLocked().executeTakeFirst();
+      const row = (await pick(busy)) ?? (busy.length ? await pick([]) : undefined);
       if (!row) return;
       await trx.updateTable('email_outbox').set({ status: 'sending', claim_token: claimToken, next_attempt_at: new Date(Date.now() + 300_000) })
         .where('tenant_id', '=', row.tenant_id).where('id', '=', row.id).execute();
       return row;
     });
     if (!item) return;
+    served.set(item.tenant_id, (served.get(item.tenant_id) ?? 0) + 1);
     let result: { success: boolean; simulated?: boolean; error?: string; messageId?: string };
     const heartbeat = setInterval(() => {
       void withTenant(item.tenant_id, trx => trx.updateTable('email_outbox')

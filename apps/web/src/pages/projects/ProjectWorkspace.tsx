@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../../lib/router.js';
 import { ProjectsApp } from '../ProjectsApp.js';
 
 export const ProjectWorkspace: React.FC = () => {

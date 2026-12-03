@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../../lib/router.js';
 import type { ZentraAuditEvent } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
 import { PersonAvatar } from '../../components/PersonAvatar.js';

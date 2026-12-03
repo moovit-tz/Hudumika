@@ -139,6 +139,7 @@ export async function recordInvoicePayment(
     sourceModule: 'AR',
     sourceId: inv.id,
     createdBy: actorId ?? undefined,
+    postingKey: `ar.payment:${payment.id}`,
     lines: [
       { accountCode: '1010', debit: glPayAmount, credit: 0, description: 'Cash received', dimensions: payDims, ...payFxMeta },
       ...(glClearAmt > 0.01 ? [{ accountCode: '1100', debit: 0, credit: glClearAmt, description: `Clear AR: ${inv.invoice_number}`, dimensions: payDims, ...payFxMeta }] : []),

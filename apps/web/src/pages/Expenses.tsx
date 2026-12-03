@@ -3,7 +3,7 @@ import { useFinanceDocumentRoute } from '../hooks/useFinanceDocumentRoute.js';
 import { csvText } from '../lib/financeDocuments.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MetricsRow } from '../components/MetricCard.js';
 import { apiFetch } from '../lib/api.js';

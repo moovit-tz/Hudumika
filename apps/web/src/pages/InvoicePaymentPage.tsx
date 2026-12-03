@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from '../lib/router.js';
 import type { InvoicePaymentSummary } from '@hudumika/types';
 import { useAuth } from '../hooks/useAuth.js';
 import { apiFetch, apiDownload } from '../lib/api.js';
@@ -8,10 +8,15 @@ import { PageHeader } from '../components/PageHeader.js';
 import { Card, CardContent } from '../components/ui/card.js';
 import { Button } from '../components/ui/button.js';
 import { Banner } from '../components/ui/alert.js';
-export function InvoicePaymentPage() {
- const {id=''}=useParams();const {user}=useAuth();const [invoice,setInvoice]=useState<InvoicePaymentSummary|null>(null);
+/** `initialInvoice` is the invoice the Next server already read with the
+ *  visitor's session (apps/next/app/pay/invoice); the page then skips its
+ *  first fetch. It refetches when the invoice or the signed-in account
+ *  changes — not when the same account's details are refreshed. */
+export function InvoicePaymentPage({ initialInvoice }: { initialInvoice?: InvoicePaymentSummary | null } = {}) {
+ const {id=''}=useParams();const {user}=useAuth();const [invoice,setInvoice]=useState<InvoicePaymentSummary|null>(initialInvoice ?? null);
+ const seeded=useRef(!!initialInvoice);const userId=user?.id;
  const [error,setError]=useState('');const [downloading,setDownloading]=useState(false);
- useEffect(()=>{let live=true;setInvoice(null);setError('');if(user)apiFetch<InvoicePaymentSummary>(`/v1/invoice-payment/${encodeURIComponent(id)}`).then(data=>{if(live)setInvoice(data);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[id,user]);
+ useEffect(()=>{if(seeded.current){seeded.current=false;return;}let live=true;setInvoice(null);setError('');if(userId)apiFetch<InvoicePaymentSummary>(`/v1/invoice-payment/${encodeURIComponent(id)}`).then(data=>{if(live)setInvoice(data);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[id,userId]);
  async function download(){setDownloading(true);try{await apiDownload(`/v1/invoice-payment/${encodeURIComponent(id)}/pdf`,`${invoice?.invoice_number || 'invoice'}.pdf`);}catch(e){setError(e instanceof Error?e.message:'Download failed.');}finally{setDownloading(false);}}
  return <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
   <PageHeader crumbs={['Invoice']} titlePlain="Invoice" titleEm="payment" subtitle={invoice?.company_name || 'View your invoice and outstanding balance.'}/>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../../../lib/router.js';
 import { PageHeader } from '../../../components/PageHeader.js';
 import { SectionCard } from '../../../components/SectionCard.js';
 import { PersonAvatar } from '../../../components/PersonAvatar.js';

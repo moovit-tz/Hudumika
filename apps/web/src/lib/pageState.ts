@@ -62,8 +62,10 @@ export function capturePageState() {
 
 // ── Restore (called after the destination page renders) ───────────────────
 
-const inputSetter  = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-const textSetter   = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+// Guarded: lib/api.ts imports this module, and pages rendered on the Next
+// server (no DOM there) import lib/api.ts.
+const inputSetter  = typeof HTMLInputElement === 'undefined' ? undefined : Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+const textSetter   = typeof HTMLTextAreaElement === 'undefined' ? undefined : Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
 
 function replayInputs(inp: Record<string, InputSnap>) {
   const keys = Object.keys(inp);

@@ -3,7 +3,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useChartColors } from '../hooks/useChartColors.js';
 import { ResponsiveTable } from '../components/ui/responsive-table.js';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from '../lib/router.js';
 import { Bar } from 'react-chartjs-2';
 import {
   Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend,

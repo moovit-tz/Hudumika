@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../../lib/router.js';
 import { Bold, Italic, Link2, List } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader.js';
 import { MetricsRow } from '../../components/MetricCard.js';

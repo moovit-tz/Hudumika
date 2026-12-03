@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useBrowserValue } from '../lib/hydration.js';
+import { Link, useLocation } from '../lib/router.js';
 import { useBranding, BRAND_LOGO_LIGHT, BRAND_LOGO_DARK } from '../hooks/useBranding.js';
 import { Button } from '../components/ui/button.js';
 import { OndiLogo } from '../components/OndiLogo.js';
@@ -42,11 +43,13 @@ export const OndiLogin: React.FC = () => {
   // elements through unscoped [data-theme="dark"] CSS selectors (see
   // Login.css's own comments on that). Login.tsx/OnboardingWizard.tsx
   // already had the correct, working version of this same block.
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+  // This browser's choice (or its system theme) applies right after mounting
+  // on the server-rendered sign-in page (lib/hydration.ts).
+  const [theme, setTheme] = useBrowserValue<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('hudumika_login_theme');
     if (saved === 'light' || saved === 'dark') return saved;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
+  }, 'light');
   useEffect(() => { localStorage.setItem('hudumika_login_theme', theme); }, [theme]);
   const isDark = theme === 'dark';
   const pageBg = isDark ? '#131314' : (LOGIN_BG_MAP[branding.loginBgStyle] ?? '#f0f4f9');

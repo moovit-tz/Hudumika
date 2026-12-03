@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { usePageSEO } from '../hooks/usePageSEO.js';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';

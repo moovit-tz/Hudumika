@@ -1,7 +1,7 @@
 import { FinanceDocumentActions } from '../../components/FinanceDocumentActions.js';
 import { canCollectInvoicePayment } from '../../lib/invoice-payment-actions.js';
 ﻿import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { Banner } from '../../components/ui/alert.js';
 import { Card, CardContent } from '../../components/ui/card.js';

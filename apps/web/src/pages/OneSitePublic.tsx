@@ -1,10 +1,10 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
+import React, { useEffect, useState, useRef } from 'react';
+import { useParams, useSearchParams, useLocation, Link } from '../lib/router.js';
 import { apiFetch, BASE_URL } from '../lib/api.js';
 import { CompanyAvatar } from '../components/PersonAvatar.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
 import { PageLoading } from '../components/ui/spinner.js';
-import { BlockPreview, getVisitorSegment, rememberUtm } from '../components/BlockPreview.js';
+import { BlockPreview, getVisitorSegment, rememberUtm, DEFAULT_VISITOR_SEGMENT } from '../components/BlockPreview.js';
 import type { CmsPublicSite, CmsPage, CmsPublicPost, CmsPublicContentEntry, CmsPublicContentEntrySummary, CmsBlock, CmsPublicComment, CmsPublicNavItem, CmsPublicSearchResult, CmsPublicArchiveMonth, CmsPublicPostSummary, CmsFontId } from '@hudumika/types';
 import { CMS_FONT_STACKS, CMS_FONT_URLS, CMS_RADIUS_PX } from '../lib/cmsDesignTokens.js';
 
@@ -166,7 +166,25 @@ function SearchBox({ tenantSlug, initialQuery }: { tenantSlug: string; initialQu
  * post view, and a page view — no themes, no widgets, no menus, matching
  * what's actually real.
  */
-export function OneSitePublic() {
+/** Data the Next server already loaded for this exact route (phase 2d,
+ *  apps/next/app/site). With it the page renders its real content on the
+ *  server and in the first paint, and skips its own first fetches; without
+ *  it (the Vite app, the catch-all) it loads everything itself as before. */
+export interface OneSiteInitialData {
+  site: CmsPublicSite | null;
+  page?: CmsPage | null;
+  post?: CmsPublicPost | null;
+  modelIndex?: OneSiteModelIndex | null;
+  modelEntry?: CmsPublicContentEntry | null;
+  searchResults?: CmsPublicSearchResult[] | null;
+  archiveMonths?: CmsPublicArchiveMonth[];
+  archivePosts?: CmsPublicPostSummary[] | null;
+  authorPage?: { authorName: string; posts: CmsPublicPostSummary[] } | null;
+}
+
+type OneSiteModelIndex = { model: { key: string; name: string; name_plural: string; listFields: { key: string; label: string }[] }; entries: CmsPublicContentEntrySummary[] };
+
+export function OneSitePublic({ initial }: { initial?: OneSiteInitialData } = {}) {
   const { tenantSlug, pageSlug, postSlug, modelKey, entrySlug, year, month, authorId } = useParams<{ tenantSlug: string; pageSlug?: string; postSlug?: string; modelKey?: string; entrySlug?: string; year?: string; month?: string; authorId?: string }>();
   const [searchParams] = useSearchParams();
   const searchQuery = searchParams.get('q') || '';
@@ -174,29 +192,41 @@ export function OneSitePublic() {
   // entry render here even though it isn't published yet; see cms.routes.ts.
   const previewToken = searchParams.get('preview') || '';
   const previewQS = previewToken ? `?preview=${encodeURIComponent(previewToken)}` : '';
-  const isBlogRoute = window.location.pathname.includes(`/site/${tenantSlug}/blog`);
-  const isSearchRoute = window.location.pathname.includes(`/site/${tenantSlug}/search`);
+  // From the router, not window, so the server can render this too.
+  const { pathname } = useLocation();
+  const isBlogRoute = pathname.includes(`/site/${tenantSlug}/blog`);
+  const isSearchRoute = pathname.includes(`/site/${tenantSlug}/search`);
   const isArchiveRoute = !!(year && month);
   const isAuthorRoute = !!authorId;
-  const [site, setSite] = useState<CmsPublicSite | null>(null);
-  const [page, setPage] = useState<CmsPage | null>(null);
-  const [post, setPost] = useState<CmsPublicPost | null>(null);
-  const [modelIndex, setModelIndex] = useState<{ model: { key: string; name: string; name_plural: string; listFields: { key: string; label: string }[] }; entries: CmsPublicContentEntrySummary[] } | null>(null);
-  const [modelEntry, setModelEntry] = useState<CmsPublicContentEntry | null>(null);
-  const [searchResults, setSearchResults] = useState<CmsPublicSearchResult[] | null>(null);
-  const [archiveMonths, setArchiveMonths] = useState<CmsPublicArchiveMonth[]>([]);
-  const [archivePosts, setArchivePosts] = useState<CmsPublicPostSummary[] | null>(null);
-  const [authorPage, setAuthorPage] = useState<{ authorName: string; posts: CmsPublicPostSummary[] } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [site, setSite] = useState<CmsPublicSite | null>(initial?.site ?? null);
+  const [page, setPage] = useState<CmsPage | null>(initial?.page ?? null);
+  const [post, setPost] = useState<CmsPublicPost | null>(initial?.post ?? null);
+  const [modelIndex, setModelIndex] = useState<OneSiteModelIndex | null>(initial?.modelIndex ?? null);
+  const [modelEntry, setModelEntry] = useState<CmsPublicContentEntry | null>(initial?.modelEntry ?? null);
+  const [searchResults, setSearchResults] = useState<CmsPublicSearchResult[] | null>(initial?.searchResults ?? null);
+  const [archiveMonths, setArchiveMonths] = useState<CmsPublicArchiveMonth[]>(initial?.archiveMonths ?? []);
+  const [archivePosts, setArchivePosts] = useState<CmsPublicPostSummary[] | null>(initial?.archivePosts ?? null);
+  const [authorPage, setAuthorPage] = useState<{ authorName: string; posts: CmsPublicPostSummary[] } | null>(initial?.authorPage ?? null);
+  const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState<string | null>(null);
+  // Server-loaded data covers the first render; the fetch effects below skip
+  // until mount has finished, then behave as before on any route change.
+  const seeded = useRef(!!initial);
   // §34 — computed exactly once per mount of this page component, then
   // threaded unchanged into every BlockList this render produces (a model
   // can have more than one 'blocks' field). See BlockList's own comment
-  // for why this can't live inside BlockList itself.
-  const visitorSegment = useMemo(() => getVisitorSegment(), []);
+  // for why this can't live inside BlockList itself. A server-rendered page
+  // starts from the default segment (the server cannot know the visitor) so
+  // hydration matches, then switches to the real one once mounted.
+  const [visitorSegment, setVisitorSegment] = useState(() => (initial ? DEFAULT_VISITOR_SEGMENT : getVisitorSegment()));
+  useEffect(() => { if (initial) setVisitorSegment(getVisitorSegment()); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Dates on a server-rendered page start in UTC (all the server knows), so
+  // hydration matches, then switch to the visitor's own timezone.
+  const [localDates, setLocalDates] = useState(!initial);
+  useEffect(() => { setLocalDates(true); }, []);
 
   useEffect(() => {
-    if (!tenantSlug) return;
+    if (!tenantSlug || seeded.current) return;
     setLoading(true);
     setError(null);
     apiFetch(`/v1/cms/public/${tenantSlug}`)
@@ -207,6 +237,7 @@ export function OneSitePublic() {
 
   useEffect(() => {
     if (!tenantSlug || !pageSlug || isBlogRoute || isSearchRoute) { setPage(null); return; }
+    if (seeded.current) return;
     setLoading(true);
     setError(null);
     apiFetch(`/v1/cms/public/${tenantSlug}/pages/${pageSlug}${previewQS}`)
@@ -218,6 +249,7 @@ export function OneSitePublic() {
   // §32 — real search, submitted from SearchBox.
   useEffect(() => {
     if (!tenantSlug || !isSearchRoute) { setSearchResults(null); return; }
+    if (seeded.current) return;
     setSearchResults(null);
     apiFetch(`/v1/cms/public/${tenantSlug}/search?q=${encodeURIComponent(searchQuery)}`)
       .then(setSearchResults)
@@ -228,22 +260,25 @@ export function OneSitePublic() {
   // alongside the site itself; a specific month's posts load only when a
   // visitor is actually on an archive route.
   useEffect(() => {
-    if (!tenantSlug) return;
+    if (!tenantSlug || seeded.current) return;
     apiFetch(`/v1/cms/public/${tenantSlug}/blog/archive`).then(setArchiveMonths).catch(() => setArchiveMonths([]));
   }, [tenantSlug]);
   useEffect(() => {
     if (!tenantSlug || !isArchiveRoute) { setArchivePosts(null); return; }
+    if (seeded.current) return;
     apiFetch(`/v1/cms/public/${tenantSlug}/blog/archive/${year}/${month}`).then(setArchivePosts).catch(() => setArchivePosts([]));
   }, [tenantSlug, isArchiveRoute, year, month]);
 
   // §36 — author pages.
   useEffect(() => {
     if (!tenantSlug || !authorId) { setAuthorPage(null); return; }
+    if (seeded.current) return;
     apiFetch(`/v1/cms/public/${tenantSlug}/blog/author/${authorId}`).then(setAuthorPage).catch(() => setAuthorPage({ authorName: 'Unknown', posts: [] }));
   }, [tenantSlug, authorId]);
 
   useEffect(() => {
     if (!tenantSlug || !postSlug) { setPost(null); return; }
+    if (seeded.current) return;
     setLoading(true);
     setError(null);
     apiFetch(`/v1/cms/public/${tenantSlug}/posts/${postSlug}${previewQS}`)
@@ -258,6 +293,7 @@ export function OneSitePublic() {
   // defined for that model rather than a hand-built template per type.
   useEffect(() => {
     if (!tenantSlug || !modelKey || entrySlug) { setModelIndex(null); return; }
+    if (seeded.current) return;
     setLoading(true);
     setError(null);
     apiFetch(`/v1/cms/public/${tenantSlug}/m/${modelKey}`)
@@ -268,6 +304,7 @@ export function OneSitePublic() {
 
   useEffect(() => {
     if (!tenantSlug || !modelKey || !entrySlug) { setModelEntry(null); return; }
+    if (seeded.current) return;
     setLoading(true);
     setError(null);
     apiFetch(`/v1/cms/public/${tenantSlug}/m/${modelKey}/${entrySlug}${previewQS}`)
@@ -285,6 +322,8 @@ export function OneSitePublic() {
   // and it survives the page unloading, which a plain fetch() wouldn't.
   // Remember the landing link's UTM tags for any form sent later in this tab.
   useEffect(() => { rememberUtm(); }, []);
+  // Declared after every fetch effect above, so it runs after them on mount.
+  useEffect(() => { seeded.current = false; }, []);
 
   useEffect(() => {
     if (!tenantSlug || previewToken) return;
@@ -494,7 +533,7 @@ export function OneSitePublic() {
   const radiusPx = CMS_RADIUS_PX[site.settings.radius] || CMS_RADIUS_PX.rounded;
 
   function fmtDate(iso: string) {
-    return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', ...(localDates ? {} : { timeZone: 'UTC' }) });
   }
 
   // §11 — a page's own template controls the site chrome around it. Only

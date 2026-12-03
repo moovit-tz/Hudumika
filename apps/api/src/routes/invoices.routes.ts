@@ -1005,6 +1005,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
           sourceModule: 'AR',
           sourceId: inv.id,
           createdBy: user.sub,
+          postingKey: `ar.invoice:${inv.id}`,
           lines: invoiceJournalLines(glGrand, { net: glNet, tax: glTax }, inv.business_line_id, null, inv.currency, fx),
         }, trx);
       }
@@ -1153,6 +1154,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
               sourceModule: 'AR',
               sourceId: inv.id,
               createdBy: user.sub,
+              postingKey: `ar.invoice:${inv.id}`,
               lines: invoiceJournalLines(
                 glGrand2,
                 { net: glNet2, tax: glTax2 },

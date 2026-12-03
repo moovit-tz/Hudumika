@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../../lib/router.js';
 import { useSessionDraft } from '../../hooks/useSessionDraft.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { Icon } from '../../components/Icon.js';

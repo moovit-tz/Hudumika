@@ -25,10 +25,10 @@ const template = (
  * allowing a tenant to customise the installed copy in Email Templates.
  */
 export const APP_EMAIL_TEMPLATE_CATALOG: AppEmailTemplateCatalogEntry[] = [
-  template('Lens', 'lens.insight.ready', 'AI Insight Ready', 'Notifies a user when a requested AI insight is ready.', 'transactional', ['ai', 'insight']),
-  template('Lens', 'lens.report.ready', 'AI Report Ready', 'Delivers a completed Lens analysis report.', 'transactional', ['ai', 'report']),
-  template('Lens', 'lens.automation.failed', 'AI Automation Failed', 'Alerts the automation owner when a Lens workflow fails.', 'transactional', ['ai', 'automation', 'failure']),
-  template('Lens', 'lens.usage.summary', 'AI Usage Summary', 'Summarises Lens usage, savings and key metrics.', 'transactional', ['ai', 'metrics', 'digest']),
+  template('Source', 'lens.insight.ready', 'AI Insight Ready', 'Notifies a user when a requested AI insight is ready.', 'transactional', ['ai', 'insight']),
+  template('Source', 'lens.report.ready', 'AI Report Ready', 'Delivers a completed Source analysis report.', 'transactional', ['ai', 'report']),
+  template('Source', 'lens.automation.failed', 'AI Automation Failed', 'Alerts the automation owner when a Source workflow fails.', 'transactional', ['ai', 'automation', 'failure']),
+  template('Source', 'lens.usage.summary', 'AI Usage Summary', 'Summarises Source usage, savings and key metrics.', 'transactional', ['ai', 'metrics', 'digest']),
 
   template('ClearOS', 'clearos.declaration.submitted', 'Declaration Submitted', 'Confirms that a customs declaration was submitted.', 'transactional', ['customs', 'declaration']),
   template('ClearOS', 'clearos.declaration.assessed', 'Declaration Assessed', 'Notifies stakeholders when customs assessment is available.', 'transactional', ['customs', 'assessment']),
@@ -53,10 +53,10 @@ export const APP_EMAIL_TEMPLATE_CATALOG: AppEmailTemplateCatalogEntry[] = [
   template('Bliss', 'bliss.meeting.cancelled', 'Meeting Cancelled', 'Notifies participants that a meeting was cancelled.', 'transactional', ['meeting', 'cancelled']),
   template('Bliss', 'bliss.action_items.ready', 'Meeting Action Items', 'Shares action items captured from a meeting.', 'transactional', ['meeting', 'tasks']),
 
-  template('ComplyOS', 'complyos.task.assigned', 'Compliance Task Assigned', 'Notifies an owner about an assigned compliance task.', 'transactional', ['compliance', 'task']),
-  template('ComplyOS', 'complyos.incident.reported', 'Compliance Incident Reported', 'Alerts compliance owners about a reported incident.', 'transactional', ['compliance', 'incident']),
-  template('ComplyOS', 'complyos.policy.review_due', 'Policy Review Due', 'Reminds a policy owner that review is due.', 'transactional', ['compliance', 'policy', 'reminder']),
-  template('ComplyOS', 'complyos.monthly.report', 'Monthly Compliance Report', 'Delivers compliance posture, renewals and incident metrics.', 'transactional', ['compliance', 'metrics', 'report']),
+  template('Custodia', 'complyos.task.assigned', 'Compliance Task Assigned', 'Notifies an owner about an assigned compliance task.', 'transactional', ['compliance', 'task']),
+  template('Custodia', 'complyos.incident.reported', 'Compliance Incident Reported', 'Alerts compliance owners about a reported incident.', 'transactional', ['compliance', 'incident']),
+  template('Custodia', 'complyos.policy.review_due', 'Policy Review Due', 'Reminds a policy owner that review is due.', 'transactional', ['compliance', 'policy', 'reminder']),
+  template('Custodia', 'complyos.monthly.report', 'Monthly Compliance Report', 'Delivers compliance posture, renewals and incident metrics.', 'transactional', ['compliance', 'metrics', 'report']),
 
   template('CRM', 'crm.contact.assigned', 'Contact Assigned', 'Notifies a user that a CRM contact was assigned.', 'transactional', ['crm', 'contact']),
   template('CRM', 'crm.deal.stage_changed', 'Deal Stage Updated', 'Notifies deal stakeholders about a pipeline stage change.', 'transactional', ['crm', 'deal', 'update']),

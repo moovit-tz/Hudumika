@@ -224,6 +224,20 @@ let linkedTasks: LinkedTask[] = [];
 let settings: AppSettings = { calendarDefaultView: 'month', weekStartsMonday: false, tasksDefaultView: 'today' };
 let hydrated = false;
 
+// Server snapshots (useSyncExternalStore's third argument): what a page
+// rendered on the Next server, and the browser's hydration pass over it, see.
+// Always these fixed initial values, never the module's own variables, which
+// on the server live in one process shared by every visitor.
+const SERVER_EVENTS: CalendarEvent[] = [];
+const SERVER_LISTS: TaskList[] = [];
+const SERVER_TODOS: Todo[] = [];
+const SERVER_LINKED: LinkedTask[] = [];
+const SERVER_SETTINGS: AppSettings = { calendarDefaultView: 'month', weekStartsMonday: false, tasksDefaultView: 'today' };
+// The calendar's "today" depends on the visitor's clock and timezone; a page
+// that shows it must render it after mounting. Fixed so both sides agree.
+const SERVER_CALENDAR_DATE = new Date(0);
+const SERVER_MEET_WITH: MeetWithPerson[] = [];
+
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -311,7 +325,8 @@ function fromApiEvent(row: any): CalendarEvent {
 /** Loads this user's lists/tasks/events/settings/linked-tasks once per session.
  *  Called on demand by any consumer hook, or explicitly when refreshing after a mutation. */
 export async function hydrateTasksFromServer(): Promise<void> {
-  if (hydrated) return;
+  // Called during render; on the server there is no session to load with.
+  if (typeof window === 'undefined' || hydrated) return;
   hydrated = true;
   try {
     const [listsRes, itemsRes, eventsRes, settingsRes, linkedRes] = await Promise.all([
@@ -346,7 +361,7 @@ export function resetTasksCache(): void {
 }
 
 // ── Store APIs — Events ──
-export function useEvents() { hydrateTasksFromServer(); return useSyncExternalStore(subscribe, () => events); }
+export function useEvents() { hydrateTasksFromServer(); return useSyncExternalStore(subscribe, () => events, () => SERVER_EVENTS); }
 
 /** Re-fetches the full event list from the server, replacing local state.
  *  Needed after any change to a recurring event's own pattern (its
@@ -480,7 +495,7 @@ export async function importCalendarICS(file: File): Promise<{ imported: number;
 }
 
 // ── Store APIs — Lists ──
-export function useLists() { hydrateTasksFromServer(); return useSyncExternalStore(subscribe, () => lists); }
+export function useLists() { hydrateTasksFromServer(); return useSyncExternalStore(subscribe, () => lists, () => SERVER_LISTS); }
 
 /** The permanent, undeletable first list — created server-side on first load. Compare against this instead of a fixed id, since it's a real per-user server-generated UUID. */
 export function inboxListId(): string | undefined { return lists[0]?.id; }
@@ -509,7 +524,7 @@ export function deleteList(id: string) {
 }
 
 // ── Store APIs — Todos ──
-export function useTodos() { hydrateTasksFromServer(); return useSyncExternalStore(subscribe, () => todos); }
+export function useTodos() { hydrateTasksFromServer(); return useSyncExternalStore(subscribe, () => todos, () => SERVER_TODOS); }
 
 export function addTodo(input: Partial<Omit<Todo, 'id' | 'createdAt'>> & { title: string }) {
   const listId = input.listId || lists[0]?.id || 'inbox';
@@ -717,10 +732,10 @@ export function deleteSubtask(todoId: string, subtaskId: string) {
 }
 
 // ── Linked tasks from other apps (read-only) ──
-export function useLinkedTasks() { return useSyncExternalStore(subscribe, () => linkedTasks); }
+export function useLinkedTasks() { return useSyncExternalStore(subscribe, () => linkedTasks, () => SERVER_LINKED); }
 
 // ── Settings ──
-export function useAppSettings() { return useSyncExternalStore(subscribe, () => settings); }
+export function useAppSettings() { return useSyncExternalStore(subscribe, () => settings, () => SERVER_SETTINGS); }
 
 export function updateAppSettings(patch: Partial<AppSettings>) {
   settings = { ...settings, ...patch };
@@ -747,6 +762,7 @@ export function useActiveTaskView(): TaskViewId {
   return useSyncExternalStore(
     fn => { viewListeners.add(fn); return () => viewListeners.delete(fn); },
     () => activeTaskView,
+    () => 'today' as TaskViewId,
   );
 }
 
@@ -766,6 +782,7 @@ export function useCurrentCalendarDate(): Date {
   return useSyncExternalStore(
     fn => { calendarDateListeners.add(fn); return () => calendarDateListeners.delete(fn); },
     () => currentCalendarDate,
+    () => SERVER_CALENDAR_DATE,
   );
 }
 
@@ -792,6 +809,7 @@ export function useMeetWithPeople(): MeetWithPerson[] {
   return useSyncExternalStore(
     fn => { meetWithListeners.add(fn); return () => meetWithListeners.delete(fn); },
     () => meetWithPeople,
+    () => SERVER_MEET_WITH,
   );
 }
 export function addMeetWithPerson(p: MeetWithPerson) {

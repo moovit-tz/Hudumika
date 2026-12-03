@@ -10,6 +10,7 @@ import { encryptJson, decryptJson } from '../services/onsite-secrets.service.js'
 import { env } from '../config/env.js';
 import { normalizePhone } from '../lib/phone.js';
 import { verifyTwilioSignature } from '../integrations/sms.js';
+import { currentRequestId } from '../lib/request-context.js';
 
 // TENANT_ADMIN is a live, still-issued legacy alias for ADMIN — every file
 // that wants admin-equivalent access lists both explicitly (cms.routes.ts's
@@ -501,7 +502,7 @@ export async function smsRoutes(fastify: FastifyInstance) {
       const distinct = new Map<string, typeof members[number]>();
       for (const member of members) distinct.set(normalizePhone(member.phone) || member.phone, member);
       const rows = [...distinct.values()].map(m => ({
-        tenant_id: user.tenant_id, user_id: user.sub, to_number: m.phone, body,
+        request_id: currentRequestId() ?? null, tenant_id: user.tenant_id, user_id: user.sub, to_number: m.phone, body,
         status: 'queued' as const, segments: body.length <= 160 ? 1 : Math.ceil(body.length / 153),
         source_app: 'sms', campaign_id: campaign.id, template_id: campaign.template_id, contact_name: m.name,
       }));

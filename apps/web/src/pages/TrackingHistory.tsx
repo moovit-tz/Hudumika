@@ -4,7 +4,7 @@ import { DateRangePicker } from '../components/ui/date-picker.js';
 import type { DateRange } from 'react-day-picker';
 import { Banner } from '../components/ui/alert.js';
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../lib/router.js';
 import { MapContainer, Polyline, Marker, Popup } from 'react-leaflet';
 import { Line } from 'react-chartjs-2';
 import {

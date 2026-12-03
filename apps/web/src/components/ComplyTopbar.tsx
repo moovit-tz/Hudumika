@@ -60,7 +60,7 @@ export function ComplyTopbar({ onMenuToggle }: Props) {
           placeholder="Search here..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          aria-label="Search ComplyOS"
+          aria-label="Search Custodia"
         />
       </div>
 

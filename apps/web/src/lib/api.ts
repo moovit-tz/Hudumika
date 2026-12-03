@@ -1,4 +1,5 @@
 import { clearIdleLockState } from './idleLockKeys.js';
+import { ENV } from './env.js';
 import { capturePageState } from './pageState.js';
 
 // Both dev and prod serve the API behind the same origin: in dev the Vite
@@ -7,7 +8,7 @@ import { capturePageState } from './pageState.js';
 // In prod, nginx already reverse-proxies the same paths. An explicit
 // VITE_API_URL override keeps direct-to-server calls possible (e.g. a CI
 // smoke test that skips the proxy), but for normal dev nothing is needed.
-export const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+export const BASE_URL = ENV.API_URL?.replace(/\/$/, '') ?? '';
 
 /** Reads the non-httpOnly CSRF cookie the server sets alongside every
  *  session cookie (double-submit pattern — see apps/api/src/middleware/csrf.ts).
@@ -134,6 +135,14 @@ async function doFetch(path: string, options: RequestInit = {}): Promise<Respons
   const headers = new Headers(options.headers);
   const csrf = csrfToken();
   if (csrf) headers.set('X-CSRF-Token', csrf);
+  // One key per logical POST, kept across the 401-refresh retry below, so the
+  // server (middleware/idempotency.ts) runs it once even if it is resent.
+  if ((options.method || 'GET').toUpperCase() === 'POST' && !headers.has('Idempotency-Key')) {
+    const key = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    headers.set('Idempotency-Key', key);
+  }
 
   // Only set JSON content type when there's an actual body to send — Fastify's
   // default JSON body parser rejects an empty body when Content-Type is set

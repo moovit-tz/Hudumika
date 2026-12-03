@@ -1,5 +1,5 @@
 import React from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { AuthCard } from './Login.js';
 

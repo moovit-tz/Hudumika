@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '../lib/router.js';
 import { Icon } from './Icon.js';
 import type { IconName } from './Icon.js';
 

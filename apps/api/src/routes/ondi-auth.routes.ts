@@ -11,7 +11,7 @@ import { CommEventsService } from '../services/comm-events.service.js';
 import { env } from '../config/env.js';
 import { setSessionCookies } from '../lib/cookies.js';
 import { recordLogin } from './auth.routes.js';
-import { webauthnOrigin, webauthnRpID } from '../lib/webauthn-config.js';
+import { webauthnExpectedOrigins, webauthnRpID } from '../lib/webauthn-config.js';
 import { recordAuthEvent } from '../lib/audit-chain.js';
 import { verifyMicrosoftIdToken } from '../lib/microsoft-oidc.js';
 import { verifyAppleIdToken } from '../lib/apple-oidc.js';
@@ -523,7 +523,7 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
       verification = await verifyAuthenticationResponse({
         response,
         expectedChallenge: challenge,
-        expectedOrigin: webauthnOrigin(),
+        expectedOrigin: webauthnExpectedOrigins(),
         expectedRPID: webauthnRpID(),
         credential: {
           id: credRow.passkey_credential_id,

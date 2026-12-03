@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '../lib/router.js';
 import type { IndustryCostAllocation, IndustryCostSource, IndustryWork } from '@hudumika/types';
 import { apiFetch } from '../lib/api.js';
 import { formatAmount } from '../lib/currency.js';

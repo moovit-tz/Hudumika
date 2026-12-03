@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../../lib/router.js';
 import type { AppId, SignDocumentDefinition, SignDocumentLanguage, SignDocumentQuestion, SignDocumentType } from '@hudumika/types';
 import { APP_REGISTRY } from '../../lib/appRegistry.js';
 import { useBranding } from '../../hooks/useBranding.js';

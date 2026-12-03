@@ -3,12 +3,16 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY apps/next/package.json apps/next/package.json
 COPY packages/types/package.json packages/types/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+# The web app ships as Next.js (apps/next renders apps/web/src); the Vite
+# bundle is no longer built for production (docs/NEXT_MIGRATION.md).
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build -w packages/types && npm run build -w packages/ui && npm run build -w apps/api && npm run build -w apps/next
 
 FROM build AS production-dependencies
 RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund && mkdir -p apps/api/node_modules
@@ -30,12 +34,23 @@ WORKDIR /app/apps/api
 EXPOSE 3001
 CMD ["node", "--conditions=production", "dist/index.js"]
 
-FROM caddy:2-alpine AS web
-COPY --from=build /app/apps/web/dist /srv/web
-COPY deploy/contabo/Caddyfile /etc/caddy/Caddyfile
-COPY deploy/contabo/admin-console.Caddyfile /etc/caddy/admin-console.Caddyfile
-COPY deploy/contabo/gateway-entrypoint.sh /usr/local/bin/gateway-entrypoint
-ENTRYPOINT ["sh", "/usr/local/bin/gateway-entrypoint"]
+# Next.js standalone server (output: 'standalone', traced from the repo root).
+FROM node:24-bookworm-slim AS next
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build --chown=node:node /app/apps/next/.next/standalone ./
+COPY --from=build --chown=node:node /app/apps/next/.next/static ./apps/next/.next/static
+COPY --from=build --chown=node:node /app/apps/next/public ./apps/next/public
+USER node
+EXPOSE 3000
+CMD ["node", "apps/next/server.js"]
+
+# Gateway: nginx + certbot (deploy/contabo/nginx). Routes the API paths to the
+# api container and everything else to next, on every configured host.
+FROM nginx:1.27-alpine AS web
+RUN apk add --no-cache certbot && rm -f /etc/nginx/conf.d/default.conf
+COPY deploy/contabo/nginx/ /etc/nginx/hudumika/
+ENTRYPOINT ["sh", "/etc/nginx/hudumika/gateway-entrypoint.sh"]
 
 FROM postgres:16-bookworm AS backup
 RUN apt-get update && apt-get install -y --no-install-recommends restic ca-certificates && rm -rf /var/lib/apt/lists/*

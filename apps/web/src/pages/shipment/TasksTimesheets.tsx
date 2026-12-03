@@ -7,7 +7,7 @@ import { PersonAvatar } from '../../components/PersonAvatar.js';
 import { ExaminationsQueue } from '../../components/ExaminationsQueue.js';
 import { DangerousGoodsPanel } from '../../components/DangerousGoodsPanel.js';
 import { usePageSEO } from '../../hooks/usePageSEO.js';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from '../../lib/router.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { Icon } from '../../components/Icon.js';
 import { Spinner, PageLoading } from '../../components/ui/spinner.js';

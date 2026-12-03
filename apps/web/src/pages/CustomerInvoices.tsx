@@ -1,6 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { usePageSEO } from '../hooks/usePageSEO.js';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link } from '../lib/router.js';
 import { QRCodeSVG } from 'qrcode.react';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';

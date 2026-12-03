@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../lib/router.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { MetricCard } from '../../components/MetricCard.js';
 import { SectionCard } from '../../components/SectionCard.js';
@@ -66,7 +66,7 @@ export function GovernanceOverview() {
 
   return (
     <div className="gov-page">
-      <PageHeader crumbs={[{ label: 'ComplyOS', to: '/complyos' }, 'Governance']} titlePlain="Governance" titleEm="overview"
+      <PageHeader crumbs={[{ label: 'Custodia', to: '/complyos' }, 'Governance']} titlePlain="Governance" titleEm="overview"
         subtitle="Whether purchases, tenders, approvals and policy changes across the group followed the rules in your authority matrix."
         actions={<div className="gov-actions">
           {isAdmin && <Button variant="outline" size="sm" disabled={rebuilding} onClick={rebuild}><Icon name="refresh" size={14} />{rebuilding ? 'Rebuilding…' : 'Rebuild from past records'}</Button>}

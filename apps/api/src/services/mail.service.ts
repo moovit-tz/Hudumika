@@ -5,6 +5,7 @@ import { withTenant } from '../db/client.js';
 import { MailTemplateService } from './mail-template.service.js';
 import { EmailIntegration } from '../integrations/email.js';
 import { MinioIntegration } from '../integrations/minio.js';
+import { currentRequestId } from '../lib/request-context.js';
 
 interface EnqueueInput {
   /** Internal deterministic UUID for a caller-managed idempotency transaction. */
@@ -104,6 +105,7 @@ export const MailService = {
   async enqueueInTransaction(trx: Transaction<Database>, tenantId: string, input: EnqueueInput, claimToken?: string): Promise<string> {
       const row = await trx.insertInto('email_outbox').values({
         id: input.outboxId,
+        request_id: currentRequestId() ?? null,
         tenant_id: tenantId,
         status: claimToken ? 'sending' : 'pending',
         claim_token: claimToken ?? null,

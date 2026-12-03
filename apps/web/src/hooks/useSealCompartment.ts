@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useCallback } from 'react';
+import { useBrowserValue } from '../lib/hydration.js';
 
 // Persisted "which SEAL warehouse (compartment) am I viewing" selection —
 // mirrors the localStorage + custom-event pattern useFullLayout.ts already
@@ -13,7 +14,8 @@ function readCompartmentId(): string | null {
 }
 
 export function useSealCompartmentId(): [string | null, (id: string | null) => void] {
-  const [id, setId] = useState<string | null>(readCompartmentId);
+  // Per browser: on a server-rendered page it applies right after mounting.
+  const [id, setId] = useBrowserValue<string | null>(readCompartmentId, null);
 
   useEffect(() => {
     const handler = () => setId(readCompartmentId());

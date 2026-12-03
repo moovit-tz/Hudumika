@@ -1,6 +1,6 @@
 // ─── OndiSSO.tsx — Perfected Ondi SSO, Inbound/Outbound IdP & Flow Architecture ──
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link } from '../lib/router.js';
 import { apiFetch, BASE_URL } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';

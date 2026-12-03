@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../lib/router.js';
 import { apiFetch, apiDownload, apiUploadWithProgress } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 

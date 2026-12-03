@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from '../../lib/router.js';
 import type { SealAppointment } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
 import { MetricsRow } from '../../components/MetricCard.js';

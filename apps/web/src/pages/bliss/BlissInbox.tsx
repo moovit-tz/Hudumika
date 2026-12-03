@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../../lib/router.js';
 import { Icon } from '../../components/Icon.js';
 import { usePageSEO } from '../../hooks/usePageSEO.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
@@ -8,6 +8,7 @@ import { Tip } from '../../components/ui/tooltip.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { Support, type ViewMode } from '../Support.js';
 import { Chat } from '../Chat.js';
+import { useBrowserValue } from '../../lib/hydration.js';
 
 /** Support Center — the real, backend-integrated ticket inbox (Support.tsx:
  *  real /v1/support/tickets data, the WhatsApp/Email/SMS/Reply broadcast
@@ -30,7 +31,7 @@ export const BlissInbox: React.FC = () => {
   // up into this header, next to Settings, as an explicit two-way switcher.
   // Meaningless for Team Chat (no table layout there), so it only renders
   // for the Customer Conversations view.
-  const [viewMode, setViewMode] = useState<ViewMode>(() => (localStorage.getItem('bliss_tix_view') as ViewMode) || 'chat');
+  const [viewMode, setViewMode] = useBrowserValue<ViewMode>(() => (localStorage.getItem('bliss_tix_view') as ViewMode) || 'chat', 'chat');
   // Derived straight from the URL, not mirrored into its own useState — a
   // ?view=team link (a search result, a notification, the sidebar's Live
   // Chat/Team Chat items) used to only take effect on first mount, since a

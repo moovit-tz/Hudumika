@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '../../lib/router.js';
 import { apiFetch } from '../../lib/api.js';
 import type { Workflow, WorkflowStep, FieldCondition, AutoComm } from './ClearanceWorkflowList.js';
 import type { CreateWorkflowInput } from '@hudumika/types';

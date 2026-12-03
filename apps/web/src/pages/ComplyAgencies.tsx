@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/badge.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { Card } from '../components/ui/card.js';
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { useComplyAgencyDirectory } from '../hooks/useComply.js';
@@ -32,7 +32,7 @@ export function ComplyAgencies() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Government Agencies']}
+        crumbs={['Custodia', 'Government Agencies']}
         titlePlain="Government"
         titleEm="agencies"
         subtitle="All regulatory bodies relevant to business compliance in Tanzania"

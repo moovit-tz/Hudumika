@@ -3,7 +3,7 @@ import { Input } from '../components/ui/input.js';
 import { Card } from '../components/ui/card.js';
 import { Button } from '../components/ui/button.js';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../lib/router.js';
 import { Icon } from '../components/Icon.js';
 import { useComplyCalendar, useComplyAgencyDirectory } from '../hooks/useComply.js';
 import { apiFetch } from '../lib/api.js';
@@ -68,7 +68,7 @@ export function ComplyCalendar() {
   return (
     <div className="comply-page">
       <PageHeader
-        crumbs={['ComplyOS', 'Compliance Calendar']}
+        crumbs={['Custodia', 'Compliance Calendar']}
         titlePlain="Compliance"
         titleEm="calendar"
         subtitle="Renewal windows, filing deadlines, and penalty dates"

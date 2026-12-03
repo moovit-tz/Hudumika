@@ -1,6 +1,6 @@
 import { useLocale } from '../hooks/useLocale.js';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../lib/router.js';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { useAuth } from '../hooks/useAuth.js';
 import { Icon } from './Icon.js';

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { beforeAll, afterAll, it, expect, describe } from 'vitest';
 import { dbPlatform } from '../db/client.js';
 import { encryptLensCredential, decryptLensCredential, verifyHmacSha256, verifySlackSignature } from '../services/lens-crypto.service.js';
@@ -35,7 +36,6 @@ describe('Lens Production Architecture', () => {
       const secret = 'webhook_secret_key_999';
 
       // Compute valid signature
-      const { createHmac } = require('node:crypto');
       const validSig = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
       const invalidSig = 'sha256=' + '0000000000000000000000000000000000000000000000000000000000000000';
 
@@ -49,7 +49,6 @@ describe('Lens Production Architecture', () => {
       const secret = 'slack_signing_secret_xyz';
       const nowTs = Math.floor(Date.now() / 1000).toString();
 
-      const { createHmac } = require('node:crypto');
       const sigBase = `v0:${nowTs}:${rawBody}`;
       const validSig = 'v0=' + createHmac('sha256', secret).update(sigBase).digest('hex');
 

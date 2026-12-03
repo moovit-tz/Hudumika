@@ -19,22 +19,25 @@ domain="$(python3 deploy/contabo/init.py --print-domain)"
 # is built, released, health-checked and rolled back with api and gateway.
 admin_domain="$(python3 deploy/contabo/init.py --print-admin-domain)"
 compose=(docker compose --env-file .env.production -f deploy/contabo/compose.yaml)
-app_services=(api gateway)
+app_services=(api next gateway)
 if [[ -n "$admin_domain" ]]; then
   compose+=(--profile admin)
-  app_services=(api admin-api gateway)
+  app_services=(api admin-api next gateway)
 fi
 "${compose[@]}" config --quiet
 mkdir -p deploy/contabo/.state
 old_api_container="$("${compose[@]}" ps -q api)"
 old_web_container="$("${compose[@]}" ps -q gateway)"
+old_next_container="$("${compose[@]}" ps -q next)"
 old_admin_container=""
 [[ -n "$admin_domain" ]] && old_admin_container="$("${compose[@]}" ps -q admin-api)"
 if [[ -n "$old_api_container" && -n "$old_web_container" ]]; then
   docker tag "$(docker inspect --format '{{.Image}}' "$old_api_container")" hudumika-api:rollback
   docker tag "$(docker inspect --format '{{.Image}}' "$old_web_container")" hudumika-web:rollback
+  # The first nginx/Next release has no previous next container to roll back to.
+  [[ -n "$old_next_container" ]] && docker tag "$(docker inspect --format '{{.Image}}' "$old_next_container")" hudumika-next:rollback
 fi
-"${compose[@]}" build --pull api gateway backup
+"${compose[@]}" build --pull api next gateway backup
 "${compose[@]}" up -d --wait db redis clamav
 "${compose[@]}" run --rm --no-deps storage-init
 # A failed backup or migration stops rollout before replacing the app.
@@ -48,6 +51,9 @@ rollback() {
   if [[ -n "$old_api_container" && -n "$old_web_container" ]]; then
     echo 'Deployment failed; restoring previous application images. Schema changes are retained.' >&2
     "${compose[@]}" -f deploy/contabo/rollback.yaml up -d --no-build api gateway || true
+    if [[ -n "$old_next_container" ]]; then
+      "${compose[@]}" -f deploy/contabo/rollback.yaml up -d --no-build next || true
+    fi
     # admin-api runs the api image, so the same rollback tag restores it; one
     # that did not exist before this deploy is stopped instead.
     if [[ -n "$old_admin_container" ]]; then
@@ -62,6 +68,8 @@ trap rollback ERR
 "${compose[@]}" up -d --wait "${app_services[@]}"
 curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "https://$domain/health"
 echo
+# The web app itself (Next.js behind nginx), not just the API.
+curl --fail --silent --show-error --output /dev/null --retry 12 --retry-delay 5 --retry-all-errors "https://$domain/login"
 if [[ -n "$admin_domain" ]]; then
   # The public host must refuse staff routes, and admin-api must refuse customer routes.
   public_staff="$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$domain/v1/staff/me")"

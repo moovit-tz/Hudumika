@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { usePageSEO } from '../hooks/usePageSEO.js';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from '../lib/router.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useShipments } from '../hooks/useShipments.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -28,6 +28,7 @@ import { Icon } from '../components/Icon.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
 import { PageHeader } from '../components/PageHeader.js';
 import '../components/ui/kanban-board.css';
+import { useBrowserValue } from '../lib/hydration.js';
 import {
   DECLARATION_STATUSES, LANES, LANE, STATUS_VARIANT, declMoney,
 } from '../lib/declarationMeta.js';
@@ -415,10 +416,10 @@ export const CommandCenter: React.FC = () => {
    * A stored choice still wins: this only decides what someone sees who has
    * never touched the toggle. Anyone who has picked List keeps List.
    */
-  const [viewMode, setViewMode] = useState<'list' | 'board'>(() => {
+  const [viewMode, setViewMode] = useBrowserValue<'list' | 'board'>(() => {
     const saved = localStorage.getItem('ops_viewMode');
     return saved === 'list' || saved === 'board' ? saved : 'board';
-  });
+  }, 'board');
   const [expanded, setExpanded] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);

@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { MinioIntegration } from '../integrations/minio.js';
 import { applyAutoAssignRules, fireNotificationTrigger } from './support.routes.js';
-import type { OrgJWTPayload, TicketPriority } from '@hudumika/types';
+import type { OrgJWTPayload, SafeOrgUser, TicketPriority } from '@hudumika/types';
 
 // Mirrors support.routes.ts's own SLA_HOURS — not exported from there (a
 // module-private const), small enough to duplicate rather than couple the
@@ -96,6 +96,25 @@ export async function orgRoutes(fastify: FastifyInstance) {
   // unlike customers.organization_id, since a tenant admin describing their
   // own company carries no cross-tenant claim). Distinct from /customers:
   // this is "you also run a workspace here", not "you're a client of one".
+  // GET /v1/org/me — the signed-in organization user, in the same shape
+  // /auth/org-login returns. The portal kept this only in the browser's
+  // storage; the Next server reads it with the visitor's org session to render
+  // the portal (apps/next). An inactive or removed user is not signed in.
+  fastify.get('/me', async (req, reply) => {
+    const user = orgUser(req);
+    const row = await dbPlatform.selectFrom('organization_users')
+      .select(['id', 'organization_id', 'email', 'name', 'active', 'created_at', 'updated_at'])
+      .where('id', '=', user.sub)
+      .where('organization_id', '=', user.org_id)
+      .executeTakeFirst();
+    if (!row || !row.active) return reply.status(401).send({ error: 'Your organization sign-in is no longer valid.' });
+    const me: SafeOrgUser = {
+      id: row.id, org_id: row.organization_id, email: row.email, name: row.name, active: row.active,
+      created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(),
+    };
+    return me;
+  });
+
   fastify.get('/workspaces', async (req) => {
     const user = orgUser(req);
     return dbPlatform.selectFrom('tenants')

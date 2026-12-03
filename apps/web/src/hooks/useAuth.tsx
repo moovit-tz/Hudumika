@@ -120,13 +120,27 @@ async function hydrateIdentityFromServer(setUser: (u: any) => void): Promise<voi
   } catch { /* keep the cached user */ }
 }
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<SafeUser | null>(null);
-  const [loading, setLoading] = useState(true);
+/**
+ * `initialUser` is the account a server-rendered page already read with the
+ * visitor's session (apps/next/lib/session.ts), so the first render, on the
+ * server and in the browser, is signed in. It is merged into this browser's
+ * stored copy (which has fields /identity/me does not, such as
+ * impersonated_by) only when both are the same account; then everything
+ * below runs as before. Without it (the Vite app) nothing changes.
+ */
+export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: SafeUser | null }> = ({ children, initialUser }) => {
+  const [user, setUser] = useState<SafeUser | null>(initialUser ?? null);
+  const [loading, setLoading] = useState(!initialUser);
 
   const isImpersonating = !!user?.impersonated_by;
 
   useEffect(() => {
+    if (initialUser) {
+      let stored: any = null;
+      try { stored = JSON.parse(localStorage.getItem(KEYS.user) || 'null'); } catch { /* replaced below */ }
+      const merged = stored?.id === initialUser.id ? { ...stored, ...initialUser } : initialUser;
+      localStorage.setItem(KEYS.user, JSON.stringify(merged));
+    }
     const storedUser = localStorage.getItem(KEYS.user);
     if (storedUser) {
       try {
@@ -477,3 +491,8 @@ export const useAuth = () => {
   }
   return context;
 };
+
+/** The auth context, or null outside an AuthProvider — for shared hooks that
+ *  also run on public pages rendered by a Next route (no AuthProvider there),
+ *  such as useBranding. Everything inside the app keeps using useAuth(). */
+export const useOptionalAuth = () => useContext(AuthContext);

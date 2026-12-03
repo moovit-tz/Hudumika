@@ -5,7 +5,7 @@ import { Redis } from 'ioredis';
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { withTenant } from '../db/client.js';
 import { generateTotpSecret, buildTotpUri, verifyTotp, generateBackupCodes } from '../lib/totp.js';
-import { webauthnOrigin, webauthnRpID, WEBAUTHN_RP_NAME } from '../lib/webauthn-config.js';
+import { webauthnExpectedOrigins, webauthnRpID, WEBAUTHN_RP_NAME } from '../lib/webauthn-config.js';
 import { recordAuthEvent, verifyAuditChain } from '../lib/audit-chain.js';
 import { computeTrustScore } from '../lib/trust-score.js';
 import { evaluateAccess } from '../lib/authz-check.js';
@@ -425,7 +425,7 @@ export default async function securityRoutes(fastify: FastifyInstance) {
       verification = await verifyRegistrationResponse({
         response: request.body.response,
         expectedChallenge: challenge,
-        expectedOrigin: webauthnOrigin(),
+        expectedOrigin: webauthnExpectedOrigins(),
         expectedRPID: webauthnRpID(),
       });
     } catch (err: any) {

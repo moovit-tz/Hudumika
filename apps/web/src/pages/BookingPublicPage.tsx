@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { PageLoading } from '../components/ui/spinner.js';
+import { PersonAvatar } from '../components/PersonAvatar.js';
 
-interface PublicBookingPage {
+export interface PublicBookingPage {
   id: string; title: string; description: string | null; hostName: string;
   durationMinutes: number; bufferMinutes: number; workingDays: number[];
   workingStartTime: string; workingEndTime: string; timezone: string; bookingWindowDays: number;
@@ -20,10 +21,18 @@ function formatISODate(d: Date): string {
  *  no Hudumika account, the same way sign/public/:token and site/:tenantSlug
  *  work (see App.tsx). Resolves everything through the tenant-less
  *  booking-public API (booking.routes.ts), which looks up the owning tenant
- *  from the slug server-side. */
-export function BookingPublicPage() {
+ *  from the slug server-side.
+ *
+ *  `initialPage` is the page the Next server already loaded for this slug
+ *  (apps/next/app/book); the page then skips its own first fetch. The date
+ *  picker depends on the visitor's clock and timezone, so it renders only
+ *  once the page is running in the browser. */
+export function BookingPublicPage({ initialPage }: { initialPage?: PublicBookingPage | null } = {}) {
   const { slug } = useParams<{ slug: string }>();
-  const [page, setPage] = useState<PublicBookingPage | null | undefined>(undefined); // undefined = loading, null = not found
+  const [page, setPage] = useState<PublicBookingPage | null | undefined>(initialPage); // undefined = loading, null = not found
+  const seeded = useRef(initialPage !== undefined);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [slots, setSlots] = useState<string[] | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -37,11 +46,12 @@ export function BookingPublicPage() {
 
   useEffect(() => {
     if (!slug) return;
+    if (seeded.current) { seeded.current = false; return; }
     apiFetch(`/v1/booking-public/${slug}`).then(res => setPage(res.data)).catch(() => setPage(null));
   }, [slug]);
 
   useEffect(() => {
-    if (!slug || !page) return;
+    if (!slug || !page || !mounted) return;
     setSlotsLoading(true);
     setSlots(null);
     setSelectedSlot(null);
@@ -49,7 +59,7 @@ export function BookingPublicPage() {
       .then(res => setSlots(res.data || []))
       .catch(() => setSlots([]))
       .finally(() => setSlotsLoading(false));
-  }, [slug, page, selectedDate]);
+  }, [slug, page, selectedDate, mounted]);
 
   async function handleBook() {
     if (!slug || !selectedSlot || !name.trim() || !email.trim()) return;
@@ -92,9 +102,7 @@ export function BookingPublicPage() {
             {/* Left Column: Host & Event Details */}
             <div style={{ padding: '32px 28px', borderRight: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--teal-l)', color: 'var(--teal)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 15 }}>
-                  {page_.hostName.slice(0, 2).toUpperCase()}
-                </div>
+                <PersonAvatar name={page_.hostName} size={38} hideStatus />
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{page_.hostName}</div>
                   <div style={{ fontSize: 11, color: 'var(--ink3)' }}>Verified Host</div>
@@ -124,6 +132,8 @@ export function BookingPublicPage() {
 
             {/* Right Column: Date & Slot Picker */}
             <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18, background: 'var(--white)' }}>
+              {!mounted && <div style={{ fontSize: 13, color: 'var(--ink3)', textAlign: 'center', padding: '32px 0' }}>Checking slot availability…</div>}
+              {mounted && <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <button aria-label="Previous"
                   type="button"
@@ -200,6 +210,7 @@ export function BookingPublicPage() {
                   </button>
                 </div>
               )}
+              </>}
             </div>
           </div>
         )}

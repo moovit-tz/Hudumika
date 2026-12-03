@@ -3,7 +3,7 @@ import { PageHeader } from '../../components/PageHeader.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../components/ui/select.js';
 import { showAlert } from '../../lib/alert.js';
 import { showConfirm } from '../../lib/confirm.js';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from '../../lib/router.js';
 import { apiFetch, apiFetchRaw } from '../../lib/api.js';
 import type { OnsiteDnsRecord, DnsPropagationResult } from '@hudumika/types';
 import { Icon } from '../../components/Icon.js';

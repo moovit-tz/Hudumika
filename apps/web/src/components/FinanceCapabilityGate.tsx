@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, type ReactNode } from 'react';
 import type { FinanceCapabilityKey } from '@hudumika/types';
 import { FINANCE_CAPABILITIES } from '@hudumika/types';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { useFinanceCapabilities } from '../hooks/useFinanceCapabilities.js';
 import { PageHeader } from './PageHeader.js';
 import { Icon } from './Icon.js';

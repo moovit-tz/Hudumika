@@ -1,7 +1,7 @@
 import { ContainerEvidencePage } from '../pages/ContainerEvidencePage.js';
 import { DemurrageTariffPage } from '../pages/DemurrageTariffPage.js';
 import { DemurrageContainerWizardPage } from '../pages/DemurrageContainerWizardPage.js';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from '../lib/router.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
 import { AppSidebar } from '../components/AppSidebar.js';

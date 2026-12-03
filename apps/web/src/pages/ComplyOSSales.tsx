@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../lib/router.js';
 import { useCMSPage } from '../hooks/useCMSPage.js';
 import { usePageSEO } from '../hooks/usePageSEO.js';
+import { extractTOC } from '../lib/cmsToc.js';
+import type { CmsPage } from '@hudumika/types';
 import './LegalPages.css';
 import { SectionLoading } from '../components/ui/spinner.js';
 
@@ -15,21 +17,16 @@ import { SectionLoading } from '../components/ui/spinner.js';
  * their real informational content does — a deliberate, confirmed
  * trade-off in exchange for full editability.
  */
-function extractTOC(html: string): [string, string][] {
-  const container = document.createElement('div');
-  container.innerHTML = html;
-  return Array.from(container.querySelectorAll('h2[id]')).map(h => [h.id, h.textContent || '']);
-}
 
-export function ComplyOSSales() {
+export function ComplyOSSales({ initialPage }: { initialPage?: CmsPage | null } = {}) {
   const navigate = useNavigate();
-  const { page, loading, error } = useCMSPage('why-complyos');
+  const { page, loading, error } = useCMSPage('why-complyos', initialPage);
   const toc = useMemo(() => (page ? extractTOC(page.content) : []), [page]);
   // The CMS already collects an SEO title/description (editable at
   // /admin/cms-pages) — this page just never applied it to the actual
   // browser tab / meta tag, so every edit an admin made there was invisible
   // outside the article body itself.
-  usePageSEO(page?.title || 'Why ComplyOS', page?.seo_description || 'ComplyOS automates BRELA, TRA, NSSF and other Tanzanian regulatory filings — tracking deadlines, auto-filling filings, and managing renewals before penalties occur.');
+  usePageSEO(page?.title || 'Why Custodia', page?.seo_description || 'Custodia automates BRELA, TRA, NSSF and other Tanzanian regulatory filings — tracking deadlines, auto-filling filings, and managing renewals before penalties occur.');
 
   return (
     <div className="lp-page">
@@ -39,7 +36,7 @@ export function ComplyOSSales() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
             Back
           </button>
-          <span className="lp-topbar-brand">ComplyOS · by Hudumika</span>
+          <span className="lp-topbar-brand">Custodia · by Hudumika</span>
           <nav className="lp-topbar-links">
             <Link to="/login">Sign In</Link>
             <Link to="/signup">Start Free Trial</Link>
@@ -65,9 +62,9 @@ export function ComplyOSSales() {
               <span className="lp-eyebrow-dot" />
               Compliance Platform · Tanzania &amp; East Africa
             </div>
-            <h1 className="lp-h1">{page?.title || 'Why ComplyOS'}</h1>
+            <h1 className="lp-h1">{page?.title || 'Why Custodia'}</h1>
             <div className="lp-notice">
-              ComplyOS automates BRELA, TRA, NSSF and other Tanzanian regulatory filings — tracking deadlines, auto-filling filings, and managing renewals before penalties occur.
+              Custodia automates BRELA, TRA, NSSF and other Tanzanian regulatory filings — tracking deadlines, auto-filling filings, and managing renewals before penalties occur.
               <Link to="/signup" style={{ marginLeft: 6, color: '#7A5A1E', fontWeight: 700 }}>Start your free 14-day trial →</Link>
             </div>
           </div>

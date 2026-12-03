@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { MailProviderFields } from '../components/MailProviderFields.js';
 import { Button } from '../components/ui/button.js';

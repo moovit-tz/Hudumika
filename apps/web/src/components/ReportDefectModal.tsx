@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '../lib/router.js';
 import {
   Dialog,
   DialogContent,
@@ -47,8 +47,10 @@ export const ReportDefectModal: React.FC<ReportDefectModalProps> = ({ open, onOp
   const clientContext = {
     source_app: detectedApp,
     source_route: location.pathname + location.search,
-    user_agent: navigator.userAgent,
-    screen_resolution: `${window.innerWidth}x${window.innerHeight}`,
+    // The modal is mounted (closed) in every header, also on server-rendered
+    // pages; these are only read when a report is opened and sent.
+    user_agent: typeof navigator === 'undefined' ? '' : navigator.userAgent,
+    screen_resolution: typeof window === 'undefined' ? '' : `${window.innerWidth}x${window.innerHeight}`,
     reported_at: new Date().toISOString(),
   };
 
@@ -114,7 +116,7 @@ export const ReportDefectModal: React.FC<ReportDefectModalProps> = ({ open, onOp
             <div>
               <DialogTitle>Report an Issue / Bug</DialogTitle>
               <DialogDescription>
-                Submit an engineering report to the Hudumika Lens intake queue.
+                Submit an engineering report to the Hudumika Source intake queue.
               </DialogDescription>
             </div>
           </div>

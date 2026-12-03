@@ -10,7 +10,8 @@ import { loadMemory, memoryPromptSection, parseRememberCommand } from '../servic
 import { AGENT_TOOL_REGISTRY, AGENT_TOOL_INPUT_SCHEMAS, runAgentTool } from '../services/agent-registry.js';
 import { getTenantAgentUsage } from '../lib/agent-usage.js';
 import { getAllowedToolIds, getToolLimits, listToolGrants, replaceToolGrants } from '../services/agent-grants.service.js';
-import { runAgentLoop, appendRunSteps, nextStepSequence, getOrCreatePlatformAgentId, type AgentLoopResult } from '../services/agent-runtime.service.js';
+import { runAgentLoop, appendRunSteps, nextStepSequence, getOrCreatePlatformAgentId, refusedByToolLimit, refusalMessage, type AgentLoopResult } from '../services/agent-runtime.service.js';
+import { currentRequestId } from '../lib/request-context.js';
 
 /**
  * Milestone 2 of the agentic platform build — see
@@ -170,12 +171,14 @@ export async function agentRoutes(fastify: FastifyInstance) {
   // ── Tool grants — what the workspace agent may use. Tenant admins only. ──
   const GRANT_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN'];
   const grantsBodySchema = z.object({
-    /** null clears every grant (agent returns to unrestricted); otherwise the complete allow-list. */
-    toolIds: z.array(z.string().min(1)).min(1).nullable(),
+    /** null = the explicit choice "unrestricted"; otherwise the complete allow-list (empty = no tools at all). */
+    toolIds: z.array(z.string().min(1)).nullable(),
     /** Optional expiry applied to every listed grant. */
     expiresAt: z.string().datetime().nullable().optional(),
     /** toolId → largest amountTzs the agent may spend without a human approving. */
     maxAmountTzs: z.record(z.string(), z.number().positive()).optional(),
+    /** toolId → amountTzs above which the call is refused outright (never offered for approval). */
+    refuseAboveTzs: z.record(z.string(), z.number().positive()).optional(),
   });
 
   fastify.get('/usage', async (request: any, reply) => {
@@ -206,9 +209,12 @@ export async function agentRoutes(fastify: FastifyInstance) {
     if (expiresAt && expiresAt.getTime() <= Date.now()) return reply.status(400).send({ error: 'expiresAt must be in the future.' });
     const agentId = await getOrCreatePlatformAgentId(user.tenant_id);
     const caps = body.maxAmountTzs ?? {};
-    const badCap = Object.keys(caps).find(id => !(body.toolIds ?? []).includes(id) || !(AGENT_TOOL_INPUT_SCHEMAS[id] as any)?.properties?.amountTzs);
-    if (badCap) return reply.status(400).send({ error: `${badCap} cannot have an amount cap — it must be a granted tool that takes an amountTzs.` });
-    await replaceToolGrants(user.tenant_id, agentId, body.toolIds, user.sub, expiresAt, caps);
+    const refuse = body.refuseAboveTzs ?? {};
+    const badCap = [...Object.keys(caps), ...Object.keys(refuse)].find(id => !(body.toolIds ?? []).includes(id) || !(AGENT_TOOL_INPUT_SCHEMAS[id] as any)?.properties?.amountTzs);
+    if (badCap) return reply.status(400).send({ error: `${badCap} cannot have an amount limit — it must be a granted tool that takes an amountTzs.` });
+    const inverted = Object.keys(refuse).find(id => caps[id] !== undefined && refuse[id] <= caps[id]);
+    if (inverted) return reply.status(400).send({ error: `${inverted}: the refusal limit must be higher than the approval limit.` });
+    await replaceToolGrants(user.tenant_id, agentId, body.toolIds, user.sub, expiresAt, caps, refuse);
     return { agentId, restricted: body.toolIds !== null, grants: await listToolGrants(user.tenant_id, agentId) };
   });
 
@@ -220,7 +226,7 @@ export async function agentRoutes(fastify: FastifyInstance) {
     if (remember) {
       const agentId = await getOrCreatePlatformAgentId(user.tenant_id);
       const run = await withTenant(user.tenant_id, trx => trx.insertInto('agent_runs').values({
-        tenant_id: user.tenant_id, agent_id: agentId, initiator_user_id: user.sub,
+        tenant_id: user.tenant_id, agent_id: agentId, initiator_user_id: user.sub, request_id: currentRequestId() ?? null,
         status: 'completed', goal: body.goal, app_context: body.appContext ?? null, completed_at: new Date(),
       }).returningAll().executeTakeFirstOrThrow());
       const text = await saveRememberedFact(user.tenant_id, user.sub, run.id, 1, body.goal, remember);
@@ -236,7 +242,7 @@ export async function agentRoutes(fastify: FastifyInstance) {
 
     const agentId = await getOrCreatePlatformAgentId(user.tenant_id);
     const run = await withTenant(user.tenant_id, trx => trx.insertInto('agent_runs').values({
-      tenant_id: user.tenant_id, agent_id: agentId, initiator_user_id: user.sub,
+      tenant_id: user.tenant_id, agent_id: agentId, initiator_user_id: user.sub, request_id: currentRequestId() ?? null,
       status: 'running', goal: body.goal, app_context: body.appContext ?? null,
       provider: creds.provider, model: creds.model,
     }).returningAll().executeTakeFirstOrThrow());
@@ -482,6 +488,15 @@ export async function agentRoutes(fastify: FastifyInstance) {
       return reply.status(409).send({ error: reason });
     }
 
+    // Limits may have tightened while the approval sat pending: a call now over
+    // a hard limit is refused even though a person approved it.
+    const limitsNow = await getToolLimits(user.tenant_id, run.agent_id);
+    if (refusedByToolLimit(approval.tool_id, preview.input || {}, limitsNow)) {
+      const reason = refusalMessage(approval.tool_id, limitsNow);
+      await withTenant(user.tenant_id, trx => trx.updateTable('agent_runs').set({ status: 'failed', error_message: reason, updated_at: new Date(), completed_at: new Date() }).where('id', '=', approval.run_id).execute());
+      return reply.status(409).send({ error: reason });
+    }
+
     const result = await runAgentTool({ tenantId: user.tenant_id, userId: run.initiator_user_id }, approval.tool_id, preview.input || {});
     const seq = await nextStepSequence(user.tenant_id, approval.run_id);
     await appendRunSteps(user.tenant_id, approval.run_id, seq, [
@@ -503,7 +518,7 @@ export async function agentRoutes(fastify: FastifyInstance) {
       resumed = await runAgentLoop(
         user.tenant_id, run.initiator_user_id, creds.apiKey, creds.model || run.model || creds.model, creds.provider, user.role, history,
         { toolId: approval.tool_id, result, rawAssistantMessage: preview.rawAssistantMessage, toolUseId: preview.toolUseId },
-        await loadMemorySection(user.tenant_id, run.initiator_user_id), allowedNow, await getToolLimits(user.tenant_id, run.agent_id),
+        await loadMemorySection(user.tenant_id, run.initiator_user_id), allowedNow, limitsNow,
       );
       await settleAiCall(user.tenant_id, creds.esbOperationId, true);
     } catch (e: any) {

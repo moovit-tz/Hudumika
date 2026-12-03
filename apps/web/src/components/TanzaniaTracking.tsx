@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../lib/router.js';
 import type { TaneswContainerDetail, TaneswTrackingEvent, TaneswTrackingResult } from '@hudumika/types';
 import { csvText } from '@hudumika/types';
 import { apiFetch } from '../lib/api.js';

@@ -190,7 +190,7 @@ empty), contract records with an expiry warning, and emergency contacts.`,
 
 async function main() {
   if (process.env.PROBE !== '1') {
-    console.log('This writes Lens items. Re-run with PROBE=1.');
+    console.log('This writes Source items. Re-run with PROBE=1.');
     return;
   }
   const refs = ITEMS.map(i => i.ref);
