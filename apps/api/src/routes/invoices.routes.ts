@@ -134,7 +134,7 @@ export { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.
  * no matter how much VAT had been charged. Found by running a return end to end
  * and reading the entry it produced.
  */
-function invoiceJournalLines(
+export function invoiceJournalLines(
   grandTotal: number,
   { net, tax }: { net: number; tax: number },
   businessLineId?: string | null,

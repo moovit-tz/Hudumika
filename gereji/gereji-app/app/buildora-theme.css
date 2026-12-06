@@ -1,0 +1,1420 @@
+/* ==========================================================================
+   Gereji — Veylix Warm Glass UI + Bold Unbounded Headers + Geist Body
+   ========================================================================== */
+
+:root {
+  --font-sans: var(--font-geist-sans), "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: var(--font-unbounded), "Unbounded", var(--font-geist-sans), sans-serif;
+  --font-display: var(--font-unbounded), "Unbounded", var(--font-geist-sans), sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Veylix warm ivory-parchment & frosted glass palette */
+  --g-bg: #f4efe6;
+  --g-canvas: radial-gradient(circle at 12% 8%, rgba(255, 252, 244, 0.92), transparent 46%),
+              radial-gradient(circle at 88% 14%, rgba(255, 153, 0, 0.10), transparent 42%),
+              radial-gradient(circle at 76% 86%, rgba(251, 237, 224, 0.55), transparent 45%),
+              linear-gradient(155deg, #f7f3eb 0%, #efe9dd 52%, #f5f0e6 100%);
+  --g-white: #fffef9;
+  --g-glass-fill: rgba(255, 254, 249, 0.78);
+  --g-glass-border: rgba(255, 255, 255, 0.94);
+  --g-glass-edge: rgba(168, 138, 96, 0.16);
+  --g-chrome-fill: linear-gradient(135deg, rgba(255, 254, 250, 0.86), rgba(215, 196, 170, 0.30) 48%, rgba(250, 244, 232, 0.78));
+  --g-chrome-shadow: 0 8px 28px -14px rgba(102, 73, 36, 0.26), inset 0 1px 2px rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(173, 137, 86, 0.15);
+  --g-overview-glass: linear-gradient(130deg, rgba(255, 253, 245, 0.84), rgba(246, 239, 222, 0.56) 60%, rgba(255, 251, 241, 0.78));
+  --g-overview-shadow: 0 8px 22px -16px rgba(128, 96, 48, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.90), inset 0 -1px 1px rgba(186, 161, 124, 0.14);
+  --g-shadow-glass: 0 6px 20px -10px rgba(119, 94, 45, 0.20), inset 0 1px 0 #ffffff;
+
+  /* Veylix pastel row & badge accents */
+  --row-mint: #e2f4e9a6;
+  --row-blue: #e6eff8a6;
+  --row-lilac: #f1e9f5a6;
+  --row-peach: #fbede0b3;
+  --row-sand: #f6f1dcb8;
+
+  --g-border: rgba(138, 118, 88, 0.16);
+  --g-text: #1c1d18;
+  --g-text-muted: #696b61;
+  --g-radius: 16px;
+  --g-shadow-card: var(--g-shadow-glass);
+  --g-shadow-md: 0 14px 32px -14px rgba(102, 73, 36, 0.24), inset 0 1px 0 #ffffff;
+  --g-brand: #ff9900;
+  --g-brand-dark: #d97f00;
+  --g-brand-ink: #1a1204;
+  --g-blue: #ff9900;
+  --g-blue-dark: #d97f00;
+  --g-blue-light: #fff3db;
+}
+
+[data-theme="dark"] {
+  --g-bg: #111310;
+  --g-canvas: radial-gradient(circle at 15% 10%, rgba(255, 153, 0, 0.09), transparent 44%),
+              radial-gradient(circle at 85% 85%, rgba(186, 161, 124, 0.08), transparent 45%),
+              linear-gradient(155deg, #10120f 0%, #151713 55%, #111310 100%);
+  --g-white: #191c18;
+  --g-glass-fill: rgba(25, 28, 24, 0.78);
+  --g-glass-border: rgba(255, 255, 255, 0.08);
+  --g-glass-edge: rgba(255, 255, 255, 0.06);
+  --g-chrome-fill: linear-gradient(135deg, rgba(28, 31, 27, 0.90), rgba(38, 35, 29, 0.82) 50%, rgba(24, 27, 23, 0.88));
+  --g-chrome-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --g-overview-glass: linear-gradient(130deg, rgba(28, 31, 27, 0.86), rgba(36, 34, 28, 0.76));
+  --g-overview-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --g-shadow-glass: 0 8px 24px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --row-mint: rgba(31, 184, 166, 0.12);
+  --row-blue: rgba(96, 165, 250, 0.12);
+  --row-lilac: rgba(192, 132, 252, 0.12);
+  --row-peach: rgba(251, 146, 60, 0.12);
+  --row-sand: rgba(215, 196, 170, 0.10);
+  --g-border: rgba(255, 255, 255, 0.09);
+  --g-text: #f3f2ec;
+  --g-text-muted: #9b9d92;
+  --g-brand: #ff9900;
+  --g-brand-dark: #e68a00;
+  --g-brand-ink: #1a1204;
+  --g-blue: #ff9900;
+  --g-blue-dark: #e68a00;
+  --g-blue-light: rgba(255, 153, 0, 0.16);
+}
+
+html,
+body {
+  font-family: var(--font-sans) !important;
+  background: var(--g-canvas) !important;
+  background-attachment: fixed !important;
+  color: var(--g-text);
+  letter-spacing: -0.011em;
+  overflow-x: clip !important;
+  max-width: 100% !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Body in Geist, Bold Headers & Titles in Unbounded */
+body *,
+p, span, a, li, td, th, label,
+button, input, select, textarea {
+  font-family: var(--font-sans) !important;
+}
+
+h1, h2, h3, h4,
+.jc-page-title,
+.g-page-title,
+.g-card-title,
+.svc-welcome-heading,
+.svc-intro-title,
+.svc-card-title,
+.svc-sub-banner-title,
+.svc-help-title,
+.gms-hero-title,
+.bl-plan-name {
+  font-family: var(--font-display) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+}
+
+h1,
+.svc-welcome-heading,
+.jc-page-title,
+.gms-hero-title {
+  font-weight: 800 !important;
+}
+
+.svc-welcome-heading .svc-welcome-name,
+.jc-page-title .jc-page-title-accent {
+  font-family: var(--font-display) !important;
+  font-weight: 800 !important;
+}
+
+code, pre, .g-mono, .g-plate-pill, .gms-clock-time {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Veylix Chrome Topbar & Navigation */
+.g-appbar,
+.g-topnav,
+.g-header {
+  background: var(--g-chrome-fill) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid var(--g-glass-edge) !important;
+  box-shadow: var(--g-chrome-shadow) !important;
+}
+
+/* Clean Top Clearance */
+.svc-home {
+  padding-top: 28px !important;
+  padding-bottom: 52px !important;
+  background: transparent !important;
+}
+
+.svc-home-content {
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+  padding: 0 24px !important;
+}
+
+.g-main,
+.gms-wrap {
+  background: transparent !important;
+}
+
+.svc-welcome {
+  margin-bottom: 24px !important;
+}
+
+.svc-welcome-heading {
+  font-size: 30px !important;
+  line-height: 1.2 !important;
+  color: var(--g-text) !important;
+}
+
+.svc-welcome-name,
+.jc-page-title-accent {
+  color: #ff9900 !important;
+}
+
+/* Veylix Frosted Glass KPI Strip */
+.bld-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 960px) {
+  .bld-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bld-kpi-card {
+  background: var(--g-overview-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--g-glass-border);
+  outline: 1px solid var(--g-glass-edge);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--g-overview-shadow);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.bld-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--g-shadow-md);
+}
+
+.bld-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+}
+
+.bld-kpi-val {
+  font-family: var(--font-display) !important;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bld-kpi-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--g-text-muted);
+}
+
+/* Veylix Frosted Glass Cards Everywhere */
+.g-card,
+.g-stat,
+.svc-card,
+.svc-sub-banner,
+.svc-help-card,
+.gms-stat-card,
+.gms-act,
+.bl-card,
+.ec-stat-card,
+.kb-col,
+.kb-card {
+  background: var(--g-glass-fill) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid var(--g-glass-border) !important;
+  outline: 1px solid var(--g-glass-edge);
+  border-radius: var(--g-radius) !important;
+  box-shadow: var(--g-shadow-glass) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.svc-card {
+  padding: 20px !important;
+}
+
+.svc-card:hover,
+.g-stat:hover,
+.gms-stat-card:hover,
+.gms-act:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--g-shadow-md) !important;
+}
+
+.svc-card-title {
+  font-size: 14.5px !important;
+  color: var(--g-text) !important;
+}
+
+.svc-card-desc {
+  font-size: 13px !important;
+  color: var(--g-text-muted) !important;
+  line-height: 1.55 !important;
+}
+
+/* Usage Progress Bars */
+.bld-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--g-border);
+}
+
+@media (max-width: 768px) {
+  .bld-usage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bld-usage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bld-usage-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--g-text-muted);
+}
+
+.bld-usage-top strong {
+  color: var(--g-text);
+  font-family: var(--font-mono) !important;
+  font-weight: 600;
+}
+
+.bld-usage-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--row-sand);
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+}
+
+.bld-usage-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9900, #ffb84d);
+}
+
+/* GMS Hero Banner — Sleek Obsidian + #ff9900 Amber Gold */
+.gms-hero {
+  background: linear-gradient(135deg, #1b150c 0%, #2d200d 55%, #47300e 100%) !important;
+  border: 1px solid rgba(255, 153, 0, 0.28) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 14px 32px -12px rgba(255, 153, 0, 0.26), inset 0 1px 0 rgba(255, 184, 77, 0.22) !important;
+}
+
+.gms-hero-icon {
+  background: rgba(255, 153, 0, 0.18) !important;
+  color: #ff9900 !important;
+  border: 1px solid rgba(255, 153, 0, 0.35) !important;
+}
+
+/* Veylix Inset Tables with Pastel Row Highlights */
+.g-table-wrap {
+  padding: 10px 14px 14px !important;
+}
+
+.g-table {
+  border-collapse: separate !important;
+  border-spacing: 0 6px !important;
+}
+
+.g-table th {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--g-text-muted) !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--g-border) !important;
+  padding: 10px 14px !important;
+}
+
+.g-table tbody tr {
+  background: rgba(255, 255, 255, 0.62);
+  border-radius: 12px;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+[data-theme="dark"] .g-table tbody tr {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.g-table tbody tr:nth-child(4n+1):hover { background: var(--row-mint) !important; }
+.g-table tbody tr:nth-child(4n+2):hover { background: var(--row-blue) !important; }
+.g-table tbody tr:nth-child(4n+3):hover { background: var(--row-peach) !important; }
+.g-table tbody tr:nth-child(4n+4):hover { background: var(--row-lilac) !important; }
+
+.g-table td {
+  padding: 13px 14px !important;
+  border-bottom: 1px solid var(--g-border) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-table tbody tr td:first-child {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+
+.g-table tbody tr td:last-child {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+/* Veylix Soft Pill Buttons */
+.g-btn {
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  letter-spacing: -0.01em;
+}
+
+.g-btn-primary {
+  background: #ff9900 !important;
+  border-color: #ff9900 !important;
+  color: #1a1204 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px -4px rgba(255, 153, 0, 0.55);
+}
+
+.g-btn-primary:hover {
+  background: #e68a00 !important;
+  border-color: #e68a00 !important;
+  color: #1a1204 !important;
+}
+
+.g-btn-outline {
+  background: var(--g-glass-fill) !important;
+  border: 1px solid var(--g-border) !important;
+  color: var(--g-text) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.g-btn-outline:hover {
+  border-color: var(--g-blue) !important;
+  color: var(--g-blue) !important;
+}
+
+/* Inputs & Selects */
+.g-input,
+.g-select,
+.g-textarea {
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.8) !important;
+  border: 1px solid var(--g-border) !important;
+}
+
+[data-theme="dark"] .g-input,
+[data-theme="dark"] .g-select,
+[data-theme="dark"] .g-textarea {
+  background: rgba(20, 23, 19, 0.85) !important;
+}
+
+/* Pastel Status Badges */
+.g-badge,
+.svc-active-badge,
+.svc-inactive-badge {
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  padding: 4px 10px !important;
+  letter-spacing: 0.02em;
+}
+
+.g-badge-green, .svc-active-badge { background: rgba(255, 153, 0, 0.16) !important; color: #b86b00 !important; }
+.g-badge-blue { background: var(--row-sand) !important; color: #9a5b00 !important; }
+.g-badge-yellow, .g-badge-orange { background: var(--row-peach) !important; color: #b45309 !important; }
+.g-badge-purple { background: var(--row-lilac) !important; color: #6d28d9 !important; }
+.g-badge-gray { background: var(--row-sand) !important; color: var(--g-text-muted) !important; }
+
+/* Demo Preview Banner */
+.g-demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--g-glass-border);
+  outline: 1px solid rgba(255, 153, 0, 0.30);
+  background: rgba(255, 153, 0, 0.10);
+  font-size: 12.5px;
+  color: var(--g-text);
+}
+
+.g-demo-banner strong {
+  color: #c27200;
+  font-weight: 700;
+}
+
+/* Header avatar & active nav indicator in #ff9900 */
+.g-hdr-avatar {
+  background: #ff9900 !important;
+  color: #1a1204 !important;
+  border-color: rgba(255, 153, 0, 0.45) !important;
+}
+
+.g-topnav-link.active,
+.g-sidebar-link.active,
+.st-nav-btn.active {
+  background: rgba(255, 153, 0, 0.16) !important;
+  color: #b86b00 !important;
+  font-weight: 700 !important;
+}
+
+[data-theme="dark"] .g-badge-green,
+[data-theme="dark"] .svc-active-badge,
+[data-theme="dark"] .g-topnav-link.active,
+[data-theme="dark"] .g-sidebar-link.active,
+[data-theme="dark"] .g-demo-banner strong {
+  color: #ffb84d !important;
+}
+
+.g-plate-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: var(--row-sand);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text);
+}
+
+/* ==========================================================================
+   Veylix Warm Glass Coverage for GMS, ANGA, Insurance & Store Sub-Apps
+   ========================================================================== */
+
+/* GMS Metric Cards, Quick Actions & Values */
+.gms-wrap {
+  padding: 24px 28px 52px !important;
+  max-width: 1320px !important;
+  margin: 0 auto !important;
+}
+
+.gms-metric {
+  background: var(--g-overview-glass) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid var(--g-glass-border) !important;
+  outline: 1px solid var(--g-glass-edge);
+  border-radius: 16px !important;
+  box-shadow: var(--g-overview-shadow) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.gms-metric:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: var(--g-shadow-md) !important;
+}
+
+.gms-mv {
+  font-family: var(--font-display) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--g-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.gms-ml {
+  font-weight: 600 !important;
+  color: var(--g-text-muted) !important;
+}
+
+.gms-act-label {
+  font-family: var(--font-display) !important;
+  font-weight: 700 !important;
+  font-size: 12.5px !important;
+  letter-spacing: -0.015em !important;
+}
+
+/* Insurance & Store Stat Cards, Panels & Badges */
+.ins-stat,
+.ins-card,
+.ins-panel,
+.ins-kpi-card,
+.ec-stat,
+.ec-card,
+.ec-panel,
+.ec-module-gate,
+.g-empty,
+.g-empty-state {
+  background: var(--g-glass-fill) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid var(--g-glass-border) !important;
+  outline: 1px solid var(--g-glass-edge);
+  border-radius: 16px !important;
+  box-shadow: var(--g-shadow-glass) !important;
+}
+
+.ins-stat-val,
+.ins-kpi-val,
+.ec-stat-val,
+.ec-stat-value,
+.g-stat-value {
+  font-family: var(--font-display) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ins-badge-comp { background: rgba(255, 153, 0, 0.16) !important; color: #b86b00 !important; border-radius: 999px !important; font-weight: 600 !important; }
+.ins-badge-tpft { background: var(--row-sand) !important; color: #7c5100 !important; border-radius: 999px !important; font-weight: 600 !important; }
+.ins-badge-tpo  { background: var(--row-peach) !important; color: #b45309 !important; border-radius: 999px !important; font-weight: 600 !important; }
+.ins-badge-act  { background: var(--row-sand) !important; color: var(--g-text-muted) !important; border-radius: 999px !important; font-weight: 600 !important; }
+
+.ec-status { border-radius: 999px !important; font-weight: 600 !important; font-size: 11px !important; padding: 3px 10px !important; }
+.ec-status-delivered, .ec-status-confirmed { background: rgba(255, 153, 0, 0.16) !important; color: #b86b00 !important; }
+.ec-status-processing, .ec-status-shipped  { background: var(--row-sand) !important; color: #7c5100 !important; }
+.ec-status-pending                         { background: var(--row-peach) !important; color: #b45309 !important; }
+.ec-status-cancelled                       { background: var(--row-sand) !important; color: var(--g-text-muted) !important; }
+
+/* Consistent Breathing Room & Bold Page Headers on ANGA, Insurance, Store, Invoices, Parts */
+.g-layout,
+.g-layout-no-topnav {
+  padding-top: var(--vx-topbar-h) !important;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.g-main {
+  width: 100% !important;
+  box-sizing: border-box;
+  padding: 16px 28px 52px !important;
+  max-width: 1320px !important;
+  margin: 0 auto !important;
+  min-width: 0;
+}
+
+.g-card {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.g-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gms-wrap,
+.svc-home {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.g-page-header,
+.jc-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px !important;
+}
+
+.g-page-title,
+.jc-page-title {
+  line-height: 1.2 !important;
+}
+
+.g-page-actions {
+  margin-bottom: 20px !important;
+}
+
+.g-low-stock-banner {
+  background: var(--row-peach) !important;
+  border: 1px solid var(--g-glass-border) !important;
+  outline: 1px solid rgba(180, 83, 9, 0.22);
+  border-radius: 12px !important;
+  color: #92400e !important;
+}
+
+/* ==========================================================================
+   Veylix Floating Dual-Capsule Header & Breadcrumb (All Pages)
+   Matches https://veylix-vue-tau.vercel.app/commerce/users header geometry
+   ========================================================================== */
+
+.g-topbar.vx-topbar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  height: auto !important;
+  padding: 12px 20px 8px !important;
+  box-sizing: border-box !important;
+  max-width: 100vw !important;
+  pointer-events: none;
+  transition: padding-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vx-header-primary,
+.vx-header-tools {
+  pointer-events: auto;
+}
+
+.vx-topbar-inner {
+  max-width: 1360px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 0 !important;
+  height: auto !important;
+}
+
+.vx-header-primary,
+.vx-header-tools {
+  background: var(--g-chrome-fill) !important;
+  box-shadow: var(--g-chrome-shadow) !important;
+  backdrop-filter: blur(24px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(135%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.90) !important;
+  border-radius: 27px !important;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+}
+
+[data-theme="dark"] .vx-header-primary,
+[data-theme="dark"] .vx-header-tools {
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+.vx-header-primary {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 920px;
+  gap: 10px;
+  padding: 7px 10px;
+}
+
+.vx-header-tools {
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+.vx-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  padding: 4px 10px 4px 4px !important;
+  flex-shrink: 0;
+}
+
+.vx-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffeaa5, #ff9900 68%, #d97f00);
+  border: 1px solid #fff2bd;
+  box-shadow: inset 1px 1px 4px rgba(255, 255, 255, 0.7), 0 6px 12px -6px rgba(180, 107, 0, 0.55);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.vx-search-trigger {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(110deg, rgba(255, 253, 250, 0.95), rgba(255, 250, 241, 0.72));
+  box-shadow: 0 3px 7px rgba(128, 107, 66, 0.08), inset 0 1px 4px #ffffff;
+  color: var(--g-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  cursor: pointer;
+  font-size: 13.5px;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+[data-theme="dark"] .vx-search-trigger {
+  background: rgba(18, 20, 17, 0.82);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.vx-search-trigger:hover {
+  border-color: #ff9900;
+  box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.16);
+}
+
+.vx-search-trigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vx-search-trigger kbd {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.vx-header-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vx-header-metric {
+  height: 44px;
+  padding: 5px 12px 5px 7px;
+  border-radius: 16px;
+  background: rgba(255, 250, 240, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  box-shadow: 0 3px 8px rgba(149, 123, 74, 0.08), inset 0 1px 3px rgba(255, 255, 255, 0.65);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--g-text-muted);
+  font-size: 11.5px;
+  line-height: 1.15;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+[data-theme="dark"] .vx-header-metric {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.vx-header-metric:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 153, 0, 0.55);
+}
+
+.vx-header-metric strong {
+  display: block;
+  font-family: var(--font-display) !important;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--g-text);
+}
+
+.vx-metric-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: rgba(255, 153, 0, 0.16);
+  color: #b86b00;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Veylix Floating Left Frosted-Glass Sidebar (Replaces horizontal TopNav)
+   ========================================================================== */
+
+:root {
+  --vx-sb-w: 248px;
+  --vx-shell-inset: 16px;
+  --vx-topbar-h: 92px;
+}
+
+html[data-vx-sidebar-collapsed="true"] {
+  --vx-sb-w: 76px;
+}
+
+.vx-sidebar {
+  position: fixed;
+  top: var(--vx-shell-inset);
+  bottom: var(--vx-shell-inset);
+  left: var(--vx-shell-inset);
+  width: var(--vx-sb-w);
+  z-index: 56;
+  overflow: visible;
+  border-radius: 30px;
+  background: var(--g-chrome-fill);
+  box-shadow: var(--g-chrome-shadow);
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 10px 12px;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] .vx-sidebar {
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.vx-sidebar-collapse {
+  position: absolute;
+  top: 22px;
+  right: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  background: linear-gradient(135deg, #fffdf5, #f5e6cc);
+  color: #3a342a;
+  box-shadow: 0 4px 14px rgba(129, 100, 50, 0.28), inset 0 1px 2px #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 60;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vx-sidebar-collapse:hover {
+  background: #ff9900;
+  color: #1a1204;
+  border-color: #fff2bd;
+  box-shadow: 0 6px 18px -4px rgba(255, 153, 0, 0.55);
+  transform: scale(1.06);
+}
+
+[data-theme="dark"] .vx-sidebar-collapse {
+  background: #232621;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f3f2ec;
+}
+
+.vx-sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 8px 16px;
+  text-decoration: none;
+  color: var(--g-text);
+  border-bottom: 1px solid var(--g-border);
+  margin-bottom: 10px;
+}
+
+.vx-sidebar.is-collapsed .vx-sb-brand {
+  justify-content: center;
+  padding: 4px 0 16px;
+}
+
+.vx-sb-brand-text strong {
+  display: block;
+  font-family: var(--font-display) !important;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.vx-sb-brand-text small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+/* Sidebar App / Workspace Switcher */
+.vx-sb-switcher {
+  padding: 2px 2px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--g-border);
+  position: relative;
+}
+
+.vx-sb-switcher .ws-drop {
+  width: 100%;
+  position: relative;
+}
+
+.vx-sb-switcher .ws-drop-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(255, 253, 247, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  outline: 1px solid var(--g-glass-edge);
+  box-shadow: 0 3px 10px -4px rgba(128, 96, 48, 0.16), inset 0 1px 1px #ffffff;
+  color: var(--g-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+[data-theme="dark"] .vx-sb-switcher .ws-drop-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: none;
+}
+
+.vx-sb-switcher .ws-drop-btn:hover {
+  border-color: rgba(255, 153, 0, 0.55);
+  box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.14);
+}
+
+.vx-sb-switcher .ws-drop-label {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block !important;
+}
+
+.vx-sb-switcher .ws-drop-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: block !important;
+}
+
+.vx-sb-switcher .ws-drop-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 220px;
+  z-index: 80;
+  background: rgba(255, 253, 247, 0.98);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  outline: 1px solid rgba(168, 138, 96, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 16px 36px -12px rgba(48, 34, 12, 0.28);
+  padding: 6px;
+}
+
+[data-theme="dark"] .vx-sb-switcher .ws-drop-menu {
+  background: rgba(24, 27, 23, 0.98);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.vx-sidebar.is-collapsed .vx-sb-switcher .ws-drop-btn {
+  justify-content: center;
+  padding: 6px;
+}
+
+.vx-sidebar.is-collapsed .vx-sb-switcher .ws-drop-menu {
+  top: 0;
+  left: calc(100% + 12px);
+  right: auto;
+  width: 224px;
+}
+
+.g-topbar-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vx-sb-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 2px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 144, 103, 0.45) transparent;
+}
+
+.vx-sb-group {
+  margin-bottom: 14px;
+}
+
+.vx-sb-group-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--g-text-muted);
+  padding: 4px 10px 6px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.vx-sb-group-toggle:hover {
+  color: var(--g-text);
+  background: rgba(255, 153, 0, 0.08);
+}
+
+.vx-sb-group-caret {
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+
+.vx-sb-group-divider {
+  height: 1px;
+  margin: 8px 12px;
+  background: var(--g-border);
+}
+
+.vx-sb-footer-toggle {
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.vx-sb-kbd {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(138, 118, 88, 0.12);
+  color: var(--g-text-muted);
+  border: 1px solid var(--g-border);
+}
+
+.vx-sb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vx-sb-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  text-decoration: none;
+  color: var(--g-text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.vx-sidebar.is-collapsed .vx-sb-link {
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.vx-sb-link:hover {
+  background: rgba(255, 255, 255, 0.60);
+  color: var(--g-text);
+}
+
+[data-theme="dark"] .vx-sb-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.vx-sb-link.active {
+  background: rgba(255, 153, 0, 0.18) !important;
+  border-color: rgba(255, 153, 0, 0.34) !important;
+  color: #1c1406 !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+[data-theme="dark"] .vx-sb-link.active {
+  color: #ffb84d !important;
+  box-shadow: none;
+}
+
+.vx-sb-link.active .vx-sb-ic {
+  color: #d97f00;
+}
+
+[data-theme="dark"] .vx-sb-link.active .vx-sb-ic {
+  color: #ff9900;
+}
+
+.vx-sb-ic {
+  flex-shrink: 0;
+}
+
+.vx-sb-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vx-sb-footer {
+  border-top: 1px solid var(--g-border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Shift Topbar & Main Content cleanly to the right of the floating Sidebar */
+html[data-vx-has-sidebar="true"] .g-topbar.vx-topbar {
+  padding-left: calc(var(--vx-shell-inset) + var(--vx-sb-w) + 16px) !important;
+}
+
+html[data-vx-has-sidebar="true"] .g-layout,
+.g-layout:not(.g-layout-no-topnav) {
+  padding-top: var(--vx-topbar-h) !important;
+  padding-left: calc(var(--vx-shell-inset) + var(--vx-sb-w) + 16px) !important;
+  padding-right: 16px !important;
+  transition: padding-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vx-mobile-menu-btn,
+.vx-sidebar-close-mobile,
+.vx-sidebar-backdrop {
+  display: none;
+}
+
+/* Veylix Page Breadcrumb Strip (Every Page) */
+.vx-breadcrumb-bar {
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 1320px;
+  margin: 6px auto 0;
+  padding: 0 28px;
+}
+
+@media (max-width: 1023px) {
+  html[data-vx-has-sidebar="true"] .g-topbar.vx-topbar {
+    padding-left: 68px !important;
+  }
+  html[data-vx-has-sidebar="true"] .g-layout,
+  .g-layout:not(.g-layout-no-topnav) {
+    padding-top: var(--vx-topbar-h) !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .vx-sidebar {
+    transform: translateX(calc(-100% - 32px));
+    width: 260px;
+    z-index: 60;
+  }
+  .vx-sidebar.is-open {
+    transform: translateX(0);
+  }
+  .vx-sidebar-collapse {
+    display: none;
+  }
+  .vx-sidebar-close-mobile {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 16px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--g-border);
+    background: var(--g-white);
+    cursor: pointer;
+  }
+  .vx-mobile-menu-btn {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    top: 18px;
+    left: 14px;
+    z-index: 45;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--g-chrome-fill);
+    border: 1px solid rgba(255, 255, 255, 0.90);
+    box-shadow: var(--g-chrome-shadow);
+    color: var(--g-text);
+    cursor: pointer;
+  }
+  .vx-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 18, 15, 0.42);
+    backdrop-filter: blur(3px);
+    z-index: 55;
+  }
+}
+
+.vx-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--g-text-muted);
+}
+
+.vx-crumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--g-text-muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.vx-crumb-link:hover {
+  color: #b86b00;
+}
+
+.vx-crumb-sep {
+  opacity: 0.45;
+}
+
+.vx-crumb-current {
+  color: var(--g-text);
+  font-weight: 700;
+}
+
+@media (max-width: 1360px) {
+  .vx-header-metrics {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Centered Command-Palette Search Popup Modal (Replaces Full-Width Bar)
+   ========================================================================== */
+
+.g-srch-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  top: 0 !important;
+  background: rgba(20, 16, 10, 0.44) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  z-index: 120 !important;
+}
+
+.g-srch-panel {
+  position: fixed !important;
+  top: clamp(64px, 12vh, 130px) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(620px, calc(100vw - 32px)) !important;
+  max-height: min(560px, 76vh) !important;
+  z-index: 121 !important;
+  background: rgba(255, 253, 247, 0.96) !important;
+  backdrop-filter: blur(24px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  outline: 1px solid rgba(168, 138, 96, 0.22);
+  border-radius: 22px !important;
+  box-shadow: 0 24px 60px -16px rgba(32, 22, 8, 0.34), inset 0 1px 0 #ffffff !important;
+  padding: 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+[data-theme="dark"] .g-srch-panel {
+  background: rgba(24, 27, 23, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  outline-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65) !important;
+}
+
+.g-srch-box {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 12px 16px !important;
+  border: 1.5px solid #ff9900 !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.14) !important;
+}
+
+[data-theme="dark"] .g-srch-box {
+  background: #121511 !important;
+}
+
+.g-srch-results {
+  margin-top: 12px !important;
+  max-height: calc(76vh - 110px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.g-srch-item {
+  border-radius: 11px !important;
+  min-height: 40px;
+}
+
+.g-srch-item:hover {
+  background: rgba(255, 153, 0, 0.10) !important;
+}
+
+.g-noti-panel {
+  right: 0 !important;
+  max-width: calc(100vw - 24px) !important;
+}
+
+@media (max-width: 780px) {
+  .vx-topbar-inner {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+  .vx-search-trigger span,
+  .vx-search-trigger kbd {
+    display: none;
+  }
+  .vx-search-trigger {
+    flex: 0 0 auto;
+    min-width: 44px;
+    padding: 0 12px;
+  }
+}
+
+

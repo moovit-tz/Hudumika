@@ -1,0 +1,158 @@
+import NextAuth from "next-auth"
+import type { JWT } from "next-auth/jwt"
+import type { UserRole } from "@/lib/permissions"
+
+/**
+ * Gereji signs in with Ondi only, and keeps no user or company records of its
+ * own: Hudumika is the one database. The session carries the Ondi identity
+ * (user = Ondi sub, company = Hudumika tenant) plus the Ondi access and
+ * refresh tokens, which lib/hudumika/client.ts sends as the user's Bearer
+ * token to /v1/gereji/... Tokens live only in the encrypted session cookie;
+ * session() never copies them to what the browser can read.
+ */
+
+type OndiProfile = { sub: string; tenant_id: string; role: string; name?: string; email?: string }
+
+/** The API scopes Gereji's backend needs (Hudumika migrations 940, 942). */
+export const ONDI_SCOPES = "openid profile email gereji.read gereji.write gereji.delete gereji.export customers.read customers.write"
+
+/**
+ * Hudumika role → Gereji role (lib/permissions.ts). Roles with no workshop
+ * meaning (CUSTOMER, ORG, GUEST) get null and are refused at sign-in.
+ */
+export function gerejiRoleFor(hudumikaRole: string | undefined): UserRole | null {
+  switch ((hudumikaRole ?? "").toUpperCase()) {
+    case "SUPER_ADMIN":
+    case "TENANT_ADMIN":
+    case "ADMIN":
+      return "owner"
+    case "MANAGER":
+      return "admin"
+    case "FINANCE":
+    case "SALES":
+    case "OFFICER":
+      return "receptionist"
+    case "SENIOR":
+    case "JUNIOR":
+      return "mechanic"
+    default:
+      return null
+  }
+}
+
+const apiBase = () => (process.env.HUDUMIKA_API_URL ?? "http://127.0.0.1:3001").replace(/\/+$/, "")
+
+/** The workspace (tenant) shown in the shell, read once at sign-in. */
+async function fetchWorkspace(accessToken: string): Promise<{ ok: true; name: string; slug: string; logoUrl: string | null } | { ok: false; status: number }> {
+  const res = await fetch(`${apiBase()}/v1/gereji/me`, { headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" })
+  if (!res.ok) return { ok: false, status: res.status }
+  const body = (await res.json()) as { tenant: { name: string; slug: string; logo_url: string | null } | null }
+  return { ok: true, name: body.tenant?.name ?? "", slug: body.tenant?.slug ?? "", logoUrl: body.tenant?.logo_url ?? null }
+}
+
+let tokenEndpoint: Promise<string> | null = null
+function ondiTokenEndpoint(): Promise<string> {
+  tokenEndpoint ??= fetch(`${process.env.ONDI_ISSUER}/.well-known/openid-configuration`)
+    .then(r => r.json() as Promise<{ token_endpoint: string }>)
+    .then(d => d.token_endpoint)
+    .catch(e => { tokenEndpoint = null; throw e })
+  return tokenEndpoint
+}
+
+/** Refresh the Ondi access token. On failure the session is marked so the next request signs in again. */
+async function refresh(token: JWT): Promise<JWT> {
+  try {
+    const res = await fetch(await ondiTokenEndpoint(), {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: token.refreshToken ?? "",
+        client_id: process.env.ONDI_CLIENT_ID ?? "",
+        client_secret: process.env.ONDI_CLIENT_SECRET ?? "",
+      }),
+      cache: "no-store",
+    })
+    const body = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number }
+    if (!res.ok || !body.access_token) throw new Error(`refresh failed: ${res.status}`)
+    return {
+      ...token,
+      accessToken: body.access_token,
+      refreshToken: body.refresh_token ?? token.refreshToken,
+      expiresAt: Math.floor(Date.now() / 1000) + (body.expires_in ?? 3600),
+      error: undefined,
+    }
+  } catch {
+    return { ...token, error: "RefreshFailed" }
+  }
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  session: { strategy: "jwt" },
+  pages: { signIn: "/login", error: "/login" },
+  providers: [
+    {
+      id: "ondi",
+      name: "Ondi",
+      type: "oidc",
+      issuer: process.env.ONDI_ISSUER,
+      clientId: process.env.ONDI_CLIENT_ID,
+      clientSecret: process.env.ONDI_CLIENT_SECRET,
+      // Ondi's token endpoint reads client_secret from the POST body, not HTTP Basic.
+      client: { token_endpoint_auth_method: "client_secret_post" },
+      checks: ["pkce", "state"],
+      authorization: { params: { scope: ONDI_SCOPES } },
+      profile(profile: OndiProfile) {
+        return { id: profile.sub, name: profile.name ?? profile.sub, email: profile.email ?? null }
+      },
+    },
+  ],
+  callbacks: {
+    /**
+     * Anyone with a workshop role in a Hudumika workspace that has Gereji may
+     * sign in. Whether the workspace has Gereji is Hudumika's answer
+     * (requireEntitlement('gereji') on /v1/gereji/me), not a list kept here.
+     */
+    async signIn({ account, profile }) {
+      if (account?.provider !== "ondi") return false
+      if (!gerejiRoleFor((profile as OndiProfile | undefined)?.role)) return "/access-denied?reason=role"
+      if (!account.access_token) return "/access-denied?reason=unavailable"
+      const ws = await fetchWorkspace(account.access_token).catch(() => ({ ok: false as const, status: 503 }))
+      if (!ws.ok) return `/access-denied?reason=${ws.status === 403 ? "not-enabled" : "unavailable"}`
+      return true
+    },
+    async jwt({ token, account, profile }) {
+      if (account && profile) {
+        const p = profile as OndiProfile
+        token.sub = p.sub
+        token.role = gerejiRoleFor(p.role) ?? "mechanic"
+        token.hudumikaRole = p.role
+        token.companyId = p.tenant_id
+        token.accessToken = account.access_token
+        token.refreshToken = account.refresh_token
+        token.expiresAt = account.expires_at ?? Math.floor(Date.now() / 1000) + 3600
+        const ws = await fetchWorkspace(account.access_token!).catch(() => null)
+        token.companyName = ws?.ok ? ws.name : ""
+        token.companySlug = ws?.ok ? ws.slug : ""
+        token.companyLogo = ws?.ok ? ws.logoUrl : null
+        return token
+      }
+      // Refresh five minutes early: proxy.ts then bounces the request once, and
+      // the page's API calls go out with a token that has time left.
+      if (token.expiresAt && Date.now() / 1000 < token.expiresAt - 300) return token
+      return refresh(token)
+    },
+    session({ session, token }) {
+      session.user.id = token.sub!
+      session.user.role = token.role as string
+      session.user.companyId = token.companyId as string
+      session.user.companyName = (token.companyName as string) ?? ""
+      session.user.companySlug = (token.companySlug as string) ?? ""
+      session.user.companyLogo = (token.companyLogo as string | null) ?? null
+      session.error = token.error
+      // Not secret: lets proxy.ts notice that this request refreshed the token.
+      session.expiresAt = token.expiresAt
+      return session
+    },
+  },
+})

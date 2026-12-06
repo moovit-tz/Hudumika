@@ -16,6 +16,7 @@ function make(actual: any, msg: string | undefined, negate: boolean) {
   const check = (ok: boolean, what: string) => { if (ok === negate) throw new assert.AssertionError({ message: msg ?? `expected ${JSON.stringify(actual)} ${negate ? 'not ' : ''}${what}` }); };
   return {
     toBe: (e: any) => check(Object.is(actual, e), `to be ${JSON.stringify(e)}`),
+    toBeNull: () => check(actual === null, 'to be null'),
     toEqual: (e: any) => check(matches(actual, e), `to equal ${JSON.stringify(e)}`),
     toBeUndefined: () => check(actual === undefined, 'to be undefined'),
     toHaveLength: (n: number) => check(actual?.length === n, `to have length ${n}`),

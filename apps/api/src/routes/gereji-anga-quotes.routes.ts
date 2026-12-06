@@ -14,22 +14,33 @@ import { computeQuoteLine, computeQuoteTotals } from '../lib/anga-quote-costing.
  * every other ANGA/Gereji workflow in this codebase, not a literal port).
  */
 
+// Hudumika's and the Gereji app's RFQ states together (migration 948).
 const RFQ_TRANSITIONS: Record<string, string[]> = {
-  new: ['quoted', 'lost', 'expired'], quoted: ['won', 'lost', 'expired'], won: [], lost: [], expired: [],
+  new: ['sourcing', 'quoted', 'lost', 'expired', 'cancelled'], sourcing: ['quoted', 'lost', 'expired', 'cancelled'],
+  quoted: ['won', 'lost', 'expired', 'closed'], won: ['closed'], lost: [], expired: [], closed: [], cancelled: [],
 };
 const QUOTE_TRANSITIONS: Record<string, string[]> = {
   draft: ['sent'], sent: ['accepted', 'rejected', 'expired'], accepted: ['converted'],
   rejected: [], expired: [], superseded: [], converted: [],
 };
 
+/** MAX-based (never COUNT) and serialised per tenant+series, so concurrent creates can't share a number. */
 async function nextNumber(trx: Transaction<Database>, tenantId: string, table: 'gereji_anga_rfqs' | 'gereji_anga_quotes', prefix: string) {
-  const [{ count }] = await trx.selectFrom(table).where('tenant_id', '=', tenantId).select(sql<number>`count(*)::int`.as('count')).execute();
-  return `${prefix}-${String(count + 1).padStart(5, '0')}`;
+  await sql`select pg_advisory_xact_lock(hashtext(${`anga:${table}:${tenantId}`}))`.execute(trx);
+  const [{ last }] = await trx.selectFrom(table).where('tenant_id', '=', tenantId).where('number', '~', `^${prefix}-[0-9]+$`)
+    .select(sql<number>`coalesce(max(substring(number from ${prefix.length + 2}::int)::int), 0)`.as('last')).execute();
+  return `${prefix}-${String(Number(last) + 1).padStart(5, '0')}`;
 }
 
 export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  // Writes need a manager or above (the Gereji app's manage:anga).
+  fastify.addHook('preHandler', async (request, reply) => {
+    if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
+      return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });
+    }
+  });
 
   fastify.setErrorHandler((error: any, _request, reply) => {
     if (error instanceof Error && error.name === 'ZodError') {
@@ -37,6 +48,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
       return reply.status(400).send({ error: 'Validation failed', details: zodError.issues.map(i => ({ field: i.path.join('.'), message: i.message })) });
     }
     const status = error && typeof error === 'object' && typeof error.statusCode === 'number' ? error.statusCode : 500;
+    if (status >= 500) fastify.log.error(error);
     return reply.status(status).send({ error: status < 500 ? (error.message ?? 'Request failed.') : 'Unable to process the request.' });
   });
 
@@ -61,7 +73,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
 
   fastify.post('/rfqs', async (request, reply) => {
     const body = z.object({
-      customer_id: z.string().uuid().optional(), source: z.enum(['phone', 'email', 'portal', 'walk_in', 'other']).default('phone'),
+      customer_id: z.string().uuid().optional(), source: z.enum(['phone', 'email', 'portal', 'walk_in', 'other', 'whatsapp', 'marketplace']).default('phone'),
       aircraft_reg: z.string().optional(), required_by: z.string().optional(), aog_flag: z.boolean().default(false),
       notes: z.string().optional(), items: z.array(rfqItemSchema).default([]),
     }).parse(request.body);
@@ -104,7 +116,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
 
   fastify.patch('/rfqs/:id/status', async (request) => {
     const { id } = request.params as { id: string };
-    const { status } = z.object({ status: z.enum(['new', 'quoted', 'won', 'lost', 'expired']) }).parse(request.body);
+    const { status } = z.object({ status: z.enum(['new', 'sourcing', 'quoted', 'won', 'lost', 'expired', 'closed', 'cancelled']) }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
       const current = await trx.selectFrom('gereji_anga_rfqs').select('status').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'RFQ not found' };

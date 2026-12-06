@@ -1,0 +1,60 @@
+import { auth } from "@/lib/auth"
+import { redirect } from "next/navigation"
+import { getSettings } from "@/lib/data/settings"
+import { getWorkspace, currencyFor } from "@/lib/data/workspace"
+import { AppBar } from "@/components/layout/app-bar"
+import { TopNav } from "@/components/layout/topnav"
+import { LayoutShell } from "@/components/layout/layout-shell"
+import { FaviconSync } from "@/components/layout/favicon-sync"
+import { SessionProvider } from "next-auth/react"
+import { CurrencyProvider } from "@/lib/currency-context"
+import { ModuleProvider } from "@/lib/module-context"
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth()
+  if (!session) redirect("/login")
+
+  let logoUrl: string | null = null
+  let companyName: string | null = null
+  let faviconUrl: string | null = null
+  let currency = "TZS"
+  let modules = { marketplace: true, insurance: true, finance: true, anga: true }
+
+  let branding = { accent: "#ff9900", cardRadius: 18, density: "comfortable" as "comfortable" | "compact" }
+
+  try {
+    const [ws, settings] = await Promise.all([getWorkspace(), getSettings()])
+    if (ws.company) {
+      companyName = ws.company.name
+      logoUrl = ws.company.logoUrl
+      currency = currencyFor(ws.company.country)
+    }
+    modules = settings.modules
+    branding = settings.branding
+  } catch { /* fall back to the Gereji defaults */ }
+
+  // Permitted workspace customisation (Settings ▸ Branding), validated by Hudumika.
+  const accent = /^#[0-9a-f]{6}$/i.test(branding.accent) ? branding.accent : "#ff9900"
+  const radius = Number.isInteger(branding.cardRadius) && branding.cardRadius >= 8 && branding.cardRadius <= 24 ? branding.cardRadius : 18
+  const brandCss = `:root{--g-brand:${accent};--g-blue:${accent};--g-card-radius:${radius}px}` +
+    // Compact density tightens controls only where a mouse is the pointer; touch keeps 44px targets.
+    (branding.density === "compact"
+      ? "@media (pointer:fine){.g-btn{min-height:36px!important}.g-btn-sm{min-height:32px!important}.g-input,.g-select,.njw-input,.st-form-input{min-height:38px!important}:is(.g-table,.list-table) td{padding:9px 12px!important}}"
+      : "")
+
+  return (
+    <SessionProvider session={session}>
+      <CurrencyProvider currency={currency}>
+        <ModuleProvider modules={modules}>
+          <style>{brandCss}</style>
+          <FaviconSync url={faviconUrl} />
+          <AppBar logoUrl={logoUrl} companyName={companyName} />
+          <TopNav />
+          <LayoutShell>
+            {children}
+          </LayoutShell>
+        </ModuleProvider>
+      </CurrencyProvider>
+    </SessionProvider>
+  )
+}

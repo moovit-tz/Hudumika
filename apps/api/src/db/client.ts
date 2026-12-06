@@ -6898,6 +6898,8 @@ export interface Database {
     registration: string; make: string | null; model: string | null;
     year: number | null; vin: string | null; mileage: number | null;
     color: string | null; notes: string | null;
+    /** Migration 941. */
+    fuel_type: string | null; engine_size: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
   finance_job_cards: {
@@ -6905,8 +6907,13 @@ export interface Database {
     mileage_in: number | null; reported_fault: string; diagnosis: string | null;
     bay_number: string | null; technician_id: string | null;
     estimated_hours: number | null; actual_hours: number | null;
-    status: Generated<'received' | 'diagnosing' | 'awaiting_parts' | 'in_progress' | 'quality_check' | 'ready' | 'delivered'>;
+    status: Generated<'received' | 'diagnosing' | 'awaiting_parts' | 'in_progress' | 'quality_check' | 'ready' | 'delivered' | 'cancelled'>;
     received_at: Generated<Date>; completed_at: Date | null; delivered_at: Date | null;
+    /** Migration 941: what the Gereji check-in records. The JSON columns keep the UI's own structures. */
+    priority: Generated<'low' | 'normal' | 'high' | 'urgent'>; mileage_out: number | null; fuel_level: number | null;
+    checkin_items: unknown | null; scratch_map: unknown | null; inspection: unknown | null;
+    insurance_company: string | null; insurance_policy_no: string | null; insurance_cover: string | null;
+    insurance_expiry: string | null; cancelled_at: Date | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
   finance_insurance_policies: {
@@ -6919,6 +6926,9 @@ export interface Database {
     currency: Generated<string>; deductible: Generated<number>;
     status: Generated<'draft' | 'active' | 'lapsed' | 'cancelled' | 'expired' | 'claimed'>;
     underwriter_notes: string | null; created_at: Generated<Date>; updated_at: Generated<Date>;
+    /** Migration 943: the motor policy as a workshop records it. */
+    vehicle_id: string | null; customer_id: string | null; insurer_name: string | null;
+    cover_type: 'comprehensive' | 'tpft' | 'tpo' | 'act_only' | null; addons: Generated<unknown>;
   };
   finance_insurance_claims: {
     id: Generated<string>; tenant_id: string; policy_id: string;
@@ -6929,6 +6939,9 @@ export interface Database {
     status: Generated<'reported' | 'investigating' | 'approved' | 'denied' | 'settled' | 'closed'>;
     adjuster_id: string | null; settlement_date: string | null; denial_reason: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
+    /** Migration 943. */
+    vehicle_id: string | null; job_card_id: string | null; incident_type: string | null;
+    adjuster_name: string | null; inspected_at: Date | null; notes: string | null;
   };
   finance_loans: {
     id: Generated<string>; tenant_id: string; work_id: string;
@@ -8582,16 +8595,68 @@ export interface Database {
     id: Generated<string>; date: string; name: string;
   };
   // ─── Gereji — Automotive Workshop (Migration 658) ─────────────
+  /** Migration 944: a store order's fulfilment; its money is the linked sales invoice. */
+  /** Migrations 943 + 949 — Gereji catalogue import batches and their change log. */
+  gereji_catalog_imports: {
+    id: Generated<string>; tenant_id: string; kind: Generated<'models' | 'parts' | 'fitment' | 'images'>;
+    source_name: string; license_terms: string; license_url: string | null; source_url: string | null; territory: string;
+    effective_date: string | null; status: Generated<'preview' | 'completed' | 'rolled_back' | 'failed'>;
+    mapping: Generated<unknown>; staged_rows: unknown | null; row_errors: Generated<unknown>;
+    rows_total: Generated<number>; rows_inserted: Generated<number>; rows_updated: Generated<number>; rows_skipped: Generated<number>;
+    rows_rejected: Generated<number>; rows_unchanged: Generated<number>; coverage_summary: Generated<unknown>;
+    created_by: string | null; created_at: Generated<Date>; applied_at: Date | null; rolled_back_at: Date | null; rolled_back_by: string | null;
+  };
+  gereji_catalog_import_changes: {
+    id: Generated<string>; tenant_id: string; batch_id: string; entity: 'model' | 'part' | 'fitment' | 'media';
+    entity_id: string; action: 'insert' | 'update'; before: unknown | null; created_at: Generated<Date>;
+  };
+  /** Migration 946 — a part issued from stock to a job card (movement + billable line + traceability). */
+  gereji_job_part_issues: {
+    id: Generated<string>; tenant_id: string; job_card_id: string; work_id: string; product_id: string | null;
+    inventory_item_id: string; location_id: string; quantity: string | number; uom: string; batch_no: string | null;
+    unit_price: string | number; unit_cost: string | number | null; issue_movement_id: string | number;
+    work_line_id: string | null; return_movement_id: string | number | null; returned_at: Date | null;
+    request_key: string | null; notes: string | null; created_by: string | null; created_at: Generated<Date>;
+  };
+  /** Migration 945 — Gereji workspace settings (no secrets; validated by the API). */
+  gereji_workspace_settings: {
+    tenant_id: string;
+    modules: Generated<unknown>;
+    prefs: Generated<unknown>;
+    branding: Generated<unknown>;
+    updated_by: string | null;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
+  };
+  gereji_store_orders: {
+    id: Generated<string>; tenant_id: string; order_number: string; invoice_id: string;
+    customer_id: string | null; customer_name: string; customer_email: string | null; customer_phone: string | null;
+    status: Generated<'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'>;
+    payment_method: string | null; shipping_address: unknown | null; notes: string | null;
+    source: Generated<string>; request_key: string | null; created_by: string | null;
+    created_at: Generated<Date>; updated_at: Generated<Date>; cancelled_at: Date | null;
+  };
+  gereji_store_order_items: {
+    id: Generated<string>; tenant_id: string; order_id: string; product_id: string | null; inventory_item_id: string | null;
+    name: string; quantity: number | string; unit_price: number | string; invoice_line_id: string | null;
+    issue_movement_id: string | number | null; return_movement_id: string | number | null; created_at: Generated<Date>;
+  };
   gereji_estimates: {
     id: Generated<string>; tenant_id: string; estimate_number: string;
     vehicle_id: string; customer_id: string | null;
-    status: Generated<'draft' | 'sent' | 'approved' | 'rejected' | 'expired' | 'converted'>;
+    status: Generated<'draft' | 'sent' | 'approved' | 'partially_approved' | 'rejected' | 'expired' | 'converted' | 'superseded'>;
     labour_total: Generated<number>; parts_total: Generated<number>;
     tax_total: Generated<number>; grand_total: Generated<number>;
     currency: Generated<string>; valid_until: string | null;
     notes: string | null; job_card_id: string | null;
     created_by: string | null; approved_by: string | null; approved_at: Date | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
+    /** Migration 947 — revisions, supplementary estimates, approval evidence. */
+    revision: Generated<number>; supersedes_id: string | null; kind: Generated<'estimate' | 'supplementary'>;
+    parent_job_card_id: string | null; tax_code_id: string | null; tax_pct: string | number | null;
+    approved_amount: string | number | null; approved_by_name: string | null;
+    approval_channel: 'in_person' | 'phone' | 'email' | 'whatsapp' | 'portal' | 'fleet_requisition' | null;
+    approval_note: string | null; sent_at: Date | null; request_key: string | null;
   };
   gereji_estimate_lines: {
     id: Generated<string>; tenant_id: string; estimate_id: string;
@@ -8599,6 +8664,10 @@ export interface Database {
     description: string; quantity: Generated<number>;
     unit_price: Generated<number>; total: Generated<number>;
     part_number: string | null; sort_order: Generated<number>;
+    /** Migration 947 — per-line decision and the price as quoted. */
+    product_id: string | null; decision: Generated<'pending' | 'approved' | 'declined'>;
+    catalogue_price: string | number | null; price_source: string | null; price_effective_at: Date | null;
+    cost_rate: string | number | null; work_line_id: string | null;
   };
   gereji_warranty_claims: {
     id: Generated<string>; tenant_id: string; claim_number: string;
@@ -8648,7 +8717,7 @@ export interface Database {
   gereji_anga_suppliers: {
     id: Generated<string>; tenant_id: string; party_id: string | null;
     name: string; contact_email: string | null; contact_phone: string | null;
-    approval_status: Generated<'pending' | 'approved' | 'suspended' | 'rejected'>;
+    approval_status: Generated<'pending' | 'approved' | 'suspended' | 'rejected' | 'expired'>;
     approval_scope: string | null; approval_expiry: Date | null; notes: string | null;
     created_by: string | null; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
@@ -8665,8 +8734,8 @@ export interface Database {
   // ─── Gereji — ANGA RFQ + quote engine (Migration 745) ─────────
   gereji_anga_rfqs: {
     id: Generated<string>; tenant_id: string; number: string; customer_id: string | null;
-    source: Generated<'phone' | 'email' | 'portal' | 'walk_in' | 'other'>;
-    status: Generated<'new' | 'quoted' | 'won' | 'lost' | 'expired'>;
+    source: Generated<'phone' | 'email' | 'portal' | 'walk_in' | 'other' | 'whatsapp' | 'marketplace'>;
+    status: Generated<'new' | 'sourcing' | 'quoted' | 'won' | 'lost' | 'expired' | 'closed' | 'cancelled'>;
     aircraft_reg: string | null; required_by: Date | null; aog_flag: Generated<boolean>;
     notes: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
@@ -8722,8 +8791,8 @@ export interface Database {
     id: Generated<string>; tenant_id: string; part_id: string; serial: string | null; lot_number: string | null;
     quantity: Generated<number>; shelf_life_expiry: Date | null; location_id: string | null;
     condition: Generated<'NE' | 'NS' | 'OH' | 'SV' | 'IN' | 'RP' | 'AR' | 'US' | 'SCRAP'>;
-    ownership: Generated<'OWNED' | 'CONSIGNMENT' | 'CUSTOMER_OWNED' | 'LOANED_IN'>;
-    customs_status: Generated<'DUTY_PAID' | 'BONDED' | 'FREE_ZONE'>;
+    ownership: Generated<'OWNED' | 'CONSIGNMENT' | 'CUSTOMER_OWNED' | 'LOANED_IN' | 'POOL'>;
+    customs_status: Generated<'DUTY_PAID' | 'BONDED' | 'FREE_ZONE' | 'TEMPORARY_IMPORT' | 'IN_TRANSIT' | 'EXPORTED' | 'DUTY_SUSPENDED_AIRWORTHINESS'>;
     availability: Generated<'AVAILABLE' | 'RESERVED' | 'ALLOCATED' | 'ON_LOAN' | 'IN_REPAIR' | 'QUARANTINE' | 'SOLD' | 'SCRAPPED'>;
     tsn_hours: number | null; csn_cycles: number | null; tso_hours: number | null; cso_cycles: number | null;
     last_shop_visit_at: Date | null; warranty_expires_at: Date | null; notes: string | null;

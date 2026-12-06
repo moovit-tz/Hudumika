@@ -24,6 +24,12 @@ const PAUSE_REASONS = ['AWAITING_CUSTOMER', 'PUBLIC_HOLIDAY', 'CARRIER_DELAY', '
 export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  // Writes need a manager or above (the Gereji app's manage:anga).
+  fastify.addHook('preHandler', async (request, reply) => {
+    if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
+      return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });
+    }
+  });
 
   fastify.setErrorHandler((error: any, _request, reply) => {
     if (error instanceof Error && error.name === 'ZodError') {
@@ -32,6 +38,7 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
     }
     if (error instanceof InvalidMilestoneTransitionError) return reply.status(409).send({ error: error.message });
     const status = error && typeof error === 'object' && typeof error.statusCode === 'number' ? error.statusCode : 500;
+    if (status >= 500) fastify.log.error(error);
     return reply.status(status).send({ error: status < 500 ? (error.message ?? 'Request failed.') : 'Unable to process the request.' });
   });
 

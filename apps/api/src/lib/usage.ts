@@ -18,6 +18,12 @@ const UNMETERED_PREFIXES = [
   // workspace using the product — counting them locked staff on small plans
   // out of the console after ~100 actions a month.
   '/v1/staff', '/v1/lens',
+  // Sign-in and background plumbing creates nothing. Counted, the presence
+  // heartbeat every open tab sends filled a 500-item plan by itself, and a
+  // full meter then refused the sign-in approval for Ondi's own apps (Stride,
+  // Tuma…) with "you've reached this month's limit".
+  '/v1/presence', '/v1/identity/avatars', '/v1/security',
+  '/v1/ondi/auth', '/v1/ondi/oauth', '/v1/ondi/saml',
 ];
 
 const FREE_CUSTOMS_CALCULATIONS = new Set([

@@ -5,6 +5,7 @@ import { AppSidebar } from '../components/AppSidebar.js';
 import type { SidebarSection } from '../components/AppSidebar.js';
 import { AppHeader } from '../components/AppHeader.js';
 import { PageLayout } from '../components/PageLayout.js';
+import '../pages/gereji/gereji.css';
 
 import { GerejiOverview } from '../pages/gereji/GerejiOverview.js';
 import { GerejiJobCards } from '../pages/gereji/GerejiJobCards.js';

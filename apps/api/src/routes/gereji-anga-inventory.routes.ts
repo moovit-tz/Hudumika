@@ -21,6 +21,12 @@ import { intervalsOverlap } from '../lib/anga-reservation-overlap.js';
 export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  // Writes need a manager or above (the Gereji app's manage:anga).
+  fastify.addHook('preHandler', async (request, reply) => {
+    if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
+      return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });
+    }
+  });
 
   fastify.setErrorHandler((error: any, _request, reply) => {
     if (error instanceof Error && error.name === 'ZodError') {
@@ -31,6 +37,7 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
       return reply.status(409).send({ error: error.message });
     }
     const status = error && typeof error === 'object' && typeof error.statusCode === 'number' ? error.statusCode : 500;
+    if (status >= 500) fastify.log.error(error);
     return reply.status(status).send({ error: status < 500 ? (error.message ?? 'Request failed.') : 'Unable to process the request.' });
   });
 
@@ -185,7 +192,15 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).forUpdate().executeTakeFirst();
       if (!unit) throw { statusCode: 404, message: 'Stock unit not found' };
 
+      // Same gates as POST /stock-units/:id/transition (gereji-anga-extra.routes.ts).
+      if (unit.availability === 'QUARANTINE' && availability === 'AVAILABLE' && !['ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
+        throw { statusCode: 403, message: 'Releasing a unit from quarantine needs quality sign-off' };
+      }
       assertCanTransitionAvailability(unit.availability as Availability, availability as Availability);
+      if (availability === 'SOLD') {
+        const p = await trx.selectFrom('gereji_anga_parts').select('prohibited').where('id', '=', unit.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        if (p?.prohibited) throw { statusCode: 409, message: 'This part is prohibited and cannot ship. No override exists.' };
+      }
 
       // Certificate gate (PRD M3.3): the ALLOCATED -> SOLD transition requires a
       // valid certificate whenever the part demands one.

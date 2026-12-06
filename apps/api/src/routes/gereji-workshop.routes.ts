@@ -1,0 +1,830 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { sql } from 'kysely';
+import { withTenant } from '../db/client.js';
+import { requireEntitlement } from '../middleware/entitlement.js';
+import { requireRole } from '../middleware/rbac.js';
+import { checkLocationLimit } from '../lib/plan-limits.js';
+import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
+
+/**
+ * The reads and edits the standalone Gereji app's workshop screens need
+ * (gereji/gereji-app; it has no database of its own since migration 940).
+ * Vehicles and job cards live in finance_vehicle_records / finance_job_cards;
+ * a job card's labour and parts are finance_industry_work_lines on its work
+ * order, the lines POST /job-cards/:id/bill (gereji-crud.routes.ts) invoices.
+ *
+ * GET /vehicles and GET /job-cards moved here from gereji.routes.ts with
+ * their response keys unchanged ({ vehicles }, { jobCards }); the rows gained
+ * fields, so the apps/web Gereji pages keep working.
+ */
+
+class HttpError extends Error {
+  constructor(public statusCode: number, message: string) { super(message); }
+}
+
+const uuid = z.string().uuid();
+const idParams = z.object({ id: uuid });
+
+/** Job-card line types as the Gereji UI names them → work-line kind and unit. */
+const LINE_TYPES = {
+  labour: { kind: 'time', unit: 'hr' },
+  part: { kind: 'material', unit: 'pc' },
+  sublet: { kind: 'service', unit: 'job' },
+  other: { kind: 'expense', unit: 'misc' },
+} as const;
+type LineType = keyof typeof LINE_TYPES;
+const KIND_TO_TYPE: Record<string, LineType> = { time: 'labour', material: 'part', service: 'sublet', expense: 'other', milestone: 'other' };
+
+const lineSchema = z.object({
+  type: z.enum(['labour', 'part', 'sublet', 'other']).default('labour'),
+  description: z.string().trim().min(1).max(500),
+  quantity: z.number().finite().positive().max(1e6).default(1),
+  unit_price: z.number().finite().min(0).max(1e12),
+  cost_price: z.number().finite().min(0).max(1e12).default(0),
+});
+
+const jobCardDetailsSchema = z.object({
+  reported_fault: z.string().trim().min(1).optional(),
+  diagnosis: z.string().nullable().optional(),
+  priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+  bay_number: z.string().nullable().optional(),
+  technician_id: uuid.nullable().optional(),
+  estimated_hours: z.number().nonnegative().nullable().optional(),
+  actual_hours: z.number().nonnegative().nullable().optional(),
+  mileage_in: z.number().int().nonnegative().nullable().optional(),
+  mileage_out: z.number().int().nonnegative().nullable().optional(),
+  fuel_level: z.number().int().min(0).max(100).nullable().optional(),
+  checkin_items: z.unknown().optional(),
+  scratch_map: z.unknown().optional(),
+  inspection: z.unknown().optional(),
+  insurance_company: z.string().nullable().optional(),
+  insurance_policy_no: z.string().nullable().optional(),
+  insurance_cover: z.string().nullable().optional(),
+  insurance_expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+const JSON_FIELDS = ['checkin_items', 'scratch_map', 'inspection'] as const;
+
+function toLine(row: { id: string; kind: string; description: string; quantity: unknown; rate: unknown; cost_rate: unknown; approved: boolean; invoice_id: string | null; created_at: Date }) {
+  const quantity = Number(row.quantity); const unitPrice = Number(row.rate);
+  return {
+    id: row.id, type: KIND_TO_TYPE[row.kind] ?? 'other', description: row.description,
+    quantity, unit_price: unitPrice, cost_price: Number(row.cost_rate), total: quantity * unitPrice,
+    approved: row.approved, invoice_id: row.invoice_id, created_at: row.created_at,
+  };
+}
+
+// ── Workspace settings (migration 945) ─────────────────────────────────────
+const SETTINGS_DEFAULTS = {
+  modules: { marketplace: true, insurance: true, finance: true, anga: true },
+  prefs: {
+    invoicePrefix: 'INV', quotePrefix: 'QT', jobCardPrefix: 'JC', invoiceDueDays: 30,
+    invoiceFooter: 'Thank you for your business. Payment due within the agreed terms.',
+    quoteFooter: 'This quote is valid for 30 days from the date of issue.',
+    mileageUnit: 'km' as 'km' | 'mi' | 'miles', defaultFuelType: 'Petrol', timezone: 'Africa/Dar_es_Salaam', dateFormat: 'DD/MM/YYYY',
+    locale: 'en' as 'en' | 'sw' | 'fr',
+    notifyNewJob: true, notifyJobComplete: true, notifyInvoicePaid: true, notifyLowStock: true,
+    showTaxOnInvoice: true, requireMileageOnCheckin: true, allowWalkinBooking: true, autoGenerateJobNumber: true,
+    storeShipping: 'free' as 'free' | 'flat' | 'pickup', storeShippingRate: 0, storeReturnPolicy: '', storeTerms: '',
+  },
+  branding: { accent: '#ff9900', cardRadius: 18, density: 'comfortable' as 'comfortable' | 'compact' },
+};
+const settingsPatchSchema = z.object({
+  modules: z.object({ marketplace: z.boolean(), insurance: z.boolean(), finance: z.boolean(), anga: z.boolean() }).partial().optional(),
+  prefs: z.object({
+    invoicePrefix: z.string().trim().regex(/^[A-Z0-9-]{1,8}$/i), quotePrefix: z.string().trim().regex(/^[A-Z0-9-]{1,8}$/i),
+    jobCardPrefix: z.string().trim().regex(/^[A-Z0-9-]{1,8}$/i), invoiceDueDays: z.number().int().min(0).max(365),
+    invoiceFooter: z.string().max(1000), quoteFooter: z.string().max(1000),
+    mileageUnit: z.enum(['km', 'mi', 'miles']), defaultFuelType: z.string().max(40), timezone: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/),
+    dateFormat: z.enum(['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'DD-MM-YYYY', 'D MMM YYYY']), locale: z.enum(['en', 'sw', 'fr']),
+    notifyNewJob: z.boolean(), notifyJobComplete: z.boolean(), notifyInvoicePaid: z.boolean(), notifyLowStock: z.boolean(),
+    showTaxOnInvoice: z.boolean(), requireMileageOnCheckin: z.boolean(), allowWalkinBooking: z.boolean(), autoGenerateJobNumber: z.boolean(),
+    storeShipping: z.enum(['free', 'flat', 'pickup']), storeShippingRate: z.number().min(0).max(1e9),
+    storeReturnPolicy: z.string().max(4000), storeTerms: z.string().max(8000),
+  }).partial().optional(),
+  branding: z.object({
+    accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+    cardRadius: z.number().int().min(8).max(24),
+    density: z.enum(['comfortable', 'compact']),
+  }).partial().optional(),
+});
+
+/** WCAG relative luminance contrast between two #rrggbb colours. */
+function contrastRatio(a: string, b: string) {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v as Record<string, unknown> : typeof v === 'string' ? JSON.parse(v) : {});
+
+export async function gerejiWorkshopRoutes(server: FastifyInstance) {
+  server.addHook('preHandler', server.authenticate);
+  server.addHook('preHandler', requireEntitlement('gereji'));
+
+  // ── Workspace settings ─────────────────────────────────────────────────
+  server.get('/settings', async (request) => {
+    const tenantId = request.user.tenant_id;
+    const row = await withTenant(tenantId, trx => trx.selectFrom('gereji_workspace_settings').select(['modules', 'prefs', 'branding', 'updated_at'])
+      .where('tenant_id', '=', tenantId).executeTakeFirst());
+    return {
+      modules: { ...SETTINGS_DEFAULTS.modules, ...asObj(row?.modules) },
+      prefs: { ...SETTINGS_DEFAULTS.prefs, ...asObj(row?.prefs) },
+      branding: { ...SETTINGS_DEFAULTS.branding, ...asObj(row?.branding) },
+      updated_at: row?.updated_at ?? null,
+    };
+  });
+
+  server.patch('/settings', { preHandler: requireRole('ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN') }, async (request) => {
+    const body = settingsPatchSchema.parse(request.body);
+    // The accent carries dark ink (buttons, active pills); keep it readable.
+    if (body.branding?.accent && contrastRatio(body.branding.accent, '#1a1204') < 4.5) {
+      throw new HttpError(400, 'That accent is too dark for button text. Pick a lighter accent (contrast with dark ink must be at least 4.5:1).');
+    }
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const cur = await trx.selectFrom('gereji_workspace_settings').select(['modules', 'prefs', 'branding'])
+        .where('tenant_id', '=', tenantId).forUpdate().executeTakeFirst();
+      const next = {
+        modules: JSON.stringify({ ...asObj(cur?.modules), ...(body.modules ?? {}) }),
+        prefs: JSON.stringify({ ...asObj(cur?.prefs), ...(body.prefs ?? {}) }),
+        branding: JSON.stringify({ ...asObj(cur?.branding), ...(body.branding ?? {}) }),
+      };
+      await trx.insertInto('gereji_workspace_settings')
+        .values({ tenant_id: tenantId, ...next, updated_by: request.user.sub })
+        .onConflict(oc => oc.column('tenant_id').doUpdateSet({ ...next, updated_by: request.user.sub, updated_at: sql`now()` }))
+        .execute();
+      return {
+        modules: { ...SETTINGS_DEFAULTS.modules, ...JSON.parse(next.modules) },
+        prefs: { ...SETTINGS_DEFAULTS.prefs, ...JSON.parse(next.prefs) },
+        branding: { ...SETTINGS_DEFAULTS.branding, ...JSON.parse(next.branding) },
+      };
+    });
+  });
+
+  // ── Notifications (Hudumika's in-app notifications for this user) ─────
+  // Workspace-wide notices (user_id null) and the user's own. Only the
+  // user's own read notifications can be cleared; shared ones are never deleted here.
+  const myNotifications = (trx: any, tenantId: string, userId: string) => trx.selectFrom('notifications')
+    .where('tenant_id', '=', tenantId)
+    .where((eb: any) => eb.or([eb('user_id', '=', userId), eb('user_id', 'is', null)]))
+    .where((eb: any) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', new Date())]))
+    .where((eb: any) => eb.or([eb('channel', 'is', null), eb('channel', '=', 'IN_APP')]));
+  server.get('/notifications', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => ({
+      notifications: await myNotifications(trx, tenantId, request.user.sub)
+        .select(['id', 'type', 'title', 'message', 'link', 'read', 'read_at', 'app', 'created_at'])
+        .orderBy('created_at', 'desc').limit(30).execute(),
+    }));
+  });
+  server.patch('/notifications/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const r = await myNotifications(trx, tenantId, request.user.sub).select('id').where('id', '=', id).executeTakeFirst();
+      if (!r) throw new HttpError(404, 'Notification not found');
+      await trx.updateTable('notifications').set({ read: true, read_at: new Date() } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      return { ok: true };
+    });
+  });
+  server.patch('/notifications', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const ids = (await myNotifications(trx, tenantId, request.user.sub).select('id').where('read', '=', false).limit(500).execute()).map((r: any) => r.id);
+      if (ids.length) await trx.updateTable('notifications').set({ read: true, read_at: new Date() } as any).where('tenant_id', '=', tenantId).where('id', 'in', ids).execute();
+      return { ok: true, marked: ids.length };
+    });
+  });
+  server.delete('/notifications', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const r = await trx.deleteFrom('notifications').where('tenant_id', '=', tenantId).where('user_id', '=', request.user.sub).where('read', '=', true).executeTakeFirst();
+      return { ok: true, cleared: Number(r.numDeletedRows ?? 0) };
+    });
+  });
+
+  // ── Team (the workspace's Hudumika people; roles are set in Hudumika) ──
+  server.get('/team', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => ({
+      members: await trx.selectFrom('users as u')
+        .select(['u.id', 'u.name', 'u.email', 'u.role', 'u.avatar_url', 'u.active', 'u.created_at'])
+        .select(eb => eb.selectFrom('finance_job_cards as j').whereRef('j.technician_id', '=', 'u.id').where('j.tenant_id', '=', tenantId)
+          .where('j.status', 'in', ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check'])
+          .select(sql<number>`count(*)::int`.as('n')).as('open_jobs'))
+        .where('u.tenant_id', '=', tenantId).orderBy('u.active', 'desc').orderBy('u.name').limit(1000).execute(),
+    }));
+  });
+
+  // ── Analytics (last N months; revenue = money received on workshop invoices) ──
+  server.get('/analytics', async (request) => {
+    const q = z.object({
+      months: z.coerce.number().int().min(1).max(24).default(6),
+      tz: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/).default('Africa/Dar_es_Salaam'),
+    }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const monthly = await sql<{ month: string; revenue: number; jobs: number; invoiced: number }>`
+        with m as (
+          select to_char(gs, 'YYYY-MM') as month from generate_series(
+            date_trunc('month', now() at time zone ${q.tz}) - make_interval(months => ${q.months}::int - 1),
+            date_trunc('month', now() at time zone ${q.tz}), interval '1 month') gs
+        ),
+        inv as (select w.invoice_id from finance_industry_work w where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null),
+        rev as (select to_char(p.payment_date, 'YYYY-MM') as month, sum(p.amount)::float8 as revenue
+                from invoice_payments p join inv on inv.invoice_id = p.invoice_id where p.tenant_id = ${tenantId} group by 1),
+        jobs as (select to_char(j.received_at at time zone ${q.tz}, 'YYYY-MM') as month, count(*)::int as jobs
+                 from finance_job_cards j where j.tenant_id = ${tenantId} group by 1),
+        invd as (select to_char(si.created_at at time zone ${q.tz}, 'YYYY-MM') as month, count(*)::int as invoiced
+                 from sales_invoices si join inv on inv.invoice_id = si.id where si.tenant_id = ${tenantId} group by 1)
+        select m.month, coalesce(rev.revenue, 0)::float8 as revenue, coalesce(jobs.jobs, 0)::int as jobs, coalesce(invd.invoiced, 0)::int as invoiced
+        from m left join rev using (month) left join jobs using (month) left join invd using (month) order by m.month`.execute(trx);
+
+      const jobStatus = await trx.selectFrom('finance_job_cards').select(['status', sql<number>`count(*)::int`.as('count')])
+        .where('tenant_id', '=', tenantId).groupBy('status').execute();
+      const invoiceStatus = await trx.selectFrom('sales_invoices as si')
+        .innerJoin('finance_industry_work as w', join => join.onRef('w.invoice_id', '=', 'si.id').on('w.tenant_id', '=', tenantId))
+        .select(['si.status', sql<number>`count(*)::int`.as('count')])
+        .where('si.tenant_id', '=', tenantId).where('w.industry', '=', 'automotive' as any).groupBy('si.status').execute();
+      const technicians = await trx.selectFrom('finance_job_cards as j')
+        .innerJoin('users as u', join => join.onRef('u.id', '=', 'j.technician_id').on('u.tenant_id', '=', tenantId))
+        .select(['u.id', 'u.name', sql<number>`count(*)::int`.as('total'),
+          sql<number>`count(*) filter (where j.status in ('ready','delivered'))::int`.as('completed')])
+        .where('j.tenant_id', '=', tenantId).groupBy(['u.id', 'u.name']).orderBy(sql`count(*) filter (where j.status in ('ready','delivered'))`, 'desc').limit(50).execute();
+      const customers = await trx.selectFrom('customers').select([
+        sql<number>`count(*)::int`.as('total'),
+        sql<number>`count(*) filter (where created_at >= date_trunc('month', now() at time zone ${q.tz}) at time zone ${q.tz})::int`.as('new_this_month'),
+      ]).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow();
+      // Average invoice value from the invoices' own lines (gross, workshop invoices only).
+      const avg = await sql<{ avg: number | null; n: number }>`
+        select avg(t.total)::float8 as avg, count(*)::int as n from (
+          select sum(l.qty * l.rate * (1 + coalesce(l.tax_pct, 0) / 100)) as total
+          from sales_invoice_lines l join sales_invoices si on si.id = l.invoice_id
+          join finance_industry_work w on w.invoice_id = si.id and w.tenant_id = ${tenantId} and w.industry = 'automotive'
+          where si.tenant_id = ${tenantId} and si.status not in ('Void', 'Draft', 'Cancelled') group by si.id) t`.execute(trx);
+      return {
+        monthly: monthly.rows, job_status: jobStatus, invoice_status: invoiceStatus, technicians,
+        customers, avg_invoice_value: avg.rows[0]?.avg ?? 0, invoice_count: avg.rows[0]?.n ?? 0, time_zone: q.tz,
+      };
+    });
+  });
+
+  // ── Branches ───────────────────────────────────────────────────────────
+  // A Gereji branch is the tenant's base business location (`locations`,
+  // plan-limited by checkLocationLimit), so yards, stock and visits share one
+  // branch list with the rest of Hudumika.
+  server.get('/branches', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => ({
+      branches: await trx.selectFrom('locations').select(['id', 'name', 'code', 'type', 'city', 'country', 'created_at'])
+        .where('tenant_id', '=', tenantId).orderBy('created_at', 'asc').limit(500).execute(),
+    }));
+  });
+
+  server.post('/branches', { preHandler: requireRole('MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN') }, async (request, reply) => {
+    const body = z.object({
+      name: z.string().trim().min(1).max(255),
+      code: z.string().trim().min(1).max(50).optional(),
+      city: z.string().trim().min(1).max(100),
+      country: z.string().trim().length(2).default('TZ'),
+      type: z.enum(['branch', 'workshop', 'warehouse', 'counter', 'yard']).default('branch'),
+    }).parse(request.body);
+    const tenantId = request.user.tenant_id;
+    const check = await checkLocationLimit(tenantId);
+    if (!check.allowed) throw new HttpError(403, check.message ?? 'Your plan does not allow another branch');
+    const code = body.code ?? body.name.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20);
+    const branch = await withTenant(tenantId, async trx => {
+      const dup = await trx.selectFrom('locations').select('id').where('tenant_id', '=', tenantId).where('code', '=', code).executeTakeFirst();
+      if (dup) throw new HttpError(409, `A branch with code ${code} already exists`);
+      return trx.insertInto('locations').values({ tenant_id: tenantId, name: body.name, code, type: body.type, city: body.city, country: body.country })
+        .returning(['id', 'name', 'code', 'type', 'city', 'country', 'created_at']).executeTakeFirstOrThrow();
+    });
+    reply.status(201);
+    return { branch };
+  });
+
+  server.patch('/branches/:id', { preHandler: requireRole('MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN') }, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const body = z.object({
+      name: z.string().trim().min(1).max(255).optional(),
+      city: z.string().trim().min(1).max(100).optional(),
+      type: z.enum(['branch', 'workshop', 'warehouse', 'counter', 'yard']).optional(),
+    }).parse(request.body);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const branch = await trx.updateTable('locations').set(body).where('tenant_id', '=', tenantId).where('id', '=', id)
+        .returning(['id', 'name', 'code', 'type', 'city', 'country', 'created_at']).executeTakeFirst();
+      if (!branch) throw new HttpError(404, 'Branch not found');
+      return { branch };
+    });
+  });
+
+  // ── Workshop overview (Gereji ▸ GMS dashboard) ───────────────────────────
+  // Counters and a 14-day series from the job cards, the workshop invoices'
+  // payments and stock levels. Day buckets are in the workshop's time zone.
+  server.get('/overview', async (request) => {
+    const q = z.object({
+      days: z.coerce.number().int().min(7).max(90).default(14),
+      tz: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/).default('Africa/Dar_es_Salaam'),
+    }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const active = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check'];
+      const counts = await trx.selectFrom('finance_job_cards as j')
+        .select([
+          sql<number>`count(*) filter (where j.status = any(${active}))::int`.as('active_jobs'),
+          sql<number>`count(*) filter (where j.status = 'received')::int`.as('pending_jobs'),
+          sql<number>`count(*) filter (where j.status in ('received','awaiting_parts') and j.received_at <= now() - interval '48 hours')::int`.as('overdue_jobs'),
+          sql<number>`count(distinct j.vehicle_id) filter (where j.status = any(${active}))::int`.as('vehicles_in_bay'),
+          sql<number>`count(*) filter (where j.completed_at >= date_trunc('day', now() at time zone ${q.tz}) at time zone ${q.tz})::int`.as('completed_today'),
+        ])
+        .where('j.tenant_id', '=', tenantId)
+        .executeTakeFirstOrThrow();
+      const [customers, vehicles, lowStock] = await Promise.all([
+        trx.selectFrom('customers').select(sql<number>`count(*)::int`.as('n')).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow(),
+        trx.selectFrom('finance_vehicle_records').select(sql<number>`count(*)::int`.as('n')).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow(),
+        // Items at or below their reorder point (items without one are not "low").
+        trx.selectFrom('inventory_items as i')
+          .select(sql<number>`count(*)::int`.as('n'))
+          .where('i.tenant_id', '=', tenantId)
+          .where('i.reorder_point', 'is not', null)
+          .where(sql<boolean>`coalesce((select sum(s.qty_on_hand) from inventory_stock_levels s where s.tenant_id = ${tenantId} and s.item_id = i.id), 0) <= i.reorder_point`)
+          .executeTakeFirstOrThrow(),
+      ]);
+
+      const series = await sql<{ day: string; revenue: number; jobs: number; intake: number }>`
+        with d as (
+          select generate_series((now() at time zone ${q.tz})::date - (${q.days}::int - 1), (now() at time zone ${q.tz})::date, interval '1 day')::date as day
+        ),
+        work_inv as (
+          select w.invoice_id from finance_industry_work w
+          where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null
+        ),
+        rev as (
+          select (p.payment_date)::date as day, sum(p.amount)::float8 as revenue
+          from invoice_payments p join work_inv wi on wi.invoice_id = p.invoice_id
+          where p.tenant_id = ${tenantId} and p.payment_date >= (now() at time zone ${q.tz})::date - ${q.days}::int
+          group by 1
+        ),
+        done as (
+          select (j.completed_at at time zone ${q.tz})::date as day, count(*)::int as jobs
+          from finance_job_cards j where j.tenant_id = ${tenantId} and j.completed_at >= now() - make_interval(days => ${q.days}::int + 1)
+          group by 1
+        ),
+        intake as (
+          select (j.received_at at time zone ${q.tz})::date as day, count(*)::int as intake
+          from finance_job_cards j where j.tenant_id = ${tenantId} and j.received_at >= now() - make_interval(days => ${q.days}::int + 1)
+          group by 1
+        )
+        select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(rev.revenue, 0)::float8 as revenue,
+               coalesce(done.jobs, 0)::int as jobs, coalesce(intake.intake, 0)::int as intake
+        from d left join rev on rev.day = d.day left join done on done.day = d.day left join intake on intake.day = d.day
+        order by d.day`.execute(trx);
+
+      const byStatus = await trx.selectFrom('finance_job_cards')
+        .select(['status', sql<number>`count(*)::int`.as('count')])
+        .where('tenant_id', '=', tenantId).where('status', '!=', 'cancelled')
+        .groupBy('status').orderBy(sql`count(*)`, 'desc').execute();
+
+      return {
+        ...counts,
+        total_customers: customers.n,
+        total_vehicles: vehicles.n,
+        low_stock_items: lowStock.n,
+        series: series.rows,
+        by_status: byStatus,
+        time_zone: q.tz,
+      };
+    });
+  });
+
+  // ── Vehicles ───────────────────────────────────────────────────────────
+
+  server.get('/vehicles', async (request) => {
+    const q = z.object({ q: z.string().trim().optional(), customer_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      let query = trx.selectFrom('finance_vehicle_records as v')
+        .leftJoin('customers as c', join => join.onRef('c.id', '=', 'v.customer_id').on('c.tenant_id', '=', tenantId))
+        .selectAll('v')
+        .select(['c.name as customer_name', 'c.phone as customer_phone'])
+        .select(eb => [
+          eb.selectFrom('finance_job_cards as j').whereRef('j.vehicle_id', '=', 'v.id').where('j.tenant_id', '=', tenantId)
+            .select(sql<number>`count(*)::int`.as('n')).as('job_count'),
+          eb.selectFrom('finance_job_cards as j').whereRef('j.vehicle_id', '=', 'v.id').where('j.tenant_id', '=', tenantId)
+            .select(sql<Date>`max(j.received_at)`.as('m')).as('last_visit_at'),
+        ])
+        .where('v.tenant_id', '=', tenantId);
+      if (q.customer_id) query = query.where('v.customer_id', '=', q.customer_id);
+      if (q.q) {
+        const like = `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
+        query = query.where(eb => eb.or([
+          eb('v.registration', 'ilike', like), eb('v.make', 'ilike', like), eb('v.model', 'ilike', like),
+          eb('v.vin', 'ilike', like), eb('c.name', 'ilike', like),
+        ]));
+      }
+      return { vehicles: await query.orderBy('v.created_at', 'desc').limit(q.limit).execute() };
+    });
+  });
+
+  server.get('/vehicles/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const vehicle = await trx.selectFrom('finance_vehicle_records').selectAll()
+        .where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+      if (!vehicle) throw new HttpError(404, 'Vehicle not found');
+      const customer = vehicle.customer_id
+        ? await trx.selectFrom('customers').select(['id', 'name', 'email', 'phone']).where('tenant_id', '=', tenantId).where('id', '=', vehicle.customer_id).executeTakeFirst()
+        : null;
+      const jobCards = await trx.selectFrom('finance_job_cards as j')
+        .innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
+        .select(['j.id', 'w.reference as number', 'j.status', 'j.priority', 'j.reported_fault', 'j.mileage_in', 'j.received_at', 'j.completed_at', 'j.delivered_at', 'w.invoice_id'])
+        .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('j.vehicle_id', '=', id)
+        .orderBy('j.received_at', 'desc').execute();
+      return { vehicle, customer: customer ?? null, jobCards };
+    });
+  });
+
+  server.delete('/vehicles/:id', async (request, reply) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const used = await trx.selectFrom('finance_job_cards').select('id').where('tenant_id', '=', tenantId).where('vehicle_id', '=', id).executeTakeFirst();
+      if (used) throw new HttpError(409, 'This vehicle has job cards, so it is kept for the service history.');
+      const deleted = await trx.deleteFrom('finance_vehicle_records').where('tenant_id', '=', tenantId).where('id', '=', id).returning('id').executeTakeFirst();
+      if (!deleted) throw new HttpError(404, 'Vehicle not found');
+      reply.status(204);
+      return null;
+    });
+  });
+
+  // ── Job cards ──────────────────────────────────────────────────────────
+
+  server.get('/job-cards', async (request) => {
+    const q = z.object({
+      status: z.string().optional(), q: z.string().trim().optional(),
+      vehicle_id: uuid.optional(), customer_id: uuid.optional(),
+      limit: z.coerce.number().int().min(1).max(500).default(200),
+    }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      let query = trx.selectFrom('finance_job_cards as j')
+        .innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
+        .innerJoin('finance_vehicle_records as v', 'v.id', 'j.vehicle_id')
+        .leftJoin('customers as c', join => join.onRef('c.id', '=', 'w.customer_id').on('c.tenant_id', '=', tenantId))
+        .leftJoin('users as u', join => join.onRef('u.id', '=', 'j.technician_id').on('u.tenant_id', '=', tenantId))
+        .selectAll('j')
+        .select([
+          'w.reference as number', 'w.customer_id', 'w.currency', 'w.invoice_id',
+          'v.registration', 'v.make', 'v.model', 'v.year',
+          'c.name as customer_name', 'c.phone as customer_phone', 'u.name as technician_name', 'u.avatar_url as technician_avatar_url',
+        ])
+        .select(eb => eb.selectFrom('finance_industry_work_lines as l').whereRef('l.work_id', '=', 'j.work_id').where('l.tenant_id', '=', tenantId)
+          .select(sql<number>`coalesce(sum(l.quantity * l.rate), 0)::float8`.as('t')).as('total'))
+        .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('v.tenant_id', '=', tenantId);
+      if (q.status) query = query.where('j.status', 'in', q.status.split(',') as any);
+      if (q.vehicle_id) query = query.where('j.vehicle_id', '=', q.vehicle_id);
+      if (q.customer_id) query = query.where('w.customer_id', '=', q.customer_id);
+      if (q.q) {
+        const like = `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
+        query = query.where(eb => eb.or([
+          eb('w.reference', 'ilike', like), eb('v.registration', 'ilike', like), eb('c.name', 'ilike', like), eb('j.reported_fault', 'ilike', like),
+        ]));
+      }
+      return { jobCards: await query.orderBy('j.received_at', 'desc').limit(q.limit).execute() };
+    });
+  });
+
+  server.get('/job-cards/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const jobCard = await trx.selectFrom('finance_job_cards as j')
+        .innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
+        .leftJoin('users as u', join => join.onRef('u.id', '=', 'j.technician_id').on('u.tenant_id', '=', tenantId))
+        .selectAll('j')
+        .select(['w.reference as number', 'w.customer_id', 'w.currency', 'w.invoice_id', 'w.status as work_status', 'u.name as technician_name', 'u.avatar_url as technician_avatar_url'])
+        .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('j.id', '=', id)
+        .executeTakeFirst();
+      if (!jobCard) throw new HttpError(404, 'Job card not found');
+      const [vehicle, customer, lines, invoice] = await Promise.all([
+        trx.selectFrom('finance_vehicle_records').selectAll().where('tenant_id', '=', tenantId).where('id', '=', jobCard.vehicle_id).executeTakeFirst(),
+        trx.selectFrom('customers').select(['id', 'name', 'email', 'phone']).where('tenant_id', '=', tenantId).where('id', '=', jobCard.customer_id).executeTakeFirst(),
+        trx.selectFrom('finance_industry_work_lines').selectAll().where('tenant_id', '=', tenantId).where('work_id', '=', jobCard.work_id).orderBy('created_at').execute(),
+        jobCard.invoice_id
+          ? trx.selectFrom('sales_invoices').select(['id', 'invoice_number', 'status', 'currency']).where('tenant_id', '=', tenantId).where('id', '=', jobCard.invoice_id).executeTakeFirst()
+          : Promise.resolve(undefined),
+      ]);
+      const items = lines.map(toLine);
+      return {
+        jobCard, vehicle: vehicle ?? null, customer: customer ?? null, items,
+        totals: { labour: items.filter(i => i.type === 'labour').reduce((s, i) => s + i.total, 0), parts: items.filter(i => i.type !== 'labour').reduce((s, i) => s + i.total, 0), total: items.reduce((s, i) => s + i.total, 0) },
+        invoice: invoice ?? null,
+      };
+    });
+  });
+
+  server.patch('/job-cards/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const body = jobCardDetailsSchema.parse(request.body);
+    const tenantId = request.user.tenant_id;
+    const set: Record<string, unknown> = { ...body, updated_at: new Date() };
+    for (const f of JSON_FIELDS) if (f in body) set[f] = body[f] === undefined || body[f] === null ? null : JSON.stringify(body[f]);
+    return withTenant(tenantId, async trx => {
+      if (body.technician_id) {
+        const tech = await trx.selectFrom('users').select('id').where('tenant_id', '=', tenantId).where('id', '=', body.technician_id).executeTakeFirst();
+        if (!tech) throw new HttpError(400, 'Technician not found in this workspace');
+      }
+      const updated = await trx.updateTable('finance_job_cards').set(set as any)
+        .where('tenant_id', '=', tenantId).where('id', '=', id).where('status', 'not in', ['delivered', 'cancelled'])
+        .returningAll().executeTakeFirst();
+      if (!updated) throw new HttpError(409, 'Job card not found, or already delivered or cancelled');
+      return updated;
+    });
+  });
+
+  // ── Job card lines (labour and parts) ─────────────────────────────────
+
+  async function openWork(trx: any, tenantId: string, jobCardId: string): Promise<{ work_id: string }> {
+    const row = await trx.selectFrom('finance_job_cards as j').innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
+      .select(['j.work_id', 'j.status', 'w.status as work_status'])
+      .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('j.id', '=', jobCardId).executeTakeFirst();
+    if (!row) throw new HttpError(404, 'Job card not found');
+    if (['delivered', 'cancelled'].includes(row.status) || !['draft', 'active'].includes(row.work_status)) {
+      throw new HttpError(409, 'This job card is closed; its lines can no longer change.');
+    }
+    return row;
+  }
+
+  server.post('/job-cards/:id/lines', async (request, reply) => {
+    const { id } = idParams.parse(request.params);
+    const body = lineSchema.parse(request.body);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const { work_id } = await openWork(trx, tenantId, id);
+      const { kind, unit } = LINE_TYPES[body.type];
+      const row = await trx.insertInto('finance_industry_work_lines').values({
+        tenant_id: tenantId, work_id, kind: kind as any, description: body.description, quantity: body.quantity, unit,
+        rate: body.unit_price, cost_rate: body.cost_price, billable: true, work_date: new Date().toISOString().slice(0, 10),
+        invoice_id: null, created_by: request.user.sub, approved_by: null, approved_at: null,
+      }).returningAll().executeTakeFirstOrThrow();
+      reply.status(201);
+      return toLine(row as any);
+    });
+  });
+
+  server.patch('/job-cards/:id/lines/:lineId', async (request) => {
+    const { id, lineId } = idParams.extend({ lineId: uuid }).parse(request.params);
+    const body = lineSchema.partial().parse(request.body);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const { work_id } = await openWork(trx, tenantId, id);
+      const set: Record<string, unknown> = {};
+      if (body.type) { set.kind = LINE_TYPES[body.type].kind; set.unit = LINE_TYPES[body.type].unit; }
+      if (body.description !== undefined) set.description = body.description;
+      if (body.quantity !== undefined) set.quantity = body.quantity;
+      if (body.unit_price !== undefined) set.rate = body.unit_price;
+      if (body.cost_price !== undefined) set.cost_rate = body.cost_price;
+      const row = await trx.updateTable('finance_industry_work_lines').set(set as any)
+        .where('tenant_id', '=', tenantId).where('work_id', '=', work_id).where('id', '=', lineId)
+        .where('approved', '=', false).where('invoice_id', 'is', null).where('cost_journal_id', 'is', null)
+        .returningAll().executeTakeFirst();
+      if (!row) throw new HttpError(409, 'Only lines that are not yet approved or billed can be edited.');
+      return toLine(row as any);
+    });
+  });
+
+  server.delete('/job-cards/:id/lines/:lineId', async (request, reply) => {
+    const { id, lineId } = idParams.extend({ lineId: uuid }).parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const { work_id } = await openWork(trx, tenantId, id);
+      const row = await trx.deleteFrom('finance_industry_work_lines')
+        .where('tenant_id', '=', tenantId).where('work_id', '=', work_id).where('id', '=', lineId)
+        .where('approved', '=', false).where('invoice_id', 'is', null).where('cost_journal_id', 'is', null)
+        .returning('id').executeTakeFirst();
+      if (!row) throw new HttpError(409, 'Only lines that are not yet approved or billed can be removed.');
+      reply.status(204);
+      return null;
+    });
+  });
+
+  // ── Motor insurance (migration 943) ───────────────────────────────────
+
+  const POLICY_STATUSES = ['draft', 'active', 'lapsed', 'cancelled', 'expired', 'claimed'] as const;
+
+  function policiesQuery(trx: any, tenantId: string) {
+    return trx.selectFrom('finance_insurance_policies as p')
+      .leftJoin('finance_vehicle_records as v', (join: any) => join.onRef('v.id', '=', 'p.vehicle_id').on('v.tenant_id', '=', tenantId))
+      .leftJoin('customers as c', (join: any) => join.onRef('c.id', '=', 'p.customer_id').on('c.tenant_id', '=', tenantId))
+      .selectAll('p')
+      .select(['v.registration', 'v.make', 'v.model', 'v.year', 'v.fuel_type', 'c.name as customer_name', 'c.phone as customer_phone', 'c.email as customer_email'])
+      .select((eb: any) => [
+        eb.selectFrom('finance_insurance_claims as k').whereRef('k.policy_id', '=', 'p.id').where('k.tenant_id', '=', tenantId)
+          .select(sql<number>`count(*)::int`.as('n')).as('claim_count'),
+        eb.selectFrom('finance_insurance_claims as k').whereRef('k.policy_id', '=', 'p.id').where('k.tenant_id', '=', tenantId)
+          .where('k.status', 'in', ['reported', 'investigating', 'approved'])
+          .select(sql<number>`count(*)::int`.as('n')).as('open_claim_count'),
+      ])
+      .where('p.tenant_id', '=', tenantId).where('p.policy_type', '=', 'motor');
+  }
+
+  function claimsQuery(trx: any, tenantId: string) {
+    return trx.selectFrom('finance_insurance_claims as k')
+      .innerJoin('finance_insurance_policies as p', (join: any) => join.onRef('p.id', '=', 'k.policy_id').on('p.tenant_id', '=', tenantId))
+      // A claim's own vehicle, else its policy's.
+      .leftJoin('finance_vehicle_records as v', (join: any) => join.on(sql<boolean>`v.id = coalesce(k.vehicle_id, p.vehicle_id)`).on('v.tenant_id', '=', tenantId))
+      .leftJoin('customers as c', (join: any) => join.onRef('c.id', '=', 'p.customer_id').on('c.tenant_id', '=', tenantId))
+      .leftJoin('finance_job_cards as j', (join: any) => join.onRef('j.id', '=', 'k.job_card_id').on('j.tenant_id', '=', tenantId))
+      .leftJoin('finance_industry_work as jw', (join: any) => join.onRef('jw.id', '=', 'j.work_id').on('jw.tenant_id', '=', tenantId))
+      .selectAll('k')
+      .select([
+        'p.policy_number', 'p.insurer_name', 'p.cover_type', 'p.currency', 'p.customer_id',
+        'v.id as resolved_vehicle_id', 'v.registration', 'v.make', 'v.model',
+        'c.name as customer_name', 'jw.reference as job_card_number', 'j.status as job_card_status',
+      ])
+      .where('k.tenant_id', '=', tenantId).where('p.policy_type', '=', 'motor');
+  }
+
+  server.get('/insurance/policies', async (request) => {
+    const q = z.object({ vehicle_id: uuid.optional(), customer_id: uuid.optional(), status: z.string().optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      let query = policiesQuery(trx, tenantId);
+      if (q.vehicle_id) query = query.where('p.vehicle_id', '=', q.vehicle_id);
+      if (q.customer_id) query = query.where('p.customer_id', '=', q.customer_id);
+      if (q.status) query = query.where('p.status', 'in', q.status.split(','));
+      return { policies: await query.orderBy('p.created_at', 'desc').limit(q.limit).execute() };
+    });
+  });
+
+  server.get('/insurance/policies/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const policy = await policiesQuery(trx, tenantId).where('p.id', '=', id).executeTakeFirst();
+      if (!policy) throw new HttpError(404, 'Policy not found');
+      const claims = await claimsQuery(trx, tenantId).where('k.policy_id', '=', id).orderBy('k.created_at', 'desc').execute();
+      return { policy, claims };
+    });
+  });
+
+  server.patch('/insurance/policies/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+    const body = z.object({
+      status: z.enum(POLICY_STATUSES).optional(),
+      insurer_name: z.string().trim().max(200).nullable().optional(),
+      cover_type: z.enum(['comprehensive', 'tpft', 'tpo', 'act_only']).optional(),
+      addons: z.array(z.string().max(60)).max(30).optional(),
+      sum_insured: z.number().nonnegative().optional(),
+      premium_amount: z.number().nonnegative().optional(),
+      coverage_start: day.optional(),
+      coverage_end: day.optional(),
+      underwriter_notes: z.string().max(5000).nullable().optional(),
+    }).parse(request.body);
+    const tenantId = request.user.tenant_id;
+    const set: Record<string, unknown> = { ...body, updated_at: new Date() };
+    if (body.addons) set.addons = JSON.stringify(body.addons);
+    return withTenant(tenantId, async trx => {
+      const updated = await trx.updateTable('finance_insurance_policies').set(set as any)
+        .where('tenant_id', '=', tenantId).where('id', '=', id).where('policy_type', '=', 'motor')
+        .returningAll().executeTakeFirst();
+      if (!updated) throw new HttpError(404, 'Policy not found');
+      if (updated.coverage_end < updated.coverage_start) throw new HttpError(400, 'Cover cannot end before it starts');
+      return updated;
+    });
+  });
+
+  server.get('/insurance/claims', async (request) => {
+    const q = z.object({ policy_id: uuid.optional(), vehicle_id: uuid.optional(), job_card_id: uuid.optional(), status: z.string().optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      let query = claimsQuery(trx, tenantId);
+      if (q.policy_id) query = query.where('k.policy_id', '=', q.policy_id);
+      if (q.vehicle_id) query = query.where(sql`coalesce(k.vehicle_id, p.vehicle_id)`, '=', q.vehicle_id);
+      if (q.job_card_id) query = query.where('k.job_card_id', '=', q.job_card_id);
+      if (q.status) query = query.where('k.status', 'in', q.status.split(','));
+      return { claims: await query.orderBy('k.created_at', 'desc').limit(q.limit).execute() };
+    });
+  });
+
+  server.get('/insurance/claims/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const claim = await claimsQuery(trx, tenantId).where('k.id', '=', id).executeTakeFirst();
+      if (!claim) throw new HttpError(404, 'Claim not found');
+      return { claim };
+    });
+  });
+
+  /** Details only; the claim's status moves through PATCH /insurance/claims/:id/review. */
+  server.patch('/insurance/claims/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const body = z.object({
+      claim_amount: z.number().nonnegative().optional(),
+      adjuster_name: z.string().trim().max(200).nullable().optional(),
+      notes: z.string().max(5000).nullable().optional(),
+      job_card_id: uuid.nullable().optional(),
+      incident_type: z.string().trim().max(60).optional(),
+      description: z.string().trim().min(1).optional(),
+    }).parse(request.body);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      if (body.job_card_id) {
+        const j = await trx.selectFrom('finance_job_cards').select('id').where('tenant_id', '=', tenantId).where('id', '=', body.job_card_id).executeTakeFirst();
+        if (!j) throw new HttpError(404, 'Job card not found');
+      }
+      const updated = await trx.updateTable('finance_insurance_claims').set({ ...body, updated_at: new Date() } as any)
+        .where('tenant_id', '=', tenantId).where('id', '=', id).where('status', 'not in', ['settled', 'closed', 'denied'])
+        .returningAll().executeTakeFirst();
+      if (!updated) throw new HttpError(409, 'Claim not found, or already settled, closed or denied');
+      return updated;
+    });
+  });
+
+  // ── Workshop invoices (FinOps sales invoices on automotive work) ──────
+
+  /**
+   * Invoices raised from Gereji work: every sales invoice whose work order
+   * is automotive (job cards via POST /job-cards/:id/bill). Totals are
+   * computed from the lines exactly as FinOps computes them.
+   */
+  async function invoiceTotals(trx: any, tenantId: string, invoices: { id: string; currency: string; exchange_rate: unknown }[]) {
+    if (invoices.length === 0) return new Map<string, { net: number; tax: number; total: number }>();
+    const lines = await trx.selectFrom('sales_invoice_lines as l')
+      .innerJoin('sales_invoices as i', 'i.id', 'l.invoice_id')
+      .select(['l.invoice_id', 'l.qty', 'l.rate', 'l.tax_pct', 'l.currency'])
+      .where('i.tenant_id', '=', tenantId).where('l.invoice_id', 'in', invoices.map(i => i.id)).execute();
+    const byInvoice = new Map<string, any[]>();
+    for (const l of lines) byInvoice.set(l.invoice_id, [...(byInvoice.get(l.invoice_id) ?? []), l]);
+    return new Map(invoices.map(i => {
+      const ls = byInvoice.get(i.id) ?? [];
+      const fx = Number(i.exchange_rate) || 1;
+      const { net, tax } = invoiceNetAndTax(ls, i.currency, fx);
+      return [i.id, { net, tax, total: invoiceGrandTotal(ls, i.currency, fx) }];
+    }));
+  }
+
+  function workshopInvoices(trx: any, tenantId: string) {
+    return trx.selectFrom('sales_invoices as i')
+      .innerJoin('finance_industry_work as w', (join: any) => join.onRef('w.id', '=', 'i.industry_work_id').on('w.tenant_id', '=', tenantId))
+      .leftJoin('finance_job_cards as j', (join: any) => join.onRef('j.work_id', '=', 'w.id').on('j.tenant_id', '=', tenantId))
+      .leftJoin('finance_vehicle_records as v', (join: any) => join.onRef('v.id', '=', 'j.vehicle_id').on('v.tenant_id', '=', tenantId))
+      .leftJoin('customers as c', (join: any) => join.onRef('c.id', '=', 'i.customer_id').on('c.tenant_id', '=', tenantId))
+      .select([
+        'i.id', 'i.invoice_number', 'i.status', 'i.currency', 'i.exchange_rate', 'i.received', 'i.bill_date', 'i.due_date',
+        'i.notes', 'i.created_at', 'i.customer_id', 'i.tra_status', 'i.tra_rctvnum', 'i.tra_qr_url',
+        'w.reference as work_reference', 'j.id as job_card_id', 'v.id as vehicle_id', 'v.registration', 'v.make', 'v.model',
+        'c.name as customer_name', 'c.email as customer_email', 'c.phone as customer_phone',
+      ])
+      .where('i.tenant_id', '=', tenantId).where('w.industry', '=', 'automotive');
+  }
+
+  server.get('/invoices', async (request) => {
+    const q = z.object({ status: z.string().optional(), customer_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      let query = workshopInvoices(trx, tenantId);
+      if (q.status) query = query.where('i.status', 'in', q.status.split(','));
+      if (q.customer_id) query = query.where('i.customer_id', '=', q.customer_id);
+      const rows = await query.orderBy('i.created_at', 'desc').limit(q.limit).execute();
+      const totals = await invoiceTotals(trx, tenantId, rows);
+      return { invoices: rows.map((r: any) => ({ ...r, ...totals.get(r.id) })) };
+    });
+  });
+
+  server.get('/invoices/:id', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const invoice = await workshopInvoices(trx, tenantId).where('i.id', '=', id).executeTakeFirst();
+      if (!invoice) throw new HttpError(404, 'Invoice not found');
+      const lines = await trx.selectFrom('sales_invoice_lines as l')
+        .leftJoin('tax_codes as t', (join: any) => join.onRef('t.id', '=', 'l.tax_code_id').on('t.tenant_id', '=', tenantId))
+        .select(['l.id', 'l.name', 'l.description', 'l.unit', 'l.qty', 'l.rate', 'l.tax_pct', 'l.currency', 't.code as tax_code', 't.name as tax_name'])
+        .where('l.invoice_id', '=', id).orderBy('l.sort_order').execute();
+      const totals = (await invoiceTotals(trx, tenantId, [invoice])).get(id);
+      return { invoice: { ...invoice, ...totals }, lines };
+    });
+  });
+
+  // ── People ─────────────────────────────────────────────────────────────
+
+  /** Who a job card can be assigned to: the workspace's active staff. */
+  server.get('/technicians', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => ({
+      technicians: await trx.selectFrom('users').select(['id', 'name', 'role', 'avatar_url'])
+        .where('tenant_id', '=', tenantId).where('active', '=', true)
+        .where('role', 'not in', ['CUSTOMER', 'ORG', 'GUEST'] as any)
+        .orderBy('name').execute(),
+    }));
+  });
+}
