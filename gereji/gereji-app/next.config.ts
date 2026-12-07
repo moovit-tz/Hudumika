@@ -1,6 +1,8 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // A self-contained server for the deploy image (deploy/contabo/Dockerfile, target gereji).
+  output: "standalone",
   experimental: {
     serverActions: { allowedOrigins: ["localhost:3000"] },
   },

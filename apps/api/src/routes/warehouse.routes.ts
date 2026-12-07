@@ -7,6 +7,7 @@ import type { Transaction } from 'kysely';
 import { requireRole } from '../middleware/rbac.js';
 import { callAI } from './ai.routes.js';
 import { pick } from '../lib/pick.js';
+import { cancel as cancelDockAppointment } from '../services/dock-schedule.service.js';
 
 const FLEET_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'SENIOR', 'JUNIOR'] as const;
 
@@ -179,13 +180,18 @@ export async function warehouseRoutes(fastify: FastifyInstance) {
     });
   }
 
-  fastify.delete('/warehouse/dock-appointments/:id', { preHandler: requireRole(...FLEET_ROLES) }, async (req) => {
+  // Deleting a booking would erase its revision history; it is cancelled instead (migration 956).
+  fastify.delete('/warehouse/dock-appointments/:id', { preHandler: requireRole(...FLEET_ROLES) }, async (req, reply) => {
     const user = req.user;
     const { id } = req.params as { id: string };
-    await withTenant(user.tenant_id, async (trx) =>
-      trx.deleteFrom('warehouse_dock_appointments').where('id', '=', id).where('tenant_id', '=', user.tenant_id).execute()
-    );
-    return { ok: true };
+    return withTenant(user.tenant_id, async (trx) => {
+      const a = await trx.selectFrom('warehouse_dock_appointments').select(['id', 'status', 'revision']).where('id', '=', id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
+      if (!a) return reply.status(404).send({ error: 'Dock appointment not found' });
+      if (a.status === 'CANCELLED') return { ok: true };
+      if (a.status !== 'SCHEDULED') return reply.status(409).send({ error: `A ${a.status.toLowerCase()} appointment cannot be removed.` });
+      await cancelDockAppointment(trx as any, user.tenant_id, user.sub, id, { expectedRevision: a.revision, reason: 'Removed from the warehouse page' });
+      return { ok: true };
+    });
   });
 
   // ── Occupancy heatmap ────────────────────────────────────────

@@ -14,6 +14,8 @@ export type GerejiSettings = {
     storeShipping: "free" | "flat" | "pickup"; storeShippingRate: number; storeReturnPolicy: string; storeTerms: string
   }
   branding: { accent: string; cardRadius: number; density: "comfortable" | "compact" }
+  /** The workspace's default sales tax (the rate estimates and invoices use); null if none is set. */
+  sales_tax?: { code: string; rate: number } | null
 }
 
 export const getSettings = cache(() => hudumika.get<GerejiSettings>("/v1/gereji/settings"))

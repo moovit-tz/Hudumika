@@ -1143,6 +1143,10 @@ export async function posRoutes(fastify: FastifyInstance) {
                 .where('tenant_id', '=', user.tenant_id).where('item_id', '=', item.id).where('location_id', '=', body.inventory_location_id)
                 .where('qty_on_hand', '>=', String(line.qty))
                 .where(eb => eb.or([eb('expiry_date', 'is', null), eb('expiry_date', '>=', todayIso)]))
+                // Never a batch on hold (a recall or quality hold, migration 964).
+                .where(eb => eb.not(eb.exists(eb.selectFrom('inventory_batch_holds as h').select('h.id')
+                  .whereRef('h.item_id', '=', 'inventory_stock_levels.item_id').whereRef('h.batch_no', '=', 'inventory_stock_levels.batch_no')
+                  .where('h.tenant_id', '=', user.tenant_id).where('h.status', '=', 'active'))))
                 .orderBy('expiry_date', 'asc')
                 .forUpdate().executeTakeFirst();
               if (!batch) throw Object.assign(new Error(`No unexpired batch of ${line.product.name} has enough stock for this sale (insufficient quantity, or only expired batches remain).`), { statusCode: 422 });

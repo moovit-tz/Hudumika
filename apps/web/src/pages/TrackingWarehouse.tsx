@@ -1,4 +1,4 @@
-import { Link } from '../lib/router.js';
+import { Link, useNavigate } from '../lib/router.js';
 import { Banner } from '../components/ui/alert.js';
 import './FreightOperations.css';
 import { ResponsiveTable } from '../components/ui/responsive-table.js';
@@ -29,7 +29,7 @@ const toLocalDateTimeString = (d: Date): string => {
 interface Location { id: string; code: string; name: string; zone: string | null; capacity_units: number | null; active: boolean; seal_compartment_id: string | null }
 interface Vehicle { id: string; name: string }
 interface DockAppointment {
-  id: string; dock_number: string; appointment_type: 'INBOUND' | 'OUTBOUND';
+  id: string; dock_number: string | null; appointment_type: 'INBOUND' | 'OUTBOUND';
   vehicle_id: string | null; reference: string | null; scheduled_at: string; status: string;
 }
 interface OccupancyLocation {
@@ -103,73 +103,11 @@ function AddLocationModal({ onClose, onAdded }: { onClose: () => void; onAdded: 
   );
 }
 
-function AddAppointmentModal({ vehicles, onClose, onAdded }: { vehicles: Vehicle[]; onClose: () => void; onAdded: () => void }) {
-  const [dockNumber, setDockNumber] = useState('');
-  const [type, setType] = useState<'INBOUND' | 'OUTBOUND'>('INBOUND');
-  const [vehicleId, setVehicleId] = useState('');
-  const [reference, setReference] = useState('');
-  const [scheduledAt, setScheduledAt] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    // DateTimePicker has no native `required` attribute — HTML5 form
-    // validation no longer catches an empty scheduled_at the way it did
-    // when this was a plain <input type="datetime-local" required>, so it
-    // needs an explicit check here.
-    if (!scheduledAt) {
-      showAlert('Please pick a scheduled date & time.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiFetch('/v1/tracking/warehouse/dock-appointments', {
-        method: 'POST',
-        body: JSON.stringify({ dock_number: dockNumber, appointment_type: type, vehicle_id: vehicleId || undefined, reference, scheduled_at: scheduledAt }),
-      });
-      onAdded(); onClose();
-    } finally { setSaving(false); }
-  }
-
-  return (
-    <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-[min(440px,92vw)] gap-0" style={{ padding: 28 }}>
-        <DialogTitle style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)', marginBottom: 18 }}>Schedule a dock appointment</DialogTitle>
-        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1 }}><label htmlFor="trackingwarehouse-field-5" style={labelStyle}>Dock number</label><Input id="trackingwarehouse-field-5" required value={dockNumber} onChange={e => setDockNumber(e.target.value)} /></div>
-            <div style={{ flex: 1 }}>
-              <label style={labelStyle}>Type</label>
-              <Select value={type} onValueChange={v => setType(v as any)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="INBOUND">Inbound</SelectItem>
-                  <SelectItem value="OUTBOUND">Outbound</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div>
-            <label style={labelStyle}>Vehicle</label>
-            <Combobox
-              options={[{ value: '', label: '— None —' }, ...vehicles.map(v => ({ value: v.id, label: v.name }))]}
-              value={vehicleId} onChange={setVehicleId} placeholder="— None —" aria-label="Vehicle" />
-          </div>
-          <div><label htmlFor="trackingwarehouse-field-6" style={labelStyle}>Reference</label><Input id="trackingwarehouse-field-6" value={reference} onChange={e => setReference(e.target.value)} /></div>
-          <div><label style={labelStyle}>Scheduled at *</label><DateTimePicker date={scheduledAt ? new Date(scheduledAt) : undefined} onChange={d => setScheduledAt(d ? toLocalDateTimeString(d) : '')} triggerClassName="w-full" /></div>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={saving} loadingText="Saving…">Schedule</Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 export const TrackingWarehouse: React.FC = () => {
   const [pageError, setPageError] = useState('');
   const reportError = (e: unknown) => setPageError(e instanceof Error ? e.message : 'Unable to load records.');
+  const navigate = useNavigate();
   const [tab, setTab] = useState<'locations' | 'dock' | 'map'>('locations');
   const [locations, setLocations] = useState<Location[]>([]);
   const [appointments, setAppointments] = useState<DockAppointment[]>([]);
@@ -177,7 +115,6 @@ export const TrackingWarehouse: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
   const [showAddLocation, setShowAddLocation] = useState(false);
-  const [showAddAppointment, setShowAddAppointment] = useState(false);
 
   const [occupancy, setOccupancy] = useState<OccupancyZone[] | null>(null);
   const [occupancyLoading, setOccupancyLoading] = useState(false);
@@ -225,18 +162,12 @@ export const TrackingWarehouse: React.FC = () => {
     reload();
   }
 
-  async function setAppointmentStatus(id: string, action: 'check-in' | 'complete' | 'cancel') {
-    await apiFetch(`/v1/tracking/warehouse/dock-appointments/${id}/${action}`, { method: 'PATCH', body: JSON.stringify({}) });
-    reload();
-  }
-
   if (loading) return <div style={{ padding: 24, color: 'var(--ink3)', fontSize: 13 }}>Loading warehouse…</div>;
   if (locked) return <UpgradeEmptyState feature="Warehouse" />;
 
   return (
     <div className="freight-workspace">{pageError && <Banner variant="error">{pageError}</Banner>}
       {showAddLocation && <AddLocationModal onClose={() => setShowAddLocation(false)} onAdded={reload} />}
-      {showAddAppointment && <AddAppointmentModal vehicles={vehicles} onClose={() => setShowAddAppointment(false)} onAdded={reload} />}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div>
@@ -244,7 +175,7 @@ export const TrackingWarehouse: React.FC = () => {
             crumbs={['HuduFreight', 'Warehouse']}
             titlePlain="Warehouse"
             titleEm="operations"
-            subtitle="Parts storage and dock scheduling, with links to SEAL bonded warehouses."
+            subtitle="Parts storage locations, with links to SEAL facilities. Dock bookings live on the dock schedule."
           />
         </div>
         <Tabs value={tab} onValueChange={(v) => setTab(v as any)} variant="segmented">
@@ -296,9 +227,10 @@ export const TrackingWarehouse: React.FC = () => {
 
       {tab === 'dock' && (
         <>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-            <Button type="button" onClick={() => setShowAddAppointment(true)}>
-              <Icon name="calendar" size={15} /> Schedule appointment
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+            <span style={{ fontSize: 13, color: 'var(--ink3)' }}>Bookings are made on the dock schedule, against the doors on a SEAL facility plan. Arrival and door occupancy are recorded by SEAL gate events.</span>
+            <Button type="button" onClick={() => navigate('/tracking/dock-schedule')}>
+              <Icon name="calendar" size={15} /> Open dock schedule
             </Button>
           </div>
           <SectionCard>
@@ -315,7 +247,7 @@ export const TrackingWarehouse: React.FC = () => {
                   const vName = vehicles.find(v => v.id === a.vehicle_id)?.name ?? '—';
                   return (
                     <tr key={a.id} style={{ borderTop: '1px solid var(--border)' }}>
-                      <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--ink)' }}>{a.dock_number}</td>
+                      <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--ink)' }}>{a.dock_number ?? 'On the dock schedule'}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink2)' }}>{a.appointment_type}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink2)' }}>{vName}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink2)' }}>{a.reference || '—'}</td>
@@ -324,9 +256,7 @@ export const TrackingWarehouse: React.FC = () => {
                         <Badge variant="gray">{a.status.replace('_', ' ')}</Badge>
                       </td>
                       <td style={{ padding: '10px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        {a.status === 'SCHEDULED' && <Button type="button" onClick={() => { void setAppointmentStatus(a.id, 'check-in').catch(reportError); }} style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', marginRight: 8 }} data-ui-native-button="">Check in</Button>}
-                        {a.status === 'CHECKED_IN' && <Button type="button" onClick={() => { void setAppointmentStatus(a.id, 'complete').catch(reportError); }} style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: 'var(--green)', background: 'none', border: 'none', cursor: 'pointer', marginRight: 8 }} data-ui-native-button="">Complete</Button>}
-                        {(a.status === 'SCHEDULED' || a.status === 'CHECKED_IN') && <Button type="button" onClick={() => { void setAppointmentStatus(a.id, 'cancel').catch(reportError); }} style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer' }} data-ui-native-button="">Cancel</Button>}
+                        <Link to={`/tracking/dock-schedule/${a.id}`}>Open</Link>
                       </td>
                     </tr>
                   );

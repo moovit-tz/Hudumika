@@ -85,8 +85,15 @@ function fmtDateTime(value: string | null | undefined): string {
   }
 }
 
+const VIEW_LABELS: Record<string, string> = {
+  scheduled_today: 'Trips scheduled today', awaiting_departure: 'Awaiting departure', in_progress: 'In progress',
+  late: 'Late (past planned end, or ETA after it)', completed_today: 'Completed today',
+};
+
 export const TrackingShipments: React.FC = () => {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // ?view= comes from a dashboard figure; the API applies that figure's exact predicate.
+  const view = params.get('view');
   const [trips, setTrips] = useState<Trip[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -107,7 +114,7 @@ export const TrackingShipments: React.FC = () => {
     setError(null);
     try {
       const [tripsRes, vehiclesRes, driversRes, customersRes] = await Promise.all([
-        apiFetch('/v1/tracking/trips'),
+        apiFetch(view ? `/v1/tracking/trips?view=${encodeURIComponent(view)}` : '/v1/tracking/trips'),
         apiFetch('/v1/tracking/vehicles'),
         apiFetch('/v1/tracking/drivers'),
         apiFetch('/v1/customers'),
@@ -122,7 +129,7 @@ export const TrackingShipments: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [view]);
 
   useEffect(() => {
     void reload();
@@ -334,7 +341,7 @@ export const TrackingShipments: React.FC = () => {
         crumbs={['HuduFreight', 'Trips']}
         titlePlain="Road"
         titleEm="trips"
-        subtitle="Plan departures, follow delivery status and manage assigned drivers, vehicles and cargo."
+        subtitle={view ? `Showing: ${VIEW_LABELS[view] ?? view}. ${loading ? '' : `${trips.length} trip${trips.length === 1 ? '' : 's'}.`}` : 'Plan departures, follow delivery status and manage assigned drivers, vehicles and cargo.'}
         actions={
           <div className="trk-shipments-header-actions">
             <DropdownMenu>
@@ -386,6 +393,13 @@ export const TrackingShipments: React.FC = () => {
         },
       ]} />
 
+      {view && (
+        <div className="trk-view-filter" role="status" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
+          <Badge variant="info">Filtered: {VIEW_LABELS[view] ?? view}</Badge>
+          <span style={{ fontSize: 12, color: 'var(--ink3)' }}>The same rule as the dashboard figure, over the workspace's operating day.</span>
+          <Button variant="ghost" size="sm" onClick={() => { const n = new URLSearchParams(params); n.delete('view'); setParams(n); }}><Icon name="x" size={13} /> Show all trips</Button>
+        </div>
+      )}
       {error && (
         <Banner variant="error" style={{ marginBottom: 16 }}>
           {error}

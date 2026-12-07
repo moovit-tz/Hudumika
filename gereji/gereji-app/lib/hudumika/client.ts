@@ -66,6 +66,25 @@ export const hudumika = {
   delete: <T>(path: string) => request<T>("DELETE", path),
 }
 
+/**
+ * A GET whose body isn't JSON (a CSV export): the response is passed through as-is, headers
+ * included, so the browser gets the exact bytes Hudumika fingerprinted.
+ */
+export async function rawGet(path: string, query: Query = {}): Promise<Response> {
+  const token = await readSessionToken(await headers())
+  if (!token?.accessToken) throw new HudumikaError(401, "Not signed in")
+  const url = new URL(apiBase() + path)
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v))
+  const res = await fetch(url, { headers: { authorization: `Bearer ${token.accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(60_000) })
+  if (!res.ok) {
+    const body = safeJson(await res.text())
+    throw new HudumikaError(res.status, body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : `Export failed (${res.status})`, body)
+  }
+  const out = new Headers()
+  for (const h of ["content-type", "content-disposition", "x-content-sha256", "x-row-count"]) { const v = res.headers.get(h); if (v) out.set(h, v) }
+  return new Response(res.body, { status: 200, headers: out })
+}
+
 /** Route-handler helper: turn a HudumikaError into the same status for the browser. */
 export function errorResponse(e: unknown): Response {
   if (e instanceof HudumikaError) return Response.json({ error: e.message }, { status: e.status })

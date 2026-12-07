@@ -6,6 +6,7 @@ import { Wrench, ShoppingBag, Banknote, Shield, ShieldCheck, Plane, ChevronDown,
 import { useModules } from "@/lib/module-context"
 import { can } from "@/lib/permissions"
 import { WORKSPACES, workspaceFor, moduleOn, type WorkspaceId } from "@/lib/workspaces"
+import { useI18n } from "@/lib/i18n"
 import type { LucideIcon } from "lucide-react"
 
 type Workspace = {
@@ -21,6 +22,7 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
   const router  = useRouter()
   const modules = useModules()
   const { data: session } = useSession()
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -35,7 +37,7 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
   const workspaces: Workspace[] = ORDER
     .filter(id => moduleOn(id, modules) && (id !== "admin" || canSeeAdmin))
     .map(id => ({
-      id, label: WORKSPACES[id].label, ...STYLE[id],
+      id, label: t(`ws.${id}`), ...STYLE[id],
       // Administration opens on the first page this role may see.
       href: id === "admin" && !can(role, "view:settings") ? "/dashboard/billing" : WORKSPACES[id].href,
     }))

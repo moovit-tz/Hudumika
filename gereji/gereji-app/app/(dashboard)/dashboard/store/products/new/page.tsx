@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/header"
 import { Package, Upload, X, Plus, ChevronLeft } from "lucide-react"
 import Link from "next/link"
 import { Glyph } from "@/components/ui/glyph"
+import { useCurrency } from "@/lib/currency-context"
 
 type Category = { id: string; name: string }
 
@@ -37,6 +38,8 @@ const STATUS_OPTS = ["draft", "active", "archived"]
 
 export default function AddProductPage() {
   const router = useRouter()
+  const { currency: workspaceCurrency } = useCurrency()
+  const [priceCurrency, setPriceCurrency] = useState<"TZS" | "USD">(workspaceCurrency === "USD" ? "USD" : "TZS")
   const [saving, setSaving]           = useState(false)
   const [error, setError]             = useState("")
   const [categories, setCategories]   = useState<Category[]>([])
@@ -262,7 +265,7 @@ export default function AddProductPage() {
                     </div>
                     <div className="g-form-group">
                       <label className="g-label">Coverage Amount</label>
-                      <input className="g-input" placeholder="e.g. Up to KES 5,000,000" value={form.coverage} onChange={e => setF("coverage", e.target.value)} />
+                      <input className="g-input" placeholder={`e.g. Up to ${priceCurrency} 5,000,000`} value={form.coverage} onChange={e => setF("coverage", e.target.value)} />
                     </div>
                     <div className="g-form-group" style={{ gridColumn: "1 / -1" }}>
                       <label className="g-label">What is Excluded</label>
@@ -344,12 +347,35 @@ export default function AddProductPage() {
             <div className="ec-form-side">
               {/* Pricing */}
               <div className="ec-form-card">
-                <div className="ec-form-card-title">Pricing</div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 14 }}>
+                  <div className="ec-form-card-title" style={{ marginBottom: 0 }}>Pricing</div>
+                  <div style={{ display: "inline-flex", gap: 4, padding: 3, borderRadius: 10, background: "rgba(138, 118, 88, 0.10)" }} role="group" aria-label="Currency">
+                    {(["TZS", "USD"] as const).map(code => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => setPriceCurrency(code)}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 8,
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          background: priceCurrency === code ? "#ff9900" : "transparent",
+                          color: priceCurrency === code ? "#1a1204" : "var(--g-text-muted)",
+                        }}
+                      >
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="ec-price-grid">
                   <div style={{ gridColumn: "1 / -1" }}>
                     <div className="ec-price-label">{isInsurance ? "Annual Premium *" : isFinance ? "Application / Processing Fee *" : "Selling Price *"}</div>
                     <div className="ec-price-input-wrap">
-                      <span className="ec-price-currency">KES</span>
+                      <span className="ec-price-currency">{priceCurrency}</span>
                       <input className="ec-price-input" type="number" step="0.01" min="0" placeholder="0.00" value={form.price} onChange={e => setF("price", e.target.value)} required />
                     </div>
                   </div>
@@ -358,14 +384,14 @@ export default function AddProductPage() {
                       <div>
                         <div className="ec-price-label">Compare Price</div>
                         <div className="ec-price-input-wrap">
-                          <span className="ec-price-currency">KES</span>
+                          <span className="ec-price-currency">{priceCurrency}</span>
                           <input className="ec-price-input" type="number" step="0.01" min="0" placeholder="0.00" value={form.comparePrice} onChange={e => setF("comparePrice", e.target.value)} />
                         </div>
                       </div>
                       <div>
                         <div className="ec-price-label">Cost Price</div>
                         <div className="ec-price-input-wrap">
-                          <span className="ec-price-currency">KES</span>
+                          <span className="ec-price-currency">{priceCurrency}</span>
                           <input className="ec-price-input" type="number" step="0.01" min="0" placeholder="0.00" value={form.cost} onChange={e => setF("cost", e.target.value)} />
                         </div>
                       </div>

@@ -48,6 +48,8 @@ import { SealExWarehouseEntryNew } from '../pages/seal/SealExWarehouseEntryNew.j
 import { SealExWarehouseEntryDetail } from '../pages/seal/SealExWarehouseEntryDetail.js';
 import { SealTerminalOperations } from '../pages/seal/SealTerminalOperations.js';
 import { SealGateReceiving } from '../pages/seal/SealGateReceiving.js';
+import { SealGateVisit } from '../pages/seal/SealGateVisit.js';
+import { SealPickWaves } from '../pages/seal/SealPickWaves.js';
 // Inventory pages — these moved from the standalone Inventory app into SEAL.
 // base `seal` plan: Items, Stock Levels, Stock Counts, Warehouses (= Compartments).
 // Routes redirect /inventory/* here so existing bookmarks keep working.
@@ -92,6 +94,7 @@ export function buildSealNav(caps: ReturnType<typeof useSealCapabilities>): Side
     { title: 'DISPATCH', items: [
       { label: 'Dispatch requests', icon: 'link', path: '/seal/dispatch-requests' },
       { label: 'Dispatch orders', icon: 'truck', path: '/seal/fulfillment' },
+      { label: 'Pick waves', icon: 'layers', path: '/seal/pick-waves' },
     ] },
     { title: 'OPERATIONS', items: [
       { label: 'Tasks', icon: 'clipboardList', path: '/seal/activities' },
@@ -158,6 +161,7 @@ export function SealShell() {
                 <Route index                    element={<SealDashboard />}          />
                 <Route path="metrics"           element={<SealMetrics />}            />
                 <Route path="gate-receiving"    element={<SealGateReceiving />}      />
+                <Route path="gate-visits/:id"   element={<SealGateVisit />}          />
                 <Route path="appointments/new" element={<SealAppointmentPage />} />
                 <Route path="appointments/:id/edit" element={<SealAppointmentPage />} />
                 <Route path="appointments"      element={<SealGateReceiving />}      />
@@ -203,6 +207,7 @@ export function SealShell() {
                 <Route path="equipment"         element={<SealEquipment />}          />
                 <Route path="automation"         element={<SealAutomation />}         />
                 <Route path="fulfillment"       element={<SealFulfillment />}        />
+                <Route path="pick-waves"        element={<SealPickWaves />}          />
                 <Route path="fulfillment/:id"   element={<SealFulfillmentDetail />}  />
                 <Route path="dispatch-requests" element={<SealDispatchRequests />}   />
                 {/* Inventory routes (formerly /inventory/*) */}

@@ -46,6 +46,7 @@ const ActivityMonitorPage = React.lazy(() => import('./pages/ActivityMonitor.js'
 const ShipmentsList = React.lazy(() => import('./pages/ShipmentsList.js').then(m => ({ default: m.ShipmentsList })));
 const ShipmentDetail = React.lazy(() => import('./pages/ShipmentDetail.js').then(m => ({ default: m.ShipmentDetail })));
 const TrackingShared = React.lazy(() => import('./pages/TrackingShared.js').then(m => ({ default: m.TrackingShared })));
+const DriverItineraryPage = React.lazy(() => import('./pages/DriverItineraryPage.js').then(m => ({ default: m.DriverItineraryPage })));
 const ShipmentReportShared = React.lazy(() => import('./pages/ShipmentReportShared.js').then(m => ({ default: m.ShipmentReportShared })));
 const SharedLandedCostReport = React.lazy(() => import('./pages/SharedLandedCostReport.js').then(m => ({ default: m.SharedLandedCostReport })));
 const UserProfile = React.lazy(() => import('./pages/UserProfile.js').then(m => ({ default: m.UserProfile })));
@@ -238,6 +239,7 @@ const AppContentBody: React.FC = () => {
         <Route path="/privacy"              element={<PrivacyPolicy />} />
         <Route path="/support-ticket"       element={<SupportTicket />} />
         <Route path="/track/shared/:token"  element={<TrackingShared />} />
+        <Route path="/driver/itinerary/:token" element={<DriverItineraryPage />} />
         <Route path="/track/shipment-report/:token" element={<ShipmentReportShared />} />
         <Route path="/r/:token"             element={<SharedLandedCostReport />} />
         <Route path="/why-complyos"         element={<ComplyOSSales />} />
@@ -479,6 +481,7 @@ const AppContentBody: React.FC = () => {
             ))}
 
             <Route path="/track/shared/:token" element={<TrackingShared />} />
+            <Route path="/driver/itinerary/:token" element={<DriverItineraryPage />} />
             <Route path="/track/shipment-report/:token" element={<ShipmentReportShared />} />
             <Route path="/r/:token" element={<SharedLandedCostReport />} />
             {/* eSign public routes accessible while authenticated too */}

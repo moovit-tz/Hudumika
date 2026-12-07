@@ -8,6 +8,8 @@
 #                        same app in single-app mode (custodia.hudumika.com …);
 #                        add one only after its DNS points at this server
 #   ADMIN_DOMAIN         optional staff console host, with ADMIN_ALLOWED_CIDRS
+#   GEREJI_DOMAIN        optional Gereji app host (gereji.hudumika.com), proxied to
+#                        the gereji container (compose profile "gereji")
 #   HSTS_MAX_AGE         optional; seconds browsers must use HTTPS for these
 #                        hosts (Strict-Transport-Security). Off when unset or
 #                        not a number. Start small (300), then 31536000 once
@@ -99,6 +101,46 @@ SERVER
     echo "  location = / { return 302 /console; }"
     echo "  include /etc/nginx/hudumika/app-locations.conf;"
     echo "}"
+  fi
+
+  if [ -n "${GEREJI_DOMAIN:-}" ]; then
+    if [ -f "$live/${GEREJI_DOMAIN}/fullchain.pem" ]; then
+      # The upstream is looked up per request (Docker's resolver), so the gateway still
+      # starts when the optional gereji container isn't running; requests then get 502.
+      cat <<GEREJI
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${GEREJI_DOMAIN};
+  ssl_certificate     $live/${GEREJI_DOMAIN}/fullchain.pem;
+  ssl_certificate_key $live/${GEREJI_DOMAIN}/privkey.pem;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+$hsts
+  # Supplier price-list links carry their token in the path; keep them out of other sites' logs.
+  # (add_header here replaces the server's, so nosniff and HSTS are repeated.)
+  location ^~ /supplier/ {
+    add_header X-Content-Type-Options nosniff always;
+  $hsts
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    set \$gereji_upstream gereji:3000;
+    proxy_pass http://\$gereji_upstream;
+    include /etc/nginx/hudumika/proxy-headers.conf;
+  }
+  location / {
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    set \$gereji_upstream gereji:3000;
+    proxy_pass http://\$gereji_upstream;
+    include /etc/nginx/hudumika/proxy-headers.conf;
+  }
+}
+GEREJI
+    else
+      echo "# ${GEREJI_DOMAIN}: no certificate yet"
+    fi
   fi
 } > "$out.tmp"
 mv "$out.tmp" "$out"

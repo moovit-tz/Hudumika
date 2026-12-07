@@ -15,6 +15,7 @@ import { Icon } from '../components/Icon.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SealDocumentPanel } from '../components/SealDocumentPanel.js';
+import { SealPutawayPanel } from './seal/SealPutawayPanel.js';
 import { RaiseSealTicketButton } from '../components/RaiseSealTicketButton.js';
 import { apiFetch } from '../lib/api.js';
 import { showAlert } from '../lib/alert.js';
@@ -152,6 +153,12 @@ export function SealLotDetail() {
               { label: 'Catalogue item', value: lot.productId ? <Link className="sk-link" to="/seal/items">Linked</Link> : null },
             ]} />
           </SealSection>
+
+          {lot.qtyOnHand > 0 && !lot.currentLocationCode && (
+            <SealSection title="Put away" description="This lot has stock on hand and no location. Choose where it goes.">
+              <SealPutawayPanel lotId={lot.id} onDone={load} />
+            </SealSection>
+          )}
 
           <SealSection title="Work on this lot">
             <Tabs value={ops} onValueChange={setOps}>

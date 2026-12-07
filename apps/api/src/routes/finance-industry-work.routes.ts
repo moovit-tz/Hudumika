@@ -23,7 +23,7 @@ import { createPropertyUnit, listPropertyUnits, createLease, generateLeaseCharge
   addBoqItem, listBoqItems, createProgressCertificate, approveProgressCertificate, invoiceProgressCertificate, voidProgressCertificate,
   registerVehicle, listVehicles, createJobCard, progressJobCard,
   createPolicy, fileClaim, adjudicateClaim,
-  createLoan, generateLoanSchedule, recordLoanRepayment, reverseLoanRepayment, refundLoanCredit,
+  createLoan, generateLoanSchedule, disburseLoan, recordLoanRepayment, reverseLoanRepayment, refundLoanCredit,
   createRoom, listRooms, createReservation, checkInGuest, checkOutGuest, addFolioCharge,
   registerStudent, listStudents, createFeeStructure, enrollStudent,
   createPatient, listPatients, createAppointment, progressAppointment,
@@ -472,11 +472,20 @@ export async function financeIndustryWorkRoutes(server: FastifyInstance) {
     const { loanId } = z.object({ id: z.string().uuid(), loanId: z.string().uuid() }).parse(request.params);
     return reply.status(201).send(await generateLoanSchedule(request.user.tenant_id, loanId));
   });
+  // Pays out an approved loan and posts it (Dr 1140, Cr the cash/bank account), migration 961.
+  server.post('/:id/loan/:loanId/disburse', { preHandler: writers }, async request => {
+    const { loanId } = z.object({ id: z.string().uuid(), loanId: z.string().uuid() }).parse(request.params);
+    const input = z.object({ paid_from: z.string().regex(/^\d{4}$/).optional(), disbursed_on: day.optional(),
+      reference: z.string().max(100).optional(), exchange_rate: z.number().positive().max(1e9).optional(),
+    }).parse(request.body ?? {});
+    return disburseLoan(request.user.tenant_id, request.user.sub, loanId, input);
+  });
   server.post('/:id/loan/:loanId/repayment', { preHandler: writers }, async (request, reply) => {
     const { loanId } = z.object({ id: z.string().uuid(), loanId: z.string().uuid() }).parse(request.params);
     const input = z.object({ amount: z.number().positive().max(1e15),
       payment_date: day.optional(), payment_method: z.string().max(50).optional(),
       reference: z.string().max(100).optional(),
+      received_into: z.string().regex(/^\d{4}$/).optional(), exchange_rate: z.number().positive().max(1e9).optional(),
     }).parse(request.body);
     return reply.status(201).send(await recordLoanRepayment(request.user.tenant_id, request.user.sub, loanId, input));
   });
@@ -487,8 +496,8 @@ export async function financeIndustryWorkRoutes(server: FastifyInstance) {
   });
   server.post('/loan-credits/:creditId/refund', { preHandler: writers }, async request => {
     const { creditId } = z.object({ creditId: z.string().uuid() }).parse(request.params);
-    const { refund_reference } = z.object({ refund_reference: z.string().max(200).optional() }).parse(request.body ?? {});
-    return refundLoanCredit(request.user.tenant_id, request.user.sub, creditId, refund_reference);
+    const { refund_reference, paid_from } = z.object({ refund_reference: z.string().max(200).optional(), paid_from: z.string().regex(/^\d{4}$/).optional() }).parse(request.body ?? {});
+    return refundLoanCredit(request.user.tenant_id, request.user.sub, creditId, refund_reference, paid_from);
   });
 
   // ═══════ HOSPITALITY / ACCOMMODATION ═══════

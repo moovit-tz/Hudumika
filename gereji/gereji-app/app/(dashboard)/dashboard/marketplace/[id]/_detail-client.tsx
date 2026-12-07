@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import {
   ShoppingCart, Minus, Plus, ChevronLeft, Shield,
-  Tag, Package, CheckCircle, Star, Truck, Lock, RefreshCw,
+  Tag, Package, CheckCircle, Star, Truck, Lock,
   Smartphone, Building2, Car,
 } from "lucide-react"
 import { useCart } from "@/lib/cart-context"
@@ -44,20 +44,6 @@ export type DetailProduct = {
 
 export type RelatedProduct = {
   id: string; name: string; price: number; thumbnail: string | null; brand: string | null
-}
-
-function Stars({ n = 4.5 }: { n?: number }) {
-  return (
-    <div className="mkt2-stars">
-      {[1, 2, 3, 4, 5].map(i => (
-        <Star key={i} size={14}
-          className={i <= Math.floor(n) ? "mkt2-star-full" : i - 0.5 <= n ? "mkt2-star-half" : "mkt2-star-empty"}
-          fill={i <= Math.floor(n) ? "currentColor" : "none"}
-        />
-      ))}
-      <span className="mkt2-star-label">4.5 · 28 reviews</span>
-    </div>
-  )
 }
 
 const PAYMENT_ICONS = [
@@ -156,13 +142,6 @@ export function DetailClient({
             </div>
           )}
 
-          {/* Trust badges */}
-          <div className="mkt2-trust-badges">
-            <div className="mkt2-trust-item"><Shield size={15} className="mkt2-trust-icon" /><span>Genuine<br />Products</span></div>
-            <div className="mkt2-trust-item"><Truck  size={15} className="mkt2-trust-icon" /><span>Fast<br />Delivery</span></div>
-            <div className="mkt2-trust-item"><Lock   size={15} className="mkt2-trust-icon" /><span>Secure<br />Checkout</span></div>
-            <div className="mkt2-trust-item"><RefreshCw size={15} className="mkt2-trust-icon" /><span>Easy<br />Returns</span></div>
-          </div>
         </div>
 
         {/* Right: info (sticky) */}
@@ -177,9 +156,6 @@ export function DetailClient({
 
           {/* Product name */}
           <h1 className="mkt2-detail-name">{p.name}</h1>
-
-          {/* Rating */}
-          <Stars n={4.5} />
 
           {/* SKU */}
           {p.sku && (

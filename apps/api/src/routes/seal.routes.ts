@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { SEAL_FACILITY_TYPES, SEAL_FACILITY_FUNCTIONS, sealFacilityInfo, sealFacilityFunctionProblem } from '@hudumika/types';
 import { withTenant } from '../db/client.js';
 import { sql } from 'kysely';
+import { recordGateEvent } from '../services/seal-gate-visit.service.js';
+import { DockError } from '../services/dock-schedule.service.js';
+import { LOT_ALERTS, LOT_ALERT_LABELS, lotAlertCounts, lotAlertPredicate, clampWindow, type LotAlert } from '../services/seal-lot-alerts.service.js';
 import { SealService, InvalidSealMovement, IllegalCustomsTransition, BondHeadroomExceeded, DgSegregationViolation, LotNotFound } from '../services/seal.service.js';
 import { toDateParam } from '../utils/dates.js';
 import { FacilityRuleError, loadFacility, checkContainerGateIn, checkDestuffing } from '../services/seal-facility.service.js';
@@ -1257,6 +1260,68 @@ export async function sealRoutes(fastify: FastifyInstance) {
     }
   });
 
+  // Alert counts and the register they open share lotAlertPredicate (seal-lot-alerts.service.ts).
+  fastify.get('/lot-alerts', async (request: any, reply) => {
+    const q = z.object({ compartment_id: z.string().uuid().optional(), within: z.string().optional() }).safeParse(request.query);
+    if (!q.success) return reply.code(400).send({ error: 'Invalid query', details: q.error.issues });
+    try {
+      const tenantId = request.user.tenant_id;
+      return await withTenant(tenantId, async trx => ({
+        ...(await lotAlertCounts(trx as any, tenantId, { compartmentId: q.data.compartment_id ?? null, windowDays: clampWindow(q.data.within) })),
+        labels: LOT_ALERT_LABELS,
+      }));
+    } catch (err: any) { return sendSealError(reply, err); }
+  });
+
+  fastify.get('/lot-register', async (request: any, reply) => {
+    const q = z.object({
+      compartment_id: z.string().uuid().optional(), alert: z.enum(LOT_ALERTS).optional(), within: z.string().optional(),
+      customs_status: z.string().max(40).optional(), q: z.string().max(200).optional(), in_stock: z.enum(['1', '0']).optional(),
+      page: z.coerce.number().int().min(1).max(100000).default(1), page_size: z.coerce.number().int().min(1).max(200).default(25),
+    }).safeParse(request.query);
+    if (!q.success) return reply.code(400).send({ error: 'Invalid query', details: q.error.issues });
+    const f = q.data;
+    const windowDays = clampWindow(f.within);
+    const tenantId = request.user.tenant_id;
+    try {
+      return await withTenant(tenantId, async trx => {
+        const base = () => {
+          let b = trx.selectFrom('seal_lots as l')
+            .innerJoin('seal_compartments as c', join => join.onRef('c.id', '=', 'l.compartment_id').on('c.tenant_id', '=', tenantId))
+            .where('l.tenant_id', '=', tenantId);
+          if (f.compartment_id) b = b.where('l.compartment_id', '=', f.compartment_id);
+          if (f.alert) b = b.where(lotAlertPredicate(f.alert as LotAlert, windowDays));
+          if (f.customs_status) b = b.where('l.customs_status', '=', f.customs_status as any);
+          if (f.in_stock === '1') b = b.where('l.qty_on_hand', '>', '0' as any);
+          if (f.q?.trim()) {
+            const like = `%${f.q.trim()}%`;
+            b = b.where(eb => eb.or([eb('l.description', 'ilike', like), eb('l.batch', 'ilike', like), eb('l.entry_reference', 'ilike', like), eb('l.hs_code', 'ilike', like)]));
+          }
+          return b;
+        };
+        const total = Number((await base().select(sql<number>`count(*)::int`.as('n')).executeTakeFirst())?.n ?? 0);
+        // Alerts list the most urgent first; the plain register lists newest first.
+        const order = f.alert === 'product_expired' || f.alert === 'product_expiring' ? sql`l.expiry_date asc, l.id`
+          : f.alert === 'customs_overdue' || f.alert === 'customs_due' ? sql`l.expires_on asc, l.id`
+          : f.alert === 'aged' ? sql`l.warehoused_on asc, l.id` : sql`l.created_at desc, l.id`;
+        const rows = await base()
+          .leftJoin('customers', join => join.onRef('customers.id', '=', 'l.owner_id').on('customers.tenant_id', '=', tenantId))
+          .leftJoin('seal_locations', join => join.onRef('seal_locations.id', '=', 'l.current_location_id').on('seal_locations.tenant_id', '=', tenantId))
+          .selectAll('l').select(['customers.name as owner_name', 'seal_locations.code as current_location_code', 'c.name as compartment_name', 'c.timezone'])
+          .select(sql<number | null>`(l.expiry_date - (now() at time zone c.timezone)::date)`.as('product_days_left'))
+          .select(sql<number | null>`(l.expires_on - (now() at time zone c.timezone)::date)`.as('customs_days_left'))
+          .orderBy(order as any).limit(f.page_size).offset((f.page - 1) * f.page_size).execute();
+        return {
+          asOf: new Date().toISOString(), windowDays, alert: f.alert ?? null, alertLabel: f.alert ? LOT_ALERT_LABELS[f.alert as LotAlert] : null,
+          total, page: f.page, pageSize: f.page_size,
+          rows: rows.map((r: any) => ({ ...mapLot(r), compartmentName: r.compartment_name, timezone: r.timezone,
+            productDaysLeft: r.product_days_left == null ? null : Number(r.product_days_left),
+            customsDaysLeft: r.customs_days_left == null ? null : Number(r.customs_days_left) })),
+        };
+      });
+    } catch (err: any) { return sendSealError(reply, err); }
+  });
+
   await registerSealLotEditing(fastify);
 
   fastify.get('/lots/:id', async (request: any, reply) => {
@@ -1739,11 +1804,23 @@ export async function sealRoutes(fastify: FastifyInstance) {
       const transitions:Record<string,string[]>={SCHEDULED:['CHECKED_IN','CANCELLED','NO_SHOW'],CHECKED_IN:['AT_DOCK','COMPLETED','CANCELLED'],AT_DOCK:['COMPLETED','CANCELLED']};
       if(body.status&&body.status!==row.status&&!transitions[row.status]?.includes(body.status))return reply.code(409).send({error:`Cannot change ${row.status} to ${body.status}.`});
       if(body.scheduledAt&&['COMPLETED','CANCELLED','NO_SHOW'].includes(row.status))return reply.code(409).send({error:'Create a new appointment to reschedule a closed visit.'});
+      // A linked visit's planned time belongs to its dock booking (HuduFreight dock schedule).
+      if(body.scheduledAt&&row.dock_appointment_id)return reply.code(409).send({error:'This visit is linked to a dock booking; move the booking in the dock schedule instead.'});
+      // Physical status changes are gate events (time, actor, door), never a bare status flip.
+      const physical:Record<string,'arrive'|'dock'|'depart'|'no_show'>={CHECKED_IN:'arrive',AT_DOCK:'dock',COMPLETED:'depart',NO_SHOW:'no_show'};
+      if(body.status&&body.status!==row.status&&physical[body.status]){
+        try{
+          // The status-only flow goes straight from at-dock to completed: leaving the door is recorded first, at the same moment.
+          if(physical[body.status]==='depart'&&row.docked_at&&!row.undocked_at)await recordGateEvent(trx as any,request.user.tenant_id,request.user.sub,row.id,{event:'undock'});
+          await recordGateEvent(trx as any,request.user.tenant_id,request.user.sub,row.id,{event:physical[body.status],allowUnknownDoor:true});}
+        catch(err:any){if(err instanceof DockError)return reply.code(err.statusCode).send({error:err.message});throw err;}
+        delete (body as any).status;
+      }
       if(body.consignmentId&&!await trx.selectFrom('seal_consignments').select('id').where('tenant_id','=',request.user.tenant_id).where('compartment_id','=',row.compartment_id).where('id','=',body.consignmentId).executeTakeFirst())return reply.code(404).send({error:'Consignment not found in this warehouse.'});
       const patch:Record<string,unknown>={};
       for(const [field,column]of Object.entries({status:'status',appointmentType:'appointment_type',reference:'reference',consignmentId:'consignment_id',vehiclePlate:'vehicle_plate',driverName:'driver_name',notes:'notes'}))if(body[field as keyof typeof body]!==undefined)patch[column]=body[field as keyof typeof body];
       if(body.scheduledAt)patch.scheduled_at=new Date(body.scheduledAt);
-      if(!Object.keys(patch).length)return row;
+      if(!Object.keys(patch).length)return trx.selectFrom('seal_appointments').selectAll().where('tenant_id','=',request.user.tenant_id).where('id','=',row.id).executeTakeFirstOrThrow();
       return trx.updateTable('seal_appointments').set(patch).where('tenant_id','=',request.user.tenant_id).where('id','=',row.id).returningAll().executeTakeFirstOrThrow();
     });
   });

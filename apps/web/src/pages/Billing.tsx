@@ -541,8 +541,21 @@ export const Billing: React.FC = () => {
         traAckMsg: res.ackMsg
       } : i));
     } catch (err) {
+      // No reply from TRA: the receipt may be filed. Show it as uncertain, never as a plain failure.
+      const body = (err as { status?: number; body?: { uncertain?: boolean; rctvNum?: string; verificationUrl?: string } }).body;
+      if ((err as { status?: number }).status === 409 && body?.uncertain) {
+        setInvoices(prev => prev.map(i => i.id === selectedInvoice.id ? { ...i, traStatus: 'uncertain', traRctvnum: body.rctvNum ?? i.traRctvnum, traQrUrl: body.verificationUrl ?? i.traQrUrl } : i));
+        return;
+      }
       throw err;
     }
+  }
+
+  /** Record what TRA's verification page showed for an uncertain receipt. */
+  async function handleResolveTRA(outcome: 'filed' | 'not_filed', note: string) {
+    if (!selectedInvoice?._dbId) return;
+    const res: any = await apiFetch(`/v1/tra/invoices/${selectedInvoice._dbId}/resolve-uncertain`, { method: 'POST', body: JSON.stringify({ outcome, note }) });
+    setInvoices(prev => prev.map(i => i.id === selectedInvoice.id ? { ...i, traStatus: res.tra_status, traAckCode: res.tra_status === 'submitted' ? 0 : i.traAckCode } : i));
   }
 
   if (mode === 'create') {
@@ -1063,7 +1076,7 @@ export const Billing: React.FC = () => {
         {/* Right panel */}
         <div className="inv-detail-panel" style={{ flex: 1, display: 'flex', overflow: 'hidden', minWidth: 0 }}>
           {mode === 'view' && selectedInvoice && (
-            <InvoiceDetailPanel inv={selectedInvoice} onClose={() => { setMode('list'); setSelectedId(null); documentRoute.open('list'); }} onEdit={() => documentRoute.open('edit',selectedInvoice._dbId)} onCopy={handleCopyInvoice} onDelete={handleDeleteInvoice} onRecordPayment={handleRecordPayment} onSubmitTRA={handleSubmitTRA} isMobile={isMobile} />
+            <InvoiceDetailPanel inv={selectedInvoice} onClose={() => { setMode('list'); setSelectedId(null); documentRoute.open('list'); }} onEdit={() => documentRoute.open('edit',selectedInvoice._dbId)} onCopy={handleCopyInvoice} onDelete={handleDeleteInvoice} onRecordPayment={handleRecordPayment} onSubmitTRA={handleSubmitTRA} onResolveTRA={handleResolveTRA} isMobile={isMobile} />
           )}
         </div>
       </div>

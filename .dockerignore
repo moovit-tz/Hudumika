@@ -14,3 +14,4 @@ docs
 **/coverage
 deploy/contabo/backups
 deploy/contabo/.state
+**/.next

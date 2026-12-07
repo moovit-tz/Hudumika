@@ -23,6 +23,7 @@ import {
   adjudicateClaim,
   createLoan,
   generateLoanSchedule,
+  disburseLoan,
   recordLoanRepayment,
   reverseLoanRepayment,
   refundLoanCredit,
@@ -564,14 +565,12 @@ describe('Industry Domains Service Layer (Migrations 621 & 622)', () => {
       // Principal per month: 12,000,000 / 6 = 2,000,000
       expect(schedule[0].principal_due).toBe(2000000);
 
-      // Activate loan so repayments can be accepted
-      await withTenant(tenant.tenantId, trx =>
-        trx.updateTable('finance_loans')
-          .set({ status: 'active', disbursed_at: new Date() })
-          .where('tenant_id', '=', tenant.tenantId)
-          .where('id', '=', loan.id)
-          .execute()
-      );
+      // Approve and disburse (posts Dr 1140 / Cr 1010) so repayments can be accepted.
+      await withTenant(tenant.tenantId, async trx => {
+        await GLService.seedChartOfAccounts(trx, tenant.tenantId);
+        await trx.updateTable('finance_loans').set({ status: 'approved' }).where('tenant_id', '=', tenant.tenantId).where('id', '=', loan.id).execute();
+      });
+      await disburseLoan(tenant.tenantId, tenant.userId, loan.id, { paid_from: '1010' });
 
       // 3. Make repayment for instalment 1
       const totalFirstMonth = schedule[0].principal_due + schedule[0].interest_due;
@@ -652,9 +651,11 @@ describe('Industry Domains Service Layer (Migrations 621 & 622)', () => {
       });
       const schedule = await generateLoanSchedule(tenant.tenantId, loan.id);
       const totalOwed = schedule.reduce((s, i) => s + Number(i.principal_due) + Number(i.interest_due), 0);
-      await withTenant(tenant.tenantId, trx =>
-        trx.updateTable('finance_loans').set({ status: 'active', disbursed_at: new Date() }).where('tenant_id', '=', tenant.tenantId).where('id', '=', loan.id).execute()
-      );
+      await withTenant(tenant.tenantId, async trx => {
+        await GLService.seedChartOfAccounts(trx, tenant.tenantId);
+        await trx.updateTable('finance_loans').set({ status: 'approved' }).where('tenant_id', '=', tenant.tenantId).where('id', '=', loan.id).execute();
+      });
+      await disburseLoan(tenant.tenantId, tenant.userId, loan.id, { paid_from: '1010' });
 
       // P0: surplus handling — a payment larger than everything owed must
       // not silently vanish into the gap between the repayment's own
@@ -677,16 +678,14 @@ describe('Industry Domains Service Layer (Migrations 621 & 622)', () => {
       );
       expect(loanAfterPayoff.status).toBe('closed');
 
-      // The credit is a real, attributable action — refund, not a static record.
-      const refunded = await refundLoanCredit(tenant.tenantId, tenant.userId, credits[0].id, 'MOBILE-REFUND-001');
-      expect(refunded.status).toBe('refunded');
-      await expect(refundLoanCredit(tenant.tenantId, tenant.userId, credits[0].id)).rejects.toThrow('already been refunded');
-
       // P0: reversal — a bounced payment or correction unwinds exactly
       // what this repayment applied and re-opens the loan it had closed.
+      // The overpayment credit it created is cancelled with it (migration 961),
+      // so it can no longer be refunded.
       const reversed = await reverseLoanRepayment(tenant.tenantId, tenant.userId, repayment.id, 'Payment reversed — bank reported insufficient funds.');
       expect(reversed.reversed_at).not.toBeNull();
       await expect(reverseLoanRepayment(tenant.tenantId, tenant.userId, repayment.id, 'Second attempt')).rejects.toThrow('already been reversed');
+      await expect(refundLoanCredit(tenant.tenantId, tenant.userId, credits[0].id, 'MOBILE-REFUND-001')).rejects.toThrow('cancelled when its repayment was reversed');
 
       const loanAfterReversal = await withTenant(tenant.tenantId, trx =>
         trx.selectFrom('finance_loans').select('status').where('tenant_id', '=', tenant.tenantId).where('id', '=', loan.id).executeTakeFirstOrThrow()

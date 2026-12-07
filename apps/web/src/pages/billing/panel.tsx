@@ -37,6 +37,8 @@ export interface DetailPanelProps {
   onClose: () => void; onEdit: () => void; onCopy: () => void;
   onDelete: () => void; onRecordPayment: (amount: number, method: string, date: string) => Promise<boolean>;
   onSubmitTRA?: () => Promise<void>;
+  /** After a submission got no reply: record whether TRA's verification page shows the receipt. */
+  onResolveTRA?: (outcome: 'filed' | 'not_filed', note: string) => Promise<void>;
 }
 
 /* ── Send for Signature dialog ── */
@@ -294,7 +296,7 @@ function RequestStampDialog({ invoiceLabel, onClose }: { invoiceLabel: string; o
   );
 }
 
-export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onRecordPayment, onSubmitTRA, isMobile = false }: DetailPanelProps & { isMobile?: boolean }) {
+export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onRecordPayment, onSubmitTRA, onResolveTRA, isMobile = false }: DetailPanelProps & { isMobile?: boolean }) {
   const financeConfiguration = useFinanceConfiguration();
   const businessLine = financeConfiguration.data?.businessLines.find(line => line.id === inv.businessLineId);
   const [co, setCo] = useState(getCompany);
@@ -306,6 +308,7 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [traSubmitting, setTraSubmitting] = useState(false);
   const [traError, setTraError]           = useState<string | null>(null);
+  const [traNote, setTraNote]             = useState('');
   const today = new Date().toLocaleDateString('en-GB').split('/').join('-');
   const [payAmt, setPayAmt]     = useState('');
   const [payDate, setPayDate]   = useState(today);
@@ -560,7 +563,7 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
         )}
 
         {/* Submit to TRA — standalone button, visible after invoice is issued */}
-        {dbId && inv.status !== 'Draft' && onSubmitTRA && (
+        {dbId && inv.status !== 'Draft' && onSubmitTRA && inv.traStatus !== 'uncertain' && (
           traFiscalized ? (
             <Tip label={`TRA Fiscalized · ${inv.traRctvnum || ''}`}>
               <Button type="button" size="sm" variant="outline" disabled>
@@ -604,6 +607,20 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
       {traError && (
         <Banner variant="error" className="rounded-none border-x-0 border-t-0" style={{ borderBottom: '1px solid var(--border)' }}>
           TRA submission failed: {traError}
+        </Banner>
+      )}
+      {inv.traStatus === 'uncertain' && (
+        <Banner variant="warning" className="rounded-none border-x-0 border-t-0" style={{ borderBottom: '1px solid var(--border)' }}>
+          <div className="space-y-2">
+            <div>TRA didn&apos;t reply to receipt {inv.traRctvnum ?? ''}, so it may already be filed. It won&apos;t be sent again until you check it
+              {inv.traQrUrl ? <> on <a href={inv.traQrUrl} target="_blank" rel="noreferrer" className="underline">TRA&apos;s verification page</a></> : ' on TRA's verification page'} and record what it shows.</div>
+            {onResolveTRA && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Input aria-label="What you checked" placeholder="What you checked" value={traNote} onChange={e => setTraNote(e.target.value)} className="h-8 max-w-xs" />
+                <Button type="button" size="sm" disabled={traSubmitting || traNote.trim().length < 3} onClick={async () => { setTraSubmitting(true); setTraError(null); try { await onResolveTRA('filed', traNote.trim()); setTraNote(''); } catch (e: any) { setTraError(e?.message ?? 'Could not record it'); } finally { setTraSubmitting(false); } }}>TRA has it</Button>
+                <Button type="button" size="sm" variant="outline" disabled={traSubmitting || traNote.trim().length < 3} onClick={async () => { setTraSubmitting(true); setTraError(null); try { await onResolveTRA('not_filed', traNote.trim()); setTraNote(''); } catch (e: any) { setTraError(e?.message ?? 'Could not record it'); } finally { setTraSubmitting(false); } }}>TRA doesn&apos;t have it</Button>
+              </div>)}
+          </div>
         </Banner>
       )}
 

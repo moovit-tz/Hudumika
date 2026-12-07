@@ -20,7 +20,15 @@ export default async function SettingsPage() {
   return (
     <>
       <Header title="Settings" />
-      <main className="g-main st-pad0">
+      <main className="g-main">
+        <div className="jc-page-head">
+          <div className="jc-page-head-inner">
+            <div>
+              <h1 className="jc-page-title">Workspace <span className="jc-page-title-accent">Settings</span>.</h1>
+              <p className="jc-page-sub">Configure {company.name} — invoicing, modules, branding, notifications and team defaults</p>
+            </div>
+          </div>
+        </div>
         <SettingsClient company={company} meta={toMeta(settings)} branding={settings.branding} hudumikaUrl={hudumikaUrl}
           canEdit={session.user.role === "owner" || session.user.role === "super_admin"} />
       </main>

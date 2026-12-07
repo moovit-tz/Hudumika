@@ -4,8 +4,10 @@ import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { requireRole } from '../middleware/rbac.js';
+import { defaultTaxCode } from '../services/tax-code.service.js';
 import { checkLocationLimit } from '../lib/plan-limits.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
+import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
 
 /**
  * The reads and edits the standalone Gereji app's workshop screens need
@@ -128,9 +130,13 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
   // ── Workspace settings ─────────────────────────────────────────────────
   server.get('/settings', async (request) => {
     const tenantId = request.user.tenant_id;
-    const row = await withTenant(tenantId, trx => trx.selectFrom('gereji_workspace_settings').select(['modules', 'prefs', 'branding', 'updated_at'])
-      .where('tenant_id', '=', tenantId).executeTakeFirst());
+    const [row, taxCode] = await withTenant(tenantId, trx => Promise.all([
+      trx.selectFrom('gereji_workspace_settings').select(['modules', 'prefs', 'branding', 'updated_at']).where('tenant_id', '=', tenantId).executeTakeFirst(),
+      defaultTaxCode(trx, tenantId, 'SALES'),
+    ]));
     return {
+      // The rate estimates and invoices apply (the workspace's default sales tax code), so quick quotes match them.
+      sales_tax: taxCode ? { code: taxCode.code, rate: Number(taxCode.rate) } : null,
       modules: { ...SETTINGS_DEFAULTS.modules, ...asObj(row?.modules) },
       prefs: { ...SETTINGS_DEFAULTS.prefs, ...asObj(row?.prefs) },
       branding: { ...SETTINGS_DEFAULTS.branding, ...asObj(row?.branding) },
@@ -564,6 +570,8 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
   server.post('/job-cards/:id/lines', async (request, reply) => {
     const { id } = idParams.parse(request.params);
     const body = lineSchema.parse(request.body);
+    // Who pays (customer / warranty / goodwill / internal) and which component it was on (migration 966).
+    const meta = lineMetaSchema.parse(request.body ?? {});
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
       const { work_id } = await openWork(trx, tenantId, id);
@@ -573,8 +581,9 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
         rate: body.unit_price, cost_rate: body.cost_price, billable: true, work_date: new Date().toISOString().slice(0, 10),
         invoice_id: null, created_by: request.user.sub, approved_by: null, approved_at: null,
       }).returningAll().executeTakeFirstOrThrow();
+      const applied = await applyLineMeta(trx, tenantId, id, row.id, meta);
       reply.status(201);
-      return toLine(row as any);
+      return { ...toLine(row as any), ...(applied ?? { charge_to: 'customer' }) };
     });
   });
 

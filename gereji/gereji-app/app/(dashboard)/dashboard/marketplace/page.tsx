@@ -1,9 +1,9 @@
+import Link from "next/link"
 import { auth } from "@/lib/auth"
-import { db } from "@/lib/db"
-import { ecProducts, ecCategories, companies } from "@/db/schema"
-import { eq, sql } from "drizzle-orm"
 import { Header } from "@/components/layout/header"
 import { getCurrency } from "@/lib/get-currency"
+import { listProducts } from "@/lib/data/store"
+import { getWorkspace } from "@/lib/data/workspace"
 import { ShopClient, type ShopProduct, type ShopCategory } from "./_shop-client"
 import { CartDrawer } from "./_cart-drawer"
 import { Store } from "lucide-react"
@@ -14,52 +14,17 @@ export default async function MarketplacePage() {
   const session  = await auth()
   const currency = await getCurrency()
 
-  // All published products from all companies
-  const rows = await db
-    .select({
-      id:           ecProducts.id,
-      name:         ecProducts.name,
-      shortDesc:    ecProducts.shortDesc,
-      sku:          ecProducts.sku,
-      brand:        ecProducts.brand,
-      price:        ecProducts.price,
-      comparePrice: ecProducts.comparePrice,
-      stock:        ecProducts.stock,
-      unit:         ecProducts.unit,
-      thumbnail:    ecProducts.thumbnail,
-      images:       ecProducts.images,
-      tags:         ecProducts.tags,
-      meta:         ecProducts.meta,
-      isFeatured:   ecProducts.isFeatured,
-      categoryId:   ecProducts.categoryId,
-      companyId:    ecProducts.companyId,
-      categoryName: ecCategories.name,
-      supplierName: companies.name,
-    })
-    .from(ecProducts)
-    .leftJoin(ecCategories, eq(ecProducts.categoryId, ecCategories.id))
-    .leftJoin(companies, eq(ecProducts.companyId, companies.id))
-    .where(eq(ecProducts.status, "active"))
-    .limit(500)
+  // This workspace's published store catalogue (Hudumika products on the gereji_store channel).
+  const [rows, ws] = await Promise.all([
+    (async () => { const out = []; for (let off = 0; off < 1000; off += 200) { const page = await listProducts({ status: "active", limit: 200, offset: off }); out.push(...page); if (page.length < 200) break } return out })(),
+    getWorkspace().catch(() => null),
+  ])
+  const seller = ws?.company?.name ?? null
 
   const products: ShopProduct[] = rows.map(r => ({
-    id:           r.id,
-    name:         r.name,
-    shortDesc:    r.shortDesc ?? null,
-    sku:          r.sku ?? null,
-    brand:        r.brand ?? null,
-    category:     r.categoryName ?? null,
-    categoryId:   r.categoryId ?? null,
-    price:        r.price,
-    comparePrice: r.comparePrice ?? null,
-    stock:        r.stock ?? null,
-    unit:         r.unit,
-    thumbnail:    r.thumbnail ?? null,
-    images:       r.images ?? "[]",
-    tags:         r.tags ?? "[]",
-    meta:         r.meta ?? "{}",
-    supplierName: r.supplierName ?? null,
-    isFeatured:   r.isFeatured,
+    id: r.id, name: r.name, shortDesc: r.shortDesc, sku: r.sku, brand: r.brand, category: r.categoryName, categoryId: r.categoryId,
+    price: r.price, comparePrice: r.comparePrice, stock: r.stock, unit: r.unit, thumbnail: r.thumbnail, images: r.images,
+    tags: r.tags, meta: r.meta, supplierName: seller, isFeatured: r.isFeatured,
   }))
 
   // Build category list with product counts
@@ -92,11 +57,11 @@ export default async function MarketplacePage() {
               <Store size={40} className="g-empty-icon-lg" />
               <div className="g-empty-title">No published products</div>
               <div className="g-empty-desc">
-                Switch to the <strong>Marketplace</strong> module → Products → click <strong>Publish</strong> on each item.
+                Products appear here once they are active in the Spares Store: Store → Products → set the status to Active.
               </div>
-              <a href="/dashboard/store/products" className="g-btn g-btn-primary g-empty-cta">
+              <Link href="/dashboard/store/products" className="g-btn g-btn-primary g-empty-cta">
                 <Store size={14} /> Go to Marketplace Products
-              </a>
+              </Link>
             </div>
           </div>
         ) : (

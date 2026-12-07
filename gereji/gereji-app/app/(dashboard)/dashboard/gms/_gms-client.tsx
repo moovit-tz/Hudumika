@@ -15,23 +15,21 @@ type Stats = {
   vehiclesInBay: number; lowPartsCount: number; totalCustomers: number; totalVehicles: number
 }
 
-export function GmsDashboard({ currency, role }: { currency: string; role: string }) {
-  const [now, setNow]               = useState(new Date())
-  const [locations, setLocations]   = useState<Location[]>([])
+export function GmsDashboard({ currency: _currency, role }: { currency: string; role: string }) {
+  const [now, setNow]                 = useState(new Date())
+  const [locations, setLocations]     = useState<Location[]>([])
   const [activeLocId, setActiveLocId] = useState<string | null>(null)
-  const [locOpen, setLocOpen]       = useState(false)
+  const [locOpen, setLocOpen]         = useState(false)
   const locRef = useRef<HTMLDivElement>(null)
 
   const [stats, setStats]   = useState<Stats | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // Live clock
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(t)
   }, [])
 
-  // Close location dropdown on outside click
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (locRef.current && !locRef.current.contains(e.target as Node)) setLocOpen(false)
@@ -40,7 +38,6 @@ export function GmsDashboard({ currency, role }: { currency: string; role: strin
     return () => document.removeEventListener("mousedown", handler)
   }, [])
 
-  // Load locations
   useEffect(() => {
     fetch("/api/locations")
       .then(r => r.json())
@@ -66,7 +63,6 @@ export function GmsDashboard({ currency, role }: { currency: string; role: strin
 
   useEffect(() => { fetchStats() }, [fetchStats])
 
-  // Auto-refresh every 30 s (POS always-on)
   useEffect(() => {
     const t = setInterval(() => { fetchStats() }, 30_000)
     return () => clearInterval(t)
@@ -83,210 +79,332 @@ export function GmsDashboard({ currency, role }: { currency: string; role: strin
   const isAdmin   = ["owner", "super_admin", "admin"].includes(role)
 
   const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-  const dateStr = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
+  const dateStr = now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+
+  const totalLoad = Math.max(1, (stats?.activeJobs ?? 0) + (stats?.pendingJobs ?? 0) + (stats?.completedToday ?? 0))
 
   return (
-    <main className="gms-wrap">
+    <main className="gms-wrap gms-iso-shell">
 
-      {/* ── Hero banner ───────────────────────────────────────── */}
-      <div className="gms-hero">
-        {/* Decorative SVG art — positioned absolute behind content */}
-        <svg className="gms-hero-art" viewBox="0 0 900 200" aria-hidden="true" fill="none" preserveAspectRatio="none">
-          <circle cx="800" cy="100" r="160" fill="white" fillOpacity="0.06" />
-          <circle cx="860" cy="20"  r="100" fill="white" fillOpacity="0.05" />
-          <circle cx="740" cy="185" r="80"  fill="white" fillOpacity="0.07" />
-          <circle cx="900" cy="190" r="120" fill="white" fillOpacity="0.04" />
-          <circle cx="20"  cy="185" r="130" fill="white" fillOpacity="0.03" />
-          <circle cx="180" cy="-15" r="140" fill="white" fillOpacity="0.03" />
-          <path d="M640 0 L615 200" stroke="white" strokeOpacity="0.06" strokeWidth="2" />
-          <path d="M675 0 L650 200" stroke="white" strokeOpacity="0.04" strokeWidth="1.5" />
-          <path d="M710 0 L685 200" stroke="white" strokeOpacity="0.03" strokeWidth="1" />
-        </svg>
+      {/* ── Isometric Frosted-Glass Command Hero ─────────────────────── */}
+      <section className="gms-iso-hero">
+        <div className="gms-iso-hero-left">
+          <div className="gms-iso-toprow">
+            {/* Location Switcher */}
+            <div className="gms-loc-wrap" ref={locRef}>
+              <button
+                type="button"
+                className="gms-iso-loc-btn"
+                onClick={() => setLocOpen(v => !v)}
+                aria-expanded={locOpen ? "true" : "false"}
+                aria-label="Switch location"
+              >
+                <MapPin size={14} aria-hidden="true" />
+                <span>{activeLoc?.name ?? (locations.length > 1 ? "All Locations" : "My Garage")}</span>
+                {locations.length > 1 && <ChevronDown size={13} aria-hidden="true" />}
+              </button>
 
-        {/* Top row: location switcher + right controls */}
-        <div className="gms-hero-toprow">
-          <div className="gms-loc-wrap" ref={locRef}>
-            <button
-              type="button"
-              className="gms-loc-btn"
-              onClick={() => setLocOpen(v => !v)}
-              aria-expanded={locOpen ? "true" : "false"}
-              aria-label="Switch location"
-            >
-              <MapPin size={15} aria-hidden="true" />
-              <span>{activeLoc?.name ?? (locations.length > 1 ? "All Locations" : "My Garage")}</span>
-              {locations.length > 1 && <ChevronDown size={14} aria-hidden="true" />}
-            </button>
+              {locOpen && (
+                <div className="gms-loc-menu" role="listbox" aria-label="Select location">
+                  {locations.length > 1 && (
+                    <button
+                      type="button" role="option"
+                      className={`gms-loc-item${!activeLocId ? " active" : ""}`}
+                      onClick={() => switchLocation(null)}
+                    >
+                      <Building2 size={15} aria-hidden="true" />
+                      <span>All Locations</span>
+                      {!activeLocId && <CheckCircle2 size={13} className="gms-loc-check" aria-hidden="true" />}
+                    </button>
+                  )}
+                  {locations.map(l => (
+                    <button
+                      key={l.id} type="button" role="option"
+                      className={`gms-loc-item${activeLocId === l.id ? " active" : ""}`}
+                      onClick={() => switchLocation(l.id)}
+                    >
+                      <MapPin size={15} aria-hidden="true" />
+                      <div className="gms-loc-item-info">
+                        <span>{l.name}</span>
+                        {l.address && <span className="gms-loc-addr">{l.address}</span>}
+                      </div>
+                      {activeLocId === l.id && <CheckCircle2 size={13} className="gms-loc-check" aria-hidden="true" />}
+                    </button>
+                  ))}
+                  {isAdmin && (
+                    <>
+                      <div className="gms-loc-sep" />
+                      <Link href="/dashboard/settings/locations" className="gms-loc-item gms-loc-manage">
+                        <Settings size={14} aria-hidden="true" />
+                        <span>Manage Locations</span>
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
 
-            {locOpen && (
-              <div className="gms-loc-menu" role="listbox" aria-label="Select location">
-                {locations.length > 1 && (
-                  <button
-                    type="button" role="option"
-                    className={`gms-loc-item${!activeLocId ? " active" : ""}`}
-                    onClick={() => switchLocation(null)}
-                  >
-                    <Building2 size={15} aria-hidden="true" />
-                    <span>All Locations</span>
-                    {!activeLocId && <CheckCircle2 size={13} className="gms-loc-check" aria-hidden="true" />}
-                  </button>
-                )}
-                {locations.map(l => (
-                  <button
-                    key={l.id} type="button" role="option"
-                    className={`gms-loc-item${activeLocId === l.id ? " active" : ""}`}
-                    onClick={() => switchLocation(l.id)}
-                  >
-                    <MapPin size={15} aria-hidden="true" />
-                    <div className="gms-loc-item-info">
-                      <span>{l.name}</span>
-                      {l.address && <span className="gms-loc-addr">{l.address}</span>}
-                    </div>
-                    {activeLocId === l.id && <CheckCircle2 size={13} className="gms-loc-check" aria-hidden="true" />}
-                  </button>
-                ))}
-                {isAdmin && (
-                  <>
-                    <div className="gms-loc-sep" />
-                    <Link href="/dashboard/settings/locations" className="gms-loc-item gms-loc-manage">
-                      <Settings size={14} aria-hidden="true" />
-                      <span>Manage Locations</span>
-                    </Link>
-                  </>
-                )}
-              </div>
-            )}
+            <span className="gms-iso-live-pill">
+              <span className="gms-iso-pulse" />
+              Live Bay Telemetry
+            </span>
           </div>
 
-          <div className="gms-hero-controls">
-            <div className="gms-clock">
-              <div className="gms-clock-time">{timeStr}</div>
-              <div className="gms-clock-date">{dateStr}</div>
+          <div className="gms-iso-title-row">
+            <div className="gms-iso-emblem" aria-hidden="true">
+              <Wrench size={26} />
+            </div>
+            <div>
+              <h1 className="gms-iso-title">
+                {activeLoc?.name ?? "Garage Management"}<span style={{ color: "#ff9900" }}>.</span>
+              </h1>
+              <p className="gms-iso-sub">
+                {loading
+                  ? "Syncing live workshop telemetry…"
+                  : `${stats?.activeJobs ?? 0} active jobs · ${stats?.vehiclesInBay ?? 0} in bay · ${stats?.pendingJobs ?? 0} pending · ${stats?.completedToday ?? 0} completed today`}
+              </p>
+            </div>
+          </div>
+
+          <div className="gms-iso-hero-actions">
+            <Link href="/dashboard/jobcards/new" className="g-btn g-btn-primary">
+              <Plus size={15} /> New Job Card
+            </Link>
+            <Link href="/dashboard/jobcards" className="g-btn g-btn-outline">
+              <Kanban size={15} /> Open Job Board
+            </Link>
+            <Link href="/dashboard/yard" className="g-btn g-btn-outline">
+              <MapPin size={15} /> Yard &amp; Bays
+            </Link>
+          </div>
+        </div>
+
+        {/* Right: Isometric 3D Workshop Bay Art + Crisp Clock */}
+        <div className="gms-iso-hero-right">
+          <div className="gms-iso-clock-bar">
+            <div className="gms-iso-clock">
+              <span className="gms-iso-clock-time">{timeStr}</span>
+              <span className="gms-iso-clock-date">{dateStr}</span>
             </div>
             <button
-              type="button" className="gms-refresh-btn"
-              onClick={fetchStats} disabled={loading}
+              type="button"
+              className="gms-iso-refresh"
+              onClick={fetchStats}
+              disabled={loading}
               aria-label="Refresh dashboard"
+              title="Refresh live counts"
             >
-              {loading ? <Loader2 size={17} className="gms-spin" /> : <RotateCcw size={20} />}
+              {loading ? <Loader2 size={16} className="gms-spin" /> : <RotateCcw size={16} />}
             </button>
           </div>
+
+          {/* Original Isometric 3D Glass Workshop Platform Illustration */}
+          <svg className="gms-iso-art" viewBox="0 0 320 156" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="isoGold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ffb84d" />
+                <stop offset="100%" stopColor="#ff9900" />
+              </linearGradient>
+              <linearGradient id="isoGlass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
+                <stop offset="100%" stopColor="#f4e6cc" stopOpacity="0.58" />
+              </linearGradient>
+              <linearGradient id="isoSide" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#e8d5b5" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#d2b68a" stopOpacity="0.55" />
+              </linearGradient>
+            </defs>
+
+            {/* Isometric floor grid base */}
+            <polygon points="160,148 36,96 160,44 284,96" fill="url(#isoGlass)" stroke="rgba(168,138,96,0.32)" strokeWidth="1.2" />
+            <polygon points="36,96 160,148 160,155 36,103" fill="url(#isoSide)" />
+            <polygon points="284,96 160,148 160,155 284,103" fill="rgba(168,138,96,0.28)" />
+
+            {/* Subtle isometric floor grid lines */}
+            <line x1="98" y1="70" x2="222" y2="122" stroke="rgba(168,138,96,0.20)" strokeWidth="1" />
+            <line x1="222" y1="70" x2="98" y2="122" stroke="rgba(168,138,96,0.20)" strokeWidth="1" />
+
+            {/* Hydraulic lift platform (floating isometric gold deck) */}
+            <polygon points="160,108 94,80 160,52 226,80" fill="rgba(255,153,0,0.18)" stroke="#ff9900" strokeWidth="1.4" />
+            <polygon points="94,80 160,108 160,115 94,87" fill="#d97f00" fillOpacity="0.55" />
+            <polygon points="226,80 160,108 160,115 226,87" fill="#b86b00" fillOpacity="0.45" />
+
+            {/* Lift columns */}
+            <rect x="106" y="34" width="6" height="48" rx="3" fill="url(#isoGold)" />
+            <rect x="208" y="34" width="6" height="48" rx="3" fill="url(#isoGold)" />
+
+            {/* Isometric vehicle silhouette cube on lift */}
+            <polygon points="160,88 118,70 160,52 202,70" fill="url(#isoGold)" stroke="#fff4d6" strokeWidth="1.2" />
+            <polygon points="118,70 160,88 160,101 118,83" fill="#e68a00" />
+            <polygon points="202,70 160,88 160,101 202,83" fill="#b86b00" />
+            {/* Vehicle cabin glass */}
+            <polygon points="160,72 134,61 160,50 186,61" fill="#fffdf8" fillOpacity="0.90" stroke="#ff9900" strokeWidth="1" />
+
+            {/* Floating isometric diagnostic HUD card */}
+            <g transform="translate(216, 12)">
+              <polygon points="36,44 0,28 36,12 72,28" fill="#fffdf8" fillOpacity="0.92" stroke="#ff9900" strokeWidth="1.2" />
+              <circle cx="36" cy="28" r="7" fill="#ff9900" fillOpacity="0.22" stroke="#ff9900" strokeWidth="1.4" />
+              <circle cx="36" cy="28" r="2.5" fill="#ff9900" />
+            </g>
+
+            {/* Floating isometric parts cube */}
+            <g transform="translate(26, 20)">
+              <polygon points="24,28 0,18 24,8 48,18" fill="#fffdf8" fillOpacity="0.9" stroke="rgba(168,138,96,0.45)" strokeWidth="1" />
+              <polygon points="0,18 24,28 24,42 0,32" fill="#f3e5cc" />
+              <polygon points="48,18 24,28 24,42 48,32" fill="#e2cca8" />
+            </g>
+          </svg>
         </div>
+      </section>
 
-        {/* Identity + live stats */}
-        <div className="gms-hero-content">
-          <div className="gms-hero-icon">
-            <Wrench size={40} aria-hidden="true" />
-          </div>
-          <div className="gms-hero-text">
-            <h1 className="gms-hero-title">
-              {activeLoc?.name ?? "Garage Management"}
-            </h1>
-            <p className="gms-hero-sub">
-              {loading
-                ? "Loading operations…"
-                : `${stats?.activeJobs ?? 0} active · ${stats?.pendingJobs ?? 0} pending · ${stats?.completedToday ?? 0} done today`}
-            </p>
-          </div>
-        </div>
-
-      </div>
-
-      {/* ── Quick actions ─────────────────────────────────────── */}
-      <div className="gms-actions">
+      {/* ── Isometric Floating Quick-Launch Dock (6 tactile tiles) ────── */}
+      <section className="gms-iso-dock" aria-label="Quick actions">
         {[
-          { href: "/dashboard/jobcards/new",   icon: <Plus size={22} />,      label: "New Job Card",  cls: "gms-act-blue",   spark: "blue"   },
-          { href: "/dashboard/vehicles/new",   icon: <Car size={22} />,        label: "Add Vehicle",   cls: "gms-act-teal",   spark: "teal"   },
-          { href: "/dashboard/customers/new",  icon: <Users size={22} />,      label: "New Customer",  cls: "gms-act-purple", spark: "purple" },
-          { href: "/dashboard/invoices/new",   icon: <Receipt size={22} />,    label: "New Invoice",   cls: "gms-act-amber",  spark: "amber"  },
-          { href: "/dashboard/jobcards",        icon: <Kanban size={22} />,     label: "Job Board",     cls: "gms-act-green",  spark: "green"  },
-          { href: "/dashboard/analytics",      icon: <TrendingUp size={22} />, label: "Analytics",     cls: "gms-act-red",    spark: "red"    },
+          { href: "/dashboard/jobcards/new",  icon: <Plus size={19} />,       label: "New Job Card",  tone: "gold"   },
+          { href: "/dashboard/vehicles/new",  icon: <Car size={19} />,        label: "Add Vehicle",   tone: "amber"  },
+          { href: "/dashboard/customers/new", icon: <Users size={19} />,      label: "New Customer",  tone: "sand"   },
+          { href: "/dashboard/invoices/new",  icon: <Receipt size={19} />,    label: "New Invoice",   tone: "gold"   },
+          { href: "/dashboard/jobcards",      icon: <Kanban size={19} />,     label: "Job Board",     tone: "amber"  },
+          { href: "/dashboard/analytics",     icon: <TrendingUp size={19} />, label: "Analytics",     tone: "sand"   },
         ].map(a => (
-          <Link key={a.href} href={a.href} className={`gms-act ${a.cls}`}>
-            <div className="gms-act-icon">{a.icon}</div>
-            <span className="gms-act-label">{a.label}</span>
-            <svg className="gms-act-spark" viewBox="0 0 120 48" preserveAspectRatio="none" aria-hidden="true">
-              <path d={SPARKS[a.spark].area} className="gms-act-spark-area" />
-              <path d={SPARKS[a.spark].line} className="gms-act-spark-line" />
-            </svg>
+          <Link key={a.href} href={a.href} className={`gms-iso-tile gms-tone-${a.tone}`}>
+            <span className="gms-iso-cube" aria-hidden="true">{a.icon}</span>
+            <span className="gms-iso-tile-label">{a.label}</span>
+            <ArrowUpRight size={14} className="gms-iso-tile-arr" aria-hidden="true" />
           </Link>
         ))}
-      </div>
+      </section>
 
-      {/* ── Metric grid ───────────────────────────────────────── */}
-      <div className="gms-metrics">
-        <MetricCard icon={<Wrench        size={20} />} value={stats?.activeJobs}     label="Active Jobs"     color="blue"   href="/dashboard/jobcards?status=in_progress" loading={loading} />
-        <MetricCard icon={<CheckCircle2  size={20} />} value={stats?.completedToday}  label="Done Today"     color="green"  href="/dashboard/jobcards?status=completed"   loading={loading} />
-        <MetricCard icon={<Clock         size={20} />} value={stats?.pendingJobs}    label="Pending"         color="amber"  href="/dashboard/jobcards?status=pending"     loading={loading} />
-        <MetricCard icon={<AlertTriangle size={20} />} value={stats?.overdueJobs}    label="Overdue"         color="red"    href="/dashboard/jobcards?status=pending"     loading={loading} urgent={!!stats && stats.overdueJobs > 0} />
-        <MetricCard icon={<Car           size={20} />} value={stats?.vehiclesInBay}  label="Vehicles in Bay" color="teal"   href="/dashboard/vehicles"                    loading={loading} />
-        <MetricCard icon={<Package       size={20} />} value={stats?.lowPartsCount}  label="Low Stock"       color={stats && stats.lowPartsCount > 0 ? "red" : "gray"} href="/dashboard/parts" loading={loading} urgent={!!stats && stats.lowPartsCount > 0} />
-        <MetricCard icon={<Users         size={20} />} value={stats?.totalCustomers} label="Customers"       color="purple" href="/dashboard/customers"                   loading={loading} />
-        <MetricCard icon={<Gauge         size={20} />} value={stats?.totalVehicles}  label="Total Vehicles"  color="teal"   href="/dashboard/vehicles"                    loading={loading} />
-      </div>
+      {/* ── Primary Live Workshop KPIs (4 Isometric Glass Cards) ──────── */}
+      <section className="gms-iso-primary-grid" aria-label="Primary workshop metrics">
+        <IsoKpiCard
+          icon={<Wrench size={19} />}
+          label="Active Jobs"
+          value={stats?.activeJobs}
+          pct={Math.round(((stats?.activeJobs ?? 0) / totalLoad) * 100)}
+          sub="Currently assigned in bays"
+          href="/dashboard/jobcards?status=in_progress"
+          loading={loading}
+          accent="gold"
+        />
+        <IsoKpiCard
+          icon={<Car size={19} />}
+          label="Vehicles in Bay"
+          value={stats?.vehiclesInBay}
+          pct={Math.min(100, Math.round(((stats?.vehiclesInBay ?? 0) / Math.max(1, stats?.totalVehicles ?? 1)) * 100))}
+          sub="On-site workshop occupancy"
+          href="/dashboard/vehicles"
+          loading={loading}
+          accent="amber"
+        />
+        <IsoKpiCard
+          icon={<Clock size={19} />}
+          label="Pending Queue"
+          value={stats?.pendingJobs}
+          pct={Math.round(((stats?.pendingJobs ?? 0) / totalLoad) * 100)}
+          sub="Awaiting bay or parts"
+          href="/dashboard/jobcards?status=pending"
+          loading={loading}
+          accent="sand"
+        />
+        <IsoKpiCard
+          icon={<CheckCircle2 size={19} />}
+          label="Done Today"
+          value={stats?.completedToday}
+          pct={Math.round(((stats?.completedToday ?? 0) / totalLoad) * 100)}
+          sub="Ready for handover / invoice"
+          href="/dashboard/jobcards?status=completed"
+          loading={loading}
+          accent="emerald"
+        />
+      </section>
 
+      {/* ── Secondary Fleet & Alerts Strip (4 Compact Glass Tiles) ────── */}
+      <section className="gms-iso-secondary-grid" aria-label="Fleet and alert counters">
+        <IsoMiniCard
+          icon={<AlertTriangle size={17} />}
+          label="Overdue Jobs"
+          value={stats?.overdueJobs}
+          href="/dashboard/jobcards?status=pending"
+          loading={loading}
+          urgent={!!stats && stats.overdueJobs > 0}
+        />
+        <IsoMiniCard
+          icon={<Package size={17} />}
+          label="Low Stock Parts"
+          value={stats?.lowPartsCount}
+          href="/dashboard/parts"
+          loading={loading}
+          urgent={!!stats && stats.lowPartsCount > 0}
+        />
+        <IsoMiniCard
+          icon={<Users size={17} />}
+          label="Total Customers"
+          value={stats?.totalCustomers}
+          href="/dashboard/customers"
+          loading={loading}
+        />
+        <IsoMiniCard
+          icon={<Gauge size={17} />}
+          label="Registered Vehicles"
+          value={stats?.totalVehicles}
+          href="/dashboard/vehicles"
+          loading={loading}
+        />
+      </section>
 
     </main>
   )
 }
 
-const SPARKS: Record<string, { line: string; area: string }> = {
-  blue: {
-    line: "M0,30 C25,26 50,18 75,12 C95,7 110,6 120,4",
-    area: "M0,30 C25,26 50,18 75,12 C95,7 110,6 120,4 L120,48 L0,48 Z",
-  },
-  green: {
-    line: "M0,40 C22,32 42,16 65,10 C85,5 105,8 120,5",
-    area: "M0,40 C22,32 42,16 65,10 C85,5 105,8 120,5 L120,48 L0,48 Z",
-  },
-  amber: {
-    line: "M0,8 C18,10 36,20 54,28 C70,33 88,27 105,30 C114,32 118,30 120,30",
-    area: "M0,8 C18,10 36,20 54,28 C70,33 88,27 105,30 C114,32 118,30 120,30 L120,48 L0,48 Z",
-  },
-  red: {
-    line: "M0,24 C12,14 24,34 38,12 C50,4 62,30 76,14 C88,4 100,28 112,14 C116,9 119,16 120,14",
-    area: "M0,24 C12,14 24,34 38,12 C50,4 62,30 76,14 C88,4 100,28 112,14 C116,9 119,16 120,14 L120,48 L0,48 Z",
-  },
-  teal: {
-    line: "M0,24 C20,18 42,28 64,20 C82,14 102,24 120,18",
-    area: "M0,24 C20,18 42,28 64,20 C82,14 102,24 120,18 L120,48 L0,48 Z",
-  },
-  purple: {
-    line: "M0,38 C28,34 52,26 76,18 C96,11 112,8 120,6",
-    area: "M0,38 C28,34 52,26 76,18 C96,11 112,8 120,6 L120,48 L0,48 Z",
-  },
-  gray: {
-    line: "M0,22 C22,24 44,17 66,21 C86,25 104,17 120,20",
-    area: "M0,22 C22,24 44,17 66,21 C86,25 104,17 120,20 L120,48 L0,48 Z",
-  },
-}
-
-function MetricCard({
-  icon, value, label, color, href, loading, urgent,
+function IsoKpiCard({
+  icon, label, value, pct, sub, href, loading, accent,
 }: {
   icon: React.ReactNode
-  value: number | string | undefined
   label: string
-  color: string
+  value: number | undefined
+  pct: number
+  sub: string
+  href: string
+  loading: boolean
+  accent: "gold" | "amber" | "sand" | "emerald"
+}) {
+  return (
+    <Link href={href} className={`gms-iso-kpi gms-iso-kpi-${accent}`}>
+      <div className="gms-iso-kpi-head">
+        <span className="gms-iso-kpi-icon" aria-hidden="true">{icon}</span>
+        <span className="gms-iso-kpi-label">{label}</span>
+        <ArrowUpRight size={15} className="gms-iso-kpi-arr" aria-hidden="true" />
+      </div>
+      <div className="gms-iso-kpi-val">
+        {loading && value === undefined ? "—" : (value ?? 0)}
+      </div>
+      <div className="gms-iso-kpi-bar">
+        <div className="gms-iso-kpi-fill" style={{ width: `${Math.max(6, Math.min(100, pct))}%` }} />
+      </div>
+      <div className="gms-iso-kpi-sub">{sub}</div>
+    </Link>
+  )
+}
+
+function IsoMiniCard({
+  icon, label, value, href, loading, urgent,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: number | undefined
   href: string
   loading: boolean
   urgent?: boolean
 }) {
-  const sp = SPARKS[color] ?? SPARKS.gray
   return (
-    <Link href={href} className={`gms-metric gms-mc-${color}${urgent ? " gms-mc-urgent" : ""}`}>
-      <div className="gms-mc-top">
-        <span className="gms-mi-icon" aria-hidden="true">{icon}</span>
-        <span className="gms-ml">{label}</span>
-        <span className="gms-mc-arr" aria-hidden="true"><ArrowUpRight size={14} /></span>
+    <Link href={href} className={`gms-iso-mini${urgent ? " is-urgent" : ""}`}>
+      <span className="gms-iso-mini-ic" aria-hidden="true">{icon}</span>
+      <div className="gms-iso-mini-text">
+        <span className="gms-iso-mini-label">{label}</span>
+        <strong className="gms-iso-mini-val">{loading && value === undefined ? "—" : (value ?? 0)}</strong>
       </div>
-      <div className="gms-mv">
-        {loading && value === undefined ? <span className="gms-mv-skel" /> : (value ?? "—")}
-      </div>
-      <svg className="gms-mc-spark" viewBox="0 0 120 48" preserveAspectRatio="none" aria-hidden="true">
-        <path d={sp.area} className="gms-mc-spark-area" />
-        <path d={sp.line} className="gms-mc-spark-line" />
-      </svg>
+      <ArrowUpRight size={15} className="gms-iso-mini-arr" aria-hidden="true" />
     </Link>
   )
 }

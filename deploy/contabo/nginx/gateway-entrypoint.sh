@@ -20,7 +20,7 @@ nginx -g 'daemon off;' &
 nginx_pid=$!
 
 issue_missing() {
-  for host in ${APP_DOMAIN} ${APP_HOSTS:-} ${ADMIN_DOMAIN:-}; do
+  for host in ${APP_DOMAIN} ${APP_HOSTS:-} ${ADMIN_DOMAIN:-} ${GEREJI_DOMAIN:-}; do
     [ -f "/etc/letsencrypt/live/$host/fullchain.pem" ] && continue
     certbot certonly --webroot -w /var/www/certbot --cert-name "$host" -d "$host" \
       --email "$ACME_EMAIL" --agree-tos --non-interactive --keep-until-expiring \

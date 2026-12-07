@@ -8,6 +8,7 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireRole } from '../middleware/rbac.js';
+import { resolveUncertainSubmission } from '../services/tra.service.js';
 import { TRAService } from '../services/tra.service.js';
 import { withTenant } from '../db/client.js';
 import fs from 'fs';
@@ -228,6 +229,26 @@ export async function traRoutes(fastify: FastifyInstance) {
     });
   });
 
+  // ── POST /v1/tra/invoices/:id/resolve-uncertain ──────────────────────────────
+  // After a submission got no reply: record what TRA's verification page shows.
+  fastify.post(
+    '/invoices/:id/resolve-uncertain',
+    { preHandler: requireRole('SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE') },
+    async (request, reply) => {
+      const user = request.user as any;
+      const { id } = request.params as { id: string };
+      const body = request.body as { outcome?: string; note?: string } | undefined;
+      if (!body || !['filed', 'not_filed'].includes(String(body.outcome)) || !body.note || String(body.note).trim().length < 3) {
+        return reply.status(400).send({ error: 'Say whether TRA has the receipt (filed / not_filed) and what you checked' });
+      }
+      try {
+        return await resolveUncertainSubmission(user.tenant_id, id, body.outcome as 'filed' | 'not_filed', { id: user.sub, name: user.name || user.email }, String(body.note).trim().slice(0, 500));
+      } catch (e: any) {
+        return reply.status(e?.statusCode ?? 500).send({ error: e?.statusCode ? e.message : 'Unable to record the outcome' });
+      }
+    },
+  );
+
   // ── POST /v1/tra/invoices/:id/submit ─────────────────────────────────────────
   // Submit a specific invoice to TRA EFDMS.
   fastify.post(
@@ -241,6 +262,8 @@ export async function traRoutes(fastify: FastifyInstance) {
     // submit used to be told "TRA VFD not configured".
     const result = await fiscaliseInvoice(user.tenant_id, id);
       if (!result.success) {
+        // No reply from TRA: say so plainly (409, outcome unknown), not "failed".
+        if (result.uncertain) return reply.status(409).send({ error: result.error, uncertain: true, rctvNum: result.receiptNumber, verificationUrl: result.verificationUrl });
         return reply.status(400).send({ error: result.error, ackCode: result.ackCode, ackMsg: result.ackMsg });
       }
 

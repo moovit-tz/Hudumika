@@ -1,16 +1,20 @@
 import { notFound } from "next/navigation"
 import { auth } from "@/lib/auth"
-import { db } from "@/lib/db"
-import { ecProducts, ecCategories, companies } from "@/db/schema"
-import { eq, and, ne } from "drizzle-orm"
 import { Header } from "@/components/layout/header"
 import { getCurrency } from "@/lib/get-currency"
+import { getProduct, listProducts } from "@/lib/data/store"
+import { getWorkspace } from "@/lib/data/workspace"
 import { DetailClient, type DetailProduct, type RelatedProduct } from "./_detail-client"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [row] = await db.select({ name: ecProducts.name }).from(ecProducts).where(eq(ecProducts.id, id)).limit(1)
-  return { title: row?.name ?? "Product" }
+  const p = await getProduct(id).catch(() => null)
+  return { title: p?.name ?? "Product" }
+}
+
+function parseJson<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback
+  try { return JSON.parse(raw) as T } catch { return fallback }
 }
 
 export default async function MarketplaceProductPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,76 +22,25 @@ export default async function MarketplaceProductPage({ params }: { params: Promi
   const session  = await auth()
   const currency = await getCurrency()
 
-  const [row] = await db
-    .select({
-      id:           ecProducts.id,
-      name:         ecProducts.name,
-      description:  ecProducts.description,
-      shortDesc:    ecProducts.shortDesc,
-      sku:          ecProducts.sku,
-      brand:        ecProducts.brand,
-      price:        ecProducts.price,
-      comparePrice: ecProducts.comparePrice,
-      cost:         ecProducts.cost,
-      stock:        ecProducts.stock,
-      minStock:     ecProducts.minStock,
-      unit:         ecProducts.unit,
-      weight:       ecProducts.weight,
-      thumbnail:    ecProducts.thumbnail,
-      images:       ecProducts.images,
-      tags:         ecProducts.tags,
-      meta:         ecProducts.meta,
-      isFeatured:   ecProducts.isFeatured,
-      productType:  ecProducts.productType,
-      categoryId:   ecProducts.categoryId,
-      companyId:    ecProducts.companyId,
-      categoryName: ecCategories.name,
-      supplierName: companies.name,
-    })
-    .from(ecProducts)
-    .leftJoin(ecCategories, eq(ecProducts.categoryId, ecCategories.id))
-    .leftJoin(companies, eq(ecProducts.companyId, companies.id))
-    .where(and(eq(ecProducts.id, id), eq(ecProducts.status, "active")))
-    .limit(1)
-
-  if (!row) notFound()
-
-  // Parse JSON fields safely
-  function parseJson<T>(raw: string | null | undefined, fallback: T): T {
-    if (!raw) return fallback
-    try { return JSON.parse(raw) as T } catch { return fallback }
-  }
+  const row = await getProduct(id)
+  if (!row || row.status !== "active") notFound()
+  const ws = await getWorkspace().catch(() => null)
 
   const product: DetailProduct = {
-    ...row,
-    description:  row.description ?? null,
-    shortDesc:    row.shortDesc ?? null,
-    sku:          row.sku ?? null,
-    brand:        row.brand ?? null,
-    cost:         row.cost ?? null,
-    weight:       row.weight ?? null,
-    thumbnail:    row.thumbnail ?? null,
-    category:     row.categoryName ?? null,
-    supplierName: row.supplierName ?? null,
-    images:       parseJson<string[]>(row.images, []).filter(Boolean),
-    tags:         parseJson<string[]>(row.tags, []).filter(Boolean),
-    meta:         parseJson(row.meta, {}),
-    minStock:     row.minStock ?? 0,
+    id: row.id, name: row.name, description: row.description, shortDesc: row.shortDesc, sku: row.sku, brand: row.brand,
+    category: row.categoryName, price: row.price, comparePrice: row.comparePrice,
+    cost: null, // a shop page never shows the buying price
+    stock: row.stock, minStock: row.minStock, unit: row.unit, weight: row.weight, thumbnail: row.thumbnail,
+    images: parseJson<string[]>(row.images, []).filter(Boolean), tags: parseJson<string[]>(row.tags, []).filter(Boolean),
+    meta: parseJson(row.meta, {}), supplierName: ws?.company?.name ?? null, isFeatured: row.isFeatured, productType: row.productType,
   }
 
-  // Related products (same category, different id)
-  const relatedRows = row.categoryId
-    ? await db
-        .select({ id: ecProducts.id, name: ecProducts.name, price: ecProducts.price, thumbnail: ecProducts.thumbnail, brand: ecProducts.brand })
-        .from(ecProducts)
-        .where(and(eq(ecProducts.categoryId, row.categoryId), eq(ecProducts.status, "active"), ne(ecProducts.id, id)))
-        .limit(6)
+  // Related: other active products in the same category.
+  const related: RelatedProduct[] = row.categoryId
+    ? (await listProducts({ status: "active", categoryId: row.categoryId, limit: 7 }).catch(() => []))
+        .filter(r => r.id !== id).slice(0, 6)
+        .map(r => ({ id: r.id, name: r.name, price: r.price, thumbnail: r.thumbnail, brand: r.brand }))
     : []
-
-  const related: RelatedProduct[] = relatedRows.map(r => ({
-    id: r.id, name: r.name, price: r.price,
-    thumbnail: r.thumbnail ?? null, brand: r.brand ?? null,
-  }))
 
   return (
     <>

@@ -13,6 +13,12 @@ export interface RecordInvoicePaymentInput {
   requestKey?: string | null;
   actorId: string | null;
   actorName?: string | null;
+  /**
+   * Where the money came from in the ledger. Defaults to 1010 (bank). A held deposit applied to
+   * the invoice passes '2180' (Customer Deposits Held), so the deposit liability, not the bank,
+   * is what goes down (Gereji hire settlement, migration 962).
+   */
+  debitAccount?: string | null;
 }
 
 export type RecordInvoicePaymentResult =
@@ -42,6 +48,7 @@ export async function recordInvoicePayment(
   trx: Transaction<Database>, tenantId: string, invoiceId: string, input: RecordInvoicePaymentInput,
 ): Promise<RecordInvoicePaymentResult> {
   const { amount, method, paymentDate, note, requestKey, actorId, actorName } = input;
+  const debitAccount = input.debitAccount || '1010';
   const inv = await trx.selectFrom('sales_invoices').selectAll().where('id', '=', invoiceId).where('tenant_id', '=', tenantId).forUpdate().executeTakeFirst();
   if (!inv) return { outcome: 'not_found' };
   if (!['Unpaid', 'Partial', 'Paid', 'Overdue'].includes(inv.status)) return { outcome: 'not_payable' };
@@ -141,7 +148,7 @@ export async function recordInvoicePayment(
     createdBy: actorId ?? undefined,
     postingKey: `ar.payment:${payment.id}`,
     lines: [
-      { accountCode: '1010', debit: glPayAmount, credit: 0, description: 'Cash received', dimensions: payDims, ...payFxMeta },
+      { accountCode: debitAccount, debit: glPayAmount, credit: 0, description: debitAccount === '1010' ? 'Cash received' : `Received (${debitAccount})`, dimensions: payDims, ...payFxMeta },
       ...(glClearAmt > 0.01 ? [{ accountCode: '1100', debit: 0, credit: glClearAmt, description: `Clear AR: ${inv.invoice_number}`, dimensions: payDims, ...payFxMeta }] : []),
       ...(glExcessAmt > 0.01 ? [{ accountCode: '2150', debit: 0, credit: glExcessAmt, description: `Overpayment credit: ${inv.invoice_number}`, dimensions: payDims, ...payFxMeta }] : []),
     ],

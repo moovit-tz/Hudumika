@@ -925,6 +925,8 @@ export interface SealCompartmentsTable {
   logo_url: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** IANA zone; operational dates are this facility's local day (migration 954). */
+  timezone: Generated<string>;
 }
 
 export interface SealZonesTable {
@@ -957,6 +959,13 @@ export interface SealLocationsTable {
   floor_area_sqm: Generated<string | null>;
   volume_cbm: Generated<string | null>;
   created_at: Generated<Date>;
+  // Dock doors (location_type 'dock'), migration 956.
+  dock_direction: 'inbound' | 'outbound' | 'both' | null;
+  reefer_power: Generated<boolean>;
+  dock_equipment: Generated<string[]>;
+  blocked_reason: string | null;
+  blocked_since: Date | null;
+  sort_order: Generated<number>;
 }
 
 export interface SealLotRevisionsTable {
@@ -1143,6 +1152,17 @@ export interface SealAppointmentsTable {
   actual_container_id: string | null;
   is_unexpected: Generated<boolean>;
   created_at: Generated<Date>;
+  // Physical gate-visit events (migration 956), separate from the dock plan.
+  dock_appointment_id: string | null;
+  trip_id: string | null;
+  docked_at: Date | null;
+  undocked_at: Date | null;
+  dock_location_id: string | null;
+  handling_started_at: Date | null;
+  handling_completed_at: Date | null;
+  arrived_by: string | null;
+  docked_by: string | null;
+  departed_by: string | null;
 }
 
 export interface SealDiscrepanciesTable {
@@ -6248,7 +6268,7 @@ export interface InventoryLocationsTable {
   warehouse_id: string;
   code: string;
   name: string;
-  location_type: Generated<string>; // bin | shelf | floor | staging
+  location_type: Generated<string>; // bin | shelf | floor | staging | transit | quarantine (migration 965)
   is_pickable: Generated<boolean>;
   created_at: Generated<Date>;
 }
@@ -6954,6 +6974,9 @@ export interface Database {
     approved_by: string | null; approved_at: Date | null;
     collateral_desc: string | null; guarantor_name: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
+    /** Migration 961 — disbursement posted to the ledger. */
+    disbursement_journal_id: string | null; disbursed_from_account: string | null; disbursement_reference: string | null;
+    disbursement_fx_rate: number | string | null; disbursed_by: string | null;
   };
   finance_loan_schedule: {
     id: Generated<string>; tenant_id: string; loan_id: string;
@@ -6969,12 +6992,16 @@ export interface Database {
     penalty_part: Generated<number>; payment_date: Generated<string>; payment_method: string | null;
     reference: string | null; received_by: string | null; created_at: Generated<Date>;
     reversed_at: Date | null; reversed_by: string | null; reversal_reason: string | null;
+    /** Migration 961. */
+    journal_id: string | null; received_into_account: string | null; fx_rate: number | string | null;
   };
   finance_loan_credits: {
     id: Generated<string>; tenant_id: string; loan_id: string; source_repayment_id: string;
-    amount: number; status: Generated<'held' | 'refunded'>;
+    amount: number; status: Generated<'held' | 'refunded' | 'cancelled'>;
     refunded_by: string | null; refunded_at: Date | null; refund_reference: string | null;
     created_at: Generated<Date>;
+    /** Migration 961. */
+    refund_journal_id: string | null; refunded_from_account: string | null;
   };
   energy_meters: {
     id: Generated<string>; tenant_id: string; work_id: string; meter_number: string; service_point: string | null;
@@ -8033,6 +8060,15 @@ export interface Database {
   drivers: DriversTable;
   vehicle_vendors: VehicleVendorsTable;
   trips: TripsTable;
+  trip_stops: TripStopsTable;
+  seal_pick_waves: SealPickWavesTable;
+  seal_pick_wave_lines: SealPickWaveLinesTable;
+  seal_reslot_decisions: SealReslotDecisionsTable;
+  ops_exception_actions: OpsExceptionActionsTable;
+  trip_stop_attempts: TripStopAttemptsTable;
+  trip_itinerary_revisions: TripItineraryRevisionsTable;
+  driver_itinerary_links: DriverItineraryLinksTable;
+  dispatch_settings: DispatchSettingsTable;
   hudufreight_departures: {
     tenant_id: string;
     trip_id: string;
@@ -8052,6 +8088,9 @@ export interface Database {
   fleet_alerts: FleetAlertsTable;
   warehouse_locations: WarehouseLocationsTable;
   warehouse_dock_appointments: WarehouseDockAppointmentsTable;
+  warehouse_dock_appointment_revisions: WarehouseDockAppointmentRevisionsTable;
+  seal_dock_closures: SealDockClosuresTable;
+  trip_eta_updates: TripEtaUpdatesTable;
   cargo_manifests: CargoManifestsTable;
   cargo_items: CargoItemsTable;
   cargo_damage_claims: CargoDamageClaimsTable;
@@ -8636,6 +8675,85 @@ export interface Database {
     source: Generated<string>; request_key: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>; cancelled_at: Date | null;
   };
+  /** Migration 960 — supplier portal: private links and the supplier's price list for this garage. */
+  gereji_supplier_portal_links: {
+    id: Generated<string>; tenant_id: string; supplier_id: string; token_hash: string;
+    expires_at: Date; revoked_at: Date | null; revoked_by: string | null; last_used_at: Date | null;
+    created_by: string | null; created_at: Generated<Date>;
+  };
+  gereji_supplier_listings: {
+    id: Generated<string>; tenant_id: string; supplier_id: string; name: string;
+    part_number: string | null; brand: string | null; category: string | null; description: string | null;
+    condition: Generated<'new' | 'oem' | 'aftermarket' | 'used' | 'refurbished'>;
+    unit_price: number | string; currency: string; available_qty: number | null; lead_time_days: number | null;
+    is_active: Generated<boolean>; created_at: Generated<Date>; updated_at: Generated<Date>;
+  };
+  gereji_supplier_listing_history: {
+    id: Generated<string>; tenant_id: string; listing_id: string;
+    action: 'created' | 'updated' | 'deactivated' | 'reactivated'; changes: Generated<unknown>;
+    via: 'supplier_link' | 'staff'; via_link_id: string | null; actor_user_id: string | null; created_at: Generated<Date>;
+  };
+  /** Migration 964 — platform batch holds (issue is refused while active). */
+  inventory_batch_holds: {
+    id: Generated<string>; tenant_id: string; item_id: string; batch_no: string; reason: string;
+    source: Generated<'recall' | 'quality' | 'manual'>; source_id: string | null; status: Generated<'active' | 'released'>;
+    held_by: string | null; held_at: Generated<Date>; released_by: string | null; released_at: Date | null; release_note: string | null;
+  };
+  /** Migration 964 — recalls, provenance evidence, transfers with an in-transit leg. */
+  gereji_recalls: {
+    id: Generated<string>; tenant_id: string; recall_number: string; item_id: string; batch_nos: string[];
+    issuer: string; issuer_reference: string | null; reason: string; severity: Generated<'safety' | 'quality' | 'regulatory' | 'precautionary'>;
+    remedy: string | null; status: Generated<'open' | 'closed'>; opened_by: string | null; opened_at: Generated<Date>;
+    closed_by: string | null; closed_at: Date | null; close_note: string | null;
+  };
+  gereji_recall_actions: {
+    id: Generated<string>; tenant_id: string; recall_id: string;
+    kind: 'opened' | 'quarantined' | 'outreach' | 'unit_returned' | 'unit_replaced' | 'public_notice' | 'note' | 'closed';
+    target_type: 'location' | 'customer' | 'vehicle' | 'store_order' | 'pos_sale' | 'job_card' | 'transfer' | 'anonymous' | null;
+    target_id: string | null; qty: number | string | null; detail: Generated<unknown>; actor_id: string | null; created_at: Generated<Date>;
+  };
+  gereji_provenance_evidence: {
+    id: Generated<string>; tenant_id: string; item_id: string; batch_no: Generated<string>;
+    kind: 'supplier_declaration' | 'manufacturer_certificate' | 'manufacturer_portal_check' | 'lab_test' | 'physical_inspection' | 'identifier_scan'
+      | 'remanufacture_certificate' | 'alternative_approval' | 'suspect_report';
+    issuer: string | null; verifier_id: string | null; verifier_name: string | null; method: string; checked_on: string;
+    result: 'pass' | 'fail' | 'inconclusive'; document_ref: string | null; notes: string | null; created_at: Generated<Date>;
+  };
+  gereji_stock_transfers: {
+    id: Generated<string>; tenant_id: string; transfer_number: string; item_id: string; batch_no: Generated<string>; qty: number | string;
+    from_location_id: string; to_location_id: string; transit_location_id: string; status: Generated<'in_transit' | 'received'>;
+    dispatch_movement_id: string | number | null; receive_movement_id: string | number | null;
+    dispatched_by: string | null; dispatched_at: Generated<Date>; received_by: string | null; received_at: Date | null; request_key: string | null;
+  };
+  /** Migration 962 — hire of assets by elapsed hour, meter hour or day. */
+  gereji_hire_rates: {
+    id: Generated<string>; tenant_id: string; asset_id: string; basis: 'elapsed_hour' | 'meter_hour' | 'day';
+    rate: number | string; currency: string; minimum_units: Generated<number | string>; rounding: Generated<'up' | 'half_up' | 'exact'>;
+    grace_minutes: Generated<number>; late_rate: number | string; deposit_amount: Generated<number | string>;
+    is_active: Generated<boolean>; created_by: string | null; created_at: Generated<Date>;
+  };
+  gereji_hire_contracts: {
+    id: Generated<string>; tenant_id: string; contract_number: string; asset_id: string; customer_id: string; rate_id: string | null;
+    basis: 'elapsed_hour' | 'meter_hour' | 'day'; rate: number | string; currency: string; minimum_units: number | string;
+    rounding: 'up' | 'half_up' | 'exact'; grace_minutes: number; late_rate: number | string; deposit_required: Generated<number | string>;
+    agreed_start: Date; agreed_end: Date; booked: unknown;
+    status: Generated<'reserved' | 'out' | 'returned' | 'settled' | 'cancelled'>;
+    out_at: Date | null; out_meter: number | string | null; out_by: string | null;
+    returned_at: Date | null; return_meter: number | string | null; returned_by: string | null; return_condition: string | null;
+    deposit_held: Generated<number | string>; deposit_applied: Generated<number | string>; deposit_refunded: Generated<number | string>;
+    invoice_id: string | null; charge_total: number | string | null; settled_at: Date | null; settled_by: string | null;
+    request_key: string | null; notes: string | null; created_by: string | null; created_at: Generated<Date>; updated_at: Generated<Date>;
+  };
+  gereji_hire_events: {
+    id: Generated<string>; tenant_id: string; contract_id: string;
+    kind: 'reserved' | 'extended' | 'deposit_received' | 'out' | 'returned' | 'damage_assessed' | 'invoiced' | 'deposit_applied' | 'deposit_refunded' | 'cancelled';
+    detail: Generated<unknown>; amount: number | string | null; journal_id: string | null; request_key: string | null;
+    actor_id: string | null; created_at: Generated<Date>;
+  };
+  gereji_hire_damage: {
+    id: Generated<string>; tenant_id: string; contract_id: string; description: string; amount: number | string;
+    decision: 'charge' | 'waive'; reason: string | null; assessed_by: string | null; created_at: Generated<Date>;
+  };
   gereji_store_order_items: {
     id: Generated<string>; tenant_id: string; order_id: string; product_id: string | null; inventory_item_id: string | null;
     name: string; quantity: number | string; unit_price: number | string; invoice_line_id: string | null;
@@ -8680,6 +8798,9 @@ export interface Database {
     submitted_by: string | null; reviewed_by: string | null; reviewed_at: Date | null;
     settled_at: Date | null; notes: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
+    /** Migration 963 — what was actually recovered, and where it was posted. */
+    recovered_amount: number | string | null; recovered_on: string | null; recovered_into: string | null;
+    recovery_reference: string | null; recovery_journal_id: string | null; recovery_asset_cost_id: string | null;
   };
   // ─── Gereji — ANGA PartsOS foundation (Migration 744) ─────────
   gereji_anga_audit_events: {
@@ -10746,6 +10867,8 @@ export interface VehiclesTable {
   device_secret: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** Rated payload in kg (migration 955); null = not recorded, so utilisation is unknown. */
+  payload_capacity_kg: number | null;
 }
 
 export interface VehicleIssuesTable {
@@ -10884,6 +11007,56 @@ export interface VehicleVendorsTable {
   party_id: string | null;
 }
 
+export interface OpsExceptionActionsTable {
+  id: Generated<string>; tenant_id: string; exception_key: string;
+  exception_type: 'dock_late_eta' | 'dock_door_unavailable' | 'temperature_excursion'; subject_type: 'dock_appointment' | 'trip'; subject_id: string;
+  action: 'reviewed' | 'assigned' | 'dismissed' | 'approved' | 'note'; assignee_id: string | null; note: string | null;
+  proposal: unknown | null; result: unknown | null; actor_id: string | null; created_at: Generated<Date>;
+}
+export interface SealPickWavesTable {
+  id: Generated<string>; tenant_id: string; compartment_id: string; wave_number: string; status: Generated<'planned' | 'released' | 'completed' | 'cancelled'>;
+  sequence_method: 'as_listed' | 'by_location'; estimated_cells: number | null; request_key: string | null; created_by: string | null;
+  released_by: string | null; released_at: Date | null; created_at: Generated<Date>;
+}
+export interface SealPickWaveLinesTable {
+  id: Generated<string>; tenant_id: string; wave_id: string; fulfillment_line_id: string; lot_id: string; location_id: string | null;
+  qty: string; pick_sequence: number; active: Generated<boolean>; task_id: string | null;
+}
+export interface SealReslotDecisionsTable {
+  id: Generated<string>; tenant_id: string; lot_id: string; from_location_id: string | null; to_location_id: string | null;
+  decision: 'accepted' | 'dismissed'; evidence: unknown; note: string | null; movement_id: string | null; actor_id: string | null; created_at: Generated<Date>;
+}
+export interface TripStopsTable {
+  id: Generated<string>; tenant_id: string; trip_id: string | null; sequence: number | null; kind: Generated<'pickup' | 'drop'>;
+  customer_id: string | null; contact_name: string | null; contact_phone: string | null; address: string;
+  latitude: number | null; longitude: number | null; window_start: Date | null; window_end: Date | null;
+  instructions: string | null; handling: Generated<string[]>; pod_required: Generated<'none' | 'signature' | 'photo' | 'signature_and_photo'>;
+  parcels: number | null; weight_kg: number | null; reference: string | null;
+  status: Generated<'pending' | 'arrived' | 'delivered' | 'failed' | 'returned' | 'cancelled'>;
+  eta_at: Date | null; eta_computed_at: Date | null; arrived_at: Date | null; completed_at: Date | null;
+  created_by: string | null; created_at: Generated<Date>; updated_at: Generated<Date>;
+}
+export interface TripStopAttemptsTable {
+  id: Generated<string>; tenant_id: string; stop_id: string; trip_id: string | null; attempt_no: number;
+  outcome: 'delivered' | 'failed'; failure_reason: 'recipient_absent' | 'refused' | 'address_not_found' | 'access_denied' | 'damaged' | 'closed' | 'other' | null;
+  notes: string | null; received_by_name: string | null; evidence_url: string | null; recorded_by: string | null;
+  via_driver_link: string | null; itinerary_revision: number | null; recorded_at: Generated<Date>;
+}
+export interface TripItineraryRevisionsTable {
+  id: Generated<string>; tenant_id: string; trip_id: string; revision: number; plan_version: number; snapshot: unknown;
+  reason: string | null; published_by: string | null; published_at: Generated<Date>;
+}
+export interface DriverItineraryLinksTable {
+  id: Generated<string>; tenant_id: string; trip_id: string; driver_id: string | null; revision: number; token_hash: string;
+  channel: 'sms' | 'none'; send_status: Generated<'pending' | 'sent' | 'failed' | 'not_sent'>; send_error: string | null;
+  sms_message_id: string | null; send_attempts: Generated<number>; first_opened_at: Date | null; last_opened_at: Date | null;
+  acknowledged_at: Date | null; expires_at: Date; created_by: string | null; created_at: Generated<Date>;
+}
+export interface DispatchSettingsTable {
+  tenant_id: string; average_speed_kmh: Generated<number>; road_factor: Generated<number>; service_minutes: Generated<number>;
+  fuel_litres_per_100km: number | null; fuel_price_per_litre: number | null; currency: string | null; updated_by: string | null; updated_at: Generated<Date>;
+}
+
 export interface TripsTable {
   id: Generated<string>;
   tenant_id: string;
@@ -10911,6 +11084,18 @@ export interface TripsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   idempotency_key: string | null;
+  // Revised ETA with its evidence, and the cold-chain band (migration 956).
+  eta_at: Date | null;
+  eta_updated_at: Date | null;
+  eta_source: 'driver' | 'dispatcher' | 'telematics' | 'carrier' | 'import' | 'fixture' | null;
+  requires_reefer: Generated<boolean>;
+  cargo_temp_min_c: number | null;
+  cargo_temp_max_c: number | null;
+  // Dispatch execution (migration 957).
+  depot_latitude: number | null;
+  depot_longitude: number | null;
+  plan_version: Generated<number>;
+  published_revision: Generated<number>;
 }
 
 export interface MaintenanceRecordsTable {
@@ -10959,10 +11144,27 @@ export interface WarehouseLocationsTable {
   updated_at: Generated<Date>;
 }
 
+export interface SealDockClosuresTable {
+  id: Generated<string>; tenant_id: string; compartment_id: string; door_location_id: string | null;
+  starts_at: Date; ends_at: Date; reason: string; created_by: string | null; created_at: Generated<Date>;
+}
+export interface TripEtaUpdatesTable {
+  id: Generated<string>; tenant_id: string; trip_id: string; previous_eta: Date | null; eta_at: Date;
+  source: 'driver' | 'dispatcher' | 'telematics' | 'carrier' | 'import' | 'fixture'; observed_at: Date;
+  note: string | null; recorded_by: string | null; created_at: Generated<Date>;
+}
+export interface WarehouseDockAppointmentRevisionsTable {
+  id: Generated<string>; tenant_id: string; appointment_id: string; revision: number;
+  action: 'created' | 'moved' | 'door_assigned' | 'cancelled' | 'released' | 'linked' | 'legacy_import';
+  from_door_id: string | null; from_start: Date | null; from_end: Date | null;
+  to_door_id: string | null; to_start: Date | null; to_end: Date | null;
+  reason: string | null; proposal_id: string | null; actor_id: string | null; created_at: Generated<Date>;
+}
+
 export interface WarehouseDockAppointmentsTable {
   id: Generated<string>;
   tenant_id: string;
-  dock_number: string;
+  dock_number: string | null;
   appointment_type: 'INBOUND' | 'OUTBOUND';
   vehicle_id: string | null;
   reference: string | null;
@@ -10972,6 +11174,21 @@ export interface WarehouseDockAppointmentsTable {
   created_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  // The plan (migration 956): facility, door, planned interval, links and revision.
+  compartment_id: string | null;
+  door_location_id: string | null;
+  planned_end_at: Date | null;
+  trip_id: string | null;
+  consignment_id: string | null;
+  requires_reefer: Generated<boolean>;
+  revision: Generated<number>;
+  original_scheduled_at: Date | null;
+  original_planned_end_at: Date | null;
+  original_door_location_id: string | null;
+  request_key: string | null;
+  released_at: Date | null;
+  cancelled_reason: string | null;
+  updated_by: string | null;
 }
 
 export type CargoManifestStage = 'JOB_SELECTION' | 'EQUIPMENT_ASSIGNMENT' | 'CARGO_CONFIRMATION' | 'LOAD_PLANNING' | 'LOAD_VERIFICATION' | 'DISPATCH';

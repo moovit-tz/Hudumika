@@ -39,6 +39,9 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   // distinct from 1100 so it doesn't get reported as money due now.
   // Backfilled to existing tenants by migration 738.
   { code: '1130', name: 'Retention Receivable', type: 'ASSET', subtype: 'CURRENT_ASSET', normalBalance: 'DEBIT' },
+  // Customer loans (FinOps lending, Gereji financing): Dr on disbursement, Cr by the principal
+  // part of each repayment. Backfilled to existing tenants by migration 961.
+  { code: '1140', name: 'Loans Receivable (Customer Financing)', type: 'ASSET', subtype: 'CURRENT_ASSET', normalBalance: 'DEBIT' },
   { code: '1200', name: 'Prepaid Expenses', type: 'ASSET', subtype: 'CURRENT_ASSET', normalBalance: 'DEBIT' },
   // Deferred tax (M3) — fixed-asset timing differences only. Backfilled to
   // existing tenants by migration 333.
@@ -62,6 +65,9 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '2150', name: 'Customer Credits Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2160', name: 'Gift Card Liability', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2170', name: 'Loyalty Points Liability', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
+  // Refundable deposits held (Gereji hire): Cr when received, Dr when applied to the invoice
+  // or refunded. Backfilled to existing tenants by migration 962.
+  { code: '2180', name: 'Customer Deposits Held', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2200', name: 'VAT Output (Payable)', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2300', name: 'Withholding Tax Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   // Payroll's own liability accounts — kept separate from 2300 (WHT on
@@ -101,6 +107,8 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   // withdrawal/transfer fees), kept separate from 4500 so it's reportable
   // on its own line. Backfilled to existing tenants by migration 727.
   { code: '4600', name: 'Fintech Transaction Fee Income', type: 'REVENUE', subtype: 'OPERATING_REVENUE', normalBalance: 'CREDIT' },
+  // Interest part of loan repayments. Backfilled to existing tenants by migration 961.
+  { code: '4610', name: 'Loan Interest Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
   { code: '5000', name: 'Direct Purchase & Service Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5001', name: 'Freight Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5002', name: 'Transport Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },

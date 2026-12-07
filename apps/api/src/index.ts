@@ -68,6 +68,17 @@ import { gerejiCatalogRoutes } from './routes/gereji-catalog.routes.js';
 import { gerejiDiagramsRoutes } from './routes/gereji-diagrams.routes.js';
 import { gerejiYardRoutes } from './routes/gereji-yard.routes.js';
 import { gerejiAssetRoutes } from './routes/gereji-assets.routes.js';
+import { sealDockRoutes } from './routes/seal-dock.routes.js';
+import { sealSlottingRoutes } from './routes/seal-slotting.routes.js';
+import { dockScheduleRoutes } from './routes/dock-schedule.routes.js';
+import { dispatchRoutes, driverItineraryRoutes } from './routes/dispatch.routes.js';
+import { opsExceptionRoutes } from './routes/ops-exceptions.routes.js';
+import { gerejiFinancingRoutes } from './routes/gereji-financing.routes.js';
+import { gerejiSupplierPortalRoutes, gerejiSupplierLinkRoutes } from './routes/gereji-supplier-portal.routes.js';
+import { gerejiHireRoutes } from './routes/gereji-hire.routes.js';
+import { gerejiRecallRoutes } from './routes/gereji-recalls.routes.js';
+import { gerejiSpecialistRoutes } from './routes/gereji-specialist.routes.js';
+import { gerejiSharingRoutes, gerejiShareLinkRoutes } from './routes/gereji-sharing.routes.js';
 import { gerejiAngaRoutes } from './routes/gereji-anga.routes.js';
 import { gerejiAngaQuotesRoutes } from './routes/gereji-anga-quotes.routes.js';
 import { gerejiAngaAogRoutes } from './routes/gereji-anga-aog.routes.js';
@@ -684,6 +695,16 @@ export async function registerApp() {
     await server.register(gerejiDiagramsRoutes, { prefix: '/v1/gereji/diagrams' });
     await server.register(gerejiYardRoutes, { prefix: '/v1/gereji/yard' });
     await server.register(gerejiAssetRoutes, { prefix: '/v1/gereji/assets' });
+    await server.register(gerejiFinancingRoutes, { prefix: '/v1/gereji/financing' });
+    await server.register(gerejiSupplierPortalRoutes, { prefix: '/v1/gereji/supplier-portal' });
+    await server.register(gerejiHireRoutes, { prefix: '/v1/gereji/hire' });
+    await server.register(gerejiRecallRoutes, { prefix: '/v1/gereji' });
+    await server.register(gerejiSpecialistRoutes, { prefix: '/v1/gereji' });
+    await server.register(gerejiSharingRoutes, { prefix: '/v1/gereji/sharing' });
+    // Public: shared passports and contractor job links (token-scoped). See gereji-sharing.routes.ts.
+    await server.register(gerejiShareLinkRoutes, { prefix: '/v1/gereji-share' });
+    // Public: the supplier's private link (no login; token-scoped). See gereji-supplier-portal.routes.ts.
+    await server.register(gerejiSupplierLinkRoutes, { prefix: '/v1/gereji-supplier-link' });
     await server.register(gerejiAngaRoutes, { prefix: '/v1/gereji/anga' });
     await server.register(gerejiAngaQuotesRoutes, { prefix: '/v1/gereji/anga' });
     await server.register(gerejiAngaAogRoutes, { prefix: '/v1/gereji/anga' });
@@ -799,6 +820,10 @@ export async function registerApp() {
     await server.register(fleetCommsRoutes, { prefix: '/v1/tracking' });
     await server.register(fleetAnalyticsRoutes, { prefix: '/v1/tracking' });
     await server.register(warehouseRoutes, { prefix: '/v1/tracking' });
+    await server.register(dockScheduleRoutes, { prefix: '/v1/tracking' });
+    await server.register(dispatchRoutes, { prefix: '/v1/tracking' });
+    await server.register(opsExceptionRoutes, { prefix: '/v1/tracking' });
+    await server.register(driverItineraryRoutes, { prefix: '/v1/driver-itinerary' });
     await server.register(cargoLoadingRoutes, { prefix: '/v1/tracking' });
     await server.register(cargoDamageClaimsRoutes, { prefix: '/v1/tracking/cargo-damage-claims' });
     await server.register(vehicleDetailRoutes, { prefix: '/v1/tracking' });
@@ -849,6 +874,8 @@ export async function registerApp() {
     await server.register(marketplaceEmailRoutes, { prefix: '/v1/marketplace/email-templates' });
     await server.register(complyRoutes, { prefix: '/v1/comply' });
     await server.register(sealRoutes, { prefix: '/v1/seal' });
+    await server.register(sealDockRoutes, { prefix: '/v1/seal' });
+    await server.register(sealSlottingRoutes, { prefix: '/v1/seal' });
     await server.register(sealYardMoveRoutes, { prefix: '/v1/seal' });
     await server.register(sealFacilityRoutes, { prefix: '/v1/seal' });
     await server.register(sealTariffRoutes, { prefix: '/v1/seal' });

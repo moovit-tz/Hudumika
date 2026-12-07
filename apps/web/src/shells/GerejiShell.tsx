@@ -1,4 +1,6 @@
-import { Routes, Route, Navigate } from '../lib/router.js';
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from '../lib/router.js';
+import { gerejiAppUrl } from '../lib/gereji-app.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
 import { AppSidebar } from '../components/AppSidebar.js';
@@ -57,7 +59,24 @@ const NAV: SidebarSection[] = [
   },
 ];
 
+/**
+ * Gereji lives in its own app (gereji/gereji-app, on this API). When that app is configured,
+ * any /gereji/* link hands over to the matching page there, signed in through Ondi. Without
+ * it (a build with no VITE_GEREJI_URL), the older pages below still serve.
+ */
+function GerejiHandoff({ url }: { url: string }) {
+  useEffect(() => { window.location.replace(url); }, [url]);
+  return (
+    <div role="status" style={{ padding: 32, color: 'var(--ink2)' }}>
+      Opening Gereji… <a href={url} data-native-link>Continue</a>
+    </div>
+  );
+}
+
 export function GerejiShell() {
+  const location = useLocation();
+  const handoff = gerejiAppUrl(location.pathname);
+  if (handoff) return <GerejiHandoff url={handoff} />;
   return (
     <WorkspaceApp appId="gereji">
       <div className="app-shell">

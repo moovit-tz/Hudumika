@@ -8,7 +8,7 @@ import { SectionLoading } from '../components/ui/spinner.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { CompanyAvatar } from '../components/PersonAvatar.js';
 import { Icon, type IconName } from '../components/Icon.js';
-import type { SealStockRow } from '@hudumika/types';
+import type { SealStockRow, SealLotAlert, SealLotAlertCounts } from '@hudumika/types';
 import { useSealStock } from '../hooks/useSealStock.js';
 import { useSealCapabilities } from '../hooks/useSealCapabilities.js';
 import { useSealCompartmentId } from '../hooks/useSealCompartment.js';
@@ -25,11 +25,23 @@ export function SealDashboard() {
   const navigate = useNavigate();
   const [deadlines, setDeadlines] = useState<Deadlines | null>(null);
   const [openMoves, setOpenMoves] = useState<number | null>(null);
+  // Alert counts come from the same server predicate the lots register filters by.
+  const [alerts, setAlerts] = useState<SealLotAlertCounts | null>(null);
+  const [alertsError, setAlertsError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const q = compartmentId ? `?compartment_id=${compartmentId}` : '';
     apiFetch<Deadlines>(`/v1/seal/facility-compliance${q}`).then(setDeadlines).catch(() => setDeadlines(null));
   }, [compartmentId]);
+  useEffect(() => {
+    let gone = false;
+    setAlertsError(false);
+    const p = new URLSearchParams({ within: '30' });
+    if (compartmentId) p.set('compartment_id', compartmentId);
+    apiFetch<SealLotAlertCounts>(`/v1/seal/lot-alerts?${p}`).then(r => { if (!gone) setAlerts(r); }).catch(() => { if (!gone) { setAlerts(null); setAlertsError(true); } });
+    return () => { gone = true; };
+  }, [compartmentId, reloadKey]);
   useEffect(() => {
     if (!caps.containers) { setOpenMoves(null); return; }
     const q = `?status=open${compartmentId ? `&compartment_id=${compartmentId}` : ''}`;
@@ -37,31 +49,43 @@ export function SealDashboard() {
   }, [caps.containers, compartmentId]);
 
   const stocked = rows.filter(r => r.onHand > 0);
-  const awaitingPutaway = stocked.filter(r => !r.locationCode);
-  const nearExpiry = stocked.filter(r => r.expiresOn && new Date(r.expiresOn).getTime() <= Date.now() + 30 * 86400000);
   const allocated = stocked.filter(r => r.allocated > 0);
-  const aged = stocked.filter(r => r.daysStored >= 90);
   const billingGaps = stocked.filter(r => r.accrualError);
-  const overdue = deadlines ? deadlines.lots.filter(l => l.state === 'overdue').length + deadlines.containers.filter(c => c.state === 'overdue').length : 0;
+  const overdueContainers = deadlines ? deadlines.containers.filter(c => c.state === 'overdue').length : null;
   const licenceAlerts = deadlines?.licences.length ?? 0;
+
+  /** The lots register filtered by exactly this alert; `shown` lets it say if records changed since. */
+  const alertLink = (a: SealLotAlert) => {
+    const p = new URLSearchParams({ alert: a });
+    if (alerts?.labels[a]?.windowed) p.set('within', String(alerts.windowDays));
+    if (compartmentId) p.set('facility', compartmentId);
+    if (alerts) p.set('shown', String(alerts.counts[a]));
+    return `/seal/lots?${p}`;
+  };
+  // "—" while loading or on failure: never a zero that might be false.
+  const n = (a: SealLotAlert) => (alerts ? String(alerts.counts[a]) : '—');
+  const c = (a: SealLotAlert) => alerts?.counts[a] ?? 0;
 
   const metrics: MetricCardProps[] = [
     { title: 'Lots in stock', value: String(stocked.length), icon: 'package', emphasis: 'primary', sub1Label: 'Allocated', sub1Value: String(allocated.length), onClick: () => navigate('/seal/stock') },
-    { title: 'Awaiting putaway', value: String(awaitingPutaway.length), icon: 'layers', comparisonLabel: 'Received with no location', onClick: () => navigate('/seal/stock') },
+    { title: 'Awaiting putaway', value: n('awaiting_putaway'), icon: 'layers', comparisonLabel: 'Stock on hand with no location', onClick: () => navigate(alertLink('awaiting_putaway')) },
     caps.customs
-      ? { title: 'Past a customs limit', value: deadlines ? String(overdue) : '—', icon: 'alertTriangle', comparisonLabel: 'Bonded or uncleared', onClick: () => navigate('/seal/compliance') }
-      : { title: 'Expiring in 30 days', value: String(nearExpiry.length), icon: 'clock', comparisonLabel: 'Includes overdue lots', onClick: () => navigate('/seal/lots') },
+      ? { title: 'Past the customs limit', value: n('customs_overdue'), icon: 'alertTriangle', comparisonLabel: 'Duty-suspended lots', onClick: () => navigate(alertLink('customs_overdue')) }
+      : { title: 'Product expiring', value: n('product_expiring'), icon: 'clock', comparisonLabel: 'Best-before within 30 days', onClick: () => navigate(alertLink('product_expiring')) },
     caps.containers
       ? { title: 'Open yard moves', value: openMoves === null ? '—' : String(openMoves), icon: 'truck', comparisonLabel: 'Planned or accepted', onClick: () => navigate('/seal/yard-moves') }
-      : { title: 'Stored 90+ days', value: String(aged.length), icon: 'clock', comparisonLabel: 'Check for slow stock', onClick: () => navigate('/seal/billing/aged-storage') },
+      : { title: 'Stored 90+ days', value: n('aged'), icon: 'clock', comparisonLabel: 'Check for slow stock', onClick: () => navigate(alertLink('aged')) },
   ];
 
   const attention: { icon: IconName; count: number; label: string; to: string; show: boolean }[] = [
-    { icon: 'layers', count: awaitingPutaway.length, label: 'lots received with no storage location', to: '/seal/stock', show: true },
-    { icon: 'alertTriangle', count: overdue, label: 'goods or containers past a customs time limit', to: '/seal/compliance', show: caps.customs },
+    { icon: 'layers', count: c('awaiting_putaway'), label: 'lots with stock on hand and no storage location', to: alertLink('awaiting_putaway'), show: true },
+    { icon: 'alertTriangle', count: c('customs_overdue'), label: 'duty-suspended lots past their customs limit', to: alertLink('customs_overdue'), show: caps.customs },
+    { icon: 'clock', count: c('customs_due'), label: 'duty-suspended lots reaching their customs limit within 30 days', to: alertLink('customs_due'), show: caps.customs },
+    { icon: 'alertTriangle', count: overdueContainers ?? 0, label: 'full containers past the temporary-storage limit', to: '/seal/compliance', show: caps.customs },
     { icon: 'shield', count: licenceAlerts, label: 'facility licences expired or expiring in 60 days', to: '/seal/compliance', show: true },
-    { icon: 'clock', count: nearExpiry.length, label: 'lots expiring within 30 days', to: '/seal/lots', show: true },
-    { icon: 'clock', count: aged.length, label: 'lots stored for 90 days or more', to: '/seal/billing/aged-storage', show: true },
+    { icon: 'alertTriangle', count: c('product_expired'), label: 'lots whose product is past its expiry date', to: alertLink('product_expired'), show: true },
+    { icon: 'clock', count: c('product_expiring'), label: 'lots whose product expires within 30 days', to: alertLink('product_expiring'), show: true },
+    { icon: 'clock', count: c('aged'), label: 'lots stored for 90 days or more', to: alertLink('aged'), show: true },
     { icon: 'fileText', count: billingGaps.length, label: 'lots missing storage billing details', to: '/seal/billing/invoices', show: true },
   ];
   const visibleAttention = attention.filter(a => a.show && a.count > 0);
@@ -90,15 +114,19 @@ export function SealDashboard() {
       <PageHeader crumbs={['SEAL', 'Overview']} titlePlain="Warehouse" titleEm="overview"
         subtitle="What needs attention across your facilities today, and where to start."
         actions={<>
-          <Button variant="outline" onClick={refresh}><Icon name="refresh" size={14} /><span>Refresh</span></Button>
+          <Button variant="outline" onClick={() => { refresh(); setReloadKey(k => k + 1); }}><Icon name="refresh" size={14} /><span>Refresh</span></Button>
           {caps.goods && <Button onClick={() => navigate('/seal/lots/new')}><Icon name="plus" size={14} /><span>Receive stock</span></Button>}
         </>} />
       {error && <Banner variant="error">{error}</Banner>}
       {loading ? <SectionLoading label="Loading warehouse stock…" /> : <>
         {!error && <MetricsRow cards={metrics} />}
         <div className="sk-grid-2">
-          <SealSection title="Needs attention" description="Everything here links to the list where you fix it." flush>
-            {visibleAttention.length === 0 ? (
+          <SealSection title="Needs attention" description={alerts?.localDate ? `Everything here links to exactly the records it counts. Dates are each facility's local day (${alerts.localDate}).` : 'Everything here links to exactly the records it counts.'} flush>
+            {alertsError ? (
+              <div className="sk-section-body"><Banner variant="error">Couldn&apos;t load the lot alerts, so they aren&apos;t shown. Use Refresh to try again.</Banner></div>
+            ) : !alerts ? (
+              <div className="sk-section-body"><SectionLoading label="Checking alerts…" /></div>
+            ) : visibleAttention.length === 0 ? (
               <div className="sk-section-body"><p className="sk-sub">Nothing needs attention right now.</p></div>
             ) : (
               <ul className="sk-list">

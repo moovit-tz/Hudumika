@@ -366,3 +366,32 @@ export interface SealAppointment {
   compartment_name?: string | null;
   consignment_ref?: string | null;
 }
+
+// ── Lot alerts (API: GET /v1/seal/lot-alerts, GET /v1/seal/lot-register) ─────────────
+// One server-side predicate per alert, shared by the count and the register it opens.
+// Product expiry (expiry_date) and the customs storage limit (expires_on) are different dates.
+export const SEAL_LOT_ALERTS = ['product_expired', 'product_expiring', 'customs_overdue', 'customs_due', 'awaiting_putaway', 'aged'] as const;
+export type SealLotAlert = (typeof SEAL_LOT_ALERTS)[number];
+export interface SealLotAlertCounts {
+  asOf: string;
+  windowDays: number;
+  agedDays: number;
+  /** The facility-local date the counts were taken on; null when facilities span two dates. */
+  localDate: string | null;
+  timezones: string[];
+  counts: Record<SealLotAlert, number>;
+  labels: Record<SealLotAlert, { label: string; detail: string; windowed: boolean }>;
+}
+export interface SealLotRegisterRow extends SealLot {
+  compartmentName: string;
+  timezone: string;
+  /** Days from the facility's local today to the product expiry date (negative = past). */
+  productDaysLeft: number | null;
+  /** Days from the facility's local today to the customs limit (negative = past). */
+  customsDaysLeft: number | null;
+}
+export interface SealLotRegister {
+  asOf: string; windowDays: number; alert: SealLotAlert | null;
+  alertLabel: { label: string; detail: string; windowed: boolean } | null;
+  total: number; page: number; pageSize: number; rows: SealLotRegisterRow[];
+}

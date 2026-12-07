@@ -1,3 +1,5 @@
+import { TRIP_VIEWS, type TripView } from '@hudumika/types';
+import { tripViewPredicate, operatingDay } from '../services/hudufreight-ops.service.js';
 import { FLEET_PARTNER_CATEGORIES } from '@hudumika/types';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { emitDomainEvent } from '../services/domain-events.service.js';
@@ -611,11 +613,16 @@ export async function fleetOpsRoutes(fastify: FastifyInstance) {
 
   fastify.get('/trips', async (req) => {
     const user = req.user;
-    const { status } = req.query as { status?: string };
+    const { status, view } = req.query as { status?: string; view?: string };
     return withTenant(user.tenant_id, async (trx) => {
-      let q = trx.selectFrom('trips').selectAll().where('tenant_id', '=', user.tenant_id);
-      if (status) q = q.where('status', '=', status);
-      const rows = await q.orderBy('created_at', 'desc').limit(500).execute();
+      let q = trx.selectFrom('trips as t').selectAll('t').where('t.tenant_id', '=', user.tenant_id);
+      if (status) q = q.where('t.status', '=', status);
+      // ?view= uses the exact predicate behind the dashboard figure (hudufreight-ops.service.ts).
+      if (view) {
+        if (!(TRIP_VIEWS as readonly string[]).includes(view)) return [];
+        q = q.where(tripViewPredicate(view as TripView, await operatingDay(trx as any, user.tenant_id)));
+      }
+      const rows = await q.orderBy('t.created_at', 'desc').limit(500).execute();
 
       // Best-effort ref_number lookup for linked shipments — shipment_cases
       // is a separate (ClearOS) app's table with no FK, so resolve manually

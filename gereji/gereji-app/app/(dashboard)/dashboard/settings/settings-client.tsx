@@ -230,6 +230,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
     }
   }
 
+  const [logoFailed, setLogoFailed] = useState(false)
   const isSaving = (s: string) => saving === s
   const isSaved  = (s: string) => saved === s
 
@@ -283,9 +284,9 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
               <div className="st-acct-card">
                 <div className="st-acct-eyebrow">Workspace</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 8 }}>
-                  {company.logo
-                    ? <img src={company.logo} alt={`${company.name} logo`} style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 12, background: "var(--g-white)" }} />
-                    : <span className="g-empty-icon" style={{ width: 56, height: 56 }}><ImageIcon size={22} /></span>}
+                  {company.logo && !logoFailed
+                    ? <img src={company.logo} alt={`${company.name} logo`} onError={() => setLogoFailed(true)} style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 14, background: "var(--g-white)", border: "1px solid var(--g-border)" }} />
+                    : <span className="vx-brand-mark" style={{ width: 56, height: 56, borderRadius: 16 }}><Image src="/gereji-icon.svg" alt="Gereji" width={28} height={28} unoptimized /></span>}
                   <div>
                     <div className="st-acct-name">{company.name}</div>
                     <div className="st-acct-email">{company.slug} · {company.country ?? "Country not set"} · {company.currency}</div>

@@ -235,6 +235,8 @@ export function SealGateReceiving() {
   function handleBoardDrop(id: string, from: string, to: string) {
     const allowed: Record<string, string[]> = { SCHEDULED: ['CHECKED_IN'], CHECKED_IN: ['AT_DOCK', 'COMPLETED'], AT_DOCK: ['COMPLETED'] };
     if (!allowed[from]?.includes(to)) { showAlert('A visit only moves forward: scheduled, checked in, at dock, departed.'); return; }
+    // Docking needs a door, and departing from a door needs it recorded off the door first: open the visit.
+    if (to === 'AT_DOCK' || from === 'AT_DOCK') { navigate(`/seal/gate-visits/${id}`); return; }
     void transitionVisit(id, to);
   }
 
@@ -244,12 +246,15 @@ export function SealGateReceiving() {
     const next = NEXT[a.status];
     return (
       <div className="sk-row-wrap">
-        {next && <Button size="sm" variant="outline" loading={isBusy} onClick={() => transitionVisit(a.id, next.to)}>{next.label}</Button>}
+        {/* Arrival is one click; docking needs a door and the rest are timed events, so they open the visit. */}
+        {a.status === 'SCHEDULED' && next && <Button size="sm" variant="outline" loading={isBusy} onClick={() => transitionVisit(a.id, next.to)}>{next.label}</Button>}
+        {(a.status === 'CHECKED_IN' || a.status === 'AT_DOCK') && <Button size="sm" variant="outline" onClick={() => navigate(`/seal/gate-visits/${a.id}`)}>{a.status === 'CHECKED_IN' ? 'Dock or depart' : 'Door & handling'}</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label={`More actions for ${a.vehicle_plate || a.reference || 'visit'}`} disabled={isBusy}><Icon name="moreHorizontal" size={16} /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => navigate(`/seal/gate-visits/${a.id}`)}><Icon name="eye" size={14} /><span>Open visit (dock, link booking, history)</span></DropdownMenuItem>
             {!isCollection && a.consignment_id && <DropdownMenuItem onClick={() => navigate(`/seal/consignments/${a.consignment_id}`)}><Icon name="package" size={14} /><span>Open shipment</span></DropdownMenuItem>}
             {isCollection && <DropdownMenuItem onClick={() => navigate('/seal/fulfillment')}><Icon name="truck" size={14} /><span>Dispatch orders</span></DropdownMenuItem>}
             {!closed(a.status) && <DropdownMenuItem onClick={() => navigate(`/seal/appointments/${a.id}/edit`)}><Icon name="edit" size={14} /><span>Reschedule</span></DropdownMenuItem>}

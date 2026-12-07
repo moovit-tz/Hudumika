@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/header"
 import { Upload, X, Plus, ChevronLeft, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { Glyph } from "@/components/ui/glyph"
+import { useCurrency } from "@/lib/currency-context"
 
 type Category = { id: string; name: string }
 
@@ -20,6 +21,8 @@ const UNITS = ["piece", "set", "pair", "litre", "kg", "metre", "box", "roll", "b
 export default function EditProductPage() {
   const router = useRouter()
   const { id } = useParams<{ id: string }>()
+  const { currency: workspaceCurrency } = useCurrency()
+  const [priceCurrency, setPriceCurrency] = useState<"TZS" | "USD">(workspaceCurrency === "USD" ? "USD" : "TZS")
   const [loading, setLoading]         = useState(true)
   const [saving, setSaving]           = useState(false)
   const [error, setError]             = useState("")
@@ -240,16 +243,39 @@ export default function EditProductPage() {
 
             <div className="ec-form-side">
               <div className="ec-form-card">
-                <div className="ec-form-card-title">Pricing</div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 14 }}>
+                  <div className="ec-form-card-title" style={{ marginBottom: 0 }}>Pricing</div>
+                  <div style={{ display: "inline-flex", gap: 4, padding: 3, borderRadius: 10, background: "rgba(138, 118, 88, 0.10)" }} role="group" aria-label="Currency">
+                    {(["TZS", "USD"] as const).map(code => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => setPriceCurrency(code)}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 8,
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          background: priceCurrency === code ? "#ff9900" : "transparent",
+                          color: priceCurrency === code ? "#1a1204" : "var(--g-text-muted)",
+                        }}
+                      >
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="ec-price-grid">
                   <div style={{ gridColumn: "1 / -1" }}>
                     <div className="ec-price-label">Price *</div>
-                    <div className="ec-price-input-wrap"><span className="ec-price-currency">KES</span><input className="ec-price-input" type="number" step="0.01" min="0" value={form.price} onChange={e => setF("price", e.target.value)} required /></div>
+                    <div className="ec-price-input-wrap"><span className="ec-price-currency">{priceCurrency}</span><input className="ec-price-input" type="number" step="0.01" min="0" value={form.price} onChange={e => setF("price", e.target.value)} required /></div>
                   </div>
                   {isProduct && (
                     <>
-                      <div><div className="ec-price-label">Compare Price</div><div className="ec-price-input-wrap"><span className="ec-price-currency">KES</span><input className="ec-price-input" type="number" step="0.01" min="0" value={form.comparePrice} onChange={e => setF("comparePrice", e.target.value)} /></div></div>
-                      <div><div className="ec-price-label">Cost Price</div><div className="ec-price-input-wrap"><span className="ec-price-currency">KES</span><input className="ec-price-input" type="number" step="0.01" min="0" value={form.cost} onChange={e => setF("cost", e.target.value)} /></div></div>
+                      <div><div className="ec-price-label">Compare Price</div><div className="ec-price-input-wrap"><span className="ec-price-currency">{priceCurrency}</span><input className="ec-price-input" type="number" step="0.01" min="0" value={form.comparePrice} onChange={e => setF("comparePrice", e.target.value)} /></div></div>
+                      <div><div className="ec-price-label">Cost Price</div><div className="ec-price-input-wrap"><span className="ec-price-currency">{priceCurrency}</span><input className="ec-price-input" type="number" step="0.01" min="0" value={form.cost} onChange={e => setF("cost", e.target.value)} /></div></div>
                     </>
                   )}
                 </div>

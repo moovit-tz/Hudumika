@@ -1,5 +1,6 @@
 import React from 'react';
 import { ENV } from '../lib/env.js';
+import { gerejiAppUrl } from '../lib/gereji-app.js';
 import { squirclePath, SQUIRCLE_PATH_40 } from '../lib/squircle.js';
 import { DEFAULT_APP_COLORS } from '../lib/appDefaults.js';
 
@@ -72,7 +73,8 @@ export const LAUNCHER_APPS: Array<{ id: string; name: string; color: string; pat
   // (D:\Apps\Ngao) forked from LexCore's scaffold — not an internal route.
   { id: 'ngao',      name: 'Ngao',      color: DEFAULT_APP_COLORS.ngao,     path: ENV.NGAO_URL || (ENV.DEV ? 'http://localhost:5176/sso' : '/ngao/sso') },
   ...(ENV.DEV || ENV.STRIDE_URL ? [{ id: 'stride', name: 'Stride', color: '#4f46e5', path: ENV.STRIDE_URL || 'http://localhost:3101/' }] : []),
-  { id: 'gereji',    name: 'Gereji',    color: DEFAULT_APP_COLORS.gereji,   path: '/gereji'    },
+  // The standalone Gereji app (gereji/gereji-app) via its Ondi entry; lib/gereji-app.ts.
+  { id: 'gereji',    name: 'Gereji',    color: DEFAULT_APP_COLORS.gereji,   path: gerejiAppUrl() ?? '/gereji' },
   { id: 'zentra',    name: 'Zentra',    color: DEFAULT_APP_COLORS.zentra,   path: '/zentra'    },
   { id: 'pulse',     name: 'Pulse',     color: DEFAULT_APP_COLORS.pulse,    path: '/pulse'     },
 ];

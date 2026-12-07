@@ -51,6 +51,8 @@ const vehicleFieldsSchema = z.object({
   lifecycle_notes: z.string().max(2000).optional(),
   status: z.string().max(30).optional(),
   speed_limit_kmh: z.number().int().min(1).max(300).nullable().optional(),
+  /** Rated payload in kg; null clears it (utilisation then shows as unknown). */
+  payload_capacity_kg: z.number().positive().max(200000).nullable().optional(),
 });
 const vehiclePatchSchema = vehicleFieldsSchema.partial();
 

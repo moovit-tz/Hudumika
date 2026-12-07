@@ -11,6 +11,8 @@ import { NotificationService } from '../services/notification.service.js';
 import { defaultTaxCode } from '../services/tax-code.service.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
 import { invoiceJournalLines } from './invoices.routes.js';
+import { moneyAccount } from '../services/industry-domains.service.js';
+import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
 
 const WARRANTY_STATUSES = ['submitted', 'under_review', 'approved', 'partially_approved', 'rejected', 'settled'] as const;
 const JOB_CARD_STATUSES = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check', 'ready', 'delivered', 'cancelled'] as const;
@@ -858,11 +860,18 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     const body = schema.parse(request.body);
 
     return withTenant(request.user.tenant_id, async (trx) => {
-      const [{ count }] = await trx.selectFrom('gereji_warranty_claims')
-        .where('tenant_id', '=', request.user.tenant_id)
-        .select(sql<number>`count(*)::int`.as('count'))
-        .execute();
-      const claimNumber = `WC-${String(count + 1).padStart(5, '0')}`;
+      // Foreign keys don't see row-level security: check ownership explicitly.
+      const veh = await trx.selectFrom('finance_vehicle_records').select('id').where('tenant_id', '=', request.user.tenant_id).where('id', '=', body.vehicle_id).executeTakeFirst();
+      if (!veh) throw { statusCode: 404, message: 'Vehicle not found' };
+      if (body.job_card_id) {
+        const jc = await trx.selectFrom('finance_job_cards').select('id').where('tenant_id', '=', request.user.tenant_id).where('id', '=', body.job_card_id).executeTakeFirst();
+        if (!jc) throw { statusCode: 404, message: 'Job card not found' };
+      }
+      // MAX-based under a lock (a count-based number repeats after any gap).
+      await sql`select pg_advisory_xact_lock(hashtext(${'gereji_wc_no:' + request.user.tenant_id}))`.execute(trx);
+      const { n } = (await sql<{ n: number }>`select coalesce(max(substring(claim_number from ${4}::int)::int), 0) + 1 as n from gereji_warranty_claims
+        where tenant_id = ${request.user.tenant_id} and claim_number ~ '^WC-[0-9]+$'`.execute(trx)).rows[0];
+      const claimNumber = `WC-${String(n).padStart(5, '0')}`;
 
       const [claim] = await trx.insertInto('gereji_warranty_claims')
         .values({
@@ -917,6 +926,9 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         .select(['status'])
         .executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'Warranty claim not found' };
+      if (body.status === 'settled') {
+        throw { statusCode: 422, message: 'Record what was actually recovered with POST /warranty/:id/settle; it posts the money and updates the asset passport' };
+      }
       if (!WARRANTY_TRANSITIONS[current.status]?.includes(body.status)) {
         throw { statusCode: 422, message: `Cannot transition from ${current.status} to ${body.status}` };
       }
@@ -932,9 +944,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         updates.reviewed_by = request.user.sub;
         updates.reviewed_at = new Date();
       }
-      if (body.status === 'settled') {
-        updates.settled_at = new Date();
-      }
+      // 'settled' is only set by POST /warranty/:id/settle, with the money (migration 963).
 
       const [updated] = await trx.updateTable('gereji_warranty_claims')
         .set(updates as any)
@@ -943,6 +953,61 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         .returningAll()
         .execute();
       return updated;
+    });
+  });
+
+  /**
+   * Warranty recovery (migration 963): the supplier or manufacturer paid. Posts Dr the cash/bank
+   * account, Cr 5000 Direct Purchase & Service Costs, and when the vehicle's passport belongs to
+   * this workspace (no owner customer), adds a 'recovery' line that lowers its lifetime cost.
+   * Once per claim; a retry returns the settled claim.
+   */
+  fastify.post('/warranty/:id/settle', async (request) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const body = z.object({
+      recovered_amount: z.number().positive().max(1e12),
+      received_into: z.string().regex(/^\d{4}$/).optional(),
+      recovered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      reference: z.string().trim().max(120).optional(),
+    }).parse(request.body);
+    if (!['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN', 'FINANCE'].includes(String(request.user.role))) {
+      throw { statusCode: 403, message: 'Settling a warranty recovery needs finance rights or a manager' };
+    }
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async (trx) => {
+      const claim = await trx.selectFrom('gereji_warranty_claims').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!claim) throw { statusCode: 404, message: 'Warranty claim not found' };
+      if (claim.status === 'settled' && claim.recovery_journal_id) return { claim, replayed: true };
+      if (!['approved', 'partially_approved'].includes(claim.status)) throw { statusCode: 409, message: `Only an approved claim can be settled (this one is ${claim.status})` };
+      const cap = Number(claim.approved_amount ?? claim.claimed_amount);
+      if (body.recovered_amount > cap + 0.005) throw { statusCode: 400, message: `More than the approved amount (${cap}) can't be recovered on this claim` };
+      const into = await moneyAccount(trx, tenantId, body.received_into, 'The account the recovery went into');
+      const on = body.recovered_on ?? new Date().toISOString().slice(0, 10);
+      const journal = await GLService.post(tenantId, {
+        entryDate: new Date(`${on}T12:00:00Z`).toISOString(), description: `Warranty recovery ${claim.claim_number}${claim.supplier_name ? ` from ${claim.supplier_name}` : ''}`,
+        reference: body.reference ?? claim.supplier_ref ?? claim.claim_number, sourceModule: 'EXPENSE', sourceId: claim.id, createdBy: request.user.sub,
+        postingKey: `warranty.recovery:${claim.id}`,
+        lines: [
+          { accountCode: into, debit: body.recovered_amount, credit: 0, description: `Recovered ${claim.claim_number}`, dimensions: { warranty_claim_id: claim.id } },
+          { accountCode: '5000', debit: 0, credit: body.recovered_amount, description: `Warranty recovery ${claim.claim_number}`, dimensions: { warranty_claim_id: claim.id } },
+        ],
+      }, trx);
+      // The workspace's own passport for this vehicle, if any (a customer's vehicle isn't our cost).
+      const passport = (await sql<any>`select id from gereji_assets where tenant_id = ${tenantId} and vehicle_record_id = ${claim.vehicle_id} and owner_customer_id is null limit 1`.execute(trx)).rows[0];
+      let costId: string | null = null;
+      if (passport) {
+        const raw = (await sql<any>`select settings from tenant_settings where tenant_id = ${tenantId}`.execute(trx)).rows[0]?.settings;
+        const st = typeof raw === 'string' ? JSON.parse(raw) : raw ?? {};
+        const home = String(st?.company?.currency ?? claim.currency ?? 'TZS').toUpperCase();
+        costId = (await sql<any>`insert into gereji_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, fx_rate, excludes_from_tco, source_doc_type, source_doc_id, notes, created_by)
+          values (${tenantId}, ${passport.id}, ${on}::date, 'recovery', ${body.recovered_amount}, ${home}, 1, false, 'warranty_claim', ${claim.id},
+            ${`Warranty recovery ${claim.claim_number}`}, ${request.user.sub}) returning id`.execute(trx)).rows[0].id;
+      }
+      const updated = await trx.updateTable('gereji_warranty_claims').set({
+        status: 'settled', settled_at: new Date(), updated_at: new Date(), recovered_amount: body.recovered_amount, recovered_on: on, recovered_into: into,
+        recovery_reference: body.reference ?? null, recovery_journal_id: journal, recovery_asset_cost_id: costId,
+      } as any).where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
+      return { claim: updated, replayed: false, passport_credited: Boolean(passport) };
     });
   });
 
@@ -976,6 +1041,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   fastify.post('/job-cards/:jobCardId/issue-part', async (request, reply) => {
     const { jobCardId } = z.object({ jobCardId: z.string().uuid() }).parse(request.params);
     const body = issueSchema.parse(request.body);
+    const meta = lineMetaSchema.parse(request.body ?? {});
     const tenantId = request.user.tenant_id;
     const isManager = ['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role));
     if (body.unit_price !== undefined && !isManager) throw { statusCode: 403, message: 'Only a manager can change a part price' };
@@ -1015,16 +1081,27 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         const loc = await trx.selectFrom('inventory_locations').select('id').where('tenant_id', '=', tenantId).where('id', '=', locationId).executeTakeFirst();
         if (!loc) throw { statusCode: 404, message: 'Stock location not found' };
       } else {
-        const best = await trx.selectFrom('inventory_stock_levels').select(['location_id', sql<number>`sum(qty_on_hand)::float8`.as('q')])
-          .where('tenant_id', '=', tenantId).where('item_id', '=', item.id).groupBy('location_id').orderBy(sql`sum(qty_on_hand)`, 'desc').executeTakeFirst();
+        // Only shelves stock can be taken from: not a transit or quarantine location.
+        const best = await trx.selectFrom('inventory_stock_levels as s').innerJoin('inventory_locations as l', join => join.onRef('l.id', '=', 's.location_id').on('l.tenant_id', '=', tenantId))
+          .select(['s.location_id', sql<number>`sum(s.qty_on_hand)::float8`.as('q')])
+          .where('s.tenant_id', '=', tenantId).where('s.item_id', '=', item.id).where('l.is_pickable', '=', true)
+          .groupBy('s.location_id').orderBy(sql`sum(s.qty_on_hand)`, 'desc').executeTakeFirst();
         if (!best || Number(best.q) <= 0) throw { statusCode: 409, message: `No ${item.name} in stock` };
         locationId = best.location_id;
       }
 
       const uom = body.uom ?? item.base_uom;
+      // No batch named: the earliest-expiring eligible one (never expired, never on hold).
+      let batchNo: string | null = body.batch_no ?? null;
+      if (!batchNo) {
+        const baseQty = await InventoryService.toBaseQty(trx, tenantId, item.id, item.base_uom, body.quantity, uom);
+        const picked = await InventoryService.pickIssueBatch(trx, tenantId, item.id, locationId!, baseQty);
+        if (picked === null) throw { statusCode: 409, message: `Insufficient stock of ${item.name} that can be fitted (some may be expired or on hold)` };
+        batchNo = picked || null;
+      }
       const movement = await InventoryService.recordMovement(trx, tenantId, {
         actorId: request.user.sub, movementType: 'issue', itemId: item.id, fromLocationId: locationId,
-        enteredQty: body.quantity, enteredUom: uom, batchNo: body.batch_no ?? null,
+        enteredQty: body.quantity, enteredUom: uom, batchNo,
         reference: `Job card ${jobCard.reference}`, workId: jobCard.work_id,
       });
       // Cost of what left the shelf: the movement's, else the item's average cost, else the product's buy price.
@@ -1040,16 +1117,17 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         quantity: String(body.quantity), unit: uom, rate: String(unitPrice), cost_rate: String(unitCost ?? 0),
         billable: true, approved: false, work_date: new Date(), created_by: request.user.sub,
       } as any).returning('id').executeTakeFirstOrThrow();
+      const lineMeta = await applyLineMeta(trx, tenantId, jobCard.id, line.id, meta);
 
       const issue = await trx.insertInto('gereji_job_part_issues').values({
         tenant_id: tenantId, job_card_id: jobCard.id, work_id: jobCard.work_id, product_id: linkedProduct?.id ?? null,
-        inventory_item_id: item.id, location_id: locationId!, quantity: body.quantity, uom, batch_no: body.batch_no ?? null,
+        inventory_item_id: item.id, location_id: locationId!, quantity: body.quantity, uom, batch_no: batchNo,
         unit_price: unitPrice, unit_cost: unitCost, issue_movement_id: movement.id as any, work_line_id: line.id,
         request_key: body.request_key ?? null, notes: body.notes ?? null, created_by: request.user.sub,
       }).returning('id').executeTakeFirstOrThrow();
 
       reply.status(201);
-      return { issue: await issueRow(trx, tenantId, issue.id), replayed: false };
+      return { issue: await issueRow(trx, tenantId, issue.id), replayed: false, charge_to: lineMeta?.charge_to ?? 'customer', component_id: lineMeta?.component_id ?? null };
     });
   });
 

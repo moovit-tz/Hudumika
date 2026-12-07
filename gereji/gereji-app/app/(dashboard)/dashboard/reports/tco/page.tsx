@@ -1,109 +1,72 @@
-"use client"
-
-import { useState } from "react"
+import Link from "next/link"
+import { TrendingUp } from "lucide-react"
 import { Header } from "@/components/layout/header"
-import { Fuel, TrendingUp, AlertTriangle, DollarSign, ShieldCheck } from "lucide-react"
+import { fleetTco, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
+import { formatCurrency } from "@/lib/utils"
 
-export default function LifetimeTcoAndFuelPage() {
-  const [baseRate, setBaseRate] = useState(10.0)
-  const [currRate, setCurrRate] = useState(12.5)
-  const [distanceKm, setDistanceKm] = useState(4000)
-  const [fuelPrice, setFuelPrice] = useState(3200)
-  const [incompleteFills, setIncompleteFills] = useState(0)
+export const metadata = { title: "Fleet TCO & fuel" }
 
-  const changePct = baseRate > 0 ? Number((((currRate - baseRate) / baseRate) * 100).toFixed(1)) : 0
-  const baselineLitres = (baseRate * distanceKm) / 100
-  const currentLitres = (currRate * distanceKm) / 100
-  const excessLitres = Number(Math.max(0, currentLitres - baselineLitres).toFixed(1))
-  const excessCost = Math.round(excessLitres * fuelPrice)
-  const confidence = incompleteFills === 0 ? "High (Full-Tank Verified)" : incompleteFills === 1 ? "Medium (1 Partial Fill)" : "Low (Multiple Incomplete Fills)"
-
-  const tcoRows = [
-    { category: "Acquisition (Capital)", amount: 118000000, excluded: false, note: "2021 Purchase Invoice" },
-    { category: "Fuel & Lubricants", amount: 34200000, excluded: false, note: "42 Verified Receipts & Card Feeds" },
-    { category: "Parts, Tyres & Workshop Labour", amount: 18950000, excluded: false, note: "14 Closed Job Cards" },
-    { category: "Insurance, Licences & Finance Interest", amount: 12400000, excluded: false, note: "Policies + Interest only" },
-    { category: "Warranty & Insurance Recoveries", amount: -3850000, excluded: false, note: "Credit Notes Applied" },
-    { category: "Refundable Security Deposits", amount: 4500000, excluded: true, note: "Excluded from Lifetime TCO (Cash Upfront)" },
-    { category: "Loan Principal Repayments", amount: 42000000, excluded: true, note: "Excluded from Lifetime TCO (Already in Acquisition)" },
-  ]
-
-  const netTco = tcoRows.filter((r) => !r.excluded).reduce((s, r) => s + r.amount, 0)
-  const excludedCash = tcoRows.filter((r) => r.excluded).reduce((s, r) => s + r.amount, 0)
-  const matchedKm = 124000
-  const costPerKm = Math.round(netTco / matchedKm)
+export default async function TcoReportPage({ searchParams }: { searchParams: Promise<{ class?: string }> }) {
+  const sp = await searchParams
+  const { currency, rows } = await fleetTco({ asset_class: sp.class || undefined })
+  const money = (n: number) => formatCurrency(n, currency)
+  const sorted = [...rows].sort((a, b) => b.tco.net_tco - a.tco.net_tco)
+  const total = rows.reduce((s, r) => s + r.tco.net_tco, 0)
+  const flagged = rows.filter(r => r.fuel.status === "deterioration_observed")
+  const classLabel = Object.fromEntries(ASSET_CLASSES)
 
   return (
     <>
-      <Header title="Lifetime Cost & Fuel Intelligence" />
+      <Header title="TCO & fuel" />
       <main className="g-main">
-        <div className="jc-page-head">
-          <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Lifetime TCO &amp; <span className="jc-page-title-accent">Fuel Analytics</span>.</h1>
-            <p className="jc-page-sub">Matched-period L/100km &amp; L/kWh efficiency · Deterioration detection · Deposit &amp; principal-safe TCO reconciliation</p>
+        <div className="jc-page-head"><div className="jc-page-head-inner">
+          <div>
+            <h1 className="jc-page-title">Fleet <span className="jc-page-title-accent">TCO &amp; fuel</span></h1>
+            <p className="jc-page-sub">Lifetime cost per asset: recorded costs, fuel fills and invoices for its workshop vehicle (net of VAT), less recoveries and disposal proceeds. Deposits and loan principal are not costs. Per-unit cost uses only the use since the asset was taken on.</p>
           </div>
-        </div>
-
-        <div className="bld-kpi-grid">
-          <div className="bld-kpi-card"><div className="bld-kpi-head"><span>Net Lifetime TCO</span><DollarSign size={15} /></div><div className="bld-kpi-val">TZS {(netTco / 1_000_000).toFixed(1)}M</div><div className="bld-kpi-foot"><span>TZS {costPerKm.toLocaleString()} / km matched</span></div></div>
-          <div className="bld-kpi-card"><div className="bld-kpi-head"><span>Excluded Cashflows</span><ShieldCheck size={15} /></div><div className="bld-kpi-val">TZS {(excludedCash / 1_000_000).toFixed(1)}M</div><div className="bld-kpi-foot"><span>Deposits &amp; loan principal excluded</span></div></div>
-          <div className="bld-kpi-card"><div className="bld-kpi-head"><span>Fuel Consumption Shift</span><Fuel size={15} /></div><div className="bld-kpi-val" style={{ color: changePct >= 10 ? "#b45309" : undefined }}>{changePct > 0 ? `+${changePct}%` : `${changePct}%`}</div><div className="bld-kpi-foot"><span>{baseRate.toFixed(1)} → {currRate.toFixed(1)} L/100km</span></div></div>
-          <div className="bld-kpi-card"><div className="bld-kpi-head"><span>Excess Fuel Burn</span><TrendingUp size={15} /></div><div className="bld-kpi-val">{excessLitres} L</div><div className="bld-kpi-foot"><span>TZS {excessCost.toLocaleString()} extra cost</span></div></div>
-        </div>
-
-        {/* Interactive Fuel Deterioration & Confidence Panel */}
-        <div className="g-card" style={{ padding: 20, marginBottom: 20 }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>Fuel Consumption &amp; Deterioration Comparator</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12, marginBottom: 14 }}>
-            <div>
-              <label style={{ fontSize: 11.5, fontWeight: 600, display: "block", marginBottom: 4 }}>Baseline (L/100km)</label>
-              <input type="number" step="0.5" className="g-input" value={baseRate} onChange={(e) => setBaseRate(Number(e.target.value) || 0)} style={{ height: 42, width: "100%" }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11.5, fontWeight: 600, display: "block", marginBottom: 4 }}>Current (L/100km)</label>
-              <input type="number" step="0.5" className="g-input" value={currRate} onChange={(e) => setCurrRate(Number(e.target.value) || 0)} style={{ height: 42, width: "100%" }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11.5, fontWeight: 600, display: "block", marginBottom: 4 }}>Comparable Distance (km)</label>
-              <input type="number" step="500" className="g-input" value={distanceKm} onChange={(e) => setDistanceKm(Number(e.target.value) || 0)} style={{ height: 42, width: "100%" }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 11.5, fontWeight: 600, display: "block", marginBottom: 4 }}>Incomplete Fills in Period</label>
-              <input type="number" min={0} max={10} className="g-input" value={incompleteFills} onChange={(e) => setIncompleteFills(Number(e.target.value) || 0)} style={{ height: 42, width: "100%" }} />
-            </div>
+          <div className="jc-page-actions">
+            <form action="/dashboard/reports/tco" style={{ display: "flex", gap: 8 }}>
+              <select name="class" className="g-select" defaultValue={sp.class ?? ""} aria-label="Asset class"><option value="">All classes</option>{ASSET_CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <button type="submit" className="g-btn g-btn-outline">Show</button>
+            </form>
           </div>
+        </div></div>
 
-          <div className="g-demo-banner">
-            <span>
-              <AlertTriangle size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
-              <strong>Observed Deterioration (Not Yet Confirmed Diagnosis):</strong> {changePct}% rise ({baseRate.toFixed(1)} → {currRate.toFixed(1)} L/100km) = <strong>{excessLitres} excess litres</strong> (TZS {excessCost.toLocaleString()}) over {distanceKm.toLocaleString()} km · Confidence: <strong>{confidence}</strong>.
-            </span>
+        {rows.length === 0 ? (
+          <div className="g-card g-empty">
+            <span className="g-empty-icon"><TrendingUp size={22} /></span>
+            <div className="g-empty-title">No assets to report on</div>
+            <p className="g-empty-desc">Open asset passports and log fuel and costs; this report adds them up.</p>
+            <Link href="/dashboard/assets" className="g-btn g-btn-primary">Asset passports</Link>
           </div>
-        </div>
-
-        {/* Lifetime Ownership Cost Reconciliation Table */}
-        <div className="g-card" style={{ padding: 20 }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>Asset Lifetime Ownership Cost Reconciliation</h2>
-          <div className="g-table-wrap" style={{ padding: 0 }}>
+        ) : <>
+          <div className="bld-kpi-grid" style={{ marginBottom: 16 }}>
+            <div className="bld-kpi-card"><div className="bld-kpi-head"><span>Fleet lifetime cost (net)</span></div><div className="bld-kpi-val">{money(total)}</div><div className="bld-kpi-foot"><span>{rows.length} asset{rows.length === 1 ? "" : "s"}</span></div></div>
+            <div className="bld-kpi-card"><div className="bld-kpi-head"><span>Fuel use rising</span></div><div className="bld-kpi-val">{flagged.length}</div><div className="bld-kpi-foot"><span>10%+ more per km/hour in the last 90 days than the 90 before</span></div></div>
+          </div>
+          <div className="g-card g-table-wrap" style={{ padding: 0 }}>
             <table className="g-table">
-              <thead><tr><th>Cost Category</th><th>TCO Treatment</th><th>Amount (TZS)</th><th>Audit Trail / Basis</th></tr></thead>
+              <thead><tr><th>Asset</th><th style={{ textAlign: "right" }}>Net lifetime cost</th><th style={{ textAlign: "right" }}>Use since taken on</th><th style={{ textAlign: "right" }}>Cost per unit</th><th style={{ textAlign: "right" }}>Fuel</th><th>Trend</th></tr></thead>
               <tbody>
-                {tcoRows.map((r) => (
-                  <tr key={r.category}>
-                    <td style={{ fontWeight: 600 }}>{r.category}</td>
-                    <td>
-                      <span className={`g-badge ${r.excluded ? "g-badge-gray" : "g-badge-green"}`}>
-                        {r.excluded ? "Excluded (Cashflow Only)" : "Included in Lifetime TCO"}
-                      </span>
-                    </td>
-                    <td className="g-mono" style={{ fontWeight: 700 }}>{r.amount.toLocaleString()}</td>
-                    <td style={{ fontSize: 12.5, color: "var(--g-text-muted)" }}>{r.note}</td>
-                  </tr>
-                ))}
+                {sorted.map(r => {
+                  const unit = METER_LABEL[r.tco.unit] ?? r.tco.unit
+                  return (
+                    <tr key={r.id}>
+                      <td><Link href={`/dashboard/assets/${r.id}`}><strong>{r.name}</strong></Link><div className="g-td-sm"><span className="g-mono">{r.permanent_code}</span> · {classLabel[r.asset_class] ?? r.asset_class}{r.registration ? ` · ${r.registration}` : ""}{r.status === "disposed" ? " · disposed" : ""}</div></td>
+                      <td style={{ textAlign: "right" }}>{money(r.tco.net_tco)}</td>
+                      <td style={{ textAlign: "right" }} className="g-mono">{r.tco.usage_since_acquisition.toLocaleString("en-GB")} {unit}</td>
+                      <td style={{ textAlign: "right" }}>{r.tco.cost_per_unit != null ? `${money(r.tco.cost_per_unit)} / ${unit}` : <span className="g-td-muted">—</span>}</td>
+                      <td style={{ textAlign: "right" }} className="g-mono">{r.fuel.rate != null ? `${r.fuel.rate} ${r.fuel.unit}` : "—"}{r.fuel.rate != null && r.fuel.confidence !== "high" && <div className="g-td-sm">{r.fuel.confidence} confidence</div>}</td>
+                      <td>{r.fuel.status === "deterioration_observed" ? <span className="g-badge g-badge-red">Up {r.fuel.change_percent}%</span>
+                        : r.fuel.status === "normal" ? <span className="g-badge g-badge-green">{r.fuel.change_percent != null && r.fuel.change_percent > 0 ? "+" : ""}{r.fuel.change_percent}%</span>
+                        : <span className="g-td-muted">Not enough fills</span>}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
-        </div>
+        </>}
       </main>
     </>
   )

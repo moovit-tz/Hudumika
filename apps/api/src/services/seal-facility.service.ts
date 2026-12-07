@@ -184,10 +184,16 @@ export async function rewarehouseLot(trx: Trx, tenantId: string, lotId: string, 
 
 const DAY = 86400000;
 
+/** YYYY-MM-DD in an IANA zone (the facility's local calendar day). */
+export function localDate(timezone: string, at = new Date()): string {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at); }
+  catch { return at.toISOString().slice(0, 10); }
+}
+
 /** Everything with a deadline: licences, bonded periods, uncleared cargo and boxes. */
 export async function complianceReport(trx: Trx, tenantId: string, compartmentId?: string, now = new Date()) {
   const soon = new Date(now.getTime() + 30 * DAY);
-  let comps = trx.selectFrom('seal_compartments').select(['id', 'name', 'code', 'warehouse_type', 'functions', 'temporary_storage_days', 'active'])
+  let comps = trx.selectFrom('seal_compartments').select(['id', 'name', 'code', 'warehouse_type', 'functions', 'temporary_storage_days', 'active', 'timezone'])
     .where('tenant_id', '=', tenantId).where('active', '=', true);
   if (compartmentId) comps = comps.where('id', '=', compartmentId);
   const facilities = await comps.execute();
@@ -211,12 +217,16 @@ export async function complianceReport(trx: Trx, tenantId: string, compartmentId
       'l.rewarehouse_count', 'l.customs_status', 'o.name as owner_name'])
     .where('l.tenant_id', '=', tenantId).where('l.compartment_id', 'in', ids)
     .where('l.customs_status', '=', 'FOREIGN_DUTY_SUSPENDED').where('l.qty_on_hand', '>', '0')
-    .where('l.expires_on', 'is not', null).where('l.expires_on', '<=', toDateParam(soon))
+    .where('l.expires_on', 'is not', null).where('l.expires_on', '<=', toDateParam(new Date(soon.getTime() + DAY)))
     .orderBy('l.expires_on', 'asc').limit(500).execute();
-  const lotRows = lots.map(l => {
+  // The 30-day window ends on the facility's local today + 30 (inclusive), as in the lot alerts.
+  const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+  const lotRows = lots.filter(l => String(l.expires_on).slice(0, 10) <= addDays(localDate(byId.get(l.compartment_id)!.timezone, now), 30)).map(l => {
     const fac = byId.get(l.compartment_id)!;
     const bonded = sealFacilityFunctions(fac.warehouse_type, fac.functions).includes('bonded_storage');
-    const overdue = new Date(l.expires_on!) < now;
+    // Same rule as the lot alerts (seal-lot-alerts.service.ts): overdue only once the facility's
+    // local date is past the limit date; on the limit day itself the lot is due, not overdue.
+    const overdue = String(l.expires_on).slice(0, 10) < localDate(fac.timezone, now);
     return {
       id: l.id, compartmentId: l.compartment_id, facility: fac.name, description: l.description, hsCode: l.hs_code, entryReference: l.entry_reference,
       ownerName: l.owner_name, qty: Number(l.qty_on_hand), uom: l.uom, warehousedOn: l.warehoused_on, expiresOn: l.expires_on,

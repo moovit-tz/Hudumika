@@ -1,4 +1,8 @@
 import { getJobCard, listIssuedParts } from "@/lib/data/job-cards"
+import { listWarrantyClaims } from "@/lib/data/warranty"
+import { listAssets, getPassport } from "@/lib/data/assets"
+import { auth } from "@/lib/auth"
+import { ShareLinks } from "@/components/share-links"
 import { IssuedParts } from "./issued-parts"
 import { STAGE_LABEL } from "@/lib/data/job-status"
 import { notFound } from "next/navigation"
@@ -52,6 +56,13 @@ export default async function JobCardDetailPage({ params }: { params: Promise<{ 
   const labour = totals.labour
   const parts  = totals.parts
   const issued = await listIssuedParts(job.id).catch(() => [])
+  const role = (await auth())?.user.role
+  const canShare = role === "owner" || role === "admin" || role === "super_admin"
+  // For "who pays" and "which component": this vehicle's open warranty claims and its passport's fitted components.
+  const [claims, passport] = await Promise.all([
+    listWarrantyClaims().then(cs => cs.filter(cl => cl.vehicle_id === job.vehicleId && !["rejected", "settled"].includes(cl.status))).catch(() => []),
+    job.vehicleId ? listAssets().then(as => as.find(a => a.vehicle_record_id === job.vehicleId)).then(a => (a ? getPassport(a.id) : null)).catch(() => null) : Promise.resolve(null),
+  ])
 
   return (
     <>
@@ -200,10 +211,15 @@ export default async function JobCardDetailPage({ params }: { params: Promise<{ 
           </div>
 
           {/* Sidebar actions */}
+          <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
           <JobCardActions
             job={{ id: job.id, stage: job.stage, invoiced: !!invoice, vehicleId: job.vehicleId }}
             openLines={workItems.filter(i => !i.approved && !i.invoiced).map(i => ({ id: i.id, description: i.description }))}
+            claims={claims.map(cl => ({ id: cl.id, label: `${cl.claim_number} · ${cl.description}` }))}
+            components={(passport?.components ?? []).filter(cm => !cm.removed_at).map(cm => ({ id: cm.id, label: `${cm.position_code} · ${cm.component_name} (${cm.serial_number})` }))}
           />
+          {canShare && job.stage !== "delivered" && job.stage !== "cancelled" && <ShareLinks kind="contractor_job" targetId={job.id} />}
+          </div>
         </div>
       </main>
     </>

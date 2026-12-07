@@ -1,4 +1,5 @@
 
+import { telemetryState, TELEMETRY_STALE_AFTER_MINUTES } from '@hudumika/types';
 import { Banner } from '../components/ui/alert.js';
 import { Progress } from '../components/ui/progress.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -190,6 +191,8 @@ export const TrackingVehicles: React.FC = () => {
 
   // category — page-level asset-type selector
   const [category, setCategory] = useState<string>(params.get('cat') ?? 'all');
+  // ?telemetry= comes from a dashboard figure and uses the same freshness rule (telemetryState).
+  const telemetry = params.get('telemetry');
 
   // vehicle-list controls
   const [filter, setFilter] = useState('All');
@@ -239,6 +242,10 @@ export const TrackingVehicles: React.FC = () => {
   }, [vehicles, category]);
 
   const filteredVehicles = vehiclesByCategory.filter(v => {
+    if (telemetry) {
+      const st = telemetryState(v.last_position as any);
+      if (telemetry === 'reporting' ? !(st === 'moving' || st === 'stopped') : st !== telemetry) return false;
+    }
     if (filter !== 'All' && getDisplayStatus(v) !== filter) return false;
     if (search.trim() && ![v.name, v.plate_number, v.driver_name, v.make, v.model, v.type, v.group_name].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
     return true;
@@ -332,9 +339,10 @@ export const TrackingVehicles: React.FC = () => {
         crumbs={['HuduFreight', 'Fleet']}
         titlePlain="Fleet"
         titleEm="assets"
-        subtitle="Manage vehicles, individually tracked horses, and towable assets in one inventory with clear operating and ownership categories."
+        subtitle={telemetry ? `Showing vehicles whose position is: ${({ moving: 'moving now', stopped: 'recent, not moving', reporting: `reported within ${TELEMETRY_STALE_AFTER_MINUTES} min`, stale: `older than ${TELEMETRY_STALE_AFTER_MINUTES} min`, none: 'never received' } as Record<string, string>)[telemetry] ?? telemetry}.` : 'Manage vehicles, individually tracked horses, and towable assets in one inventory with clear operating and ownership categories.'}
         actions={
           <div className="trk-actions">
+            {telemetry && <Button variant="outline" asChild><Link to="/tracking/vehicles"><Icon name="x" size={14} /> Show all vehicles</Link></Button>}
 
             <Tip label="Refresh fleet data">
               <Button variant="outline" size="icon" aria-label="Refresh fleet data" onClick={reload}><Icon name="refresh" size={16} /></Button>

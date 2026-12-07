@@ -183,11 +183,20 @@ export async function updateJobCard(id: string, input: Partial<JobCardInput>): P
   }
 }
 
-export async function addJobItem(id: string, item: { type?: string; description: string; quantity?: number; unitPrice: number }) {
+export type ChargeTo = "customer" | "warranty" | "goodwill" | "internal"
+/**
+ * Adds a line. Anything not charged to the customer is kept off their invoice; a warranty line
+ * names its claim; a component line also appears in that component's service history (Hudumika
+ * migration 966).
+ */
+export async function addJobItem(id: string, item: { type?: string; description: string; quantity?: number; unitPrice: number; chargeTo?: ChargeTo; warrantyClaimId?: string; componentId?: string }) {
   const type = item.type === "parts" ? "part" : item.type
   return hudumika.post(`/v1/gereji/job-cards/${encodeURIComponent(id)}/lines`, {
     type: ["labour", "part", "sublet", "other"].includes(type ?? "") ? type : "labour",
     description: item.description, quantity: item.quantity ?? 1, unit_price: item.unitPrice,
+    ...(item.chargeTo && item.chargeTo !== "customer" ? { charge_to: item.chargeTo } : {}),
+    ...(item.warrantyClaimId ? { warranty_claim_id: item.warrantyClaimId } : {}),
+    ...(item.componentId ? { component_id: item.componentId } : {}),
   })
 }
 

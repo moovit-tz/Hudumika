@@ -12,9 +12,12 @@ import { NEXT_STAGES, STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-sta
  * "Create invoice" raises the FinOps sales invoice for the card's labour and
  * parts in one step.
  */
-export function JobCardActions({ job, openLines }: {
+export function JobCardActions({ job, openLines, claims = [], components = [] }: {
   job: { id: string; stage: HudumikaStage; invoiced: boolean; vehicleId?: string }
   openLines: { id: string; description: string }[]
+  /** Open warranty claims for this vehicle, and the components fitted to its passport. */
+  claims?: { id: string; label: string }[]
+  components?: { id: string; label: string }[]
 }) {
   const jobUrl = `/dashboard/jobcards/${job.id}`
   const router = useRouter()
@@ -24,6 +27,9 @@ export function JobCardActions({ job, openLines }: {
   const [itemDesc, setItemDesc] = useState("")
   const [itemQty, setItemQty] = useState("1")
   const [itemPrice, setItemPrice] = useState("")
+  const [chargeTo, setChargeTo] = useState("customer")
+  const [claimId, setClaimId] = useState("")
+  const [componentId, setComponentId] = useState("")
 
   const closed = job.stage === "delivered" || job.stage === "cancelled"
   const forward = NEXT_STAGES[job.stage].filter(s => s !== "cancelled")
@@ -58,9 +64,10 @@ export function JobCardActions({ job, openLines }: {
     e.preventDefault()
     const ok = await call("item", `/api/jobcards/${job.id}/items`, {
       method: "POST",
-      body: JSON.stringify({ type: itemType, description: itemDesc, quantity: Number(itemQty), unitPrice: Number(itemPrice) }),
+      body: JSON.stringify({ type: itemType, description: itemDesc, quantity: Number(itemQty), unitPrice: Number(itemPrice),
+        chargeTo, warrantyClaimId: chargeTo === "warranty" ? claimId || undefined : undefined, componentId: componentId || undefined }),
     })
-    if (ok) { setItemDesc(""); setItemPrice(""); setItemQty("1") }
+    if (ok) { setItemDesc(""); setItemPrice(""); setItemQty("1"); setChargeTo("customer"); setClaimId(""); setComponentId("") }
   }
 
   const removeItem = (lineId: string) =>
@@ -134,6 +141,21 @@ export function JobCardActions({ job, openLines }: {
               <input className="g-input" placeholder="Unit Price" type="number" step="0.01" min="0" required aria-label="Unit price"
                 value={itemPrice} onChange={e => setItemPrice(e.target.value)} />
             </div>
+            <select className="g-select" value={chargeTo} onChange={e => setChargeTo(e.target.value)} aria-label="Charged to">
+              <option value="customer">Charge the customer</option>
+              <option value="warranty" disabled={claims.length === 0}>Warranty{claims.length === 0 ? " (raise a claim first)" : ""}</option>
+              <option value="goodwill">Goodwill (no charge)</option>
+              <option value="internal">Internal</option>
+            </select>
+            {chargeTo === "warranty" && (
+              <select className="g-select" value={claimId} onChange={e => setClaimId(e.target.value)} aria-label="Warranty claim" required>
+                <option value="">Which claim…</option>{claims.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>)}
+            {components.length > 0 && (
+              <select className="g-select" value={componentId} onChange={e => setComponentId(e.target.value)} aria-label="Done on component">
+                <option value="">Whole vehicle / vessel</option>{components.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>)}
+            {chargeTo !== "customer" && <span style={{ fontSize: 12, color: "var(--g-text-muted)" }}>Kept off the customer&apos;s invoice.</span>}
             <button type="submit" className="g-btn g-btn-outline" disabled={busy !== null}>
               {busy === "item" ? "Adding…" : "+ Add Item"}
             </button>

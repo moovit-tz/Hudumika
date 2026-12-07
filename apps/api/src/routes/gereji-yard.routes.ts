@@ -27,7 +27,7 @@ const uuid = z.string().uuid();
 const T = (r: FastifyRequest) => r.user.tenant_id;
 class HttpError extends Error { constructor(public statusCode: number, message: string) { super(message); } }
 const SIZE_ORDER = ['small', 'medium', 'large', 'heavy'];
-const SPACE_TYPES = ['parking', 'wash_lane', 'reception', 'inspection', 'workshop_bay', 'secure_storage', 'collection'] as const;
+const SPACE_TYPES = ['parking', 'wash_lane', 'reception', 'inspection', 'workshop_bay', 'secure_storage', 'collection', 'berth', 'dry_dock'] as const;
 const NEXT_ACTION: Record<string, string> = {
   reception: 'Check in and park', parking: 'Waiting', secure_storage: 'In secure storage', inspection: 'Inspect',
   workshop_bay: 'Repair in progress', wash_lane: 'Wash in progress', collection: 'Ready for collection',

@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 export async function POST(req: Request, { params }: Ctx) {
   try {
-    const body = (await req.json()) as { type?: string; description: string; quantity?: number; unitPrice: number }
+    const body = (await req.json()) as Parameters<typeof addJobItem>[1]
     return NextResponse.json(await addJobItem((await params).id, body), { status: 201 })
   } catch (e) { return errorResponse(e) }
 }

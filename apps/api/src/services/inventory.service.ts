@@ -69,6 +69,25 @@ export interface RecordMovementInput {
 }
 
 export class InventoryService {
+  /**
+   * The batch to take `qty` of an item from at a location: earliest expiry first, never an
+   * expired batch, never one on hold. Returns '' for an item that isn't batch-tracked (and null
+   * when nothing eligible has enough), so callers can pass it straight to recordMovement.
+   */
+  static async pickIssueBatch(trx: Transaction<Database>, tenantId: string, itemId: string, locationId: string, qty: number): Promise<string | null> {
+    const item = await trx.selectFrom('inventory_items').select(['is_batch_tracked']).where('tenant_id', '=', tenantId).where('id', '=', itemId).executeTakeFirst();
+    if (!item?.is_batch_tracked) return '';
+    const today = new Date().toISOString().slice(0, 10);
+    const row = await trx.selectFrom('inventory_stock_levels as s').select(['s.batch_no'])
+      .where('s.tenant_id', '=', tenantId).where('s.item_id', '=', itemId).where('s.location_id', '=', locationId)
+      .where('s.qty_on_hand', '>=', String(qty))
+      .where(eb => eb.or([eb('s.expiry_date', 'is', null), eb('s.expiry_date', '>=', today)]))
+      .where(eb => eb.not(eb.exists(eb.selectFrom('inventory_batch_holds as h').select('h.id')
+        .whereRef('h.item_id', '=', 's.item_id').whereRef('h.batch_no', '=', 's.batch_no').where('h.tenant_id', '=', tenantId).where('h.status', '=', 'active'))))
+      .orderBy('s.expiry_date', 'asc').orderBy('s.batch_no', 'asc').executeTakeFirst();
+    return row ? row.batch_no : null;
+  }
+
   /** Resolves an entered quantity/UOM to the item's canonical base_uom,
    *  looking up the conversion factor from inventory_item_uoms unless the
    *  entered UOM already IS the base unit (factor 1, no lookup needed). */
@@ -88,6 +107,15 @@ export class InventoryService {
     const batchNo = (input.batchNo?.trim() || '');
     if (item.is_batch_tracked && !batchNo) {
       throw new InvalidMovement('This item is batch/lot-tracked — a batch number is required.');
+    }
+
+    // A batch on hold (a recall, a quality hold) can't be issued from anywhere: not sold, not fitted,
+    // not dispensed. It can still be moved (to quarantine, between branches) or sent back to the
+    // supplier (migration 964). For an item that isn't batch-tracked, a hold on '' covers all of it.
+    if (input.movementType === 'issue') {
+      const hold = await trx.selectFrom('inventory_batch_holds').select(['reason'])
+        .where('tenant_id', '=', tenantId).where('item_id', '=', input.itemId).where('batch_no', '=', batchNo).where('status', '=', 'active').executeTakeFirst();
+      if (hold) throw new InvalidMovement(`${batchNo ? `Batch ${batchNo}` : 'This item'} is on hold and can't be issued: ${hold.reason}`);
     }
 
     const baseQty = await InventoryService.toBaseQty(trx, tenantId, input.itemId, item.base_uom, input.enteredQty, input.enteredUom);

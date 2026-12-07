@@ -373,28 +373,66 @@ export default function NewJobCardPage() {
 
     try {
       let customerId: string | null = selectedCust?.id === "walkin" ? null : (selectedCust?.id ?? null)
-      if (newCustMode && newCustName) {
-        const r = await fetch("/api/customers", {
+      if (newCustMode && newCustName.trim()) {
+        const cr = await fetch("/api/customers", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: newCustName, phone: newCustPhone || null }),
+          body: JSON.stringify({ name: newCustName.trim(), phone: newCustPhone.trim() || null }),
         })
-        if (r.ok) customerId = (await r.json()).id
+        if (cr.ok) {
+          const cj = await cr.json()
+          customerId = cj.id ?? cj.data?.id ?? null
+        } else {
+          const err = await cr.json().catch(() => ({}))
+          setError((err.error ?? err.message ?? "Could not create customer").toUpperCase())
+          setSubmitting(false)
+          return
+        }
       }
 
+      const normPlate = plate.trim().toUpperCase()
       let vehicleId: string | null = existingVehicle?.id ?? null
-      if (isNewVehicle) {
-        const r = await fetch("/api/vehicles", {
+
+      if (!vehicleId) {
+        const vr = await fetch("/api/vehicles", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            plate: plate.trim(), make: effectiveMake, model: effectiveModel,
-            year: year ? Number(year) : null, fuelType,
-            color: color || null, customerId,
-            mileage: mileage ? Number(mileage) : null,
+            plate: normPlate,
+            make: effectiveMake || undefined,
+            model: effectiveModel || undefined,
+            year: year ? Math.round(Number(year)) : null,
+            fuelType: fuelType || "Petrol",
+            color: color.trim() || null,
+            customerId: customerId || undefined,
+            mileage: mileage ? Math.max(0, Math.round(Number(mileage))) : null,
           }),
         })
-        if (r.ok) vehicleId = (await r.json()).id
+        if (vr.ok) {
+          const vj = await vr.json()
+          vehicleId = vj.id ?? vj.vehicle?.id ?? null
+        } else if (vr.status === 409) {
+          // Vehicle already exists on file — resolve its ID cleanly by registration
+          const lr = await fetch(`/api/vehicles?q=${encodeURIComponent(normPlate)}`)
+          if (lr.ok) {
+            const list = await lr.json()
+            const arr = Array.isArray(list) ? list : (list.vehicles ?? [])
+            const match = arr.find((v: { plate?: string; registration?: string }) =>
+              (v.plate ?? v.registration ?? "").trim().toUpperCase() === normPlate,
+            )
+            if (match?.id) vehicleId = match.id
+          }
+        } else {
+          const err = await vr.json().catch(() => ({}))
+          setError((err.error ?? err.message ?? "Could not save vehicle").toUpperCase())
+          setSubmitting(false)
+          return
+        }
       }
-      if (!vehicleId) { setError("COULD NOT RESOLVE VEHICLE."); setSubmitting(false); return }
+
+      if (!vehicleId) {
+        setError("COULD NOT RESOLVE VEHICLE — CHECK PLATE NUMBER AND TRY AGAIN.")
+        setSubmitting(false)
+        return
+      }
 
       const scratchMap = canvasRef.current?.toDataURL("image/png") ?? null
       const r = await fetch("/api/jobcards", {
@@ -433,8 +471,8 @@ export default function NewJobCardPage() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <>
-      <Header title="NEW JOB CARD" />
-      <main>
+      <Header title="New Job Card" />
+      <main className="g-main">
         <div className="njw-wrap">
 
           {/* ── Step indicator ─────────────────────────────────────── */}
@@ -463,26 +501,58 @@ export default function NewJobCardPage() {
                 <span className="njw-step-num">01</span>
                 <div>
                   <div className="njw-step-title">VEHICLE</div>
-                  <div className="njw-step-sub">Enter the plate number and vehicle details</div>
+                  <div className="njw-step-sub">Enter the plate number on the left — lookup results appear on the right</div>
                 </div>
               </div>
 
-              <div className="njw-field">
-                <label className="njw-label" htmlFor="njw-plate">PLATE NUMBER</label>
-                <div className="njw-plate-row">
-                  <input id="njw-plate" className="njw-plate-input" value={plate} autoFocus
-                    onChange={e => { setPlate(e.target.value.toUpperCase()); setExisting(null); setIsNew(false) }}
-                    onKeyDown={e => e.key === "Enter" && (e.preventDefault(), lookupPlate())}
-                    placeholder="KDA 123B" />
-                  <button type="button" className="njw-lookup-btn" onClick={lookupPlate}
-                    disabled={!plate.trim()}>
-                    LOOKUP
-                  </button>
-                </div>
-              </div>
+              <div className="njw-step1-split">
+                {/* ── Left Half (50%): Plate Number + Lookup Trigger ── */}
+                <div className="njw-step1-left">
+                  <div className="njw-field" style={{ marginBottom: 0 }}>
+                    <label className="njw-label" htmlFor="njw-plate">PLATE NUMBER</label>
+                    <div className="njw-plate-row">
+                      <input id="njw-plate" className="njw-plate-input" value={plate} autoFocus
+                        onChange={e => { setPlate(e.target.value.toUpperCase()); setExisting(null); setIsNew(false) }}
+                        onKeyDown={e => e.key === "Enter" && (e.preventDefault(), lookupPlate())}
+                        placeholder="T 482 DQR" />
+                      <button type="button" className="njw-lookup-btn" onClick={lookupPlate}
+                        disabled={!plate.trim()}>
+                        LOOKUP
+                      </button>
+                    </div>
+                  </div>
 
-              {/* Existing vehicle — big car hero */}
-              {existingVehicle && (
+                  <div className="njw-lookup-guide">
+                    <div className="njw-lookup-guide-title">What Lookup checks</div>
+                    <ul>
+                      <li><strong>Garage Vehicle Registry</strong> — loads make, model, VIN, fuel type &amp; owner automatically.</li>
+                      <li><strong>Service &amp; Mileage History</strong> — pre-fills last recorded odometer reading.</li>
+                      <li><strong>TIRAMIS Cover Check</strong> — detects active motor policy details if available.</li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* ── Right Half (50%): Lookup Results Panel ── */}
+                <div className="njw-step1-right">
+                  <div className="njw-lookup-head">
+                    <span className="njw-label" style={{ margin: 0 }}>LOOKUP RESULTS</span>
+                    <span className={`g-badge ${existingVehicle ? "g-badge-green" : isNewVehicle ? "g-badge-yellow" : "g-badge-gray"}`}>
+                      {existingVehicle ? "Vehicle Found" : isNewVehicle ? "New Vehicle" : "Waiting for Plate"}
+                    </span>
+                  </div>
+
+                  {!existingVehicle && !isNewVehicle && (
+                    <div className="njw-lookup-empty">
+                      <div className="njw-lookup-empty-ic" aria-hidden="true">
+                        <Car size={28} />
+                      </div>
+                      <strong>Ready to look up a vehicle</strong>
+                      <p>Enter a registration plate on the left (e.g. <span className="g-mono">T 482 DQR</span>) and press <strong>LOOKUP</strong> to view matched specs or register a new vehicle.</p>
+                    </div>
+                  )}
+
+                  {/* Existing vehicle — big car hero */}
+                  {existingVehicle && (
                 <>
                   <CarHero
                     make={existingVehicle.make}
@@ -597,6 +667,8 @@ export default function NewJobCardPage() {
                   )}
                 </>
               )}
+                </div>{/* /njw-step1-right */}
+              </div>{/* /njw-step1-split */}
             </div>
           )}
 

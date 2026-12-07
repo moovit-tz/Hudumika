@@ -1,3 +1,4 @@
+import { SealDoorPanel } from './seal/SealDoorPanel.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -237,7 +238,8 @@ export function SealWarehouseLayout() {
                       { label: 'Volume', value: selected.volumeCbm ? vol(selected.volumeCbm) : null },
                     ]} />
                     <div className="sk-row-wrap"><Button variant="outline" size="sm" onClick={() => startEdit(selected)}><Icon name="edit" size={14} /><span>Edit</span></Button><Button variant="ghost" size="sm" loading={busy === 'delete'} onClick={remove}><Icon name="trash" size={14} /><span>Delete</span></Button></div>
-                    <h3 className="sk-subhead">By tier</h3>
+                    {selected.locationType === 'dock' && id && <><h3 className="sk-subhead">Dock door</h3><SealDoorPanel compartmentId={id} doorId={selected.id} canEdit /></>}
+                    {selected.locationType !== 'dock' && <h3 className="sk-subhead">By tier</h3>}
                     <ol className="sk-tiers">
                       {selected.tiers.map(t => (
                         <li key={t.tier}>
@@ -256,7 +258,16 @@ export function SealWarehouseLayout() {
                   { label: 'Placed on the plan', value: floor ? `${floor.placedCount} of ${floor.placedCount + floor.unplacedCount}` : null },
                   { label: 'Volume', value: floor && floor.volumeCapacityCbm > 0 ? `${vol(floor.volumeUsedCbm)} of ${vol(floor.volumeCapacityCbm)}` : null },
                 ]} />
-                <p className="sk-sub">Select a location on the plan to see what is stored on each tier.</p>
+                <p className="sk-sub">Select a location on the plan to see what is stored on each tier, or a dock door to see its bookings.</p>
+                {(() => {
+                  // Listed here too, so doors work even when their position on the plan isn't drawn yet.
+                  const doors = (data?.floors ?? []).flatMap(f => f.locations).filter(l => l.locationType === 'dock');
+                  return doors.length === 0
+                    ? <p className="sk-sub">No dock doors yet: add a location of type Dock to schedule trucks against it.</p>
+                    : <><h3 className="sk-subhead">Dock doors</h3><ul className="sk-list">{doors.map(d => (
+                        <li key={d.id}><span className="sk-mono">{d.code}</span>{d.gridRow == null && <span className="sk-sub">Not placed on the plan</span>}
+                          <Button variant="ghost" size="sm" onClick={() => { setSelected(d); setEdit(null); }}>Bookings</Button></li>))}</ul></>;
+                })()}
               </SealSideCard>
             )} />
         )}

@@ -26,6 +26,7 @@ npm run lint          # eslint . --ext .ts,.tsx
 - `apps/api` — Fastify + Kysely + Postgres backend.
 - `apps/web` — React 19 SPA (Vite).
 - `packages/types` (`@hudumika/types`) — the **real** shared source of truth for TS interfaces between frontend and backend. Any new DB-backed entity gets its interface here, imported by both apps. This one is actively used everywhere — trust it.
+- `gereji/gereji-app` — Gereji, a standalone Next.js app (its own lockfile, outside the workspaces) with **no database of its own**: it calls this API as the signed-in Ondi user. `npm run verify` doesn't cover it; run `npx tsc --noEmit -p .` and `npx eslint` there. See its README.
 - `packages/ui` (`@hudumika/ui`) and `packages/api-client` (`@hudumika/api-client`) — **do not use these.** See "Known dead ends."
 
 ## Backend conventions (`apps/api`)

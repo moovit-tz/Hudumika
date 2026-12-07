@@ -38,6 +38,18 @@ function NewEstimate() {
 
   const vehicle = useMemo(() => vehicles.find(v => v.id === vehicleId), [vehicles, vehicleId])
 
+  // Started from the quick calculator: take its lines over (once) so nothing is retyped.
+  useEffect(() => {
+    if (sp.get("from") !== "calculator") return
+    try {
+      const raw = sessionStorage.getItem("gereji-calc-lines")
+      sessionStorage.removeItem("gereji-calc-lines")
+      const parsed = raw ? (JSON.parse(raw) as DraftLine[]) : []
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hand-off from sessionStorage on arrival
+      if (parsed.length) setLines(parsed.map(l => ({ ...l, key: crypto.randomUUID() })))
+    } catch { /* nothing to take over */ }
+  }, [sp])
+
   // Started from a diagram or catalogue part: begin with that part at its catalogue price.
   const productId = sp.get("productId")
   useEffect(() => {

@@ -17,6 +17,7 @@ export * from './cms.js';
 export * from './workflow.js';
 export * from './seal.js';
 export * from './seal-facility.js';
+export * from './hudufreight-ops.js';
 export * from './workflow-studio.js';
 export * from './onsite.js';
 export * from './mail.js';

@@ -6,10 +6,12 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Search, Globe, Maximize, Minimize, Moon, Sun, Bell,
+  Search, Maximize, Minimize, Moon, Sun, Bell,
   LogOut, User, Lock, Building2, ChevronDown,
   Check, CheckCheck, Trash2, X, Car, UserCircle, ClipboardList, ArrowRight, Clock,
 } from "lucide-react"
+import { useI18n } from "@/lib/i18n"
+import { LANG_OPTIONS } from "@/lib/i18n-dict"
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
@@ -24,13 +26,7 @@ type SearchResults = {
   jobCards:  Array<{ id: string; number: string; status: string }>
 }
 
-// ─── Languages ──────────────────────────────────────────────────────────
-
-const LANGS = [
-  { code: "en", label: "English",    flag: "🇬🇧" },
-  { code: "zh", label: "中文",        flag: "🇨🇳" },
-  { code: "sw", label: "Kiswahili",  flag: "🇹🇿" },
-]
+// ─── Languages (from @/lib/i18n-dict) ───────────────────────────────────
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
@@ -49,6 +45,7 @@ type Props = { logoUrl?: string | null; companyName?: string | null }
 export function AppBar({ logoUrl, companyName }: Props) {
   const { data: session } = useSession()
   const path = usePathname()
+  const { lang, setLang, t } = useI18n()
 
   // Panel open states
   const [searchOpen, setSearchOpen] = useState(false)
@@ -59,7 +56,6 @@ export function AppBar({ logoUrl, companyName }: Props) {
   // Preferences
   const [theme, setTheme] = useState<"light" | "dark">("light")
   const [isFs,  setFs]    = useState(false)
-  const [lang,  setLang]  = useState("en")
   const [logoFailed, setLogoFailed] = useState(false)
 
   // Search state
@@ -81,11 +77,10 @@ export function AppBar({ logoUrl, companyName }: Props) {
   // ── Init from localStorage ──────────────────────────────────────────
 
   useEffect(() => {
-    const savedLang  = localStorage.getItem("gereji-lang")  ?? "en"
     const savedTheme = (localStorage.getItem("theme") ?? "light") as "light" | "dark"
-    setLang(savedLang)
+    // Saved preferences are read after hydration (the server can't see localStorage).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(savedTheme)
-    document.documentElement.lang = savedLang
     document.documentElement.setAttribute("data-theme", savedTheme)
     const onFs = () => setFs(!!document.fullscreenElement)
     document.addEventListener("fullscreenchange", onFs)
@@ -119,25 +114,46 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
   // ── Search panel focus + recent ────────────────────────────────────
 
+  const openSearch = useCallback(() => {
+    setQuery(""); setResults(null); setSearchLoading(false)
+    try { setRecent(JSON.parse(localStorage.getItem("gereji-searches") ?? "[]")) } catch { /* empty */ }
+    setSearchOpen(true)
+  }, [])
+
   useEffect(() => {
     if (!searchOpen) return
-    setQuery(""); setResults(null)
-    try { setRecent(JSON.parse(localStorage.getItem("gereji-searches") ?? "[]")) } catch { /* empty */ }
-    setTimeout(() => searchInputRef.current?.focus(), 60)
+    const t = setTimeout(() => searchInputRef.current?.focus(), 60)
+    return () => clearTimeout(t)
   }, [searchOpen])
+
+  // ⌘K / Ctrl+K opens search (the shortcut shown on the search button).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch() }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [openSearch])
+
+  function changeQuery(q: string) {
+    setQuery(q)
+    if (q.length < 2) { setResults(null); setSearchLoading(false) } else setSearchLoading(true)
+  }
 
   // ── Debounced search ───────────────────────────────────────────────
 
   useEffect(() => {
-    if (!query || query.length < 2) { setResults(null); return }
-    setSearchLoading(true)
+    if (!query || query.length < 2) return
+    let gone = false
     const t = setTimeout(async () => {
       try {
         const r = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
-        setResults(await r.json())
-      } finally { setSearchLoading(false) }
+        const d = r.ok ? await r.json() : { vehicles: [], customers: [], jobCards: [] }
+        if (!gone) setResults(d)
+      } catch { if (!gone) setResults({ vehicles: [], customers: [], jobCards: [] }) }
+      finally { if (!gone) setSearchLoading(false) }
     }, 300)
-    return () => clearTimeout(t)
+    return () => { gone = true; clearTimeout(t) }
   }, [query])
 
   // ── Actions ────────────────────────────────────────────────────────
@@ -154,10 +170,9 @@ export function AppBar({ logoUrl, companyName }: Props) {
     else document.exitFullscreen?.()
   }
 
-  function changeLang(code: string) {
-    setLang(code); setLangOpen(false)
-    document.documentElement.lang = code
-    localStorage.setItem("gereji-lang", code)
+  function changeLang(code: (typeof LANG_OPTIONS)[number]["code"]) {
+    setLang(code)
+    setLangOpen(false)
   }
 
   async function markNotiRead(id: string) {
@@ -187,7 +202,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
     ? session.user.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
     : "G"
   const unread      = notifs.filter(n => !n.isRead).length
-  const activeLang  = LANGS.find(l => l.code === lang) ?? LANGS[0]
+  const activeLang  = LANG_OPTIONS.find(l => l.code === lang) ?? LANG_OPTIONS[1]
   const hasResults  = results && (results.vehicles.length + results.customers.length + results.jobCards.length) > 0
 
   // ── Render ─────────────────────────────────────────────────────────
@@ -204,14 +219,14 @@ export function AppBar({ logoUrl, companyName }: Props) {
               <input
                 ref={searchInputRef}
                 className="g-srch-input"
-                placeholder="Search vehicles, customers, job cards…"
+                placeholder={t("search.placeholder")}
                 value={query}
-                onChange={e => setQuery(e.target.value)}
+                onChange={e => changeQuery(e.target.value)}
                 onKeyDown={e => { if (e.key === "Escape") setSearchOpen(false) }}
                 aria-label="Search"
               />
               {query && (
-                <button type="button" className="g-srch-clear" onClick={() => setQuery("")} aria-label="Clear search">
+                <button type="button" className="g-srch-clear" onClick={() => changeQuery("")} aria-label="Clear search">
                   <X size={15} />
                 </button>
               )}
@@ -231,7 +246,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
                 <div className="g-srch-group">
                   <div className="g-srch-group-label">Recent</div>
                   {recent.map(r => (
-                    <button key={r} type="button" className="g-srch-item" onClick={() => setQuery(r)}>
+                    <button key={r} type="button" className="g-srch-item" onClick={() => changeQuery(r)}>
                       <Clock size={13} className="g-srch-ic" /> {r}
                     </button>
                   ))}
@@ -289,7 +304,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
               )}
 
               {!query && recent.length === 0 && (
-                <div className="g-srch-status g-srch-hint">Type at least 2 characters to search</div>
+                <div className="g-srch-status g-srch-hint">{t("search.hint")}</div>
               )}
             </div>
           </div>
@@ -322,36 +337,41 @@ export function AppBar({ logoUrl, companyName }: Props) {
             </Link>
           )}
 
-          <button type="button" className="vx-search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search">
+          <button type="button" className="vx-search-trigger" onClick={openSearch} aria-label="Search">
             <Search size={17} aria-hidden="true" />
-            <span>Search vehicles, customers, job cards…</span>
+            <span>{t("search.placeholder")}</span>
             <kbd className="g-header-kbd">⌘K</kbd>
           </button>
-
-          <div className="vx-header-metrics">
-            <Link href="/dashboard/diagrams" className="vx-header-metric">
-              <span className="vx-metric-ic"><Car size={15} /></span>
-              <span>Diagrams</span>
-            </Link>
-          </div>
         </div>
 
-        {/* Right Frosted Capsule: Language, Fullscreen, Theme, Bell, User */}
+        {/* Right Capsule: Language, Fullscreen, Theme, Bell, User */}
         <div className="vx-header-tools">
 
         {/* Language switcher */}
         <div className="g-lang-wrap" ref={langRef}>
-          <button type="button" className="g-hdr-icon-btn g-lang-btn" onClick={() => { setLangOpen(v => !v); setNotiOpen(false); setUserOpen(false) }} aria-label={`Language: ${activeLang.label}`}>
-            <Globe size={19} />
-            <span className="g-lang-code">{lang.toUpperCase()}</span>
+          <button
+            type="button"
+            className={`vx-lang-btn${langOpen ? " is-open" : ""}`}
+            onClick={() => { setLangOpen(v => !v); setNotiOpen(false); setUserOpen(false) }}
+            aria-expanded={langOpen}
+            aria-haspopup="listbox"
+            aria-label={`Language: ${activeLang.label}`}
+            title={`${activeLang.label} (${activeLang.sub})`}
+          >
+            <span className="vx-lang-flag" aria-hidden="true">{activeLang.flag}</span>
+            <span className="vx-lang-code">{activeLang.short}</span>
+            <ChevronDown size={13} className={`g-lang-caret${langOpen ? " open" : ""}`} aria-hidden="true" />
           </button>
           {langOpen && (
             <div className="g-lang-menu" role="listbox" aria-label="Select language">
-              {LANGS.map(l => (
+              {LANG_OPTIONS.map(l => (
                 <button key={l.code} type="button" role="option" aria-selected={l.code === lang} className={`g-lang-item${l.code === lang ? " active" : ""}`} onClick={() => changeLang(l.code)}>
-                  <span aria-hidden="true">{l.flag}</span>
-                  <span>{l.label}</span>
-                  {l.code === lang && <Check size={13} style={{ marginLeft: "auto" }} aria-hidden="true" />}
+                  <span className="g-lang-flag" aria-hidden="true">{l.flag}</span>
+                  <span className="g-lang-texts">
+                    <strong>{l.label}</strong>
+                    <small>{l.sub}</small>
+                  </span>
+                  {l.code === lang && <Check size={14} className="g-lang-check" aria-hidden="true" />}
                 </button>
               ))}
             </div>
@@ -428,46 +448,50 @@ export function AppBar({ logoUrl, companyName }: Props) {
           )}
         </div>
 
-        <div className="g-topbar-divider" />
+        {path === "/dashboard" && (
+          <>
+            <div className="g-topbar-divider" />
 
-        {/* User menu */}
-        <div className="g-topbar-user" ref={userRef}>
-          <button type="button" className="g-topbar-user-btn" onClick={() => { setUserOpen(v => !v); setLangOpen(false); setNotiOpen(false) }} aria-expanded={userOpen} aria-haspopup="menu">
-            <div className="g-hdr-avatar" aria-hidden="true">
-              {session?.user?.image
-                ? <img src={session.user.image} alt={initials} className="g-hdr-avatar-img" />
-                : <span>{initials}</span>}
-            </div>
-            <div className="g-topbar-user-info">
-              <span className="g-topbar-user-name">{session?.user?.name ?? "User"}</span>
-              <span className="g-topbar-user-role">{session?.user?.role ?? ""}</span>
-            </div>
-            <ChevronDown size={16} className={`g-topbar-caret${userOpen ? " open" : ""}`} aria-hidden="true" />
-          </button>
-
-          {userOpen && (
-            <div className="g-topbar-user-menu" role="menu">
-              <div className="g-topbar-user-header">
-                <div className="g-topbar-user-hname">{session?.user?.name}</div>
-                <div className="g-topbar-user-hemail">{session?.user?.email}</div>
-              </div>
-              <div className="g-topbar-user-sep" />
-              <Link href="/dashboard/settings/profile" className="g-topbar-user-item" role="menuitem" onClick={() => setUserOpen(false)}>
-                <User size={15} /> Edit Profile
-              </Link>
-              <Link href="/dashboard/settings/security" className="g-topbar-user-item" role="menuitem" onClick={() => setUserOpen(false)}>
-                <Lock size={15} /> Change Password
-              </Link>
-              <Link href="/dashboard/settings" className="g-topbar-user-item" role="menuitem" onClick={() => setUserOpen(false)}>
-                <Building2 size={15} /> Company Settings
-              </Link>
-              <div className="g-topbar-user-sep" />
-              <button type="button" className="g-topbar-user-item g-topbar-user-signout" role="menuitem" onClick={() => signOut({ callbackUrl: "/login" })}>
-                <LogOut size={15} /> Sign Out
+            {/* User menu (Home only — on workspace pages profile lives in the sidebar) */}
+            <div className="g-topbar-user" ref={userRef}>
+              <button type="button" className="g-topbar-user-btn" onClick={() => { setUserOpen(v => !v); setLangOpen(false); setNotiOpen(false) }} aria-expanded={userOpen} aria-haspopup="menu">
+                <div className="g-hdr-avatar" aria-hidden="true">
+                  {session?.user?.image
+                    ? <img src={session.user.image} alt={initials} className="g-hdr-avatar-img" />
+                    : <span>{initials}</span>}
+                </div>
+                <div className="g-topbar-user-info">
+                  <span className="g-topbar-user-name">{session?.user?.name ?? "User"}</span>
+                  <span className="g-topbar-user-role">{session?.user?.role ?? ""}</span>
+                </div>
+                <ChevronDown size={16} className={`g-topbar-caret${userOpen ? " open" : ""}`} aria-hidden="true" />
               </button>
+
+              {userOpen && (
+                <div className="g-topbar-user-menu" role="menu">
+                  <div className="g-topbar-user-header">
+                    <div className="g-topbar-user-hname">{session?.user?.name}</div>
+                    <div className="g-topbar-user-hemail">{session?.user?.email}</div>
+                  </div>
+                  <div className="g-topbar-user-sep" />
+                  <Link href="/dashboard/settings/profile" className="g-topbar-user-item" role="menuitem" onClick={() => setUserOpen(false)}>
+                    <User size={15} /> {t("user.editProfile")}
+                  </Link>
+                  <Link href="/dashboard/settings/security" className="g-topbar-user-item" role="menuitem" onClick={() => setUserOpen(false)}>
+                    <Lock size={15} /> {t("user.changePassword")}
+                  </Link>
+                  <Link href="/dashboard/settings" className="g-topbar-user-item" role="menuitem" onClick={() => setUserOpen(false)}>
+                    <Building2 size={15} /> {t("user.companySettings")}
+                  </Link>
+                  <div className="g-topbar-user-sep" />
+                  <button type="button" className="g-topbar-user-item g-topbar-user-signout" role="menuitem" onClick={() => signOut({ callbackUrl: "/login" })}>
+                    <LogOut size={15} /> {t("user.signOut")}
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
 
         </div>{/* vx-header-tools */}
 

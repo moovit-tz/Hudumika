@@ -1318,6 +1318,8 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
     const result = await fiscaliseInvoice(user.tenant_id, id);
 
     if (!result.success) {
+      // No reply from TRA: the receipt may be filed; don't present it as a plain failure.
+      if (result.uncertain) return reply.status(409).send({ error: result.error, uncertain: true, rctvNum: result.receiptNumber, verificationUrl: result.verificationUrl });
       return reply.status(400).send({
         error: result.error,
         ackCode: result.ackCode,

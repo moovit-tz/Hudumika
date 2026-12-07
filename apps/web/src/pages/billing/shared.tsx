@@ -78,7 +78,7 @@ export interface Invoice {
   received: number;
   hasNote?: boolean;
   // TRA VFD fiscalization
-  traStatus?: string;       // 'pending' | 'submitted' | 'failed' | 'skipped'
+  traStatus?: string;       // 'pending' | 'submitted' | 'failed' | 'skipped' | 'uncertain' (no reply from TRA)
   traRctvnum?: string;      // Verification number printed/QR-encoded on the receipt
   traQrUrl?: string;        // Real TRA verify-portal URL for the QR code
   traAckCode?: number;      // 0 = accepted by TRA

@@ -1,4 +1,6 @@
 import { auth } from "@/lib/auth"
+import { cookies } from "next/headers"
+import { isLang, translate, type Lang } from "@/lib/i18n-dict"
 import { getWorkspace } from "@/lib/data/workspace"
 import { getOverview } from "@/lib/data/overview"
 import { listInvoices, OPEN_INVOICE_STATUSES } from "@/lib/data/invoices"
@@ -13,7 +15,6 @@ import {
   Plane,
   ChevronRight,
   Star,
-  MessageSquare,
   Car,
   ClipboardList,
   Receipt,
@@ -23,10 +24,14 @@ import {
 export default async function DashboardPage() {
   const session = await auth()
   const currency = await getCurrency()
+  const cookieStore = await cookies()
+  const rawLang = cookieStore.get("gereji-lang")?.value
+  const lang: Lang = isLang(rawLang) ? rawLang : "en"
+  const t = (k: string) => translate(lang, k)
 
   // Time-of-day greeting (EAT = UTC+3)
   const hour = (new Date().getUTCHours() + 3) % 24
-  const timeGreeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
+  const timeGreeting = hour < 12 ? t("home.morning") : hour < 17 ? t("home.afternoon") : t("home.evening")
   const firstName = session!.user.name?.split(" ")[0] ?? "there"
 
   const ws = await getWorkspace()
@@ -49,34 +54,44 @@ export default async function DashboardPage() {
   const dash = "—"
 
   const kpis = [
-    { label: "Active Job Cards", value: ov ? String(ov.stats.activeJobs) : dash, sub: ov ? `${ov.stats.vehiclesInBay} in the workshop · ${ov.stats.pendingJobs} waiting` : "Couldn't load", Icon: ClipboardList },
-    { label: "Registered Vehicles", value: ov ? String(ov.stats.totalVehicles) : dash, sub: ov ? `${ov.stats.totalCustomers} customers` : "Couldn't load", Icon: Car },
-    { label: "Received, last 30 days", value: revenue30 == null ? dash : formatCurrency(revenue30, currency), sub: "Payments on workshop invoices", Icon: TrendingUp },
-    { label: "Open Invoices", value: openBalance == null ? dash : formatCurrency(openBalance, currency), sub: open ? `${open.length} unpaid or part-paid in FinOps` : "Couldn't load", Icon: Receipt },
+    { label: t("home.kpi.activeJobs"), value: ov ? String(ov.stats.activeJobs) : dash, sub: ov ? `${ov.stats.vehiclesInBay} in the workshop · ${ov.stats.pendingJobs} waiting` : "Couldn't load", Icon: ClipboardList },
+    { label: t("home.kpi.vehicles"), value: ov ? String(ov.stats.totalVehicles) : dash, sub: ov ? `${ov.stats.totalCustomers} ${t("nav.customers").toLowerCase()}` : "Couldn't load", Icon: Car },
+    { label: t("home.kpi.received30"), value: revenue30 == null ? dash : formatCurrency(revenue30, currency), sub: "FinOps", Icon: TrendingUp },
+    { label: t("home.kpi.openInvoices"), value: openBalance == null ? dash : formatCurrency(openBalance, currency), sub: open ? `${open.length} · FinOps` : "Couldn't load", Icon: Receipt },
   ]
 
   return (
     <div className="svc-home">
       <main className="svc-home-content">
 
-        {/* ── Welcome banner ──────────────────────────────────────────── */}
-        <div className="svc-welcome">
-          <div className="svc-welcome-status">
-            <span>Garage Operations</span>
-            <span className="svc-welcome-dot" />
-            <span>Connected to Hudumika</span>
-            <span aria-hidden>·</span>
-            <span>{new Date().toLocaleDateString("en-TZ", { weekday: "long", day: "numeric", month: "long" })}</span>
+        {/* ── Compact Welcome + Quick Actions Strip ─────────────────── */}
+        <div className="svc-welcome svc-welcome-row">
+          <div>
+            <div className="svc-welcome-status">
+              <span>{t("home.ops")}</span>
+              <span className="svc-welcome-dot" />
+              <span>{t("home.connected")}</span>
+              <span aria-hidden>·</span>
+              <span>{new Date().toLocaleDateString("en-TZ", { weekday: "long", day: "numeric", month: "long" })}</span>
+            </div>
+            <h1 className="svc-welcome-heading">
+              {timeGreeting}, <span className="svc-welcome-name">{firstName}</span>.
+            </h1>
+            <p className="svc-welcome-sub">
+              {company?.name ?? "Your garage"} &middot; {planName} {t("home.plan")} &middot; {currency}
+            </p>
           </div>
-          <h1 className="svc-welcome-heading">
-            {timeGreeting}, <span className="svc-welcome-name">{firstName}</span>.
-          </h1>
-          <p className="svc-welcome-sub">
-            {company?.name ?? "Your garage"} &middot; {planName} plan &middot; {currency}
-          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <Link href="/dashboard/billing" className="g-btn g-btn-outline">
+              {t("home.billingUsage")}
+            </Link>
+            <Link href="/dashboard/gms" className="g-btn g-btn-primary">
+              <Star size={14} /> {t("home.openGms")}
+            </Link>
+          </div>
         </div>
 
-        {/* ── Buildora-style KPI Summary Strip ────────────────────────── */}
+        {/* ── KPI Summary Strip ─────────────────────────────────────── */}
         <div className="bld-kpi-grid">
           {kpis.map((k) => (
             <div className="bld-kpi-card" key={k.label}>
@@ -92,33 +107,15 @@ export default async function DashboardPage() {
           ))}
         </div>
 
-        {/* ── Services heading ────────────────────────────────────────── */}
-        <div className="svc-page-intro">
-          <div>
-            <h2 className="svc-intro-title">Modules &amp; Workspaces</h2>
-            <p className="svc-intro-sub">Jump directly into your active workshop, aviation parts, insurance and billing modules</p>
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <Link href="/dashboard/billing" className="g-btn g-btn-outline">
-              Billing &amp; Usage
-            </Link>
-            <Link href="/dashboard/gms" className="g-btn g-btn-primary">
-              <Star size={14} /> Open GMS Board
-            </Link>
-          </div>
-        </div>
-
         {/* ── 4 Active Service Cards ──────────────────────────────────── */}
         <div className="svc-grid">
           <Link href="/dashboard/gms" className="svc-card svc-card-active">
             <div className="svc-card-header">
               <div className="svc-icon-wrap svc-icon-blue"><Wrench size={22} /></div>
-              <span className="svc-active-badge">Active</span>
+              <span className="svc-active-badge">{t("home.mod.active")}</span>
             </div>
-            <h3 className="svc-card-title">Garage Management</h3>
-            <p className="svc-card-desc">
-              Job cards, vehicle VIN history, multi-point inspections, FinOps invoicing and bay utilisation.
-            </p>
+            <h3 className="svc-card-title">{t("home.mod.gmsTitle")}</h3>
+            <p className="svc-card-desc">{t("home.mod.gmsDesc")}</p>
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
 
@@ -126,12 +123,10 @@ export default async function DashboardPage() {
           <Link href="/dashboard/anga" className="svc-card svc-card-active">
             <div className="svc-card-header">
               <div className="svc-icon-wrap svc-icon-green"><Plane size={22} /></div>
-              <span className="svc-active-badge">Active</span>
+              <span className="svc-active-badge">{t("home.mod.active")}</span>
             </div>
-            <h3 className="svc-card-title">ANGA PartsOS &amp; AOG</h3>
-            <p className="svc-card-desc">
-              Aviation spares catalogue, 24/7 AOG SLA clocks, landed-cost quoting, AVL vendors and serialised stock.
-            </p>
+            <h3 className="svc-card-title">{t("home.mod.angaTitle")}</h3>
+            <p className="svc-card-desc">{t("home.mod.angaDesc")}</p>
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
           )}
@@ -140,12 +135,10 @@ export default async function DashboardPage() {
           <Link href="/dashboard/insurance" className="svc-card svc-card-active">
             <div className="svc-card-header">
               <div className="svc-icon-wrap svc-icon-purple"><Shield size={22} /></div>
-              <span className="svc-active-badge">Active</span>
+              <span className="svc-active-badge">{t("home.mod.active")}</span>
             </div>
-            <h3 className="svc-card-title">Insurance Services</h3>
-            <p className="svc-card-desc">
-              Motor policy registry, renewal alerts, accident claim adjudication and insurer repair settlements.
-            </p>
+            <h3 className="svc-card-title">{t("home.mod.insTitle")}</h3>
+            <p className="svc-card-desc">{t("home.mod.insDesc")}</p>
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
           )}
@@ -154,12 +147,10 @@ export default async function DashboardPage() {
           <Link href="/dashboard/store" className="svc-card svc-card-active">
             <div className="svc-card-header">
               <div className="svc-icon-wrap svc-icon-amber"><ShoppingBag size={22} /></div>
-              <span className="svc-active-badge">Active</span>
+              <span className="svc-active-badge">{t("home.mod.active")}</span>
             </div>
-            <h3 className="svc-card-title">Spares Store &amp; Parts</h3>
-            <p className="svc-card-desc">
-              Workshop parts stock, low-stock reorder alerts, OEM catalogue orders and customer fulfilment.
-            </p>
+            <h3 className="svc-card-title">{t("home.mod.storeTitle")}</h3>
+            <p className="svc-card-desc">{t("home.mod.storeDesc")}</p>
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
           )}
@@ -199,20 +190,6 @@ export default async function DashboardPage() {
           </div>
             )
           })()}
-        </div>
-
-        {/* ── Support ─────────────────────────────────────────────────── */}
-        <div className="svc-help-card">
-          <div className="svc-help-icon-wrap">
-            <MessageSquare size={26} />
-          </div>
-          <div className="svc-help-body">
-            <div className="svc-help-title">Need help configuring bays, ANGA or FinOps billing?</div>
-            <div className="svc-help-desc">
-              Open a support ticket or reach out to our Hudumika onboarding engineers for workshop setup and data migration.
-            </div>
-          </div>
-          <a href={`${hudumikaUrl}/support-ticket`} className="g-btn g-btn-outline">Open a support ticket</a>
         </div>
 
       </main>

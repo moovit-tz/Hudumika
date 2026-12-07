@@ -1,3 +1,4 @@
+import { cargoUtilisation } from '@hudumika/types';
 import './FreightOperations.css';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
@@ -35,6 +36,8 @@ interface RouteResult {
 interface Vehicle {
   id: string; name: string; plate_number: string | null; type: string;
   driver_name: string | null; driver_id: string | null; current_load_pct: number | null;
+  payload_capacity_kg?: number | null;
+  current_trip?: { id: string; cargo_type: string | null; cargo_weight_kg: number | null } | null;
 }
 
 function ClickToAddWaypoint({ onAdd }: { onAdd: (pos: [number, number]) => void }) {
@@ -211,17 +214,31 @@ export const TrackingRoutePlanner: React.FC = () => {
             </div>
             <Icon name="info" size={14} style={{ color: 'var(--ink3)' }} />
           </div>
-          <div className="rp-widget-cargo-type">
-            <Icon name="package" size={14} color="var(--blue)" /> {selectedVehicle.type === 'REFRIGERATED' ? 'Refrigerated' : 'General Cargo'}
-          </div>
-          <div className="rp-widget-label">Cargo Weight</div>
-          <div className="rp-widget-val-row">
-            <span className="rp-widget-val">{(selectedVehicle as any).current_trip?.cargo_weight_kg == null ? 'Not recorded' : `${Number((selectedVehicle as any).current_trip.cargo_weight_kg).toLocaleString()} kg`}</span>
-            <span className="rp-widget-val-sub">{selectedVehicle.current_load_pct ?? 0}% of capacity</span>
-          </div>
-          <div className="rp-widget-bar-bg">
-            <div className="rp-widget-bar-fill" style={{ width: `${selectedVehicle.current_load_pct ?? 0}%` }}></div>
-          </div>
+          {(() => {
+            // Utilisation = measured cargo weight ÷ rated payload; unknown inputs are named, never 0%.
+            const trip = selectedVehicle.current_trip;
+            const u = cargoUtilisation(trip?.cargo_weight_kg, selectedVehicle.payload_capacity_kg);
+            const weightLink = trip ? <Link to={`/tracking/shipments/${trip.id}`}>record the cargo weight</Link> : <>assign a trip with a cargo weight</>;
+            const capLink = <Link to={`/tracking/vehicles/${selectedVehicle.id}`}>record the vehicle&apos;s rated payload</Link>;
+            return <>
+              <div className="rp-widget-cargo-type">
+                <Icon name="package" size={14} color="var(--blue)" /> {trip?.cargo_type ?? (trip ? 'Cargo type not recorded' : 'No trip in progress')}
+              </div>
+              <div className="rp-widget-label">Cargo weight</div>
+              <div className="rp-widget-val-row">
+                <span className="rp-widget-val">{u.weightKg == null ? 'Not recorded' : `${u.weightKg.toLocaleString()} kg`}</span>
+                <span className="rp-widget-val-sub">{u.state === 'known' ? `${u.pct}% of ${u.capacityKg.toLocaleString()} kg rated payload` : 'Utilisation unknown'}</span>
+              </div>
+              {u.state === 'known'
+                ? <div className="rp-widget-bar-bg" role="progressbar" aria-valuenow={u.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Load utilisation">
+                    <div className="rp-widget-bar-fill" style={{ width: `${Math.min(100, u.pct)}%`, background: u.pct > 100 ? 'var(--red)' : undefined }}></div>
+                  </div>
+                : <p className="rp-widget-label" style={{ marginTop: 6 }}>
+                    Missing: {u.state === 'missing_weight' ? <>cargo weight ({weightLink})</> : u.state === 'missing_capacity' ? <>rated payload ({capLink})</> : <>cargo weight ({weightLink}) and rated payload ({capLink})</>}.
+                  </p>}
+              {u.state === 'known' && u.pct > 100 && <p className="rp-widget-label" style={{ color: 'var(--red)' }}>Over the rated payload.</p>}
+            </>;
+          })()}
         </div>
       )}
 

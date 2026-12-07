@@ -79,6 +79,9 @@ export interface TRAInvoiceResult {
   ackCode?: number;
   ackMsg?: string;
   error?: string;
+  /** No reply from TRA: the receipt may or may not be filed; nothing is resent until someone checks. */
+  uncertain?: boolean;
+  verificationUrl?: string;
 }
 
 export interface TRAVerifyResult {
@@ -581,6 +584,19 @@ export const TRAService = {
 
       if (!invoice) return { success: false, error: 'Invoice not found' };
 
+      // A previous submission got no reply: TRA may already hold that receipt. Sending again would
+      // file a second receipt for the same sale, so stop until someone has checked TRA's own
+      // verification page and recorded the answer (resolveUncertainSubmission below).
+      if (invoice.tra_status === 'uncertain') {
+        return {
+          success: false,
+          uncertain: true,
+          error: `The last submission (receipt ${invoice.tra_rctvnum ?? invoice.tra_rctnum}) got no reply from TRA, so it may already be filed. ` +
+                 `Check it on TRA's verification page, then record whether TRA has it before submitting again.`,
+          verificationUrl: invoice.tra_qr_url ?? undefined,
+        } as TRAInvoiceResult;
+      }
+
       // Don't re-submit if already successfully submitted
       if (invoice.tra_status === 'submitted' && invoice.tra_ack_code === 0) {
         return {
@@ -814,7 +830,9 @@ export const TRAService = {
       const environment = (config.environment || 'test') as 'test' | 'production';
       const env = ENDPOINTS[environment];
 
-      const response = await httpRequest({
+      let response: { statusCode: number; body: string };
+      try {
+      response = await httpRequest({
         hostname: env.hostname,
         path: env.receipt,
         method: 'POST',
@@ -826,6 +844,18 @@ export const TRAService = {
         },
         body: requestXml,
       });
+      } catch (sendErr: any) {
+        // The receipt left this server but no answer came back (timeout, dropped connection).
+        // TRA may well have it, so the outcome is unknown, not "failed". Keep the counters and the
+        // receipt number this attempt used (this transaction commits), so nothing is reissued.
+        await trx.updateTable('sales_invoices').set({
+          tra_status: 'uncertain', tra_rctnum: rctNum, tra_dc: dc, tra_znum: znum, tra_rctvnum: rctvNum,
+          tra_submitted_at: new Date(), tra_ack_code: null, tra_qr_url: `${environment === 'production' ? PUBLIC_VERIFY_URL : env.verify}/${rctvNum}`,
+          tra_ack_msg: `No reply from TRA (${sendErr?.message ?? 'network error'}); outcome unknown`, updated_at: new Date(),
+        }).where('id', '=', invoiceId).execute();
+        return { success: false, uncertain: true, error: "TRA did not reply in time, so this receipt may or may not be filed. Check it on TRA's verification page before trying again.",
+          rctNum, rctvNum, qrUrl: `${environment === 'production' ? PUBLIC_VERIFY_URL : env.verify}/${rctvNum}` } as TRAInvoiceResult;
+      }
 
       // 11. Parse response
       const parsed = xmlParser.parse(response.body);
@@ -1115,3 +1145,34 @@ export const TRAService = {
     };
   },
 };
+
+/**
+ * After an "uncertain" submission (no reply from TRA), someone checks the receipt on TRA's own
+ * verification page and records the answer:
+ *   filed      TRA has it: the invoice is marked submitted under that same receipt number and the
+ *              running gross total is advanced, exactly as a normal acknowledged submission would.
+ *   not_filed  TRA has no such receipt: the invoice goes back to failed, so it can be submitted
+ *              again (under a new receipt number; the unanswered one is never reused).
+ */
+export async function resolveUncertainSubmission(tenantId: string, invoiceId: string, outcome: 'filed' | 'not_filed', actor: { id: string; name: string }, note: string) {
+  return withTenant(tenantId, async trx => {
+    const inv = await trx.selectFrom('sales_invoices').select(['id', 'tra_status', 'tra_rctvnum', 'currency', 'exchange_rate'])
+      .where('tenant_id', '=', tenantId).where('id', '=', invoiceId).forUpdate().executeTakeFirst();
+    if (!inv) throw Object.assign(new Error('Invoice not found'), { statusCode: 404 });
+    if (inv.tra_status !== 'uncertain') throw Object.assign(new Error(`This invoice's TRA status is ${inv.tra_status ?? 'not set'}, not uncertain`), { statusCode: 409 });
+    if (outcome === 'filed') {
+      const total = await sql<{ t: string }>`select coalesce(round(sum(l.rate * l.qty * (1 + coalesce(l.tax_pct, 0) / 100)), 2), 0)::text t
+        from sales_invoice_lines l where l.invoice_id = ${invoiceId}`.execute(trx);
+      const totalIncl = Number(total.rows[0]?.t ?? 0) * (Number(inv.exchange_rate) || 1);
+      await trx.updateTable('sales_invoices').set({ tra_status: 'submitted', tra_ack_code: 0, tra_total_incl: totalIncl,
+        tra_ack_msg: `Confirmed on TRA's verification page by ${actor.name}: ${note}`, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', invoiceId).execute();
+      await trx.updateTable('tra_vfd_config').set({ gross_total: sql<number>`gross_total + ${totalIncl}`, updated_at: new Date() }).where('tenant_id', '=', tenantId).execute();
+    } else {
+      await trx.updateTable('sales_invoices').set({ tra_status: 'failed', tra_ack_msg: `Not found on TRA (checked by ${actor.name}): ${note}. Receipt ${inv.tra_rctvnum} is not reused.`, updated_at: new Date() })
+        .where('tenant_id', '=', tenantId).where('id', '=', invoiceId).execute();
+    }
+    await trx.insertInto('invoice_activity_log').values({ tenant_id: tenantId, invoice_id: invoiceId, actor_id: actor.id, actor_name: actor.name,
+      action: outcome === 'filed' ? 'tra_confirmed' : 'tra_not_filed', detail: `Receipt ${inv.tra_rctvnum}: ${note}`, created_at: new Date() } as any).execute();
+    return { tra_status: outcome === 'filed' ? 'submitted' : 'failed' };
+  });
+}

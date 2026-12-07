@@ -32,7 +32,8 @@ const COST_CATEGORIES = ['acquisition', 'fuel', 'lubricants', 'parts', 'tyres', 
   'licence', 'interest', 'deposit', 'loan_principal', 'recovery', 'disposal'] as const;
 const NOTE_EVENTS = ['inspection', 'overhaul', 'recall'] as const;
 const text = (max: number) => z.string().trim().max(max);
-const opt = (max: number) => text(max).optional().nullable().transform(v => (v ? v : null));
+// Missing stays missing (undefined = "don't touch"); an empty string or null clears the field.
+const opt = (max: number) => text(max).optional().nullable().transform(v => (v === undefined ? undefined : v ? v : null));
 
 const createSchema = z.object({
   permanent_code: opt(40),
@@ -233,8 +234,8 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
         insert into gereji_assets (tenant_id, permanent_code, asset_class, name, vehicle_record_id, owner_customer_id, registration_or_hull, serial_or_vin,
           custodian_name, ministry_agency, branch_id, station_name, cost_centre, meter_type, acquired_on, acquired_meter, current_meter, created_by)
         values (${tenantId}, ${code}, ${b.asset_class}, ${b.name}, ${b.vehicle_id ?? null}, ${b.owner_customer_id ?? null},
-          ${b.registration_or_hull ?? veh?.registration ?? null}, ${b.serial_or_vin ?? veh?.vin ?? null}, ${b.custodian_name}, ${b.ministry_agency},
-          ${b.branch_id ?? null}, ${b.station_name}, ${b.cost_centre}, ${b.meter_type}, ${b.acquired_on ?? null}::date, ${b.acquired_meter}, ${current}, ${actor})
+          ${b.registration_or_hull ?? veh?.registration ?? null}, ${b.serial_or_vin ?? veh?.vin ?? null}, ${b.custodian_name ?? null}, ${b.ministry_agency ?? null},
+          ${b.branch_id ?? null}, ${b.station_name ?? null}, ${b.cost_centre ?? null}, ${b.meter_type}, ${b.acquired_on ?? null}::date, ${b.acquired_meter}, ${current}, ${actor})
         returning *`.execute(trx);
       const a = ins.rows[0];
       await history(trx, tenantId, a.id, actor, { type: 'acquisition', to: `${b.acquired_meter} ${b.meter_type}`, at: b.acquired_on ? `${b.acquired_on}T00:00:00Z` : undefined });
@@ -456,7 +457,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       const ins = await sql<any>`insert into gereji_fuel_logs (tenant_id, asset_id, logged_at, meter_reading, litres, unit_price, total_cost, currency, full_tank,
           load_kw, operating_hours_delta, source, external_ref, created_by)
         values (${tenantId}, ${id}, ${at.toISOString()}::timestamptz, ${b.meter_reading}, ${b.litres}, ${b.unit_price}, ${total}, ${await tenantCurrency(trx, tenantId)},
-          ${b.full_tank}, ${b.load_kw ?? null}, ${b.operating_hours_delta ?? null}, ${b.source}, ${b.external_ref}, ${request.user.sub}) returning *`.execute(trx);
+          ${b.full_tank}, ${b.load_kw ?? null}, ${b.operating_hours_delta ?? null}, ${b.source}, ${b.external_ref ?? null}, ${request.user.sub}) returning *`.execute(trx);
       if (b.meter_reading > Number(a.current_meter)) {
         await history(trx, tenantId, id, request.user.sub, { type: 'meter_reading', from: a.current_meter, to: b.meter_reading, notes: 'From a fuel fill', at: at.toISOString() });
         await sql`update gereji_assets set current_meter = ${b.meter_reading}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
@@ -480,7 +481,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       if (currency !== home && b.fx_rate === 1) throw new HttpError(400, `Give the rate to ${home} for a ${currency} cost`);
       const ins = await sql<any>`insert into gereji_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, fx_rate, excludes_from_tco, source_doc_type, source_doc_id, notes, created_by)
         values (${tenantId}, ${id}, ${b.cost_date}::date, ${b.category}, ${b.amount}, ${currency}, ${currency === home ? 1 : b.fx_rate},
-          ${b.category === 'deposit' || b.category === 'loan_principal'}, ${b.source_doc_type}, ${b.source_doc_id}, ${b.notes}, ${request.user.sub}) returning *`.execute(trx);
+          ${b.category === 'deposit' || b.category === 'loan_principal'}, ${b.source_doc_type ?? null}, ${b.source_doc_id ?? null}, ${b.notes ?? null}, ${request.user.sub}) returning *`.execute(trx);
       return ins.rows[0];
     });
     reply.status(201);

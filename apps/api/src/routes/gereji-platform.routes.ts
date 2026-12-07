@@ -4,7 +4,6 @@ import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import {
-  summarizeBatchRecall,
 } from '../lib/gereji-lifecycle-engine.js';
 
 class HttpError extends Error {
@@ -21,7 +20,7 @@ const uuid = z.string().uuid();
  * - Interactive versioned clickable parts diagrams & hotspot editor (5 asset classes)
  * - Permanent asset passport, custody/plate/meter history & serialized component config
  * - Parking, yard spaces, car wash & unified visit billing with concurrency guards
- * - Multi-shop stock traceability & batch recalls
+ * - (batch recalls now live in gereji-recalls.routes.ts)
  * - Quick cost calculator with immutable quote snapshots
  * - Fuel deterioration, lifetime TCO & offline field sync deduplication
  */
@@ -323,18 +322,8 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
 
   // Yard, parking, wash and visits moved to gereji-yard.routes.ts (/v1/gereji/yard, migration 951).
 
-  // ── 5. Stock Traceability & Batch Recall Accounting ─────────────────────
-
-  server.get('/recalls/:batch/account', async (request) => {
-    const { batch } = z.object({ batch: z.string().min(1) }).parse(request.params);
-    const tenantId = request.user.tenant_id;
-    return withTenant(tenantId, async (trx) => {
-      const lots = await sql<any>`
-        SELECT * FROM gereji_stock_lots WHERE tenant_id = ${tenantId}::uuid AND lower(batch_number) = lower(${batch})
-      `.execute(trx);
-      return { batch_number: batch, lots: lots.rows, summary: summarizeBatchRecall(lots.rows) };
-    });
-  });
+  // Batch recalls moved to gereji-recalls.routes.ts (/v1/gereji/recalls, migration 964): holds enforced in
+  // InventoryService, accounting from real stock movements rather than gereji_stock_lots.
 
   // The quick calculator now builds a draft estimate (/v1/gereji/estimates) so its prices are snapshotted once,
   // in the same place as every other quote; fuel analytics and offline sync live with the asset routes.

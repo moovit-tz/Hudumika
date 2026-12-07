@@ -174,7 +174,7 @@ services:
   # non-API path on every app host here.
   next:
     image: hudumika-next:${RELEASE_TAG:-local}
-    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: next}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: next, args: {NEXT_PUBLIC_GEREJI_URL: '${GEREJI_DOMAIN:+https://${GEREJI_DOMAIN}}'}}
     restart: unless-stopped
     init: true
     environment:
@@ -195,12 +195,45 @@ services:
       start_period: 30s
       retries: 5
 
+  # Gereji (gereji/gereji-app). Opt-in: `docker compose --profile gereji up -d`, with
+  # GEREJI_DOMAIN, GEREJI_AUTH_SECRET and the Ondi client (hudumika-gereji) secret set,
+  # and https://GEREJI_DOMAIN/api/auth/callback/ondi registered as that client's
+  # redirect URI. It has no database: everything goes through the api container.
+  gereji:
+    profiles: [gereji]
+    image: hudumika-gereji:${RELEASE_TAG:-local}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: gereji}
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-Africa/Dar_es_Salaam}
+      HUDUMIKA_API_URL: http://api:3001
+      ONDI_ISSUER: https://${APP_DOMAIN}
+      ONDI_CLIENT_ID: ${GEREJI_ONDI_CLIENT_ID:-hudumika-gereji}
+      ONDI_CLIENT_SECRET: ${GEREJI_ONDI_CLIENT_SECRET:-}
+      AUTH_SECRET: ${GEREJI_AUTH_SECRET:-}
+      AUTH_URL: https://${GEREJI_DOMAIN:-gereji.invalid}
+      AUTH_TRUST_HOST: 'true'
+      NEXT_PUBLIC_APP_URL: https://${GEREJI_DOMAIN:-gereji.invalid}
+    depends_on: {api: {condition: service_healthy}}
+    networks: [edge]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: ${GEREJI_MEMORY:-512m}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/login").then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
   # nginx + certbot (deploy/contabo/nginx). ADMIN_DOMAIN empty = no admin site.
   gateway:
     image: hudumika-web:${RELEASE_TAG:-local}
     build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: web}
     restart: unless-stopped
-    environment: {APP_DOMAIN: '${APP_DOMAIN}', APP_HOSTS: '${APP_HOSTS:-}', ACME_EMAIL: '${ACME_EMAIL:?Set certificate email}', ADMIN_DOMAIN: '${ADMIN_DOMAIN:-}', ADMIN_ALLOWED_CIDRS: '${ADMIN_ALLOWED_CIDRS:-}', HSTS_MAX_AGE: '${HSTS_MAX_AGE:-}', HSTS_INCLUDE_SUBDOMAINS: '${HSTS_INCLUDE_SUBDOMAINS:-}'}
+    environment: {APP_DOMAIN: '${APP_DOMAIN}', APP_HOSTS: '${APP_HOSTS:-}', ACME_EMAIL: '${ACME_EMAIL:?Set certificate email}', ADMIN_DOMAIN: '${ADMIN_DOMAIN:-}', ADMIN_ALLOWED_CIDRS: '${ADMIN_ALLOWED_CIDRS:-}', HSTS_MAX_AGE: '${HSTS_MAX_AGE:-}', HSTS_INCLUDE_SUBDOMAINS: '${HSTS_INCLUDE_SUBDOMAINS:-}', GEREJI_DOMAIN: '${GEREJI_DOMAIN:-}'}
     ports: ['80:80', '443:443']
     volumes: [letsencrypt:/etc/letsencrypt, acme_webroot:/var/www/certbot]
     depends_on: {api: {condition: service_healthy}, next: {condition: service_healthy}}

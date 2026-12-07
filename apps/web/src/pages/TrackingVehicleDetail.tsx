@@ -44,7 +44,7 @@ interface Vehicle {
   id: string; name: string; plate_number: string | null; type: string; status: string;
   vin: string | null; year: number | null; make: string | null; model: string | null;
   trim: string | null; color: string | null; ownership: string; mileage_km: number | null; device_id: string;
-  fuel_type: string | null; group_name: string | null; speed_limit_kmh: number | null;
+  fuel_type: string | null; group_name: string | null; speed_limit_kmh: number | null; payload_capacity_kg?: number | string | null;
   photo_url?: string | null;
 }
 interface Driver { id: string; name: string; phone: string | null }
@@ -278,6 +278,7 @@ export const TrackingVehicleDetail: React.FC = () => {
       mileage_km: vehicle.mileage_km != null ? String(vehicle.mileage_km) : '',
       status: vehicle.status || 'ACTIVE',
       speed_limit_kmh: vehicle.speed_limit_kmh != null ? String(vehicle.speed_limit_kmh) : '',
+      payload_capacity_kg: vehicle.payload_capacity_kg != null ? String(vehicle.payload_capacity_kg) : '',
     });
     setEditing(true);
     setTab('Overview');
@@ -293,7 +294,10 @@ export const TrackingVehicleDetail: React.FC = () => {
       if (payload.year) payload.year = Number(payload.year);
       if (payload.mileage_km) payload.mileage_km = Number(payload.mileage_km);
       if (payload.speed_limit_kmh) payload.speed_limit_kmh = Number(payload.speed_limit_kmh);
+      // An emptied payload clears it (null = not recorded), rather than being silently skipped.
+      payload.payload_capacity_kg = payload.payload_capacity_kg === '' ? null : Number(payload.payload_capacity_kg);
       Object.keys(payload).forEach(k => { if (payload[k] === '') delete payload[k]; });
+      if (vehicle && vehicle.payload_capacity_kg == null && payload.payload_capacity_kg == null) delete payload.payload_capacity_kg;
       await apiFetch(`/v1/tracking/vehicles/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
       setEditing(false);
       setSuccessMsg('Vehicle specifications updated successfully.');
@@ -532,6 +536,7 @@ export const TrackingVehicleDetail: React.FC = () => {
                   ['color', 'Color'],
                   ['ownership', 'Ownership'],
                   ['speed_limit_kmh', 'Speed Limit (km/h)'],
+                  ['payload_capacity_kg', 'Rated payload (kg)'],
                 ]
               : [
                   ['Vehicle Name', vehicle.name],
@@ -543,11 +548,12 @@ export const TrackingVehicleDetail: React.FC = () => {
                   ['Fuel Type', vehicle.fuel_type || '—'],
                   ['Odometer Reading', vehicle.mileage_km != null ? `${vehicle.mileage_km.toLocaleString()} km` : '—'],
                   ['Ownership Type', vehicle.ownership || 'OWNED'],
-                  ['Assigned Group', vehicle.group_name || 'General Operations'],
-                  ['Assigned Operator', driver?.name ?? 'Kelvin Lyimo'],
-                  ['Speed Limit', vehicle.speed_limit_kmh != null ? `${vehicle.speed_limit_kmh} km/h` : '120 km/h'],
+                  ['Assigned Group', vehicle.group_name || 'Not assigned'],
+                  ['Assigned Operator', driver?.name ?? 'No driver assigned'],
+                  ['Speed Limit', vehicle.speed_limit_kmh != null ? `${vehicle.speed_limit_kmh} km/h` : 'Not set'],
+                  ['Rated payload', vehicle.payload_capacity_kg != null ? `${Number(vehicle.payload_capacity_kg).toLocaleString()} kg` : 'Not recorded (load utilisation unknown)'],
                   ['VIN / Chassis #', vehicle.vin || '—'],
-                  ['Telemetry Device ID', vehicle.device_id || 'dev-t558kll'],
+                  ['Telemetry Device ID', vehicle.device_id || 'None'],
                 ]
             ).map(([k, v]) => (
               <div key={k as string} className={`vdetail-field-row ${editing ? 'is-editing' : ''}`}>
@@ -613,7 +619,7 @@ export const TrackingVehicleDetail: React.FC = () => {
                     <Input
                       value={editForm[k] || ''}
                       onChange={e => setEditForm({ ...editForm, [k]: e.target.value })}
-                      type={k === 'year' || k === 'mileage_km' || k === 'speed_limit_kmh' ? 'number' : 'text'}
+                      type={k === 'year' || k === 'mileage_km' || k === 'speed_limit_kmh' || k === 'payload_capacity_kg' ? 'number' : 'text'}
                       style={{ flex: 1, maxWidth: 220 }}
                     />
                   )

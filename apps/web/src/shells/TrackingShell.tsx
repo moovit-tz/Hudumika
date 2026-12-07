@@ -50,6 +50,13 @@ const TrackingDriverChat = L(() => import('../pages/TrackingDriverChat.js'), 'Tr
 const TrackingReports = L(() => import('../pages/TrackingReports.js'), 'TrackingReports');
 const TrackingAnalytics = L(() => import('../pages/TrackingAnalytics.js'), 'TrackingAnalytics');
 const TrackingWarehouse = L(() => import('../pages/TrackingWarehouse.js'), 'TrackingWarehouse');
+const TrackingDockSchedule = L(() => import('../pages/TrackingDockSchedule.js'), 'TrackingDockSchedule');
+const TrackingDockBook = L(() => import('../pages/TrackingDockBook.js'), 'TrackingDockBook');
+const TrackingDockAppointment = L(() => import('../pages/TrackingDockAppointment.js'), 'TrackingDockAppointment');
+const TrackingDispatch = L(() => import('../pages/TrackingDispatch.js'), 'TrackingDispatch');
+const TrackingExceptions = L(() => import('../pages/TrackingExceptions.js'), 'TrackingExceptions');
+const TrackingDriverPreview = L(() => import('../pages/TrackingDriverPreview.js'), 'TrackingDriverPreview');
+const TrackingDispatchStopNew = L(() => import('../pages/TrackingDispatchStopNew.js'), 'TrackingDispatchStopNew');
 const TrackingCargoLoading = L(() => import('../pages/TrackingCargoLoading.js'), 'TrackingCargoLoading');
 const TrackingShipmentNew = L(() => import('../pages/TrackingShipmentNew.js'), 'TrackingShipmentNew');
 const TrackingIssues = L(() => import('../pages/TrackingIssues.js'), 'TrackingIssues');
@@ -96,6 +103,9 @@ export function TrackingShell() {
     {
       title: 'Warehouse',
       items: [
+        { label: 'Dock schedule', icon: 'calendar', path: '/tracking/dock-schedule' },
+        { label: 'Dispatch board', icon: 'send', path: '/tracking/dispatch' },
+        { label: 'Exceptions & handover', icon: 'alertTriangle', path: '/tracking/exceptions' },
         { label: 'Locations & Dock Schedule', icon: 'folder', path: '/tracking/warehouse', ...enterpriseBadge },
       ],
     },
@@ -184,6 +194,13 @@ export function TrackingShell() {
                 <Route path="vendors" element={<TrackingVendors />} />
                 <Route path="vendors/:id" element={<TrackingVendorDetail />} />
                 <Route path="warehouse" element={<TrackingWarehouse />} />
+                <Route path="dock-schedule" element={<TrackingDockSchedule />} />
+                <Route path="dock-schedule/book" element={<TrackingDockBook />} />
+                <Route path="dock-schedule/:id" element={<TrackingDockAppointment />} />
+                <Route path="dispatch" element={<TrackingDispatch />} />
+                <Route path="exceptions" element={<TrackingExceptions />} />
+                <Route path="dispatch/stops/new" element={<TrackingDispatchStopNew />} />
+                <Route path="dispatch/:tripId/preview" element={<TrackingDriverPreview />} />
                 <Route path="documents" element={<TrackingDocuments />} />
                 <Route path="reminders" element={<TrackingReminders />} />
                 <Route path="geofences" element={<TrackingGeofences />} />

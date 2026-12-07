@@ -463,9 +463,12 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         if (p.track_inventory && p.type === 'product') {
           const item = await inventoryItemFor(trx, tenantId, p);
           itemId = item.id;
+          // Earliest-expiring eligible batch; never an expired one or one on hold (a recall).
+          const batchNo = await InventoryService.pickIssueBatch(trx, tenantId, item.id, locationId, i.quantity);
+          if (batchNo === null) throw new HttpError(409, `Insufficient stock of ${p.name} that can be sold (some may be expired or on hold)`);
           const m = await InventoryService.recordMovement(trx, tenantId, {
             actorId: request.user.sub, movementType: 'issue', itemId: item.id, fromLocationId: locationId,
-            enteredQty: i.quantity, enteredUom: item.base_uom, reference: `Store order ${order.order_number}`,
+            enteredQty: i.quantity, enteredUom: item.base_uom, reference: `Store order ${order.order_number}`, batchNo,
           });
           movementId = String(m.id);
         }
@@ -518,10 +521,11 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
           .where('issue_movement_id', 'is not', null).where('return_movement_id', 'is', null).execute();
         const locationId = await defaultLocation(trx, tenantId);
         for (const it of items) {
-          const issue = await trx.selectFrom('inventory_movements').select(['from_location_id', 'entered_uom']).where('tenant_id', '=', tenantId).where('id', '=', it.issue_movement_id as any).executeTakeFirst();
+          const issue = await trx.selectFrom('inventory_movements').select(['from_location_id', 'entered_uom', 'batch_no', 'expiry_date']).where('tenant_id', '=', tenantId).where('id', '=', it.issue_movement_id as any).executeTakeFirst();
           const m = await InventoryService.recordMovement(trx, tenantId, {
             actorId: request.user.sub, movementType: 'return', itemId: it.inventory_item_id!, toLocationId: issue?.from_location_id ?? locationId,
             enteredQty: Number(it.quantity), enteredUom: issue?.entered_uom ?? 'each', reference: `Cancelled ${order.order_number}`,
+            batchNo: issue?.batch_no || undefined, expiryDate: (issue?.expiry_date as any) ?? undefined,
           });
           await trx.updateTable('gereji_store_order_items').set({ return_movement_id: String(m.id) as any }).where('tenant_id', '=', tenantId).where('id', '=', it.id).execute();
         }

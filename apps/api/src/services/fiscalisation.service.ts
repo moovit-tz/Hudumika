@@ -64,7 +64,8 @@ const traAdapter: FiscalAdapter = {
       success: r.success,
       error: r.error,
       receiptNumber: r.rctvNum ?? (r.rctNum != null ? String(r.rctNum) : undefined),
-      verificationUrl: r.qrUrl,
+      verificationUrl: r.qrUrl ?? r.verificationUrl,
+      uncertain: r.uncertain,
       ackCode: r.ackCode,
       ackMsg: r.ackMsg,
     };

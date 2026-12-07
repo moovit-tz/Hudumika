@@ -140,7 +140,7 @@ export function ShopClient({
   currency: string
 }) {
   const fmt = useCallback((n: number) => new Intl.NumberFormat("en-KE", {
-    style: "currency", currency: currency || "KES", maximumFractionDigits: 0,
+    style: "currency", currency: currency || "TZS", maximumFractionDigits: 0,
   }).format(n), [currency])
 
   const maxPrice = Math.max(...products.map(p => p.price), 100000)

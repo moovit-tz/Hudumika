@@ -12,6 +12,10 @@ COPY . .
 # The web app ships as Next.js (apps/next renders apps/web/src); the Vite
 # bundle is no longer built for production (docs/NEXT_MIGRATION.md).
 ENV NEXT_TELEMETRY_DISABLED=1
+# Where the Gereji tile sends people (apps/web/src/lib/gereji-app.ts). Empty = the
+# older in-Hudumika Gereji pages. Inlined at build time, so it is a build argument.
+ARG NEXT_PUBLIC_GEREJI_URL=""
+ENV NEXT_PUBLIC_GEREJI_URL=$NEXT_PUBLIC_GEREJI_URL
 RUN npm run build -w packages/types && npm run build -w packages/ui && npm run build -w apps/api && npm run build -w apps/next
 
 FROM build AS production-dependencies
@@ -44,6 +48,27 @@ COPY --from=build --chown=node:node /app/apps/next/public ./apps/next/public
 USER node
 EXPOSE 3000
 CMD ["node", "apps/next/server.js"]
+
+# Gereji (gereji/gereji-app): its own Next.js app with its own lockfile, outside the
+# npm workspaces. No database of its own: it calls the api container as the signed-in
+# Ondi user. Opt-in: compose profile "gereji".
+FROM node:24-bookworm-slim AS gereji-build
+WORKDIR /app
+COPY gereji/gereji-app/package.json gereji/gereji-app/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY gereji/gereji-app/ ./
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:24-bookworm-slim AS gereji
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=gereji-build --chown=node:node /app/.next/standalone ./
+COPY --from=gereji-build --chown=node:node /app/.next/static ./.next/static
+COPY --from=gereji-build --chown=node:node /app/public ./public
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]
 
 # Gateway: nginx + certbot (deploy/contabo/nginx). Routes the API paths to the
 # api container and everything else to next, on every configured host.

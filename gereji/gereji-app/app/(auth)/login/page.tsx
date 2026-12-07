@@ -42,12 +42,11 @@ export default function LoginPage() {
         <p style={{ textAlign: "center", marginTop: 24, fontSize: 14, color: "var(--g-text-muted)" }}>
           New to Gereji?{" "}
           <Link href="/register" style={{ color: "var(--g-brand-text)", fontWeight: 600 }}>Create account</Link>
-          {" "}— you'll still need an admin to connect your Ondi identity before you can sign in.
+          {" "}— you&apos;ll still need an admin to connect your Ondi identity before you can sign in.
         </p>
         <hr className="g-divider" />
         <p style={{ textAlign: "center", fontSize: 13, color: "var(--g-text-muted)", margin: 0 }}>
-          Supplier?{" "}
-          <Link href="/supplier/login" style={{ color: "var(--g-brand-text)" }}>Sign in to supplier portal →</Link>
+          Supplier? Use the private link the garage sent you; no account is needed.
         </p>
       </div>
     </div>

@@ -1,13 +1,14 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
-import { useSession } from "next-auth/react"
+import { useSession, signOut } from "next-auth/react"
 import { can, type Permission } from "@/lib/permissions"
 import { useModules } from "@/lib/module-context"
 import { WorkspaceSwitcher } from "./workspace-switcher"
+import { useI18n } from "@/lib/i18n"
 import { WORKSPACES, workspaceFor, moduleOn, type ModuleFlags, type WorkspaceId } from "@/lib/workspaces"
 import {
   LayoutDashboard, ClipboardList, Car, UserCircle,
@@ -15,6 +16,7 @@ import {
   CreditCard, Settings, ShoppingBag, ShoppingCart, Tag, FileText, BookOpen,
   Shield, Banknote, AlertTriangle, Calculator, Plane, Truck, AlertOctagon,
   Boxes, MapPin, PackageCheck, ChevronLeft, ChevronDown, Menu, X, PanelLeftClose, PanelLeftOpen,
+  User, Lock, Building2, LogOut, ShieldCheck, KeyRound, ArrowLeftRight, Wrench, RefreshCw,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -92,6 +94,7 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
       { title: "Parties", items: filterItems([
         { href: "/dashboard/anga/customers", label: "Customers", Icon: UserCircle, exact: false, permission: "view:anga" },
         { href: "/dashboard/anga/suppliers", label: "Suppliers", Icon: Truck,      exact: false, permission: "view:anga" },
+        { href: "/dashboard/anga/component-jobs", label: "Component jobs", Icon: Wrench, exact: false, permission: "view:anga" },
       ], role) },
     ].filter(s => s.items.length > 0)
   }
@@ -104,12 +107,18 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
       { href: "/dashboard/vehicles",  label: "Vehicles",    Icon: Car,             exact: false, permission: "view:vehicles"  },
       { href: "/dashboard/yard",      label: "Yard & Wash", Icon: MapPin,          exact: false, permission: "view:dashboard" },
       { href: "/dashboard/customers", label: "Customers",   Icon: UserCircle,      exact: false, permission: "view:customers" },
+      { href: "/dashboard/warranty",  label: "Warranty",    Icon: ShieldCheck,     exact: false, permission: "view:jobcards"  },
+      { href: "/dashboard/field-sync", label: "Offline sync", Icon: RefreshCw,     exact: false, permission: "view:jobcards"  },
     ], role) },
     { title: "Catalogue & Lifecycle", items: filterItems([
       { href: "/dashboard/catalogue",   label: "Catalogue",   Icon: BookOpen,   exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/diagrams",    label: "Diagrams",    Icon: Boxes,      exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/assets",      label: "Passports",   Icon: Shield,     exact: false, permission: "view:dashboard"   },
+      { href: "/dashboard/hire",        label: "Hire",        Icon: KeyRound,   exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/parts",       label: "Parts Stock", Icon: Package,    exact: false, permission: "view:dashboard"   },
+      { href: "/dashboard/transfers",   label: "Transfers",   Icon: ArrowLeftRight, exact: false, permission: "view:dashboard" },
+      { href: "/dashboard/recalls",     label: "Recalls",     Icon: AlertOctagon, exact: false, permission: "view:dashboard"   },
+      { href: "/dashboard/suppliers",   label: "Suppliers",   Icon: Truck,      exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/calculator",  label: "Calculator",  Icon: Calculator, exact: false, permission: "view:dashboard"   },
       ...(modules.marketplace !== false ? [{ href: "/dashboard/marketplace", label: "Marketplace", Icon: Store, exact: false, permission: "view:marketplace" as Permission }] : []),
     ], role) },
@@ -122,10 +131,25 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
   ].filter(s => s.items.length > 0)
 }
 
+const NAV_I18N: Record<string, string> = {
+  "Workshop": "nav.workshop", "Catalogue & Lifecycle": "nav.catalogueLifecycle", "Finance & Insights": "nav.financeInsights",
+  "GMS Board": "nav.gmsBoard", "Job Cards": "nav.jobCards", "Vehicles": "nav.vehicles", "Yard & Wash": "nav.yardWash",
+  "Customers": "nav.customers", "Catalogue": "nav.catalogue", "Diagrams": "nav.diagrams", "Passports": "nav.passports",
+  "Parts Stock": "nav.partsStock", "Calculator": "nav.calculator", "Marketplace": "nav.marketplace",
+  "Estimates": "nav.estimates", "Invoices": "nav.invoices", "TCO & Fuel": "nav.tcoFuel", "Analytics": "nav.analytics",
+  "Overview": "nav.overview", "Products": "nav.products", "Categories": "nav.categories", "Orders": "nav.orders",
+  "Policies": "nav.policies", "Claims": "nav.claims", "Get Quote": "nav.getQuote", "Insurers": "nav.insurers",
+  "Applications": "nav.applications", "Billing": "nav.billing", "Settings": "nav.settings", "Team": "nav.team",
+  "AOG Desk": "nav.aogDesk", "RFQs": "nav.rfqs", "Quotes": "nav.quotes", "Receiving": "nav.receiving",
+  "Inventory": "nav.inventory", "Locations": "nav.locations", "Suppliers": "nav.suppliers",
+}
+
 export function TopNav() {
   const path    = usePathname()
   const modules = useModules()
   const { data: session } = useSession()
+  const { t } = useI18n()
+  const tr = (label: string) => (NAV_I18N[label] ? t(NAV_I18N[label]) : label)
   const role      = session?.user?.role ?? "mechanic"
   // A workspace switched off in Settings ▸ Modules falls back to the garage menu.
   const here      = workspaceFor(path)
@@ -134,10 +158,27 @@ export function TopNav() {
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({})
+  const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef<HTMLDivElement>(null)
+  // Single-accordion open group key so the sidebar stays compact and never scrolls
+  const [manualGroup, setManualGroup] = useState<string | null>(null)
+
+  useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) setProfileOpen(false)
+    }
+    document.addEventListener("mousedown", onDocClick)
+    return () => document.removeEventListener("mousedown", onDocClick)
+  }, [])
+
+  const initials = session?.user?.name
+    ? session.user.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+    : "G"
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem("gereji-sb-collapsed") === "true" : false
+    // Read after hydration: the server can't see localStorage.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCollapsed(saved)
   }, [])
 
@@ -173,8 +214,28 @@ export function TopNav() {
     })
   }
 
-  function toggleGroup(key: string) {
-    setClosedGroups(prev => ({ ...prev, [key]: !prev[key] }))
+  // Determine which single section should be open by default (whichever holds the active route, else first)
+  const activeSectionIdx = Math.max(
+    0,
+    sections.findIndex(s =>
+      s.items.some(item => (item.exact ? path === item.href : path === item.href || path.startsWith(item.href + "/"))),
+    ),
+  )
+
+  function isGroupOpen(si: number, groupKey: string): boolean {
+    if (collapsed) return true
+    if (manualGroup !== null && manualGroup.startsWith(`${workspace}:`)) {
+      return manualGroup === groupKey
+    }
+    return si === activeSectionIdx
+  }
+
+  function toggleGroup(si: number, groupKey: string) {
+    if (isGroupOpen(si, groupKey)) {
+      setManualGroup(`${workspace}:__none__`)
+    } else {
+      setManualGroup(groupKey)
+    }
   }
 
   if (path === "/dashboard") return null
@@ -218,45 +279,44 @@ export function TopNav() {
           </button>
         )}
 
-        <Link href="/dashboard" className="vx-sb-brand" onClick={() => setMobileOpen(false)}>
-          <span className="vx-brand-mark" aria-hidden="true">
-            <Image src="/gereji-icon.svg" alt="Gereji" width={24} height={24} priority unoptimized />
-          </span>
-          {!collapsed && (
-            <span className="vx-sb-brand-text">
-              <strong>Gereji</strong>
-              <small>{WORKSPACES[workspace].label}</small>
+        <div className="vx-sb-top-unified">
+          <Link href="/dashboard" className="vx-sb-logo-link" title="Gereji Home" onClick={() => setMobileOpen(false)}>
+            <span className="vx-brand-mark" aria-hidden="true">
+              <Image src="/gereji-icon.svg" alt="Gereji" width={22} height={22} priority unoptimized />
             </span>
-          )}
-        </Link>
-
-        <div className="vx-sb-switcher">
-          <WorkspaceSwitcher compact={collapsed} onSelect={() => setMobileOpen(false)} />
+            {!collapsed && <strong className="vx-sb-wordmark">Gereji</strong>}
+          </Link>
+          <div className="vx-sb-switcher">
+            <WorkspaceSwitcher compact={collapsed} onSelect={() => setMobileOpen(false)} />
+          </div>
         </div>
 
         <nav className="vx-sb-nav">
           {sections.map((section, si) => {
             const groupKey = `${workspace}:${section.title ?? si}`
-            const isGroupClosed = !collapsed && !!closedGroups[groupKey]
+            const groupOpen = isGroupOpen(si, groupKey)
             return (
-              <div key={groupKey} className={`vx-sb-group${isGroupClosed ? " is-group-closed" : ""}`}>
+              <div key={groupKey} className={`vx-sb-group${!groupOpen ? " is-group-closed" : " is-group-open"}`}>
                 {section.title && !collapsed && (
                   <button
                     type="button"
                     className="vx-sb-group-toggle"
-                    onClick={() => toggleGroup(groupKey)}
-                    aria-expanded={!isGroupClosed}
+                    onClick={() => toggleGroup(si, groupKey)}
+                    aria-expanded={groupOpen}
                   >
-                    <span>{section.title}</span>
-                    <ChevronDown
-                      size={13}
-                      className="vx-sb-group-caret"
-                      style={{ transform: isGroupClosed ? "rotate(-90deg)" : "none" }}
-                    />
+                    <span>{tr(section.title)}</span>
+                    <span className="vx-sb-group-meta">
+                      {!groupOpen && <span className="vx-sb-group-count">{section.items.length}</span>}
+                      <ChevronDown
+                        size={13}
+                        className="vx-sb-group-caret"
+                        style={{ transform: !groupOpen ? "rotate(-90deg)" : "none" }}
+                      />
+                    </span>
                   </button>
                 )}
                 {collapsed && si > 0 && <div className="vx-sb-group-divider" aria-hidden="true" />}
-                {!isGroupClosed && (
+                {groupOpen && (
                   <ul className="vx-sb-list">
                     {section.items.map(item => {
                       const active = item.exact
@@ -268,12 +328,12 @@ export function TopNav() {
                             href={item.href}
                             className={`vx-sb-link${active ? " active" : ""}`}
                             aria-current={active ? "page" : undefined}
-                            data-tooltip={collapsed ? item.label : undefined}
-                            title={collapsed ? item.label : undefined}
+                            data-tooltip={collapsed ? tr(item.label) : undefined}
+                            title={collapsed ? tr(item.label) : undefined}
                             onClick={() => setMobileOpen(false)}
                           >
                             <item.Icon size={18} className="vx-sb-ic" aria-hidden="true" />
-                            {!collapsed && <span className="vx-sb-label">{item.label}</span>}
+                            {!collapsed && <span className="vx-sb-label">{tr(item.label)}</span>}
                           </Link>
                         </li>
                       )
@@ -285,33 +345,84 @@ export function TopNav() {
           })}
         </nav>
 
-        <div className="vx-sb-footer">
-          <Link href="/dashboard" className="vx-sb-link" title="All Modules" onClick={() => setMobileOpen(false)}>
-            <LayoutDashboard size={18} className="vx-sb-ic" aria-hidden="true" />
-            {!collapsed && <span className="vx-sb-label">All Modules</span>}
+        {/* Hudumika User Profile Card inside Sidebar */}
+        <div className="vx-sb-profile-wrap" ref={profileRef}>
+          <button
+            type="button"
+            className={`vx-sb-profile-btn${profileOpen ? " is-open" : ""}`}
+            onClick={() => setProfileOpen(v => !v)}
+            aria-expanded={profileOpen}
+            aria-haspopup="menu"
+            data-tooltip={collapsed ? (session?.user?.name ?? "Profile") : undefined}
+          >
+            <span className="vx-sb-avatar">
+              {session?.user?.image
+                ? <img src={session.user.image} alt={initials} className="g-hdr-avatar-img" />
+                : <span>{initials}</span>}
+              <span className="vx-sb-status-dot" aria-hidden="true" />
+            </span>
+            {!collapsed && (
+              <>
+                <span className="vx-sb-profile-info">
+                  <strong>{session?.user?.name ?? "User"}</strong>
+                  <small>{session?.user?.role ?? ""}</small>
+                </span>
+                <ChevronDown size={14} className={`vx-sb-profile-caret${profileOpen ? " open" : ""}`} aria-hidden="true" />
+              </>
+            )}
+          </button>
+
+          {profileOpen && (
+            <div className="vx-sb-profile-menu" role="menu">
+              <div className="vx-prof-card-head">
+                <span className="vx-sb-avatar vx-sb-avatar-lg">
+                  {session?.user?.image
+                    ? <img src={session.user.image} alt={initials} className="g-hdr-avatar-img" />
+                    : <span>{initials}</span>}
+                  <span className="vx-sb-status-dot" aria-hidden="true" />
+                </span>
+                <div className="vx-prof-card-meta">
+                  <strong>{session?.user?.name ?? "User"}</strong>
+                  <small>{session?.user?.email ?? ""}</small>
+                  <span className="vx-prof-role-pill">{session?.user?.role ?? "Member"}</span>
+                </div>
+              </div>
+              <div className="g-topbar-user-sep" />
+              <Link href="/dashboard/settings/profile" className="g-topbar-user-item" role="menuitem" onClick={() => { setProfileOpen(false); setMobileOpen(false) }}>
+                <User size={15} /> {t("user.editProfile")}
+              </Link>
+              <Link href="/dashboard/settings/security" className="g-topbar-user-item" role="menuitem" onClick={() => { setProfileOpen(false); setMobileOpen(false) }}>
+                <Lock size={15} /> {t("user.changePassword")}
+              </Link>
+              <Link href="/dashboard/settings" className="g-topbar-user-item" role="menuitem" onClick={() => { setProfileOpen(false); setMobileOpen(false) }}>
+                <Building2 size={15} /> {t("user.companySettings")}
+              </Link>
+              <div className="g-topbar-user-sep" />
+              <button type="button" className="g-topbar-user-item g-topbar-user-signout" role="menuitem" onClick={() => signOut({ callbackUrl: "/login" })}>
+                <LogOut size={15} /> {t("user.signOut")}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="vx-sb-footer vx-sb-footer-compact">
+          <Link href="/dashboard" className="vx-sb-foot-btn" title={t("nav.allModules")} onClick={() => setMobileOpen(false)}>
+            <LayoutDashboard size={16} aria-hidden="true" />
+            {!collapsed && <span>{t("nav.allModules")}</span>}
           </Link>
           {can(role, "view:settings") && (
-            <Link href="/dashboard/settings" className="vx-sb-link" title="Settings" onClick={() => setMobileOpen(false)}>
-              <Settings size={18} className="vx-sb-ic" aria-hidden="true" />
-              {!collapsed && <span className="vx-sb-label">Settings</span>}
+            <Link href="/dashboard/settings" className="vx-sb-foot-icon" title={t("nav.settings")} aria-label={t("nav.settings")} onClick={() => setMobileOpen(false)}>
+              <Settings size={16} aria-hidden="true" />
             </Link>
           )}
           <button
             type="button"
-            className="vx-sb-link vx-sb-footer-toggle"
+            className="vx-sb-foot-icon"
             onClick={toggleCollapse}
-            title={collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? `${t("nav.expand")} (Ctrl+B)` : `${t("nav.collapse")} (Ctrl+B)`}
+            aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
           >
-            {collapsed ? (
-              <PanelLeftOpen size={18} className="vx-sb-ic" aria-hidden="true" />
-            ) : (
-              <>
-                <PanelLeftClose size={18} className="vx-sb-ic" aria-hidden="true" />
-                <span className="vx-sb-label">Collapse</span>
-                <kbd className="vx-sb-kbd">⌘B</kbd>
-              </>
-            )}
+            {collapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
           </button>
         </div>
       </aside>
