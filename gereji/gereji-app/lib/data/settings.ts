@@ -13,7 +13,7 @@ export type GerejiSettings = {
     showTaxOnInvoice: boolean; requireMileageOnCheckin: boolean; allowWalkinBooking: boolean; autoGenerateJobNumber: boolean
     storeShipping: "free" | "flat" | "pickup"; storeShippingRate: number; storeReturnPolicy: string; storeTerms: string
   }
-  branding: { accent: string; cardRadius: number; density: "comfortable" | "compact" }
+  branding: { theme?: "classic" | "atmosphere"; headingFont?: "geist" | "mattone" | "glf-cikutra" | "peace-sans"; accent: string; cardRadius: number; density: "comfortable" | "compact" }
   /** The workspace's default sales tax (the rate estimates and invoices use); null if none is set. */
   sales_tax?: { code: string; rate: number } | null
 }

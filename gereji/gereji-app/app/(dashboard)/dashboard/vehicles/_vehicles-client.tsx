@@ -1,9 +1,13 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useRef, useEffect } from "react"
 import Link from "next/link"
-import { Search, LayoutGrid, List, X, Wrench, Calendar, Fuel, Gauge, ArrowUpRight } from "lucide-react"
+import {
+  LayoutGrid, List, X, Wrench, Calendar, Fuel, Gauge,
+  ArrowUpRight, Plus, ChevronLeft, ChevronRight,
+} from "lucide-react"
 import { CAR_LOGO_MAP, BRAND_COLORS } from "@/lib/car-images"
+import { PageBanner } from "@/components/layout/header"
 import { Glyph } from "@/components/ui/glyph"
 
 export type VehicleItem = {
@@ -43,6 +47,44 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   const [filterMake, setMake]   = useState("")
   const [filterFuel, setFuel]   = useState("")
   const [onlyActive, setActive] = useState(false)
+  const [page, setPage]         = useState(1)
+  const [pageSize, setPageSize] = useState(8)
+  const [gridCols, setGridCols] = useState(4)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+
+  // Dynamically compute exact items per page to fill the viewport with ZERO scrolling
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const compute = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (!w || !h) return
+      if (view === "list") {
+        const rowH = 68
+        setPageSize(Math.max(3, Math.floor((h - 8) / rowH)))
+      } else {
+        const cols = Math.max(1, Math.min(4, Math.floor((w + 14) / 280)))
+        const rows = Math.max(1, Math.floor((h + 14) / 242))
+        setGridCols(cols)
+        setPageSize(Math.max(cols, cols * rows))
+      }
+    }
+    compute()
+    const ro = new ResizeObserver(compute)
+    ro.observe(el)
+    window.addEventListener("resize", compute)
+    return () => { ro.disconnect(); window.removeEventListener("resize", compute) }
+  }, [view])
+
+  useEffect(() => {
+    function onFilter(e: Event) {
+      const q = String((e as CustomEvent).detail ?? "")
+      setSearch(q)
+    }
+    window.addEventListener("gereji:filter-query", onFilter)
+    return () => window.removeEventListener("gereji:filter-query", onFilter)
+  }, [])
 
   const makes = useMemo(() => Array.from(new Set(vehicles.map(v => v.make))).sort(), [vehicles])
   const fuels = useMemo(
@@ -75,11 +117,49 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
     })
   }, [vehicles, search, filterMake, filterFuel, onlyActive])
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const startIdx = (safePage - 1) * pageSize
+  const pageItems = filtered.slice(startIdx, startIdx + pageSize)
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, filterMake, filterFuel, onlyActive, view, pageSize])
+
   const hasFilters = Boolean(search || filterMake || filterFuel || onlyActive)
-  function clear() { setSearch(""); setMake(""); setFuel(""); setActive(false) }
+  function clear() { setSearch(""); setMake(""); setFuel(""); setActive(false); setPage(1) }
+
+  const pageNumbers = useMemo(() => {
+    const maxBtns = 5
+    if (totalPages <= maxBtns) return Array.from({ length: totalPages }, (_, i) => i + 1)
+    let start = Math.max(1, safePage - 2)
+    const end = Math.min(totalPages, start + maxBtns - 1)
+    start = Math.max(1, end - maxBtns + 1)
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+  }, [safePage, totalPages])
 
   return (
-    <div className="veh-iso-wrap">
+    <div className="veh-viewport-shell">
+      <PageBanner
+        title="Your Vehicles"
+        crumb="Vehicles"
+        badge={`${vehicles.length} Registered`}
+        actions={
+          <>
+            <div className="veh-view-toggle" role="group" aria-label="View mode">
+              <button type="button" className={view === "grid" ? "is-active" : ""} onClick={() => setView("grid")} aria-label="Grid view" aria-pressed={view === "grid"}>
+                <LayoutGrid size={16} />
+              </button>
+              <button type="button" className={view === "list" ? "is-active" : ""} onClick={() => setView("list")} aria-label="List view" aria-pressed={view === "list"}>
+                <List size={16} />
+              </button>
+            </div>
+            <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary jc-new-btn">
+              <Plus size={15} /> Add Vehicle
+            </Link>
+          </>
+        }
+      />
 
       {/* ── Isometric Glass Summary Filter Strip ─────────────────────── */}
       <div className="veh-kpi-strip">
@@ -116,80 +196,82 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
         )}
       </div>
 
-      {/* ── Frosted-Glass Search & Filter Toolbar ────────────────────── */}
-      <div className="veh-toolbar">
-        <div className="veh-search-box">
-          <Search size={16} className="veh-search-ic" aria-hidden="true" />
-          <input
-            type="search"
-            className="veh-search-input"
-            placeholder="Search plate, make, model, VIN or owner…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            aria-label="Search vehicles"
-          />
-          {search && (
-            <button type="button" className="veh-search-clear" onClick={() => setSearch("")} aria-label="Clear search">
-              <X size={15} />
-            </button>
+      {/* ── Viewport-Fitted Paginated Stage (Zero Scroll) ────────────── */}
+      <div className="veh-stage-wrap">
+        <div ref={stageRef} className="veh-stage-body">
+          {vehicles.length === 0 ? (
+            <div className="g-card veh-empty-box">
+              <div className="v-empty-icon"><Glyph name="Car" size={28} /></div>
+              <div className="g-empty-title">No vehicles yet</div>
+              <div className="g-empty-desc">Add your first vehicle to start managing service history</div>
+              <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary v-empty-btn" style={{ marginTop: 12 }}>
+                <Plus size={14} /> Add Vehicle
+              </Link>
+            </div>
+          ) : pageItems.length === 0 ? (
+            <div className="g-card veh-empty-box">
+              <div style={{ marginBottom: 8, color: "var(--g-text-muted)" }}><Glyph name="Search" size={26} /></div>
+              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>No vehicles match your filters</div>
+              <div style={{ fontSize: 12.5, color: "var(--g-text-muted)", marginBottom: 14 }}>Try clearing your search or selecting another make/fuel type.</div>
+              <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={clear}>Clear Filters</button>
+            </div>
+          ) : view === "grid" ? (
+            <div
+              className="veh-iso-grid veh-iso-grid-paged"
+              style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))` }}
+            >
+              {pageItems.map(v => <VehicleCard key={v.id} v={v} />)}
+            </div>
+          ) : (
+            <div className="veh-iso-list veh-iso-list-paged">
+              {pageItems.map(v => <VehicleRow key={v.id} v={v} />)}
+            </div>
           )}
         </div>
 
-        <select className="g-select veh-filter-sel" value={filterMake} onChange={e => setMake(e.target.value)} aria-label="Filter by make">
-          <option value="">All Makes</option>
-          {makes.map(m => <option key={m} value={m}>{m}</option>)}
-        </select>
-
-        <select className="g-select veh-filter-sel" value={filterFuel} onChange={e => setFuel(e.target.value)} aria-label="Filter by fuel">
-          <option value="">All Fuels</option>
-          {fuels.map(f => <option key={f} value={f}>{f}</option>)}
-        </select>
-
-        {hasFilters && (
-          <button type="button" className="g-btn g-btn-outline" onClick={clear} style={{ minHeight: 42 }}>
-            <X size={14} /> Clear
-          </button>
-        )}
-
-        <div className="veh-view-toggle" role="group" aria-label="View mode">
-          <button type="button" className={view === "grid" ? "is-active" : ""} onClick={() => setView("grid")} aria-label="Grid view" aria-pressed={view === "grid"}>
-            <LayoutGrid size={17} />
-          </button>
-          <button type="button" className={view === "list" ? "is-active" : ""} onClick={() => setView("list")} aria-label="List view" aria-pressed={view === "list"}>
-            <List size={17} />
-          </button>
+        {/* ── Pagination Bar ──────────────────────────────────────────── */}
+        <div className="jc-pagination veh-pagination-bar">
+          <div className="jc-pag-info">
+            {filtered.length === 0
+              ? "Showing 0 vehicles"
+              : `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)} of ${filtered.length} vehicles`}
+            {hasFilters && (
+              <button type="button" className="jc-active-q-chip" onClick={clear} title="Clear active filter">
+                {search ? `"${search}"` : "Filtered"} <X size={11} />
+              </button>
+            )}
+          </div>
+          <div className="jc-pag-controls" role="navigation" aria-label="Vehicles pagination">
+            <button
+              type="button"
+              className="jc-pag-btn"
+              disabled={safePage <= 1}
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            {pageNumbers.map(n => (
+              <button
+                key={n}
+                type="button"
+                className={`jc-pag-num${n === safePage ? " is-active" : ""}`}
+                onClick={() => setPage(n)}
+                aria-current={n === safePage ? "page" : undefined}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="jc-pag-btn"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            >
+              Next <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
       </div>
-
-      {hasFilters && (
-        <div className="veh-result-meta">
-          Showing <strong>{filtered.length}</strong> of {vehicles.length} vehicles
-        </div>
-      )}
-
-      {/* ── Empty match ──────────────────────────────────────────────── */}
-      {filtered.length === 0 && (
-        <div className="g-card" style={{ padding: "48px 24px", textAlign: "center" }}>
-          <div style={{ marginBottom: 10, color: "var(--g-text-muted)" }}><Glyph name="Search" size={28} /></div>
-          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>No vehicles match your filters</div>
-          <div style={{ fontSize: 13, color: "var(--g-text-muted)", marginBottom: 18 }}>Try clearing your search or selecting another make/fuel type.</div>
-          <button type="button" className="g-btn g-btn-outline" onClick={clear}>Clear Filters</button>
-        </div>
-      )}
-
-      {/* ── Grid View (Isometric Frosted-Glass Cards) ────────────────── */}
-      {filtered.length > 0 && view === "grid" && (
-        <div className="veh-iso-grid">
-          {filtered.map(v => <VehicleCard key={v.id} v={v} />)}
-        </div>
-      )}
-
-      {/* ── List View ────────────────────────────────────────────────── */}
-      {filtered.length > 0 && view === "list" && (
-        <div className="veh-iso-list">
-          {filtered.map(v => <VehicleRow key={v.id} v={v} />)}
-        </div>
-      )}
     </div>
   )
 }
@@ -201,8 +283,7 @@ function VehicleCard({ v }: { v: VehicleItem }) {
   const swatch = v.color ? (COLOR_MAP[v.color.toLowerCase()] ?? "#9ca3af") : null
 
   return (
-    <Link href={`/dashboard/vehicles/${v.id}`} className="veh-iso-card">
-      {/* Compact Brand Header */}
+    <Link href={`/dashboard/vehicles/${v.id}`} className="veh-iso-card veh-iso-card-compact">
       <div
         className="veh-card-banner"
         style={{
@@ -211,9 +292,9 @@ function VehicleCard({ v }: { v: VehicleItem }) {
       >
         <div className="veh-card-brand-mark">
           {logo ? (
-            <img src={logo} alt={v.make} style={{ width: 42, height: 42, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
+            <img src={logo} alt={v.make} style={{ width: 34, height: 34, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
           ) : (
-            <span className="veh-card-monogram">{v.make[0]}</span>
+            <span className="veh-card-monogram" style={{ fontSize: 22 }}>{v.make[0]}</span>
           )}
         </div>
         <div className="veh-card-banner-badges">
@@ -222,25 +303,17 @@ function VehicleCard({ v }: { v: VehicleItem }) {
         </div>
       </div>
 
-      {/* Card Body */}
       <div className="veh-card-body">
         <div className="veh-plate-row">
-          <span className="veh-plate-badge">{v.plate}</span>
-          <ArrowUpRight size={15} className="veh-card-arr" aria-hidden="true" />
+          <span className="veh-plate-badge veh-plate-sm">{v.plate}</span>
+          <ArrowUpRight size={14} className="veh-card-arr" aria-hidden="true" />
         </div>
 
         <div className="veh-card-title">{v.make} {v.model}</div>
 
         <div className="veh-spec-chips">
-          {v.fuelType && (
-            <span className="veh-spec-chip"><Fuel size={11} aria-hidden="true" /> {v.fuelType}</span>
-          )}
-          {v.mileage != null && (
-            <span className="veh-spec-chip"><Gauge size={11} aria-hidden="true" /> {v.mileage.toLocaleString()} km</span>
-          )}
-          {v.engineSize && (
-            <span className="veh-spec-chip">{v.engineSize}</span>
-          )}
+          {v.fuelType && <span className="veh-spec-chip"><Fuel size={10} aria-hidden="true" /> {v.fuelType}</span>}
+          {v.mileage != null && <span className="veh-spec-chip"><Gauge size={10} aria-hidden="true" /> {v.mileage.toLocaleString()} km</span>}
         </div>
 
         {v.customerName && (
@@ -251,16 +324,15 @@ function VehicleCard({ v }: { v: VehicleItem }) {
         )}
       </div>
 
-      {/* Card Footer */}
       <div className="veh-card-foot">
         <span className="veh-foot-jobs">
-          <Wrench size={12} aria-hidden="true" /> {v.jobCount} {v.jobCount === 1 ? "job" : "jobs"}
+          <Wrench size={11} aria-hidden="true" /> {v.jobCount} {v.jobCount === 1 ? "job" : "jobs"}
         </span>
         {st ? (
           <span className={`g-badge ${st.cls}`}>{st.label}</span>
         ) : (
           <span className="veh-foot-date">
-            <Calendar size={12} aria-hidden="true" /> {fmtDate(v.lastServiceSec)}
+            <Calendar size={11} aria-hidden="true" /> {fmtDate(v.lastServiceSec)}
           </span>
         )}
       </div>
@@ -274,15 +346,15 @@ function VehicleRow({ v }: { v: VehicleItem }) {
   const st    = v.activeJobStatus ? STATUS_META[v.activeJobStatus] : null
 
   return (
-    <Link href={`/dashboard/vehicles/${v.id}`} className="veh-iso-row">
+    <Link href={`/dashboard/vehicles/${v.id}`} className="veh-iso-row veh-iso-row-compact">
       <div
         className="veh-row-emblem"
         style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 55%, #1b150c), #2b1f0e)` }}
       >
         {logo ? (
-          <img src={logo} alt={v.make} style={{ width: 28, height: 28, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
+          <img src={logo} alt={v.make} style={{ width: 24, height: 24, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
         ) : (
-          <span className="veh-card-monogram" style={{ fontSize: 18 }}>{v.make[0]}</span>
+          <span className="veh-card-monogram" style={{ fontSize: 16 }}>{v.make[0]}</span>
         )}
       </div>
 
@@ -291,11 +363,8 @@ function VehicleRow({ v }: { v: VehicleItem }) {
           <span className="veh-plate-badge veh-plate-sm">{v.plate}</span>
           <strong className="veh-row-title">{v.make} {v.model}</strong>
           {v.year && <span className="veh-spec-chip">{v.year}</span>}
-        </div>
-        <div className="veh-spec-chips" style={{ marginTop: 6 }}>
           {v.fuelType && <span className="veh-spec-chip">{v.fuelType}</span>}
           {v.mileage != null && <span className="veh-spec-chip">{v.mileage.toLocaleString()} km</span>}
-          {v.engineSize && <span className="veh-spec-chip">{v.engineSize}</span>}
           {v.customerName && <span className="veh-spec-chip">Owner: {v.customerName}</span>}
         </div>
       </div>

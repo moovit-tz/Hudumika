@@ -70,6 +70,7 @@ export const NAV: Array<{ group: string; icon: IconName; items: Array<{ key: str
     // resolves, via renderSection's redirect below, so old links don't 404.
     { key: 'modules',            label: 'Modules & Extensions', icon: 'grid'          },
     { key: 'data-access',        label: 'Data Access',          icon: 'shield'        },
+    { key: 'data-sharing',       label: 'Data Sharing & Products', icon: 'barChart'   },
     { key: 'email',              label: 'Email',                icon: 'mail'          },
     { key: 'notifications',      label: 'Notifications',        icon: 'bell'          },
   ]},

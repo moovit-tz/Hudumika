@@ -130,7 +130,7 @@ export function GerejiAngaRfqs() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="RFQ"
         titleEm="intake"
         subtitle="Incoming aviation parts requests — phone, email and AOG desk intake with direct quote conversion."

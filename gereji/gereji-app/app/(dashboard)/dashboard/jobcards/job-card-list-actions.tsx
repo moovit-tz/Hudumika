@@ -32,7 +32,7 @@ export function JobCardActions({ jobId, jobNumber }: { jobId: string; jobNumber:
     { label: "View Details", icon: Eye, href: `/dashboard/jobcards/${jobId}` },
     { label: "Edit", icon: Edit, href: `/dashboard/jobcards/${jobId}/edit` },
     { label: "Create Invoice", icon: Receipt, href: `/dashboard/jobcards/${jobId}` },
-    { label: "Create Quote", icon: FileText, href: `/dashboard/invoices/new?jobCardId=${jobId}&type=quote` },
+    { label: "Create Quote", icon: FileText, href: `/dashboard/estimates/new?jobCardId=${jobId}` },
     { divider: true },
     { label: "Cancel Job Card", icon: XCircle, danger: true, action: handleCancel },
   ]

@@ -38,7 +38,7 @@ export default async function Ata106Page({ params }: { params: Promise<{ id: str
       <PrintButton />
 
       <h1 style={{ textAlign: "center", fontSize: 20, marginBottom: 4 }}>MATERIAL CERTIFICATION — ATA SPECIFICATION 106</h1>
-      <p style={{ textAlign: "center", fontSize: 13, color: "#555", marginBottom: 24 }}>Issued by {company?.name ?? "ANGA"}</p>
+      <p style={{ textAlign: "center", fontSize: 13, color: "#555", marginBottom: 24 }}>Issued by {company?.name ?? "Gereji"}</p>
 
       <table>
         <tbody>

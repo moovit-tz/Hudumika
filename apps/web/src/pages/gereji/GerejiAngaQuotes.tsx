@@ -192,7 +192,7 @@ export function GerejiAngaQuotes() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Cost-buildup"
         titleEm="quotes"
         subtitle="Per-cent landed cost build-up — part, freight, duty/VAT, clearance, handling, margin and version control."

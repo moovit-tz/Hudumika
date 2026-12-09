@@ -14,11 +14,11 @@ type StatusRow = { status: string; count: number }
 // Sample data shown when DB has no records yet
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  in_progress: { label: "In Progress", color: "#e08a00" },
-  pending:     { label: "Pending",     color: "#f6b727" },
-  completed:   { label: "Completed",   color: "#44bf81" },
-  invoiced:    { label: "Invoiced",    color: "#06b6d4" },
-  cancelled:   { label: "Cancelled",   color: "#e0705c" },
+  in_progress: { label: "In Progress", color: "var(--g-chart-1)" },
+  pending:     { label: "Pending",     color: "var(--g-chart-3)" },
+  completed:   { label: "Completed",   color: "var(--g-chart-2)" },
+  invoiced:    { label: "Invoiced",    color: "var(--g-chart-4)" },
+  cancelled:   { label: "Cancelled",   color: "var(--g-chart-5)" },
 }
 
 // Custom tooltip for area chart
@@ -45,7 +45,7 @@ function StatusLegend({ data }: { data: StatusRow[] }) {
   return (
     <div className="gms-pie-legend">
       {data.map(d => {
-        const meta = STATUS_META[d.status] ?? { label: d.status, color: "#a39b88" }
+        const meta = STATUS_META[d.status] ?? { label: d.status, color: "var(--g-chart-neutral)" }
         return (
           <div key={d.status} className="gms-pie-legend-item">
             <span className="gms-pie-dot" style={{ "--dot-bg": meta.color } as React.CSSProperties} />
@@ -131,16 +131,16 @@ export default function GmsCharts({
               <AreaChart data={displayData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor="#e08a00" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#e08a00" stopOpacity={0} />
+                    <stop offset="5%"  stopColor="var(--g-chart-1)" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="var(--g-chart-1)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gJobs" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor="#44bf81" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#44bf81" stopOpacity={0} />
+                    <stop offset="5%"  stopColor="var(--g-chart-2)" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="var(--g-chart-2)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gIntake" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor="#f6b727" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="#f6b727" stopOpacity={0} />
+                    <stop offset="5%"  stopColor="var(--g-chart-3)" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="var(--g-chart-3)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--g-border)" vertical={false} />
@@ -169,17 +169,17 @@ export default function GmsCharts({
                 <Tooltip content={<AreaTooltip currency={currency} />} />
                 <Area
                   yAxisId="rev" type="monotone" dataKey="revenue"
-                  name="Revenue" stroke="#e08a00" strokeWidth={2.5}
+                  name="Revenue" stroke="var(--g-chart-1)" strokeWidth={2.5}
                   fill="url(#gRevenue)" dot={false} activeDot={{ r: 5, strokeWidth: 0 }}
                 />
                 <Area
                   yAxisId="cnt" type="monotone" dataKey="jobs"
-                  name="Completed" stroke="#44bf81" strokeWidth={2.5}
+                  name="Completed" stroke="var(--g-chart-2)" strokeWidth={2.5}
                   fill="url(#gJobs)" dot={false} activeDot={{ r: 5, strokeWidth: 0 }}
                 />
                 <Area
                   yAxisId="cnt" type="monotone" dataKey="intake"
-                  name="Intake" stroke="#f6b727" strokeWidth={2}
+                  name="Intake" stroke="var(--g-chart-3)" strokeWidth={2}
                   fill="url(#gIntake)" dot={false} activeDot={{ r: 5, strokeWidth: 0 }}
                   strokeDasharray="4 3"
                 />
@@ -223,7 +223,7 @@ export default function GmsCharts({
                       {jobsByStatus.map(row => (
                         <Cell
                           key={row.status}
-                          fill={STATUS_META[row.status]?.color ?? "#94a3b8"}
+                          fill={STATUS_META[row.status]?.color ?? "var(--g-chart-neutral)"}
                         />
                       ))}
                     </Pie>
@@ -265,8 +265,8 @@ export default function GmsCharts({
               <BarChart data={displayData} barSize={14} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%"   stopColor="#e08a00" stopOpacity={0.9} />
-                    <stop offset="100%" stopColor="#818cf8" stopOpacity={0.6} />
+                    <stop offset="0%"   stopColor="var(--g-chart-1)" stopOpacity={0.9} />
+                    <stop offset="100%" stopColor="var(--g-chart-6)" stopOpacity={0.6} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--g-border)" vertical={false} />

@@ -342,11 +342,13 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       const rows = await sql`
         SELECT po.status,
                count(*)::text AS cnt,
+               -- The order's own total (rebuilt from its lines on every edit).
+               coalesce(sum(po.total), 0)::text AS total_value,
+               -- Paid = what was paid on the supplier bills raised against the order (void bills excluded).
                coalesce(sum(
-                 (SELECT coalesce(sum(l.unit_price * l.quantity * (1 - coalesce(l.discount_pct,0)/100)), 0)
-                  FROM purchase_order_lines l WHERE l.po_id = po.id)
-               ), 0)::text AS total_value,
-               coalesce(sum(po.balance_paid), 0)::text AS total_paid
+                 (SELECT coalesce(sum(b.paid_amount), 0) FROM supplier_bills b
+                  WHERE b.po_id = po.id AND b.tenant_id = po.tenant_id AND b.status <> 'VOID')
+               ), 0)::text AS total_paid
         FROM purchase_orders po
         WHERE po.tenant_id = ${user.tenant_id}
         GROUP BY po.status

@@ -642,6 +642,26 @@
 .ins-stat-val  { font-size: 22px; font-weight: 800; color: var(--g-text); line-height: 1; }
 .ins-stat-label { font-size: 12px; color: var(--g-text-muted); margin-top: 3px; }
 
+/* Insurance KPI row: four equal columns (two on narrower screens), never a 3+1
+   split or an empty track; values scale with the grid so long money figures
+   (TSh 21,665,040) stay inside their card; phones stack the icon above. */
+.ins-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); container-type: inline-size; }
+.ins-stats-grid .ins-stat-card { min-width: 0; }
+.ins-stats-grid .ins-stat-body { flex: 1 1 auto; min-width: 0; }
+.ins-stats-grid .ins-stat-val {
+  font-size: clamp(15px, 1.85cqi, 28px) !important;
+  white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;
+}
+.ins-stats-grid .ins-stat-label { overflow-wrap: anywhere; }
+@media (max-width: 1399px) {
+  .ins-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ins-stats-grid .ins-stat-val { font-size: clamp(15px, 3.4cqi, 28px) !important; }
+}
+@media (max-width: 640px) {
+  .ins-stats-grid { gap: 10px; }
+  .ins-stats-grid .ins-stat-card { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
+}
+
 /* ── Two-col layout ──────────────────────────────────────────────────────────── */
 .ins-two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .ins-col       { display: flex; flex-direction: column; gap: 18px; }
@@ -669,6 +689,18 @@
 .ins-row-sub   { font-size: 11px; color: var(--g-text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ins-row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
 .ins-row-insurer { font-size: 11px; color: var(--g-text-muted); }
+/* Panels must shrink to the screen: grid tracks default to min-content width,
+   which let long insurer names push the cards past the right edge on phones. */
+.ins-two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ins-col { min-width: 0; }
+.ins-row-insurer { overflow-wrap: anywhere; text-align: right; }
+@media (max-width: 900px) { .ins-two-col { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .ins-list-row { flex-wrap: wrap; }
+  .ins-row-main { flex-basis: 100%; }
+  .ins-row-right { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; flex-shrink: 1; }
+  .ins-row-insurer { text-align: left; }
+}
 .ins-row-amount  { font-size: 12px; font-weight: 700; color: var(--g-text); }
 
 /* ── Days badge ──────────────────────────────────────────────────────────────── */
@@ -1640,7 +1672,7 @@ body:has(.svc-home) .g-layout  { margin-left: 0; }
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   margin-bottom: 32px;
-  align-items: start;
+  align-items: stretch; /* equal-height cards so every CTA sits on one line */
 }
 
 /* ── Plan card (full, on plans page) ─────────────────────────────────────── */
@@ -1722,6 +1754,46 @@ body:has(.svc-home) .g-layout  { margin-left: 0; }
 /* Featured override (primary solid) */
 .bl-plan-cta-primary { color: #fff !important; }
 .bl-plan-cta-primary.bl-plan-cta-professional { background: var(--g-brand); }
+
+/* ── Plan cards: raised 3D look (classic skin; Atmosphere overrides in atmosphere.css) */
+.bl-plans-grid { --bl-raise: 0 0 2px rgba(48,34,12,.10), -5px -5px 14px rgba(255,255,255,.65), 9px 11px 26px rgba(48,34,12,.14), inset 0 1px 0 #fff;
+  --bl-raise-sm: 0 0 1px rgba(48,34,12,.12), -2px -2px 6px rgba(255,255,255,.7), 3px 4px 10px rgba(48,34,12,.13), inset 0 1px 0 #fff;
+  --bl-well: inset 2px 2px 6px rgba(48,34,12,.12), inset -2px -2px 6px rgba(255,255,255,.75);
+  --bl-key-bg: linear-gradient(180deg, #fffdf8, #f2eadc); --bl-key-edge: #d8cab2;
+  --bl-card-bg: linear-gradient(160deg, #fffdf8, #f7f1e6); gap: 22px; padding-top: 14px; }
+[data-theme="dark"] .bl-plans-grid { --bl-raise: 0 0 2px rgba(0,0,0,.5), -5px -5px 14px rgba(255,255,255,.035), 9px 11px 26px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
+  --bl-raise-sm: 0 0 1px rgba(0,0,0,.5), 3px 4px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07);
+  --bl-well: inset 2px 2px 6px rgba(0,0,0,.5), inset -2px -2px 6px rgba(255,255,255,.03);
+  --bl-key-bg: linear-gradient(180deg, #2a2e27, #20231e); --bl-key-edge: #0c0d0b;
+  --bl-card-bg: linear-gradient(160deg, #1f221d, #191c18); }
+.bl-plans-grid .bl-plan-card-full {
+  background: var(--bl-card-bg); border-color: rgba(168,138,96,.16); border-radius: 22px;
+  padding: 26px 22px 22px; box-shadow: var(--bl-raise);
+  transition: transform .28s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease;
+}
+[data-theme="dark"] .bl-plans-grid .bl-plan-card-full { border-color: rgba(255,255,255,.07); }
+.bl-plans-grid .bl-plan-card-full:hover { transform: translateY(-4px); box-shadow: var(--bl-raise), 0 0 0 2px rgba(255,153,0,.28); }
+.bl-plans-grid .bl-plan-featured,
+.bl-plans-grid .bl-plan-featured:hover { border-color: transparent; box-shadow: 0 0 0 2px var(--g-brand), 0 14px 32px rgba(255,153,0,.22), var(--bl-raise); }
+.bl-plans-grid .bl-plan-badge { top: -13px; padding: 4px 14px; letter-spacing: .08em; box-shadow: 0 2px 0 rgba(0,0,0,.22), 0 6px 14px rgba(48,34,12,.18), inset 0 1px 0 rgba(255,255,255,.35); }
+.bl-plans-grid .bl-plan-badge-professional { background: linear-gradient(180deg, #ffb031, #ff9900); box-shadow: 0 2px 0 #c77400, 0 6px 14px rgba(255,153,0,.35), inset 0 1px 0 rgba(255,255,255,.45); }
+.bl-plans-grid .bl-plan-hdr-icon { width: 46px; height: 46px; border-radius: 14px; box-shadow: var(--bl-raise-sm); }
+.bl-plans-grid .bl-plan-modules { padding: 10px 12px; border-radius: 16px; gap: 8px; background: rgba(138,118,88,.07); box-shadow: var(--bl-well); }
+[data-theme="dark"] .bl-plans-grid .bl-plan-modules { background: rgba(0,0,0,.18); }
+.bl-plans-grid .bl-plan-mod-icon { border-radius: 7px; box-shadow: var(--bl-raise-sm); }
+.bl-plans-grid .bl-plan-mod-off .bl-plan-mod-icon { box-shadow: none; }
+.bl-plans-grid .bl-plan-cta {
+  border: 0; border-radius: 14px; padding: 13px 0; background: var(--bl-key-bg);
+  box-shadow: 0 3px 0 var(--bl-key-edge), 0 7px 14px rgba(48,34,12,.13), inset 0 1px 0 rgba(255,255,255,.8);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+[data-theme="dark"] .bl-plans-grid .bl-plan-cta { box-shadow: 0 3px 0 var(--bl-key-edge), 0 7px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07); }
+.bl-plans-grid .bl-plan-cta:hover:not(:disabled) { transform: translateY(-1px); }
+.bl-plans-grid .bl-plan-cta:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--bl-key-edge), 0 2px 5px rgba(48,34,12,.14), inset 0 1px 0 rgba(255,255,255,.6); }
+.bl-plans-grid .bl-plan-cta.bl-plan-cta-primary { background: linear-gradient(180deg, #ffb031, #ff9900); box-shadow: 0 3px 0 #c77400, 0 9px 18px rgba(255,153,0,.32), inset 0 1px 0 rgba(255,255,255,.45); }
+.bl-plans-grid .bl-plan-cta.bl-plan-cta-primary:active:not(:disabled) { box-shadow: 0 1px 0 #c77400, 0 3px 8px rgba(255,153,0,.3), inset 0 1px 0 rgba(255,255,255,.45); }
+.bl-plans-grid .bl-plan-cta:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .bl-plans-grid .bl-plan-card-full, .bl-plans-grid .bl-plan-cta { transition: none; } .bl-plans-grid .bl-plan-card-full:hover { transform: none; } }
 
 /* ── Comparison table ─────────────────────────────────────────────────────── */
 .bl-compare-table    { margin-top: 8px; }

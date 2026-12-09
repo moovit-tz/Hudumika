@@ -159,7 +159,7 @@ export function GerejiAngaGoodsReceipts() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Goods"
         titleEm="receipts"
         subtitle="Receiving intake — automatic quarantine on arrival, QA inspection disposition and bin putaway."

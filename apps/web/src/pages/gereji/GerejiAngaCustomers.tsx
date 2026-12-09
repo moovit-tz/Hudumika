@@ -131,7 +131,7 @@ export function GerejiAngaCustomers() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Customers"
         titleEm="fleet"
         subtitle="Airline and charter operators — credit limits, payment terms and expandable tail-number fleets."

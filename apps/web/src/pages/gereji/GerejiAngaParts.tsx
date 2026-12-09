@@ -105,7 +105,7 @@ export function GerejiAngaParts() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Parts"
         titleEm="catalogue"
         subtitle="Aviation spare parts master — ATA chapters, airworthiness certificate gates, rotables and export controls."

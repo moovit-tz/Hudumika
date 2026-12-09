@@ -39,14 +39,11 @@ const TYPE_COLORS: Record<string, string> = {
 export default function InsurersPage() {
   return (
     <>
-      <Header title="TIRA Licensed Insurers" />
+      <Header title="TIRA Licensed Insurers" badge={`${INSURERS.length} licensed`} />
       <main className="g-main">
-        <div className="g-page-actions">
-          <div className="g-page-title-group">
-            <Shield size={18} />
-            <span>{INSURERS.length} licensed entities · Source: TIRA tira.go.tz</span>
-          </div>
-        </div>
+        <p className="g-page-sub" style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 14px" }}>
+          <Shield size={14} aria-hidden="true" /> Source: TIRA tira.go.tz
+        </p>
 
         <div className="ins-insurers-grid">
           {INSURERS.map(ins => (

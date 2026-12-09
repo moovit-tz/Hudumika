@@ -1,6 +1,7 @@
 "use client"
 
 import { useLayoutEffect } from "react"
+import { applyFont, applySkin, resolveFont, resolveSkin } from "@/lib/skin"
 
 export function ThemeInit() {
   useLayoutEffect(() => {
@@ -10,6 +11,8 @@ export function ThemeInit() {
     } catch {
       document.documentElement.dataset.theme = "light"
     }
+    applySkin(resolveSkin())
+    applyFont(resolveFont())
   }, [])
 
   return null

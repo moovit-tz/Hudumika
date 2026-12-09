@@ -161,7 +161,7 @@ export default function StoreDashboard() {
                   { label: "Add Category",     href: "/dashboard/store/categories",     icon: "Tag" },
                   { label: "View Orders",      href: "/dashboard/store/orders",         icon: "ShoppingCart" },
                 ].map(a => (
-                  <Link key={a.href} href={a.href}
+                  <Link key={a.href} href={a.href} className="ec-quick-link"
                     style={{
                       display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
                       borderRadius: 8, background: "var(--g-bg)", textDecoration: "none",

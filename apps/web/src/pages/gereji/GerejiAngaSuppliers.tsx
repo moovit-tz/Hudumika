@@ -148,7 +148,7 @@ export function GerejiAngaSuppliers() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Approved"
         titleEm="vendors"
         subtitle="Approved Vendor List (AVL) — quality audit state machine and ASA-100 / EASA / AS9120 certifications."

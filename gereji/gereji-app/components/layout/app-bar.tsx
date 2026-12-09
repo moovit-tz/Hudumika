@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation"
 import {
   Search, Maximize, Minimize, Moon, Sun, Bell,
   LogOut, User, Lock, Building2, ChevronDown,
-  Check, CheckCheck, Trash2, X, Car, UserCircle, ClipboardList, ArrowRight, Clock,
+  Check, CheckCheck, Trash2, X, ArrowUpRight, MoreHorizontal,
 } from "lucide-react"
 import { useI18n } from "@/lib/i18n"
 import { LANG_OPTIONS } from "@/lib/i18n-dict"
@@ -126,17 +126,34 @@ export function AppBar({ logoUrl, companyName }: Props) {
     return () => clearTimeout(t)
   }, [searchOpen])
 
-  // ⌘K / Ctrl+K opens search (the shortcut shown on the search button).
+  // ⌘K / Ctrl+K / ⌘/ / Ctrl+/ or header button opens search.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch() }
+      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "k" || e.key === "/")) {
+        e.preventDefault()
+        openSearch()
+      }
+    }
+    function onOpenEvent() {
+      openSearch()
     }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    window.addEventListener("gereji:open-search", onOpenEvent)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("gereji:open-search", onOpenEvent)
+    }
   }, [openSearch])
+
+  function applyPageFilter(term: string) {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("gereji:filter-query", { detail: term }))
+    }
+  }
 
   function changeQuery(q: string) {
     setQuery(q)
+    applyPageFilter(q)
     if (q.length < 2) { setResults(null); setSearchLoading(false) } else setSearchLoading(true)
   }
 
@@ -209,110 +226,187 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
   return (
     <>
-      {/* ── Centered Search Popup Modal ── */}
+      {/* ── Two-Piece Floating Glass Search Popup (Image 2 Design) ── */}
       {searchOpen && (
         <>
           <div className="g-srch-backdrop" onClick={() => setSearchOpen(false)} aria-hidden="true" />
-          <div className="g-srch-panel" role="dialog" aria-modal="true" aria-label="Search Gereji">
-            <div className="g-srch-box">
-              <Search size={18} className="g-srch-ic g-srch-ic-blue" aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                className="g-srch-input"
-                placeholder={t("search.placeholder")}
-                value={query}
-                onChange={e => changeQuery(e.target.value)}
-                onKeyDown={e => { if (e.key === "Escape") setSearchOpen(false) }}
-                aria-label="Search"
-              />
-              {query && (
-                <button type="button" className="g-srch-clear" onClick={() => changeQuery("")} aria-label="Clear search">
-                  <X size={15} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="g-header-kbd"
-                onClick={() => setSearchOpen(false)}
-                aria-label="Close search"
-                style={{ cursor: "pointer" }}
-              >
-                ESC
-              </button>
+          <div className="g-srch-stack" role="dialog" aria-modal="true" aria-label="Search Gereji">
+            {/* Piece 1: Floating Double-Rimmed Input Capsule */}
+            <div className="g-srch-top-rim">
+              <div className="g-srch-box">
+                <Search size={18} className="g-srch-ic" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  className="g-srch-input"
+                  placeholder="What would you like to find today?"
+                  value={query}
+                  onChange={e => changeQuery(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Escape") setSearchOpen(false)
+                    if (e.key === "Enter" && query.trim()) {
+                      saveSearch(query.trim())
+                      applyPageFilter(query.trim())
+                      setSearchOpen(false)
+                    }
+                  }}
+                  aria-label="Search"
+                />
+                {query ? (
+                  <button type="button" className="g-srch-clear" onClick={() => changeQuery("")} aria-label="Clear search">
+                    <X size={15} />
+                  </button>
+                ) : (
+                  <span className="g-srch-shortcut" aria-hidden="true">
+                    <kbd>⌘</kbd>
+                    <span>+</span>
+                    <kbd>/</kbd>
+                  </span>
+                )}
+              </div>
             </div>
 
-            <div className="g-srch-results">
-              {!query && recent.length > 0 && (
-                <div className="g-srch-group">
-                  <div className="g-srch-group-label">Recent</div>
-                  {recent.map(r => (
-                    <button key={r} type="button" className="g-srch-item" onClick={() => changeQuery(r)}>
-                      <Clock size={13} className="g-srch-ic" /> {r}
-                    </button>
-                  ))}
-                </div>
-              )}
+            {/* Piece 2: Detached Floating Glass Results Card */}
+            <div className="g-srch-bottom-rim">
+              <div className="g-srch-pointer" aria-hidden="true" />
+              <div className="g-srch-results">
+                {searchLoading && <div className="g-srch-status">Searching…</div>}
 
-              {searchLoading && <div className="g-srch-status">Searching…</div>}
+                {!searchLoading && query.trim().length >= 2 && results && (
+                  <>
+                    {query.trim() && (path.startsWith("/dashboard/jobcards") || path.startsWith("/dashboard/vehicles")) && (
+                      <button
+                        type="button"
+                        className="g-srch-float-row"
+                        onClick={() => { saveSearch(query.trim()); applyPageFilter(query.trim()); setSearchOpen(false) }}
+                      >
+                        <span className="g-srch-row-title">Filter current list for &ldquo;{query.trim()}&rdquo;</span>
+                        <span className="g-srch-row-pills">
+                          <span className="g-srch-pill-ic"><MoreHorizontal size={13} /></span>
+                          <span className="g-srch-pill-ic"><ArrowUpRight size={13} /></span>
+                        </span>
+                      </button>
+                    )}
 
-              {!searchLoading && results && (
-                <>
-                  {results.vehicles.length > 0 && (
-                    <div className="g-srch-group">
-                      <div className="g-srch-group-label">Vehicles</div>
-                      {results.vehicles.map(v => (
-                        <Link key={v.id} href={`/dashboard/vehicles/${v.id}`} className="g-srch-item"
-                          onClick={() => { saveSearch(query); setSearchOpen(false) }}>
-                          <Car size={13} className="g-srch-ic g-srch-ic-blue" />
-                          <span className="g-srch-main">{v.plate}</span>
-                          <span className="g-srch-sub">{v.make} {v.model}</span>
-                          <ArrowRight size={12} className="g-srch-arr" />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                  {results.customers.length > 0 && (
-                    <div className="g-srch-group">
-                      <div className="g-srch-group-label">Customers</div>
-                      {results.customers.map(c => (
-                        <Link key={c.id} href={`/dashboard/customers/${c.id}`} className="g-srch-item"
-                          onClick={() => { saveSearch(query); setSearchOpen(false) }}>
-                          <UserCircle size={13} className="g-srch-ic g-srch-ic-purple" />
-                          <span className="g-srch-main">{c.name}</span>
-                          <span className="g-srch-sub">{c.phone ?? c.email ?? ""}</span>
-                          <ArrowRight size={12} className="g-srch-arr" />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                  {results.jobCards.length > 0 && (
-                    <div className="g-srch-group">
-                      <div className="g-srch-group-label">Job Cards</div>
-                      {results.jobCards.map(j => (
-                        <Link key={j.id} href={`/dashboard/jobcards/${j.id}`} className="g-srch-item"
-                          onClick={() => { saveSearch(query); setSearchOpen(false) }}>
-                          <ClipboardList size={13} className="g-srch-ic g-srch-ic-amber" />
-                          <span className="g-srch-main">#{j.number}</span>
-                          <span className="g-srch-sub">{j.status}</span>
-                          <ArrowRight size={12} className="g-srch-arr" />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                  {!hasResults && <div className="g-srch-status">No results for &ldquo;{query}&rdquo;</div>}
-                </>
-              )}
+                    {results.jobCards.map(j => (
+                      <Link
+                        key={`jc-${j.id}`}
+                        href={`/dashboard/jobcards/${j.id}`}
+                        className="g-srch-float-row"
+                        onClick={() => { saveSearch(query); setSearchOpen(false) }}
+                      >
+                        <span className="g-srch-row-title">
+                          Job Card #{j.number} <small className="g-srch-row-sub">· {j.status.replace(/_/g, " ")}</small>
+                        </span>
+                        <span className="g-srch-row-pills">
+                          <span
+                            className="g-srch-pill-ic"
+                            title="Filter page by this job #"
+                            onClick={e => { e.preventDefault(); e.stopPropagation(); applyPageFilter(j.number); setSearchOpen(false) }}
+                          >
+                            <MoreHorizontal size={13} />
+                          </span>
+                          <span className="g-srch-pill-ic"><ArrowUpRight size={13} /></span>
+                        </span>
+                      </Link>
+                    ))}
 
-              {!query && recent.length === 0 && (
-                <div className="g-srch-status g-srch-hint">{t("search.hint")}</div>
-              )}
+                    {results.vehicles.map(v => (
+                      <Link
+                        key={`vh-${v.id}`}
+                        href={`/dashboard/vehicles/${v.id}`}
+                        className="g-srch-float-row"
+                        onClick={() => { saveSearch(query); setSearchOpen(false) }}
+                      >
+                        <span className="g-srch-row-title">
+                          {v.plate} <small className="g-srch-row-sub">· {v.make} {v.model}</small>
+                        </span>
+                        <span className="g-srch-row-pills">
+                          <span
+                            className="g-srch-pill-ic"
+                            title="Filter page by this plate"
+                            onClick={e => { e.preventDefault(); e.stopPropagation(); applyPageFilter(v.plate); setSearchOpen(false) }}
+                          >
+                            <MoreHorizontal size={13} />
+                          </span>
+                          <span className="g-srch-pill-ic"><ArrowUpRight size={13} /></span>
+                        </span>
+                      </Link>
+                    ))}
+
+                    {results.customers.map(c => (
+                      <Link
+                        key={`cu-${c.id}`}
+                        href={`/dashboard/customers/${c.id}`}
+                        className="g-srch-float-row"
+                        onClick={() => { saveSearch(query); setSearchOpen(false) }}
+                      >
+                        <span className="g-srch-row-title">
+                          {c.name} <small className="g-srch-row-sub">{c.phone ? `· ${c.phone}` : ""}</small>
+                        </span>
+                        <span className="g-srch-row-pills">
+                          <span
+                            className="g-srch-pill-ic"
+                            title="Filter page by customer"
+                            onClick={e => { e.preventDefault(); e.stopPropagation(); applyPageFilter(c.name); setSearchOpen(false) }}
+                          >
+                            <MoreHorizontal size={13} />
+                          </span>
+                          <span className="g-srch-pill-ic"><ArrowUpRight size={13} /></span>
+                        </span>
+                      </Link>
+                    ))}
+
+                    {!hasResults && <div className="g-srch-status">No matching records for &ldquo;{query}&rdquo;</div>}
+                  </>
+                )}
+
+                {!searchLoading && query.trim().length < 2 && (
+                  <>
+                    {recent.map(r => (
+                      <button
+                        key={`rec-${r}`}
+                        type="button"
+                        className="g-srch-float-row"
+                        onClick={() => changeQuery(r)}
+                      >
+                        <span className="g-srch-row-title">{r}</span>
+                        <span className="g-srch-row-pills">
+                          <span className="g-srch-pill-ic"><MoreHorizontal size={13} /></span>
+                          <span className="g-srch-pill-ic"><ArrowUpRight size={13} /></span>
+                        </span>
+                      </button>
+                    ))}
+
+                    {[
+                      { label: "Active Job Cards & Workshop Intake", href: "/dashboard/jobcards" },
+                      { label: "Registered Vehicles & Fleet History", href: "/dashboard/vehicles" },
+                      { label: "Customer Directory & Accounts", href: "/dashboard/customers" },
+                      { label: "Asset Passports & Lifetime TCO", href: "/dashboard/assets" },
+                    ].slice(0, Math.max(2, 4 - recent.length)).map(item => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="g-srch-float-row"
+                        onClick={() => setSearchOpen(false)}
+                      >
+                        <span className="g-srch-row-title">{item.label}</span>
+                        <span className="g-srch-row-pills">
+                          <span className="g-srch-pill-ic"><MoreHorizontal size={13} /></span>
+                          <span className="g-srch-pill-ic"><ArrowUpRight size={13} /></span>
+                        </span>
+                      </Link>
+                    ))}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </>
       )}
 
-      {/* ── Veylix Dual-Capsule Floating Header ── */}
-      <header className={`g-topbar vx-topbar${path === "/dashboard" ? " g-topbar--home" : ""}`}>
+      {/* ── Veylix Dual-Capsule Floating Header (Home overview only; workspace pages use sidebar tools) ── */}
+      {path === "/dashboard" && (
+      <header className="g-topbar vx-topbar g-topbar--home">
       <div className="g-topbar-inner vx-topbar-inner">
 
         {/* Left Frosted Capsule: Brand (home only) + Search Trigger + Diagrams Shortcut */}
@@ -497,6 +591,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
       </div>{/* g-topbar-inner */}
       </header>
+      )}
     </>
   )
 }

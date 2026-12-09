@@ -55,7 +55,7 @@ export async function gerejiSpecialistRoutes(server: FastifyInstance) {
     for (const h of ['authorization', 'cookie', 'x-csrf-token']) { const v = request.headers[h]; if (typeof v === 'string') headers[h] = v; }
     const p = { ...op.payload, ...(override ?? {}) };
     const note = `Captured offline on ${device} at ${op.captured_at}`;
-    let method: 'POST' = 'POST', url: string, payload: Record<string, unknown>;
+    let method = 'POST' as const, url: string, payload: Record<string, unknown>;
     switch (op.type) {
       case 'meter_reading':
         if (!op.asset_id) throw new HttpError(400, 'A meter reading needs asset_id');

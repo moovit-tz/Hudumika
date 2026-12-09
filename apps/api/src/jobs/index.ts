@@ -18,6 +18,7 @@ import { runOnsiteDeploymentSyncJob } from './onsite-deployment-sync.job.js';
 import { runOnsiteUptimeJob, runOnsiteSslSweepJob, runOnsiteServerReachabilityJob } from './onsite-uptime.job.js';
 import { runWorkflowLearningJob } from './workflow-learning.job.js';
 import { runCloudTrashExpiryJob } from './cloud-trash-expiry.job.js';
+import { runDataProductsJob } from '../services/data-products/runs.js';
 import { runPendingSignupsExpiryJob } from './pending-signups-expiry.job.js';
 import { runCloudStorageMaintenanceJob } from './cloud-storage-maintenance.job.js';
 import { runSubscriptionBillingJob } from './subscription-billing.job.js';
@@ -89,6 +90,7 @@ export const JOB_REGISTRY: { name: string; schedule: string; fallbackOnly?: bool
   { name: 'Workflow Learning', schedule: 'Daily at 04:00' },
   { name: 'Compliance Expiry Reminders', schedule: 'Daily at 08:00' },
   { name: 'Cloud Trash Expiry', schedule: 'Daily at 02:00' },
+  { name: 'Data Products (dataset runs, scheduled refreshes, retention)', schedule: 'Every 10 minutes' },
   { name: 'Pending Signups Expiry', schedule: 'Daily at 02:15' },
   { name: 'Onsite Config Backup', schedule: 'Daily at 03:00' },
   { name: 'TRA Z-Report Submission', schedule: 'Daily at 00:05' },
@@ -199,8 +201,20 @@ export async function bootstrapJobs(): Promise<void> {
     // can actually be built on.
     redisConnection.on('ready', () => {
       redisConnection?.ping()
-        .then(() => {
+        .then(() => redisConnection?.info('server'))
+        .then((info) => {
           if (!redisConnection) return;
+          // BullMQ refuses Redis older than 5.0, and it throws that refusal from
+          // inside its own init where no listener can catch it, so an old Redis
+          // (e.g. the 3.0 Windows build) killed the whole API at startup. Check
+          // first and keep the interval fallback instead. Other users of Redis
+          // (Ondi sign-in codes, caches) work fine on an old server.
+          const version = /redis_version:(\d+)\.(\d+)/.exec(info ?? '');
+          if (version && Number(version[1]) < 5) {
+            console.warn(`⚠️ Redis ${version[1]}.${version[2]} is older than BullMQ needs (5.0); background jobs run on interval timers instead.`);
+            startIntervalFallback();
+            return;
+          }
           console.log('🔌 Connected to Redis. Initializing BullMQ queues...');
           startBullMQ();
         })
@@ -310,6 +324,8 @@ function startBullMQ(): void {
           await runWorkflowLearningJob();
         } else if (job.name === 'cloud-trash-expiry') {
           await runCloudTrashExpiryJob();
+        } else if (job.name === 'data-products') {
+          await runDataProductsJob();
         } else if (job.name === 'pending-signups-expiry') {
           await runPendingSignupsExpiryJob();
         } else if (job.name === 'cloud-storage-maintenance') {
@@ -617,6 +633,10 @@ function startBullMQ(): void {
       repeat: { pattern: '0 8 * * *' } // Daily at 8:00 AM — 90-day/30-day permit expiry notices
     }).catch(console.error);
 
+    reminderQueue.add('data-products', {}, {
+      repeat: { every: 10 * 60 * 1000 }, removeOnComplete: 20, removeOnFail: 20 // queued dataset runs, scheduled refreshes, retention purge
+    }).catch(console.error);
+
     reminderQueue.add('cloud-trash-expiry', {}, {
       repeat: { pattern: '0 2 * * *' } // Daily at 2:00 AM — permanently delete Cloud Trash items past 30 days
     }).catch(console.error);
@@ -859,6 +879,7 @@ function startIntervalFallback(): void {
     exclusive('runRiskScanJob', runRiskScanJob);
     exclusive('runSupportRulesJob', runSupportRulesJob);
     exclusive('runMetricAlertsJob', runMetricAlertsJob);
+    exclusive('runDataProductsJob', runDataProductsJob);
   }, 10 * 60 * 1000); // Poll every 10 minutes in fallback mode
 
   // Notes reminders — every 5 minutes, same reasoning as the BullMQ

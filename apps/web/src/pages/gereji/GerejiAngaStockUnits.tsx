@@ -129,7 +129,7 @@ export function GerejiAngaStockUnits() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Stock"
         titleEm="units"
         subtitle="Serialised and lotted aviation inventory — 9-state condition, 8-state availability, FAA/EASA certs and trace chain."

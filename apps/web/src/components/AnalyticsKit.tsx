@@ -1,8 +1,13 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend } from 'chart.js';
 import { Icon } from './Icon.js';
 import { Button } from './ui/button.js';
 import { formatAmount } from '../lib/currency.js';
+
+// Register what ClickableBarChart needs here, not on whichever page happened to load first:
+// opening a report page directly (e.g. /petti/reports) otherwise crashes with "category" is not a registered scale.
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 /* ── Shared building blocks for the analytics/reporting dashboards
      (Operations Metrics, Carbon Portfolio, …) — CSV export, stat tiles,

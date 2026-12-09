@@ -1,16 +1,16 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { createPortal } from "react-dom"
+import { useState, useRef, useEffect, useMemo } from "react"
 import Link from "next/link"
+import { createPortal } from "react-dom"
 import {
-  X, ClipboardList, Search, ArrowLeftRight,
-  Gauge, LayoutGrid, List, Plus, AlignLeft, MessageSquare,
-  Car, User, ExternalLink, Clock, ChevronRight,
+  X, ClipboardList, Plus, AlignLeft, Car, User,
+  ExternalLink, Clock, ChevronRight, ChevronLeft,
 } from "lucide-react"
 import { CAR_LOGO_MAP } from "@/lib/car-images"
+import { PageBanner } from "@/components/layout/header"
 import { JobCardActions } from "./job-card-list-actions"
+import "./job-table.css"
 
 export type JobItem = {
   id: string; number: string; status: string; priority: string
@@ -21,39 +21,42 @@ export type JobItem = {
   mechanicName: string | null
 }
 
-/* ── Constants ─────────────────────────────────────────────────────────────── */
-const COLUMNS = [
+const STAGES = [
   { id: "pending",        label: "Intake"         },
   { id: "in_progress",    label: "In Progress"    },
   { id: "awaiting_parts", label: "Awaiting Parts" },
   { id: "ready",          label: "Ready"          },
   { id: "completed",      label: "Completed"      },
-]
-
-const PRIORITIES = ["low", "normal", "high", "urgent"] as const
-type Priority = typeof PRIORITIES[number]
+] as const
 
 const STATUS_BADGE: Record<string, string> = {
-  pending: "g-badge-yellow", in_progress: "g-badge-blue",
-  completed: "g-badge-green", invoiced: "g-badge-gray",
-  cancelled: "g-badge-red", awaiting_parts: "g-badge-orange", ready: "g-badge-green",
-}
-const PRIORITY_BADGE: Record<string, string> = {
-  low: "g-badge-gray", normal: "g-badge-blue", high: "g-badge-orange", urgent: "g-badge-red",
+  pending: "g-badge-yellow",
+  in_progress: "g-badge-blue",
+  completed: "g-badge-green",
+  invoiced: "g-badge-gray",
+  cancelled: "g-badge-red",
+  awaiting_parts: "g-badge-orange",
+  ready: "g-badge-green",
 }
 
-/* ── Helpers ──────────────────────────────────────────────────────────────── */
+const PRIORITY_BADGE: Record<string, string> = {
+  low: "g-badge-gray",
+  normal: "g-badge-blue",
+  high: "g-badge-orange",
+  urgent: "g-badge-red",
+}
+
+function fmtDate(d: string | null) {
+  if (!d) return "—"
+  return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+}
+
 function elapsed(d: string | null) {
   if (!d) return ""
   const mins = Math.floor((Date.now() - new Date(d).getTime()) / 60000)
   if (mins < 60)   return `${mins}m ago`
   if (mins < 1440) return `${Math.floor(mins / 60)}h ago`
   return `${Math.floor(mins / 1440)}d ago`
-}
-
-function fmtDate(d: string | null) {
-  if (!d) return "—"
-  return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
 }
 
 function initials(name: string | null) {
@@ -69,7 +72,6 @@ async function patchStatus(id: string, status: string) {
   })
 }
 
-/* ── Card modal ───────────────────────────────────────────────────────────── */
 function CardModal({ job, onClose, onStatusChange }: {
   job: JobItem
   onClose: () => void
@@ -94,22 +96,21 @@ function CardModal({ job, onClose, onStatusChange }: {
   }
 
   const vehicleTitle = [job.make, job.model].filter(Boolean).join(" ") || "Job Card"
-  const currentCol   = COLUMNS.find(c => c.id === job.status)
+  const currentStage = STAGES.find(c => c.id === job.status)
 
   const overlay = (
     <div className="kb-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="kb-modal" role="dialog" aria-modal="true">
-
         <div className="kb-modal-head">
           <div className="kb-modal-head-left">
             <span className="kb-modal-col-badge">
               <span className="kb-col-dot" data-col={job.status} />
-              {currentCol?.label ?? job.status}
+              {currentStage?.label ?? job.status.replace(/_/g, " ")}
             </span>
             <span className="kb-modal-sep">·</span>
             <span className="kb-modal-num">#{job.number}</span>
           </div>
-          <button type="button" className="kb-modal-close" onClick={onClose}><X size={18} /></button>
+          <button type="button" className="kb-modal-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
 
         <div className="kb-modal-title-row">
@@ -119,9 +120,7 @@ function CardModal({ job, onClose, onStatusChange }: {
           </h2>
           <div className="kb-modal-chips">
             <span className="kb-priority" data-p={job.priority}>{job.priority}</span>
-            {job.createdAt && (
-              <span className="kb-modal-chip-time"><Clock size={11} /> {elapsed(job.createdAt)}</span>
-            )}
+            {job.createdAt && <span className="kb-modal-chip-time"><Clock size={11} /> {elapsed(job.createdAt)}</span>}
           </div>
         </div>
 
@@ -142,20 +141,13 @@ function CardModal({ job, onClose, onStatusChange }: {
                 ? <p className="kb-modal-desc">{job.description}</p>
                 : <p className="kb-modal-desc-ph">No description added.</p>}
             </div>
-            <div className="kb-modal-section">
-              <div className="kb-modal-sec-label"><MessageSquare size={12} /> Activity</div>
-              <div className="kb-modal-activity-input-wrap">
-                <textarea className="kb-modal-activity-input" placeholder="Write a comment or status update…" rows={2} />
-              </div>
-              <p className="kb-modal-activity-ph">No activity yet. Status changes and comments will appear here.</p>
-            </div>
           </div>
 
           <aside className="kb-modal-side">
             <div className="kb-modal-side-card">
-              <div className="kb-modal-side-label">Move to column</div>
+              <div className="kb-modal-side-label">Update stage</div>
               <div className="kb-status-btns-v">
-                {COLUMNS.map(c => (
+                {STAGES.map(c => (
                   <button key={c.id} type="button"
                     className={`kb-status-btn${job.status === c.id ? " active" : ""}`}
                     data-col={c.id} onClick={() => handleStatus(c.id)} disabled={busy}>
@@ -169,38 +161,12 @@ function CardModal({ job, onClose, onStatusChange }: {
 
             <div className="kb-modal-side-card">
               <div className="kb-modal-side-label"><Car size={11} /> Vehicle</div>
-              {job.make && CAR_LOGO_MAP[job.make] && (
-                <div className="kb-modal-car-logo-row">
-                  <img src={CAR_LOGO_MAP[job.make]} alt={job.make} className="kb-modal-car-logo" />
-                  <span className="kb-modal-car-make">{job.make}</span>
-                </div>
-              )}
               <dl className="kb-modal-dl">
-                {job.plate  && <><dt>Plate</dt><dd>{job.plate}</dd></>}
-                {job.model  && <><dt>Model</dt><dd>{job.model}</dd></>}
+                {job.plate && <><dt>Plate</dt><dd>{job.plate}</dd></>}
+                {job.model && <><dt>Model</dt><dd>{job.make} {job.model}</dd></>}
                 {job.mileageIn != null && <><dt>Mileage</dt><dd>{job.mileageIn.toLocaleString()} km</dd></>}
               </dl>
             </div>
-
-            {(job.customerName || job.customerPhone) && (
-              <div className="kb-modal-side-card">
-                <div className="kb-modal-side-label"><User size={11} /> Customer</div>
-                <dl className="kb-modal-dl">
-                  {job.customerName  && <><dt>Name</dt><dd>{job.customerName}</dd></>}
-                  {job.customerPhone && <><dt>Phone</dt><dd>{job.customerPhone}</dd></>}
-                </dl>
-              </div>
-            )}
-
-            {job.createdAt && (
-              <div className="kb-modal-side-card">
-                <div className="kb-modal-side-label"><Clock size={11} /> Dates</div>
-                <dl className="kb-modal-dl">
-                  <dt>Opened</dt><dd>{fmtDate(job.createdAt)}</dd>
-                  {job.checkinAt && <><dt>Check-in</dt><dd>{fmtDate(job.checkinAt)}</dd></>}
-                </dl>
-              </div>
-            )}
 
             <div className="kb-modal-side-card">
               <div className="kb-modal-side-label">Actions</div>
@@ -225,286 +191,284 @@ function CardModal({ job, onClose, onStatusChange }: {
   return createPortal(overlay, document.body)
 }
 
-/* ── Main client ──────────────────────────────────────────────────────────── */
 export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
-  const [view, setView]               = useState<"board" | "list">("board")
-  const [jobs, setJobs]               = useState<JobItem[]>(initialJobs)
-  const [search, setSearch]           = useState("")
-  const [filterPriority, setFPri]     = useState<Priority | null>(null)
-  const [filterStatus, setFStatus]    = useState("")
-  const [dragOverCol, setDragOverCol] = useState<string | null>(null)
-  const [modalJob, setModalJob]       = useState<JobItem | null>(null)
-  const draggingId                    = useRef<string | null>(null)
-  const didDrag                       = useRef(false)
-  const router                        = useRouter()
+  const [jobs, setJobs] = useState<JobItem[]>(initialJobs)
+  const [search, setSearch] = useState("")
+  const [filterPriority, setFilterPriority] = useState("")
+  const [filterStatus, setFilterStatus] = useState("")
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(8)
+  const [modalJob, setModalJob] = useState<JobItem | null>(null)
+  const tableAreaRef = useRef<HTMLDivElement | null>(null)
 
-  const nonCancelled = jobs.filter(j => j.status !== "cancelled")
-
-  const filtered = (view === "board" ? nonCancelled : jobs).filter(j => {
-    if (search) {
-      const q = search.toLowerCase()
-      if (
-        !j.plate?.toLowerCase().includes(q) &&
-        !j.make?.toLowerCase().includes(q) &&
-        !j.model?.toLowerCase().includes(q) &&
-        !j.customerName?.toLowerCase().includes(q) &&
-        !j.number.toLowerCase().includes(q)
-      ) return false
+  useEffect(() => {
+    const el = tableAreaRef.current
+    if (!el) return
+    const compute = () => {
+      const h = el.clientHeight
+      if (!h) return
+      // 44px table header + 8px top padding on .jc-table-area
+      const headerH = 52
+      const rowH = 60
+      const fit = Math.max(3, Math.floor((h - headerH) / rowH))
+      setPageSize(fit)
     }
-    if (filterPriority && j.priority !== filterPriority) return false
-    if (view === "list" && filterStatus && j.status !== filterStatus) return false
-    return true
-  })
+    compute()
+    const ro = new ResizeObserver(compute)
+    ro.observe(el)
+    window.addEventListener("resize", compute)
+    return () => { ro.disconnect(); window.removeEventListener("resize", compute) }
+  }, [])
 
-  function clearFilters() { setSearch(""); setFPri(null); setFStatus("") }
+  // Sync live filter query from the popup search modal
+  useEffect(() => {
+    function onFilter(e: Event) {
+      setSearch(String((e as CustomEvent).detail ?? ""))
+    }
+    window.addEventListener("gereji:filter-query", onFilter)
+    return () => window.removeEventListener("gereji:filter-query", onFilter)
+  }, [])
 
-  function handleDragStart(e: React.DragEvent, id: string) {
-    didDrag.current = true
-    draggingId.current = id
-    e.dataTransfer.effectAllowed = "move"
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return jobs.filter(j => {
+      if (q) {
+        const hit =
+          j.plate?.toLowerCase().includes(q) ||
+          j.make?.toLowerCase().includes(q) ||
+          j.model?.toLowerCase().includes(q) ||
+          j.customerName?.toLowerCase().includes(q) ||
+          j.number.toLowerCase().includes(q) ||
+          j.description?.toLowerCase().includes(q)
+        if (!hit) return false
+      }
+      if (filterPriority && j.priority !== filterPriority) return false
+      if (filterStatus) {
+        if (filterStatus === "done_group") {
+          if (!["ready", "completed", "invoiced"].includes(j.status)) return false
+        } else if (j.status !== filterStatus) {
+          return false
+        }
+      }
+      return true
+    })
+  }, [jobs, search, filterPriority, filterStatus])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const startIdx = (safePage - 1) * pageSize
+  const pageItems = filtered.slice(startIdx, startIdx + pageSize)
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, filterPriority, filterStatus, pageSize])
+
+  function clearFilters() {
+    setSearch("")
+    setFilterPriority("")
+    setFilterStatus("")
+    setPage(1)
   }
-  function handleDragOver(e: React.DragEvent, colId: string) {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = "move"
-    setDragOverCol(colId)
-  }
-  function handleDragLeave() { setDragOverCol(null) }
-  async function handleDrop(e: React.DragEvent, colId: string) {
-    e.preventDefault()
-    setDragOverCol(null)
-    const id = draggingId.current
-    if (!id) return
-    const job = jobs.find(j => j.id === id)
-    if (!job || job.status === colId) return
-    setJobs(prev => prev.map(j => j.id === id ? { ...j, status: colId } : j))
-    if (modalJob?.id === id) setModalJob(prev => prev ? { ...prev, status: colId } : null)
-    await patchStatus(id, colId)
-    draggingId.current = null
-  }
+
   function handleStatusChange(id: string, status: string) {
     setJobs(prev => prev.map(j => j.id === id ? { ...j, status } : j))
     setModalJob(prev => prev?.id === id ? { ...prev, status } : prev)
   }
 
-  const pending    = jobs.filter(j => j.status === "pending").length
-  const inProgress = jobs.filter(j => j.status === "in_progress").length
-  const completed  = jobs.filter(j => j.status === "completed").length
+  const counts = useMemo(() => ({
+    all: jobs.length,
+    pending: jobs.filter(j => j.status === "pending").length,
+    in_progress: jobs.filter(j => j.status === "in_progress").length,
+    awaiting_parts: jobs.filter(j => j.status === "awaiting_parts").length,
+    done_group: jobs.filter(j => ["ready", "completed", "invoiced"].includes(j.status)).length,
+  }), [jobs])
+
+  const pageNumbers = useMemo(() => {
+    const maxBtns = 5
+    if (totalPages <= maxBtns) return Array.from({ length: totalPages }, (_, i) => i + 1)
+    let start = Math.max(1, safePage - 2)
+    const end = Math.min(totalPages, start + maxBtns - 1)
+    start = Math.max(1, end - maxBtns + 1)
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+  }, [safePage, totalPages])
 
   return (
-    <>
-      {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div className="jc-page-head">
-        <div className="jc-page-head-inner">
-          <h1 className="jc-page-title">Job <span className="jc-page-title-accent">Cards</span>.</h1>
-          <p className="jc-page-sub">
-            {jobs.length} Total · {pending} Pending · {inProgress} In Progress · {completed} Completed
-          </p>
-        </div>
-        <div className="jc-page-actions">
-          {/* View toggle */}
-          <div className="jc-view-toggle">
-            <button type="button" onClick={() => setView("board")} title="Board view" className={`jc-vt-btn${view === "board" ? " active" : ""}`}>
-              <LayoutGrid size={16} /> Board
-            </button>
-            <button type="button" onClick={() => setView("list")} title="List view" className={`jc-vt-btn${view === "list" ? " active" : ""}`}>
-              <List size={16} /> List
-            </button>
-          </div>
-          <a href="/dashboard/jobcards/new" className="g-btn g-btn-primary jc-new-btn">
+    <div className="jc-viewport-shell">
+      <PageBanner
+        title="Job Cards"
+        crumb="Job Cards"
+        badge={`${counts.all} Total`}
+        actions={
+          <Link href="/dashboard/jobcards/new" className="g-btn g-btn-primary jc-new-btn">
             <Plus size={16} /> New Job Card
-          </a>
-        </div>
+          </Link>
+        }
+      />
+
+      <div className="jc-kpi-strip" role="group" aria-label="Filter by stage">
+        {[
+          { key: "",               label: "All Job Cards",  val: counts.all },
+          { key: "pending",        label: "Intake",         val: counts.pending },
+          { key: "in_progress",    label: "In Progress",    val: counts.in_progress },
+          { key: "awaiting_parts", label: "Awaiting Parts", val: counts.awaiting_parts },
+          { key: "done_group",     label: "Ready & Done",   val: counts.done_group },
+        ].map(k => {
+          const active = filterStatus === k.key
+          return (
+            <button
+              key={k.key || "all"}
+              type="button"
+              className={`jc-kpi-pill${active ? " is-active" : ""}`}
+              onClick={() => setFilterStatus(active && k.key !== "" ? "" : k.key)}
+            >
+              <span className="jc-kpi-val">{k.val}</span>
+              <span className="jc-kpi-label">{k.label}</span>
+            </button>
+          )
+        })}
       </div>
 
-      {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-      <div className="kb-toolbar">
-        <div className="kb-search">
-          <Search size={14} className="kb-search-icon" />
-          <input type="search" className="kb-search-input"
-            placeholder="Search plate, customer, make…"
-            value={search} onChange={e => setSearch(e.target.value)} />
-        </div>
-        {PRIORITIES.map(p => (
-          <button key={p} type="button"
-            className={`kb-filter-chip${filterPriority === p ? ` active-${p}` : ""}`}
-            onClick={() => setFPri(prev => prev === p ? null : p)}>
-            {p.charAt(0).toUpperCase() + p.slice(1)}
-          </button>
-        ))}
-        {view === "list" && (
-          <>
-            {["pending", "in_progress", "completed", "cancelled"].map(s => (
-              <button key={s} type="button"
-                className={`kb-filter-chip${filterStatus === s ? " active-normal" : ""}`}
-                onClick={() => setFStatus(prev => prev === s ? "" : s)}>
-                {s.replace("_", " ")}
-              </button>
-            ))}
-          </>
-        )}
-        {(search || filterPriority || filterStatus) && (
-          <button type="button" className="kb-filter-chip" onClick={clearFilters}>
-            <X size={12} /> Clear
-          </button>
-        )}
-      </div>
-
-      {/* ── Board view ──────────────────────────────────────────────────── */}
-      {view === "board" && (
-        <div className="kb-board">
-          {COLUMNS.map(col => {
-            const colJobs = filtered.filter(j => j.status === col.id)
-            const isOver  = dragOverCol === col.id
-            return (
-              <div key={col.id} className={`kb-col${isOver ? " drag-over" : ""}`}>
-                <div className="kb-col-header">
-                  <div className="kb-col-title">
-                    <span className="kb-col-dot" data-col={col.id} />
-                    <span className="kb-col-label">{col.label}</span>
-                  </div>
-                  <span className="kb-col-count" data-col={col.id}>{colJobs.length}</span>
-                </div>
-
-                <div className="kb-col-body"
-                  onDragOver={e => handleDragOver(e, col.id)}
-                  onDragLeave={handleDragLeave}
-                  onDrop={e => handleDrop(e, col.id)}>
-                  {colJobs.map(job => (
-                    <div key={job.id} className="kb-card" data-col={col.id}
-                      draggable
-                      onDragStart={e => handleDragStart(e, job.id)}
-                      onDragEnd={() => { setTimeout(() => { didDrag.current = false }, 50) }}
-                      onClick={() => { if (!didDrag.current) router.push(`/dashboard/jobcards/${job.id}`) }}>
-                      <button type="button" className="kb-open-btn" aria-label="Quick preview"
-                        onClick={e => { e.stopPropagation(); setModalJob(job) }}>
-                        <ArrowLeftRight size={13} />
-                      </button>
-
-                      {job.make && CAR_LOGO_MAP[job.make] && (
-                        <div className="kb-card-brand-row">
-                          <img src={CAR_LOGO_MAP[job.make]} alt={job.make} className="kb-card-brand-logo" />
-                          <span className="kb-card-brand-name">{job.make}</span>
-                        </div>
-                      )}
-
-                      <div className="kb-card-top">
-                        <div>
-                          <div className="kb-card-plate">{job.plate ?? "No plate"}</div>
-                          {(job.make || job.model) && (
-                            <div className="kb-card-model">{[job.make, job.model].filter(Boolean).join(" ")}</div>
-                          )}
-                        </div>
-                        <span className="kb-priority" data-p={job.priority}>{job.priority}</span>
-                      </div>
-
-                      {job.mileageIn != null && (
-                        <div className="kb-mileage"><Gauge size={12} />{job.mileageIn.toLocaleString()} km</div>
-                      )}
-                      {job.description && <div className="kb-card-desc">{job.description}</div>}
-
-                      <div className="kb-card-footer">
-                        <span className="kb-customer">{job.customerName ?? "Walk-in"}</span>
-                        <div className="kb-card-meta">
-                          {job.mechanicName && (
-                            <div className="kb-mechanic-av" title={job.mechanicName}>{initials(job.mechanicName)}</div>
-                          )}
-                          <span className="kb-elapsed">{elapsed(job.createdAt)}</span>
-                          <span className="kb-job-link">#{job.number}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {colJobs.length === 0 && (
-                    <div className="kb-empty">
-                      <LayoutGrid size={22} className="kb-empty-icon" />
-                      Drop cards here
-                    </div>
-                  )}
-                </div>
-
-                <Link href="/dashboard/jobcards/new" className="kb-add-btn">
-                  <Plus size={13} /> New Job
-                </Link>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* ── List view ───────────────────────────────────────────────────── */}
-      {view === "list" && (
-        <div className="g-card" style={{ padding: 0 }}>
-          {filtered.length === 0 ? (
-            <div className="g-empty">
-              <ClipboardList size={40} className="g-empty-icon" />
+      <div className="g-card jc-list-card">
+        <div ref={tableAreaRef} className="jc-table-area">
+          {pageItems.length === 0 ? (
+            <div className="g-empty" style={{ height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
+              <ClipboardList size={38} className="g-empty-icon" />
               <div className="g-empty-title">No job cards match</div>
-              <div className="g-empty-desc">Adjust search or filters</div>
-              <button type="button" onClick={clearFilters} className="g-btn g-btn-outline g-btn-sm" style={{ marginTop: 12 }}>
-                Clear filters
-              </button>
+              <div className="g-empty-desc">Adjust your search or stage filter</div>
+              {(search || filterPriority || filterStatus) && (
+                <button type="button" onClick={clearFilters} className="g-btn g-btn-outline g-btn-sm" style={{ marginTop: 10 }}>
+                  Clear filters
+                </button>
+              )}
             </div>
           ) : (
-            <div className="g-table-wrap">
-              <table className="g-table">
-                <thead>
-                  <tr>
-                    <th>Job #</th>
-                    <th>Vehicle</th>
-                    <th>Customer</th>
-                    <th>Description</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th>Check-in</th>
-                    <th><span className="g-sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(job => {
-                    const logo = job.make ? CAR_LOGO_MAP[job.make] : null
-                    return (
-                      <tr key={job.id}>
-                        <td>
-                          <a href={`/dashboard/jobcards/${job.id}`} className="jc-number-link">{job.number}</a>
-                        </td>
-                        <td>
-                          <div className="jc-vehicle-cell">
-                            <div className="jc-vehicle-logo-wrap">
-                              {logo
-                                ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
-                                : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
-                            </div>
-                            <div>
-                              <div className="jc-plate">{job.plate ?? "—"}</div>
-                              <div className="jc-makemodel">{job.make} {job.model}</div>
-                            </div>
+            <table className="g-table jc-list-table">
+              <colgroup>
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "23%" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "21%" }} />
+                <col style={{ width: "9%" }} />
+                <col style={{ width: "10%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "52px" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Job #</th>
+                  <th>Vehicle</th>
+                  <th>Customer</th>
+                  <th>Work</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Check-in</th>
+                  <th style={{ textAlign: "right" }}><span className="g-sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageItems.map(job => {
+                  const logo = job.make ? CAR_LOGO_MAP[job.make] : null
+                  return (
+                    <tr key={job.id}>
+                      <td>
+                        <Link href={`/dashboard/jobcards/${job.id}`} className="jc-number-link">
+                          {job.number}
+                        </Link>
+                      </td>
+                      <td>
+                        <div className="jc-vehicle-cell">
+                          <div className="jc-vehicle-logo-wrap">
+                            {logo
+                              ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
+                              : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
                           </div>
-                        </td>
-                        <td className="jc-customer">{job.customerName ?? "Walk-in"}</td>
-                        <td className="jc-desc">{job.description ?? "—"}</td>
-                        <td>
-                          <span className={`g-badge ${PRIORITY_BADGE[job.priority]}`}>{job.priority}</span>
-                        </td>
-                        <td>
-                          <span className={`g-badge ${STATUS_BADGE[job.status] ?? "g-badge-gray"}`}>
-                            {job.status.replace(/_/g, " ")}
-                          </span>
-                        </td>
-                        <td className="jc-date">{fmtDate(job.checkinAt)}</td>
-                        <td><JobCardActions jobId={job.id} jobNumber={job.number} /></td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          <div className="jc-vehicle-text">
+                            <span className="jc-plate">{job.plate ?? "No plate"}</span>
+                            <span className="jc-makemodel">
+                              {[job.make, job.model].filter(Boolean).join(" ") || "—"}
+                              {job.mileageIn != null ? ` · ${job.mileageIn.toLocaleString()} km` : ""}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="jc-customer" title={job.customerName ?? ""}>{job.customerName ?? "Walk-in"}</div>
+                        {job.mechanicName
+                          ? <div className="jc-mech-sub">Tech: {job.mechanicName}</div>
+                          : job.customerPhone && <div className="jc-mech-sub">{job.customerPhone}</div>}
+                      </td>
+                      <td className="jc-desc" title={job.description ?? ""}>{job.description ?? "—"}</td>
+                      <td>
+                        <span className={`g-badge ${PRIORITY_BADGE[job.priority] ?? "g-badge-gray"}`}>{job.priority}</span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`g-badge jc-status-trigger ${STATUS_BADGE[job.status] ?? "g-badge-gray"}`}
+                          onClick={() => setModalJob(job)}
+                          title="Click to change stage"
+                        >
+                          {job.status.replace(/_/g, " ")}
+                        </button>
+                      </td>
+                      <td className="jc-date">{fmtDate(job.checkinAt || job.createdAt)}</td>
+                      <td style={{ textAlign: "right" }}>
+                        <JobCardActions jobId={job.id} jobNumber={job.number} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           )}
         </div>
-      )}
 
-      {/* ── Card modal ──────────────────────────────────────────────────── */}
+        <div className="jc-pagination">
+          <div className="jc-pag-info">
+            {filtered.length === 0
+              ? "Showing 0 job cards"
+              : `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)} of ${filtered.length} job cards`}
+            {search && (
+              <button type="button" className="jc-active-q-chip" onClick={() => setSearch("")} title="Clear search filter">
+                &ldquo;{search}&rdquo; <X size={11} />
+              </button>
+            )}
+          </div>
+          <div className="jc-pag-controls" role="navigation" aria-label="Job cards pagination">
+            <button
+              type="button"
+              className="jc-pag-btn"
+              disabled={safePage <= 1}
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            {pageNumbers.map(n => (
+              <button
+                key={n}
+                type="button"
+                className={`jc-pag-num${n === safePage ? " is-active" : ""}`}
+                onClick={() => setPage(n)}
+                aria-current={n === safePage ? "page" : undefined}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="jc-pag-btn"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            >
+              Next <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
       {modalJob && (
         <CardModal job={modalJob} onClose={() => setModalJob(null)} onStatusChange={handleStatusChange} />
       )}
-    </>
+    </div>
   )
 }

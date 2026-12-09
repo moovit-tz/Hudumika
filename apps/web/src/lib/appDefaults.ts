@@ -94,7 +94,7 @@ export const APP_LABELS: Record<ShellAppId, string> = {
   tuma:          'Tuma',
   lexcore:       'LexCore',
   ngao:          'Ngao',
-  gereji:        'Gereji',
+  gereji:        'Gulax',
   zentra:        'Zentra',
   pulse:         'Pulse',
 };

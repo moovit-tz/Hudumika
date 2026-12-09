@@ -77,6 +77,7 @@ import {
   ElsewhereSection,
 } from './settings/misc.js';
 import { DataAccessSection } from './settings/data-access.js';
+import { DataSharingSection } from './settings/data-sharing.js';
 
 export function splitTitle(title: string): { plain: string; em: string } {
   const words = title.trim().split(/\s+/);
@@ -188,6 +189,7 @@ export function renderSection(key: string): React.ReactNode {
     case 'other-esign':         return <EsignSection />;
     case 'modules':             return <ModulesSection />;
     case 'data-access':         return <DataAccessSection />;
+    case 'data-sharing':        return <DataSharingSection />;
     case 'developer-api':       return <ApiKeysSection />;
     case 'siem-export':         return <SiemExportSection />;
     default: {

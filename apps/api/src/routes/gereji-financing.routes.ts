@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
-import { disburseLoan, recordLoanRepayment, reverseLoanRepayment, refundLoanCredit } from '../services/industry-domains.service.js';
+import { disburseLoan, recordLoanRepayment, reverseLoanRepayment, refundLoanCredit, payoffLoan } from '../services/industry-domains.service.js';
 
 /**
  * Gereji asset-finance applications, /v1/gereji/financing.
@@ -229,6 +229,17 @@ export async function gerejiFinancingRoutes(server: FastifyInstance) {
     const b = z.object({ amount: z.number().positive().max(1e15), payment_date: day.optional(), payment_method: z.string().trim().max(50).optional(),
       reference: z.string().trim().min(1).max(100), received_into: code.optional(), exchange_rate: z.number().positive().max(1e9).optional() }).parse(request.body);
     const r = await recordLoanRepayment(T(request), request.user.sub, id, b);
+    reply.status(201);
+    return { repayment: repaymentOut(r) };
+  });
+
+  /** Early payoff: principal outstanding + interest already due; later interest is waived. */
+  server.post('/:id/payoff', async (request, reply) => {
+    if (!canTakeMoney(request)) throw new HttpError(403, 'Recording a payoff needs finance rights or a manager');
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ expected_amount: z.number().positive().max(1e15), payment_date: day.optional(), payment_method: z.string().trim().max(50).optional(),
+      reference: z.string().trim().min(1).max(100), received_into: code.optional(), exchange_rate: z.number().positive().max(1e9).optional() }).parse(request.body);
+    const r = await payoffLoan(T(request), request.user.sub, id, b);
     reply.status(201);
     return { repayment: repaymentOut(r) };
   });

@@ -31,11 +31,11 @@ export const CarbonCreditsPage: React.FC = () => {
       try {
         // Fetch from analytics and shipments
         const [analyticsRes, shipmentsRes] = await Promise.all([
-          apiFetch('/v1/analytics/kpis'),
+          apiFetch('/v1/analytics/kpi'),
           apiFetch('/v1/shipments?limit=100')
         ]);
         
-        setTotalCredits(analyticsRes?.kpis?.total_carbon_credits_saved || 0);
+        setTotalCredits(analyticsRes?.total_carbon_credits_saved || 0);
         
         const data = Array.isArray(shipmentsRes) ? shipmentsRes : (shipmentsRes?.data ?? []);
         let totalCO2 = 0;

@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
@@ -979,7 +981,7 @@ export default function NewJobCardPage() {
                 <input type="range" min={0} max={100} step={5} value={fuelLevel}
                   aria-label="Fuel level" title="Fuel level"
                   onChange={e => setFuelLevel(Number(e.target.value))}
-                  className="njw-fuel-slider" />
+                  className="njw-fuel-slider" style={{ "--fill": `${fuelLevel}%` } as React.CSSProperties} />
                 <div className="njw-fuel-markers">
                   <span>E</span><span>¼</span><span>½</span><span>¾</span><span>F</span>
                 </div>

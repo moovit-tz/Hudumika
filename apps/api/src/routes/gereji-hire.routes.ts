@@ -113,6 +113,18 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
     return { rate: out };
   });
 
+  // Retire a rate card. It is only switched off: contracts that used it still price from it.
+  server.delete('/rates/:id', async (request, reply) => {
+    if (!isManager(request)) throw new HttpError(403, 'Removing hire rates needs a manager');
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    const done = await withTenant(tenantId, trx => trx.updateTable('gereji_hire_rates').set({ is_active: false })
+      .where('tenant_id', '=', tenantId).where('id', '=', id).where('is_active', '=', true).returning('id').executeTakeFirst());
+    if (!done) throw new HttpError(404, 'Rate not found');
+    reply.status(204);
+    return null;
+  });
+
   // ── Contracts ───────────────────────────────────────────────────────────────
   server.get('/contracts', async (request) => {
     const q = z.object({ status: z.enum(['reserved', 'out', 'returned', 'settled', 'cancelled']).optional(), asset_id: uuid.optional() }).parse(request.query);
@@ -320,7 +332,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       const apply = r2(Math.min(held, inv.grand));
       if (apply > 0) {
         const pay = await recordInvoicePayment(trx, tenantId, inv.invoice.id, { amount: apply, method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10),
-          note: `Deposit applied from hire ${c.contract_number}`, requestKey: `hire-deposit-${c.id}`, actorId: request.user.sub, actorName: 'Gereji', debitAccount: '2180' });
+          note: `Deposit applied from hire ${c.contract_number}`, requestKey: `hire-deposit-${c.id}`, actorId: request.user.sub, actorName: 'Gulax', debitAccount: '2180' });
         if (pay.outcome !== 'recorded' && pay.outcome !== 'replayed') throw new HttpError(409, `The deposit couldn't be applied (${pay.outcome})`);
         await event(trx, tenantId, id, request.user.sub, 'deposit_applied', { invoice_id: inv.invoice.id }, apply);
       }

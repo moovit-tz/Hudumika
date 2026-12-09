@@ -136,7 +136,7 @@ export function GerejiVehicles() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'Registry']}
+        crumbs={['Gulax', 'Registry']}
         titlePlain="Customer"
         titleEm="vehicles"
         subtitle="Vehicle VIN registry, customer fleet linkage, odometer tracking and maintenance history."

@@ -32,6 +32,9 @@ const Security = React.lazy(() => import('../pages/console/ConsoleAdmin.js').the
 const Billing = React.lazy(() => import('../pages/console/ConsoleAdmin.js').then(m => ({ default: m.ConsoleBilling })));
 const Audit = React.lazy(() => import('../pages/console/ConsoleAdmin.js').then(m => ({ default: m.ConsoleAudit })));
 const Settings = React.lazy(() => import('../pages/console/ConsoleAdmin.js').then(m => ({ default: m.ConsoleSettings })));
+const Data = React.lazy(() => import('../pages/console/ConsoleData.js').then(m => ({ default: m.ConsoleData })));
+const DataProduct = React.lazy(() => import('../pages/console/ConsoleData.js').then(m => ({ default: m.ConsoleDataProduct })));
+const DataInvestigation = React.lazy(() => import('../pages/console/ConsoleData.js').then(m => ({ default: m.ConsoleDataInvestigation })));
 const AccessNew = React.lazy(() => import('../pages/console/ConsoleAccess.js').then(m => ({ default: m.ConsoleAccessNew })));
 const AccessRecords = React.lazy(() => import('../pages/console/ConsoleAccess.js').then(m => ({ default: m.ConsoleAccessRecords })));
 
@@ -124,6 +127,9 @@ function ConsoleBody() {
             <Route path="billing" element={g('billing', <Billing />)} />
             <Route path="audit" element={g('audit', <Audit />)} />
             <Route path="settings" element={g('settings', <Settings />)} />
+            <Route path="data" element={g('data', <Data />)} />
+            <Route path="data/products/:id" element={g('data', <DataProduct />)} />
+            <Route path="data/investigations/:id" element={g('data', <DataInvestigation />)} />
             {STAFF_TOOLS.filter(t => t.id !== 'companies').map(t => {
               const El = TOOL_ELEMENTS[t.id];
               const section = STAFF_SECTIONS.find(s => s.id === t.section)!;

@@ -171,7 +171,7 @@ export async function nexusHRRoutes(fastify: FastifyInstance) {
         SELECT count(*)::text AS total,
                count(*) FILTER (WHERE user_id IS NOT NULL)::text AS attached,
                count(*) FILTER (WHERE approval_status = 'PENDING_APPROVAL')::text AS pending,
-               count(*) FILTER (WHERE days_until_expiry IS NOT NULL AND days_until_expiry <= 30)::text AS expiring
+               count(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date <= now() + interval '30 days')::text AS expiring
         FROM hr_documents
         WHERE tenant_id = ${tenantId}
       `.execute(trx);

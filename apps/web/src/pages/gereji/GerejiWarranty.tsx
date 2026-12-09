@@ -141,7 +141,7 @@ export function GerejiWarranty() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'After-Sales']}
+        crumbs={['Gulax', 'After-Sales']}
         titlePlain="Warranty"
         titleEm="claims"
         subtitle="Parts and labour warranty tracking — supplier claims, approvals and recovery accounting."

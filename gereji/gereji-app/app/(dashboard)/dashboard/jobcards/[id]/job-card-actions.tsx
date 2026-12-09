@@ -117,7 +117,7 @@ export function JobCardActions({ job, openLines, claims = [], components = [] }:
               <Receipt size={14} /> {busy === "bill" ? "Creating invoice…" : "Create Invoice"}
             </button>
           )}
-          <a href={`/dashboard/invoices/new?jobCardId=${job.id}&type=quote`} className="g-btn g-btn-ghost g-btn-sm" style={{ justifyContent: "flex-start" }}>
+          <a href={`/dashboard/estimates/new?jobCardId=${job.id}&vehicleId=${job.vehicleId}`} className="g-btn g-btn-ghost g-btn-sm" style={{ justifyContent: "flex-start" }}>
             <FileText size={14} /> Create Quote
           </a>
         </div>

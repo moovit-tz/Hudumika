@@ -12,7 +12,7 @@ import {
   Wrench,
   ShoppingBag,
   Shield,
-  Plane,
+  Banknote,
   ChevronRight,
   Star,
   Car,
@@ -119,14 +119,14 @@ export default async function DashboardPage() {
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
 
-          {modules.anga && (
-          <Link href="/dashboard/anga" className="svc-card svc-card-active">
+          {modules.marketplace && (
+          <Link href="/dashboard/store" className="svc-card svc-card-active">
             <div className="svc-card-header">
-              <div className="svc-icon-wrap svc-icon-green"><Plane size={22} /></div>
+              <div className="svc-icon-wrap svc-icon-amber"><ShoppingBag size={22} /></div>
               <span className="svc-active-badge">{t("home.mod.active")}</span>
             </div>
-            <h3 className="svc-card-title">{t("home.mod.angaTitle")}</h3>
-            <p className="svc-card-desc">{t("home.mod.angaDesc")}</p>
+            <h3 className="svc-card-title">{t("home.mod.storeTitle")}</h3>
+            <p className="svc-card-desc">{t("home.mod.storeDesc")}</p>
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
           )}
@@ -143,14 +143,14 @@ export default async function DashboardPage() {
           </Link>
           )}
 
-          {modules.marketplace && (
-          <Link href="/dashboard/store" className="svc-card svc-card-active">
+          {modules.finance && (
+          <Link href="/dashboard/store/finance" className="svc-card svc-card-active">
             <div className="svc-card-header">
-              <div className="svc-icon-wrap svc-icon-amber"><ShoppingBag size={22} /></div>
+              <div className="svc-icon-wrap svc-icon-green"><Banknote size={22} /></div>
               <span className="svc-active-badge">{t("home.mod.active")}</span>
             </div>
-            <h3 className="svc-card-title">{t("home.mod.storeTitle")}</h3>
-            <p className="svc-card-desc">{t("home.mod.storeDesc")}</p>
+            <h3 className="svc-card-title">{t("home.mod.finTitle")}</h3>
+            <p className="svc-card-desc">{t("home.mod.finDesc")}</p>
             <span className="svc-card-arrow"><ChevronRight size={18} /></span>
           </Link>
           )}

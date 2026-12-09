@@ -409,6 +409,26 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     return { action: out };
   });
 
+  /** Correct an open recall's description. Item and batches are fixed: they drive the stock holds. */
+  server.patch('/recalls/:id', async (request) => {
+    if (!isManager(request)) throw new HttpError(403, 'Editing a recall needs a manager');
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ issuer: z.string().trim().min(2).max(200).optional(), issuer_reference: z.string().trim().max(200).nullable().optional(),
+      reason: z.string().trim().min(5).max(2000).optional(), severity: z.enum(['safety', 'quality', 'regulatory', 'precautionary']).optional(),
+      remedy: z.string().trim().max(2000).nullable().optional() }).parse(request.body);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const r = await trx.selectFrom('gereji_recalls').select(['id', 'status']).where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!r) throw new HttpError(404, 'Recall not found');
+      if (r.status === 'closed') throw new HttpError(409, 'A closed recall is kept as it was closed');
+      const changes = Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined));
+      if (Object.keys(changes).length === 0) return { recall: r };
+      const out = await trx.updateTable('gereji_recalls').set(changes as any).where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
+      await trx.insertInto('gereji_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'note', detail: JSON.stringify({ edited: Object.keys(changes) }), actor_id: request.user.sub }).execute();
+      return { recall: out };
+    });
+  });
+
   server.post('/recalls/:id/close', async (request) => {
     if (!isManager(request)) throw new HttpError(403, 'Closing a recall needs a manager');
     const { id } = z.object({ id: uuid }).parse(request.params);

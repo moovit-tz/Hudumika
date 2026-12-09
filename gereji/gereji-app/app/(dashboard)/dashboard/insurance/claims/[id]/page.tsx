@@ -31,11 +31,13 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
     <>
       <Header title={claim.claimNo} />
       <main className="g-main">
-        <div className="g-page-actions">
-          <Link href="/dashboard/insurance/claims" className="g-btn g-btn-ghost g-btn-sm">← Claims</Link>
-          <span className={`g-badge ${STATUS_COLORS[claim.status] ?? "g-badge-gray"}`} style={{ fontSize: 13, padding: "5px 12px" }}>
-            {claim.status}
-          </span>
+        <div className="g-page-header">
+          <div className="g-page-actions">
+            <span className={`g-badge ${STATUS_COLORS[claim.status] ?? "g-badge-gray"}`} style={{ fontSize: 13, padding: "5px 12px" }}>
+              {claim.status}
+            </span>
+            <Link href="/dashboard/insurance/claims" className="g-btn g-btn-ghost g-btn-sm">← Claims</Link>
+          </div>
         </div>
 
         {/* Progress tracker */}

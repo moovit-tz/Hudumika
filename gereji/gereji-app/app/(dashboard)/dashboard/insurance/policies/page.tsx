@@ -23,16 +23,14 @@ export default async function PoliciesPage() {
 
   return (
     <>
-      <Header title="Policies" />
+      <Header title="Policies" badge={`${rows.length} ${rows.length === 1 ? "policy" : "policies"}`} />
       <main className="g-main">
-        <div className="g-page-actions">
-          <div className="g-page-title-group">
-            <Shield size={18} />
-            <span>{rows.length} {rows.length === 1 ? "policy" : "policies"}</span>
+        <div className="g-page-header">
+          <div className="g-page-actions">
+            <Link href="/dashboard/insurance/policies/new" className="g-btn g-btn-primary">
+              <Plus size={15} /> New Policy
+            </Link>
           </div>
-          <Link href="/dashboard/insurance/policies/new" className="g-btn g-btn-primary">
-            <Plus size={15} /> New Policy
-          </Link>
         </div>
 
         {rows.length === 0 ? (

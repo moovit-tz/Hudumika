@@ -161,7 +161,7 @@ export function GerejiAngaAog() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="AOG"
         titleEm="desk"
         subtitle="Aircraft-on-Ground rapid dispatch — 10-step milestone chain and pause-aware SLA clocks."

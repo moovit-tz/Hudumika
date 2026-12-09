@@ -43,9 +43,9 @@ export default async function PolicyDetailPage({ params }: { params: Promise<{ i
     <>
       <Header title={policy.policyNo} />
       <main className="g-main">
-        <div className="g-page-actions">
-          <Link href="/dashboard/insurance/policies" className="g-btn g-btn-ghost g-btn-sm">← Policies</Link>
-          <div className="g-page-actions-right">
+        <div className="g-page-header">
+          <div className="g-page-actions">
+            <Link href="/dashboard/insurance/policies" className="g-btn g-btn-ghost g-btn-sm">← Policies</Link>
             <Link href={`/dashboard/insurance/claims/new?policyId=${policy.id}`} className="g-btn g-btn-outline g-btn-sm">
               <AlertTriangle size={13} /> Lodge Claim
             </Link>

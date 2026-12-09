@@ -8,6 +8,7 @@ import {
   Package, MapPin, ChevronDown, RotateCcw, Loader2,
   Building2, Settings, Gauge, ArrowUpRight,
 } from "lucide-react"
+import { CctvRail } from "./_cctv-rail"
 
 type Location  = { id: string; name: string; isDefault: boolean; address: string | null }
 type Stats = {
@@ -40,8 +41,10 @@ export function GmsDashboard({ currency: _currency, role }: { currency: string; 
 
   useEffect(() => {
     fetch("/api/locations")
-      .then(r => r.json())
-      .then((data: Location[]) => {
+      .then(r => (r.ok ? r.json() : []))
+      .then((raw: unknown) => {
+        // An error body ({ error }) is not a list: show no locations rather than crash.
+        const data: Location[] = Array.isArray(raw) ? raw : []
         setLocations(data)
         const saved = typeof window !== "undefined" ? localStorage.getItem("gereji-active-location") : null
         const valid = data.find(l => l.id === saved)
@@ -85,6 +88,9 @@ export function GmsDashboard({ currency: _currency, role }: { currency: string; 
 
   return (
     <main className="gms-wrap gms-iso-shell">
+      <div className="gms-ab-layout">
+        {/* ── ZONE A: Command Hero + Quick Actions + Live KPIs ─────── */}
+        <div className="gms-zone-a">
 
       {/* ── Isometric Frosted-Glass Command Hero ─────────────────────── */}
       <section className="gms-iso-hero">
@@ -183,8 +189,8 @@ export function GmsDashboard({ currency: _currency, role }: { currency: string; 
         <div className="gms-iso-hero-right">
           <div className="gms-iso-clock-bar">
             <div className="gms-iso-clock">
-              <span className="gms-iso-clock-time">{timeStr}</span>
-              <span className="gms-iso-clock-date">{dateStr}</span>
+              <span className="gms-iso-clock-time" suppressHydrationWarning>{timeStr}</span>
+              <span className="gms-iso-clock-date" suppressHydrationWarning>{dateStr}</span>
             </div>
             <button
               type="button"
@@ -353,6 +359,11 @@ export function GmsDashboard({ currency: _currency, role }: { currency: string; 
         />
       </section>
 
+        </div>{/* /gms-zone-a */}
+
+        {/* ── ZONE B: 3-Camera CCTV Live Monitor & Auto-Log Rail ───── */}
+        <CctvRail />
+      </div>{/* /gms-ab-layout */}
     </main>
   )
 }

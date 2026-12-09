@@ -1,29 +1,17 @@
 import type { Metadata } from "next"
 import { ThemeInit } from "./theme-init"
-import { Geist, Geist_Mono, Unbounded } from "next/font/google"
+import { Geist } from "next/font/google"
 import "./globals.css"
 import "./globals-car-images.css"
 import "./buildora-theme.css"
 import "./veylix-polish.css"
+import "./atmosphere.css"
+import "./classic-3d.css"
 
 const geist = Geist({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800", "900"],
   variable: "--font-geist-sans",
-  display: "swap",
-})
-
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-geist-mono",
-  display: "swap",
-})
-
-const unbounded = Unbounded({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-unbounded",
   display: "swap",
 })
 
@@ -42,7 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${unbounded.variable}`} suppressHydrationWarning>
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
       <body><ThemeInit />{children}</body>
     </html>
   )

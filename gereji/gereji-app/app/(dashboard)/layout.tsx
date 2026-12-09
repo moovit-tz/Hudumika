@@ -27,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let currency = "TZS"
   let modules = { marketplace: true, insurance: true, finance: true, anga: true }
 
-  let branding = { accent: "#ff9900", cardRadius: 18, density: "comfortable" as "comfortable" | "compact" }
+  let branding: Awaited<ReturnType<typeof getSettings>>["branding"] = { accent: "#ff9900", cardRadius: 18, density: "comfortable" as "comfortable" | "compact" }
 
   try {
     const [ws, settings] = await Promise.all([getWorkspace(), getSettings()])
@@ -54,11 +54,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <LanguageProvider initialLang={initialLang}>
       <CurrencyProvider currency={currency}>
         <ModuleProvider modules={modules}>
-          <style>{brandCss}</style>
+          <style data-gereji-skin={branding.theme ?? "classic"} data-gereji-font={branding.headingFont ?? "geist"}>{brandCss}</style>
           <FaviconSync url={faviconUrl} />
           <CustomSelectEnhancer />
           <AppBar logoUrl={logoUrl} companyName={companyName} />
-          <TopNav />
+          <TopNav logoUrl={logoUrl} companyName={companyName} />
           <LayoutShell>
             {children}
           </LayoutShell>

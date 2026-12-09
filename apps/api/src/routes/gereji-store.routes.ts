@@ -50,8 +50,8 @@ async function defaultLocation(trx: Trx, tenantId: string): Promise<string> {
   if (existing) return existing.id;
   // A workspace that has never set up inventory gets one clearly named counter.
   let wh = await trx.selectFrom('inventory_warehouses').select('id').where('tenant_id', '=', tenantId).where('code', '=', 'GEREJI').executeTakeFirst();
-  if (!wh) wh = await trx.insertInto('inventory_warehouses').values({ tenant_id: tenantId, code: 'GEREJI', name: 'Gereji store' }).returning('id').executeTakeFirstOrThrow();
-  const loc = await trx.insertInto('inventory_locations').values({ tenant_id: tenantId, warehouse_id: wh.id, code: 'COUNTER', name: 'Gereji counter', location_type: 'shelf', is_pickable: true })
+  if (!wh) wh = await trx.insertInto('inventory_warehouses').values({ tenant_id: tenantId, code: 'GEREJI', name: 'Gulax store' }).returning('id').executeTakeFirstOrThrow();
+  const loc = await trx.insertInto('inventory_locations').values({ tenant_id: tenantId, warehouse_id: wh.id, code: 'COUNTER', name: 'Gulax counter', location_type: 'shelf', is_pickable: true })
     .returning('id').executeTakeFirstOrThrow();
   return loc.id;
 }
@@ -357,9 +357,12 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
           .select(sql<number>`count(*)::int`.as('n')).as('item_count'))
         .where('o.tenant_id', '=', tenantId);
       if (q.status) query = query.where('o.status', 'in', q.status.split(',') as any);
+      let countQuery = trx.selectFrom('gereji_store_orders as o').select(sql<number>`count(*)::int`.as('n')).where('o.tenant_id', '=', tenantId);
+      if (q.status) countQuery = countQuery.where('o.status', 'in', q.status.split(',') as any);
+      const [{ n: total }] = await countQuery.execute();
       const orders = await query.orderBy('o.created_at', 'desc').limit(q.limit).offset(q.offset).execute();
       const totals = await orderTotals(trx, tenantId, orders.map(o => o.invoice_id));
-      return { orders: orders.map(o => ({ ...o, ...totals.get(o.invoice_id) })) };
+      return { orders: orders.map(o => ({ ...o, ...totals.get(o.invoice_id) })), total: Number(total ?? 0), limit: q.limit, offset: q.offset };
     });
   });
 
@@ -391,6 +394,8 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       customer_email: z.string().email().max(300).optional(),
       customer_phone: z.string().trim().max(50).optional(),
       payment_method: z.string().trim().max(50).optional(),
+      submitted_payment_ref: z.string().trim().max(120).optional().nullable(),
+      payment_destination_id: uuid.optional().nullable(),
       shipping_address: z.record(z.string(), z.unknown()).optional(),
       notes: z.string().max(5000).optional(),
       source: z.string().trim().max(50).default('counter'),
@@ -405,8 +410,20 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const canOverridePrice = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE'].includes(String(request.user.role));
 
     return withTenant(tenantId, async trx => {
-      const prior = await trx.selectFrom('gereji_store_orders').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
-      if (prior) return { id: prior.id, replayed: true };
+      const prior = await trx.selectFrom('gereji_store_orders').selectAll().where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
+      if (prior) {
+        const priorTotals = (await orderTotals(trx, tenantId, [prior.invoice_id])).get(prior.invoice_id);
+        return {
+          id: prior.id,
+          order_number: prior.order_number,
+          invoice_id: prior.invoice_id,
+          invoice_number: priorTotals?.invoice_number ?? null,
+          total: priorTotals?.total ?? 0,
+          submitted_payment_ref: (prior as any).submitted_payment_ref ?? null,
+          payment_verification_status: (prior as any).payment_verification_status ?? 'unverified',
+          replayed: true,
+        };
+      }
 
       let customerId = body.customer_id ?? null;
       let customerName = body.customer_name ?? '';
@@ -434,18 +451,24 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         tenant_id: tenantId, invoice_number: invoiceNumber, customer_id: customerId, client_name: customerName,
         client_address: JSON.stringify([]), currency, exchange_rate: 1, status: 'Unpaid', received: 0, version: 1,
         bill_date: new Date().toISOString().slice(0, 10) as any, mode: null,
-        notes: `Gereji store sale (${body.source}).`, created_by: request.user.sub,
+        notes: `Gulax store sale (${body.source}).`, created_by: request.user.sub,
       } as any).returningAll().executeTakeFirstOrThrow();
 
       const [{ last }] = await trx.selectFrom('gereji_store_orders').where('tenant_id', '=', tenantId).where('order_number', '~', '^ORD-[0-9]+$')
         .select(sql<number>`coalesce(max(substring(order_number from 5)::int), 0)`.as('last')).execute();
+      const hasUnverifiedRef = Boolean(body.submitted_payment_ref?.trim()) || ['mpesa', 'tigopesa', 'airtel', 'bank'].includes(String(body.payment_method ?? '').toLowerCase());
+      const initialStatus = hasUnverifiedRef ? 'pending' : 'confirmed';
+      const verificationStatus = hasUnverifiedRef ? 'unverified' : 'not_required';
       const order = await trx.insertInto('gereji_store_orders').values({
         tenant_id: tenantId, order_number: `ORD-${String(Number(last) + 1).padStart(5, '0')}`, invoice_id: inv.id,
         customer_id: customerId, customer_name: customerName, customer_email: body.customer_email ?? null, customer_phone: body.customer_phone ?? null,
-        status: 'confirmed', payment_method: body.payment_method ?? null,
+        status: initialStatus, payment_method: body.payment_method ?? null,
+        submitted_payment_ref: body.submitted_payment_ref?.trim() || null,
+        payment_verification_status: verificationStatus,
+        payment_destination_id: body.payment_destination_id ?? null,
         shipping_address: body.shipping_address ? JSON.stringify(body.shipping_address) : null,
         notes: body.notes ?? null, source: body.source, request_key: body.request_key, created_by: request.user.sub,
-      }).returningAll().executeTakeFirstOrThrow();
+      } as any).returningAll().executeTakeFirstOrThrow();
 
       const locationId = body.location_id ?? await defaultLocation(trx, tenantId);
       if (body.location_id) await assertLocation(trx, tenantId, body.location_id);
@@ -488,7 +511,15 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         }, trx);
       }
       reply.status(201);
-      return { id: order.id, order_number: order.order_number, invoice_id: inv.id, invoice_number: invoiceNumber, total: grandTotal };
+      return {
+        id: order.id,
+        order_number: order.order_number,
+        invoice_id: inv.id,
+        invoice_number: invoiceNumber,
+        total: grandTotal,
+        submitted_payment_ref: (order as any).submitted_payment_ref ?? null,
+        payment_verification_status: (order as any).payment_verification_status ?? verificationStatus,
+      };
     });
   });
 
@@ -584,7 +615,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       .leftJoin('finance_industry_work as w', join => join.onRef('w.id', '=', 'i.industry_work_id').on('w.tenant_id', '=', tenantId))
       .leftJoin('gereji_store_orders as o', join => join.onRef('o.invoice_id', '=', 'i.id').on('o.tenant_id', '=', tenantId))
       .select(['i.id', 'w.industry', 'o.id as order_id']).where('i.tenant_id', '=', tenantId).where('i.id', '=', id).executeTakeFirst());
-    if (!inv || (inv.industry !== 'automotive' && !inv.order_id)) throw new HttpError(404, 'Gereji invoice not found');
+    if (!inv || (inv.industry !== 'automotive' && !inv.order_id)) throw new HttpError(404, 'Gulax invoice not found');
     return takePayment(tenantId, request.user as any, id, body);
   });
 
@@ -597,6 +628,11 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       const orders = await trx.selectFrom('gereji_store_orders').select(['id', 'status', 'invoice_id', 'created_at']).where('tenant_id', '=', tenantId).execute();
       const totals = await orderTotals(trx, tenantId, orders.filter(o => o.status !== 'cancelled').map(o => o.invoice_id));
       const live = [...totals.values()];
+      const monthStart = new Date();
+      monthStart.setDate(1);
+      monthStart.setHours(0, 0, 0, 0);
+      const monthNonCancelled = orders.filter(o => o.status !== 'cancelled' && new Date(o.created_at as any) >= monthStart);
+      const monthRevenue = monthNonCancelled.reduce((s, o) => s + (totals.get(o.invoice_id)?.total ?? 0), 0);
       return {
         totalProducts: products.length,
         activeProducts: products.filter(p => p.status === 'active').length,
@@ -604,6 +640,8 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         outOfStock: products.filter(p => p.track_inventory && Number(p.stock_on_hand) <= 0).length,
         totalOrders: orders.length,
         pendingOrders: orders.filter(o => ['pending', 'confirmed', 'processing'].includes(o.status)).length,
+        monthOrders: monthNonCancelled.length,
+        monthRevenue: Math.round(monthRevenue * 100) / 100,
         revenue: Math.round(live.reduce((s, t) => s + t.total, 0) * 100) / 100,
         received: Math.round(live.reduce((s, t) => s + t.received, 0) * 100) / 100,
         stockValue: Math.round(products.reduce((s, p) => s + Math.max(0, Number(p.stock_on_hand)) * Number(p.purchase_price), 0) * 100) / 100,

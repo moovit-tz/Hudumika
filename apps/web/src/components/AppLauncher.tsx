@@ -49,7 +49,7 @@ export const LAUNCHER_APP_META: Record<string, { icon: IconName; color: string; 
   lexcore:      { icon: 'scale',         color: '#7c3aed', label: 'LexCore' },
   ngao:         { icon: 'shield',        color: '#059669', label: 'Ngao' },
   stride:       { icon: 'grid',          color: '#4f46e5', label: 'Stride' },
-  gereji:       { icon: 'tool',          color: '#d97706', label: 'Gereji' },
+  gereji:       { icon: 'tool',          color: '#d97706', label: 'Gulax' },
   pulse:        { icon: 'activity',      color: '#e11d48', label: 'Pulse' },
   'design-system': { icon: 'layers',     color: '#1257c6', label: 'Design System' },
 };

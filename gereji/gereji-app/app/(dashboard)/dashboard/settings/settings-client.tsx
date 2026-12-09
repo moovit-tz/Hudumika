@@ -1,22 +1,27 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useRef, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
 import type { DEFAULT_META } from "@/app/api/settings/route"
 import {
   Briefcase, DollarSign, Globe, Mail, Car, Rocket, Bell, Users, CreditCard,
   Check, CheckCircle, ChevronRight, ImageIcon, Upload, Eye, EyeOff, Send, Receipt,
-  ToggleLeft, Palette, ExternalLink,
+  ToggleLeft, Palette, ExternalLink, Video,
 } from "lucide-react"
+import { CamerasSettings } from "./_cameras-settings"
 import type { LucideIcon } from "lucide-react"
 import { Glyph } from "@/components/ui/glyph"
+import { applyFont, applySkin, HEADING_FONT_OPTIONS, setDeviceFont, setDeviceSkin, type HeadingFont } from "@/lib/skin"
 
 type Company = {
   id: string; name: string; slug: string; country: string | null; currency: string
   plan: string; logo: string | null; email: string | null
 }
-type Branding = { accent: string; cardRadius: number; density: "comfortable" | "compact" }
+type Branding = { theme?: "classic" | "atmosphere"; headingFont?: HeadingFont; accent: string; cardRadius: number; density: "comfortable" | "compact" }
 type Meta = typeof DEFAULT_META
 
 type Section = { id: string; label: string; Icon: LucideIcon; desc: string }
@@ -28,6 +33,7 @@ const SECTIONS: Section[] = [
   { id: "notifications", label: "Notifications",         Icon: Bell,        desc: "Email alerts for system events"        },
   { id: "team",          label: "Team & Staff",          Icon: Users,       desc: "Default roles and access settings"     },
   { id: "branding",      label: "Branding",              Icon: Palette,     desc: "Accent, card corners and density"      },
+  { id: "cameras",       label: "CCTV Cameras",          Icon: Video,       desc: "Set up, add and remove cameras"        },
   { id: "modules",       label: "Modules",               Icon: ToggleLeft,  desc: "Enable store, insurance and finance"   },
   { id: "billing",       label: "Billing & Plan",        Icon: CreditCard,  desc: "Subscription and payment history"      },
 ]
@@ -188,7 +194,13 @@ function FaviconUpload({ currentUrl, onUploaded }: { currentUrl: string; onUploa
 }
 
 export function SettingsClient({ company, meta: initialMeta, branding: initialBranding, hudumikaUrl, canEdit }: { company: Company; meta: Meta; branding: Branding; hudumikaUrl: string; canEdit: boolean }) {
+  const router = useRouter()
   const [active, setActive] = useState("company")
+  // Deep link: /dashboard/settings?section=cameras (the GMS CCTV rail links here).
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("section")
+    if (want && SECTIONS.some(s => s.id === want)) setActive(want)
+  }, [])
   const contentRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
@@ -219,6 +231,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
       setError({ section, message: (await res.json().catch(() => ({}))).error ?? "Couldn't save these settings" })
       return
     }
+    if (section === "branding") router.refresh()
     setSaved(section)
     setTimeout(() => setSaved(null), 3000)
   }
@@ -542,12 +555,12 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
               <div className={`st-module-card${meta.enableAnga ? " active" : ""}`}>
                 <div className="st-module-head">
                   <div className="st-module-icon st-module-icon-cyan"><Glyph name="Plane" size={28} /></div>
-                  <Toggle name="enableAnga" checked={meta.enableAnga} onChange={v => setM("enableAnga", v)} ariaLabel="Enable Aviation Parts" />
+                  <Toggle name="enableAnga" checked={meta.enableAnga} onChange={v => setM("enableAnga", v)} ariaLabel="Enable Aviation industry tools" />
                 </div>
-                <div className="st-module-name">Aviation Parts (ANGA)</div>
-                <div className="st-module-desc">Catalogue and manage aviation spare parts — serialised units, certificates, AOG and consignment (built out over time).</div>
+                <div className="st-module-name">Aviation industry tools</div>
+                <div className="st-module-desc">Extra tools for workspaces that serve aircraft: serialised parts, certificates, AOG cases and consignment. Turn off if you don't work on aircraft.</div>
                 {meta.enableAnga && (
-                  <a href="/dashboard/anga" className="st-module-link">Open Aviation Parts →</a>
+                  <a href="/dashboard/anga" className="st-module-link">Open Aviation tools →</a>
                 )}
               </div>
             </div>
@@ -590,6 +603,46 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         {active === "branding" && (
           <form onSubmit={handleSubmit("branding")}>
             <SectionHeader title="Branding" desc="Make Gereji feel like your workshop. The gold Gereji defaults stay underneath; an accent must keep button text readable." />
+            <fieldset className="gereji-theme-picker" disabled={!canEdit}>
+              <legend className="g-label">Workspace theme</legend>
+              {(["classic", "atmosphere"] as const).map(theme => (
+                <label key={theme}>
+                  <input type="radio" name="theme" value={theme} checked={(branding.theme ?? "classic") === theme}
+                    onChange={() => {
+                      setBranding(b => ({ ...b, theme }))
+                      // Live preview; clears this device's sidebar override so the
+                      // workspace default is what's shown and saved.
+                      setDeviceSkin(null)
+                      applySkin(theme)
+                    }} />
+                  {theme === "classic" ? "Gereji Classic" : "Atmosphere"}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="gereji-theme-picker" disabled={!canEdit}>
+              <legend className="g-label">Heading font (applies to all themes)</legend>
+              {HEADING_FONT_OPTIONS.map(font => (
+                <label key={font.id}>
+                  <input
+                    type="radio"
+                    name="headingFont"
+                    value={font.id}
+                    checked={(branding.headingFont ?? "geist") === font.id}
+                    onChange={() => {
+                      setBranding(b => ({ ...b, headingFont: font.id }))
+                      setDeviceFont(null)
+                      applyFont(font.id)
+                    }}
+                  />
+                  <span
+                    className="g-font-preview-text"
+                    style={{ "--preview-font": font.previewFamily, "--preview-weight": font.previewWeight } as React.CSSProperties}
+                  >
+                    {font.label}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             <div className="st-grid-2">
               <div className="g-form-group">
                 <label className="g-label" htmlFor="br-accent">Accent colour</label>
@@ -603,7 +656,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
               <div className="g-form-group">
                 <label className="g-label" htmlFor="br-radius">Card corners ({branding.cardRadius}px)</label>
                 <input id="br-radius" type="range" name="cardRadius" min={8} max={24} step={1} value={branding.cardRadius}
-                  onChange={e => setBranding(b => ({ ...b, cardRadius: Number(e.target.value) }))} style={{ width: "100%", accentColor: "#ff9900", minHeight: 44 }} />
+                  onChange={e => setBranding(b => ({ ...b, cardRadius: Number(e.target.value) }))} style={{ width: "100%", accentColor: "#ff9900", minHeight: 44, "--fill": `${((branding.cardRadius - 8) / 16) * 100}%` } as React.CSSProperties} />
               </div>
               <div className="g-form-group">
                 <label className="g-label" htmlFor="br-density">Display density</label>
@@ -623,6 +676,9 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
             <SaveBar saving={isSaving("branding")} saved={isSaved("branding")} error={error?.section === "branding" ? error.message : null} />
           </form>
         )}
+
+        {/* ── CCTV Cameras ── */}
+        {active === "cameras" && <CamerasSettings canEdit={canEdit} />}
 
         {/* ── Billing & Plan ── */}
         {active === "billing" && (

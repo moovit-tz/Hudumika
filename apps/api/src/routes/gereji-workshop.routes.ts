@@ -89,7 +89,7 @@ const SETTINGS_DEFAULTS = {
     showTaxOnInvoice: true, requireMileageOnCheckin: true, allowWalkinBooking: true, autoGenerateJobNumber: true,
     storeShipping: 'free' as 'free' | 'flat' | 'pickup', storeShippingRate: 0, storeReturnPolicy: '', storeTerms: '',
   },
-  branding: { accent: '#ff9900', cardRadius: 18, density: 'comfortable' as 'comfortable' | 'compact' },
+  branding: { theme: 'classic', headingFont: 'geist', accent: '#ff9900', cardRadius: 18, density: 'comfortable' as 'comfortable' | 'compact' },
 };
 const settingsPatchSchema = z.object({
   modules: z.object({ marketplace: z.boolean(), insurance: z.boolean(), finance: z.boolean(), anga: z.boolean() }).partial().optional(),
@@ -105,6 +105,8 @@ const settingsPatchSchema = z.object({
     storeReturnPolicy: z.string().max(4000), storeTerms: z.string().max(8000),
   }).partial().optional(),
   branding: z.object({
+    theme: z.enum(['classic', 'atmosphere']),
+    headingFont: z.enum(['geist', 'mattone', 'glf-cikutra', 'peace-sans']),
     accent: z.string().regex(/^#[0-9a-f]{6}$/i),
     cardRadius: z.number().int().min(8).max(24),
     density: z.enum(['comfortable', 'compact']),

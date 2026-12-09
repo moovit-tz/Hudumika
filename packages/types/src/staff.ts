@@ -54,6 +54,16 @@ export const STAFF_PERMISSIONS = {
   'staff.manage': 'Grant and revoke staff roles, permissions and scopes',
   'settings.view': 'See platform settings',
   'settings.manage': 'Change platform settings (opens the SuperAdmin tools)',
+  // Data control plane (Gereji brief §8): monitoring, investigation and commercial use are separate.
+  'data.monitor': 'See platform activity metrics (aggregates; tenant names only within your customer scope)',
+  'data.investigate': 'Open a purpose-bound investigation of identifiable records (masked by default)',
+  'data.unmask': 'Reveal masked fields inside an open investigation',
+  'data.export_identifiable': 'Request an export of identifiable records for an operational purpose',
+  'data.govern': 'Classify fields, record tenant data terms and set the suppression policy',
+  'data.define': 'Define, preview and run governed datasets',
+  'data.publish': 'Propose, prepare and submit commercial data products',
+  'data.approve': 'Approve rights, publications and exports requested by someone else',
+  'data.entitle': 'Grant, renew and revoke buyer entitlements to data products',
 } as const;
 export type StaffPermission = keyof typeof STAFF_PERMISSIONS;
 export const ALL_STAFF_PERMISSIONS = Object.keys(STAFF_PERMISSIONS) as StaffPermission[];
@@ -105,6 +115,22 @@ export const STAFF_ROLE_TEMPLATES: StaffRoleTemplate[] = [
     key: 'auditor', name: 'Auditor', description: 'Read-only audit history and reports.', defaultHome: 'audit', broadScope: true,
     permissions: ['audit.view', 'audit.export', 'staff.view', 'customers.view', 'security.view', 'billing.view'],
   },
+  {
+    key: 'support_investigator', name: 'Support Administrator (investigations)', description: 'Looks into identifiable records for a stated case, masked unless revealed, never through impersonation.', defaultHome: 'my_customers', broadScope: false,
+    permissions: ['customers.view', 'cases.view', 'data.investigate', 'data.unmask', 'data.export_identifiable'],
+  },
+  {
+    key: 'platform_analyst', name: 'Platform Analyst', description: 'Monitors platform activity and builds governed datasets; no identifiable access.', defaultHome: 'data', broadScope: true,
+    permissions: ['data.monitor', 'data.define'],
+  },
+  {
+    key: 'commercial_publisher', name: 'Commercial Data Publisher', description: 'Turns approved datasets into data products and manages buyers.', defaultHome: 'data', broadScope: false,
+    permissions: ['data.define', 'data.publish', 'data.entitle'],
+  },
+  {
+    key: 'data_steward', name: 'Data Steward', description: 'Classifies fields, records tenant data terms, sets suppression, approves releases.', defaultHome: 'data', broadScope: true,
+    permissions: ['data.govern', 'data.approve', 'audit.view'],
+  },
 ];
 
 // ── Sections and homes ───────────────────────────────────────────────────
@@ -128,6 +154,7 @@ export const STAFF_SECTIONS: StaffSection[] = [
   { id: 'security', label: 'Security', path: '/console/security', icon: 'shield', anyOf: ['security.view', 'access.oversee'] },
   { id: 'billing', label: 'Billing', path: '/console/billing', icon: 'creditCard', anyOf: ['billing.view'] },
   { id: 'audit', label: 'Audit & reports', path: '/console/audit', icon: 'fileText', anyOf: ['audit.view'] },
+  { id: 'data', label: 'Data & insights', path: '/console/data', icon: 'trendingUp', anyOf: ['data.monitor', 'data.investigate', 'data.govern', 'data.define', 'data.publish', 'data.approve', 'data.entitle'] },
   { id: 'settings', label: 'Settings', path: '/console/settings', icon: 'settings', anyOf: ['settings.view'] },
 ];
 
@@ -200,7 +227,7 @@ export function consolePathForLegacyAdmin(pathname: string, search = ''): string
   return tool ? tool.path + search : null;
 }
 
-export type StaffHomeId = 'platform' | 'operations' | 'product' | 'my_work' | 'my_customers' | 'security' | 'billing' | 'service_health' | 'audit';
+export type StaffHomeId = 'platform' | 'operations' | 'product' | 'my_work' | 'my_customers' | 'security' | 'billing' | 'service_health' | 'audit' | 'data';
 
 export const STAFF_HOMES: Record<StaffHomeId, { label: string; path: string; anyOf: StaffPermission[] }> = {
   platform: { label: 'Platform work summary', path: '/console/overview', anyOf: ['overview.platform'] },
@@ -212,10 +239,11 @@ export const STAFF_HOMES: Record<StaffHomeId, { label: string; path: string; any
   billing: { label: 'Billing summary', path: '/console/billing', anyOf: ['billing.view'] },
   service_health: { label: 'Service health', path: '/console/overview?view=health', anyOf: ['monitoring.view'] },
   audit: { label: 'Staff activity', path: '/console/audit', anyOf: ['audit.view'] },
+  data: { label: 'Data & insights', path: '/console/data', anyOf: ['data.monitor', 'data.define', 'data.publish', 'data.govern', 'data.approve', 'data.entitle'] },
 };
 
 /** Deterministic fallback order when the configured home is unavailable. */
-export const STAFF_HOME_FALLBACK_ORDER: StaffHomeId[] = ['platform', 'operations', 'my_work', 'my_customers', 'product', 'service_health', 'security', 'billing', 'audit'];
+export const STAFF_HOME_FALLBACK_ORDER: StaffHomeId[] = ['platform', 'operations', 'my_work', 'my_customers', 'product', 'service_health', 'security', 'billing', 'audit', 'data'];
 
 export function staffHas(perms: readonly string[], anyOf: readonly string[]): boolean {
   return anyOf.some(p => perms.includes(p));

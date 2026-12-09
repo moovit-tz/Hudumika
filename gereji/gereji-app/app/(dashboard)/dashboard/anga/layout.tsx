@@ -19,7 +19,7 @@ export default async function AngaLayout({ children }: { children: React.ReactNo
           <div className="ec-module-gate">
             <div className="ec-gate-icon"><Glyph name="Plane" size={28} /></div>
             <h2 className="ec-gate-title">Aviation Parts Module is Disabled</h2>
-            <p className="ec-gate-desc">Enable the Aviation Parts module in Settings → Modules to manage the ANGA catalogue.</p>
+            <p className="ec-gate-desc">Turn on Aviation industry tools in Settings → Modules to manage aircraft parts, AOG cases and certificates.</p>
             <a href="/dashboard/settings" className="g-btn g-btn-primary ec-gate-btn">Go to Settings → Modules</a>
           </div>
         </main>

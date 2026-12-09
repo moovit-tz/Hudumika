@@ -68,6 +68,9 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   // Refundable deposits held (Gereji hire): Cr when received, Dr when applied to the invoice
   // or refunded. Backfilled to existing tenants by migration 962.
   { code: '2180', name: 'Customer Deposits Held', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
+  // Gereji insurance marketplace: premium a distributor collected and still owes the insurer.
+  // Backfilled to existing tenants by migration 994 (as are 4620, 4630, 5720 and 5730).
+  { code: '2190', name: 'Insurance Premiums Held for Insurers', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2200', name: 'VAT Output (Payable)', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2300', name: 'Withholding Tax Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   // Payroll's own liability accounts — kept separate from 2300 (WHT on
@@ -109,6 +112,8 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '4600', name: 'Fintech Transaction Fee Income', type: 'REVENUE', subtype: 'OPERATING_REVENUE', normalBalance: 'CREDIT' },
   // Interest part of loan repayments. Backfilled to existing tenants by migration 961.
   { code: '4610', name: 'Loan Interest Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
+  { code: '4620', name: 'Insurance Premium Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
+  { code: '4630', name: 'Insurance Commission Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
   { code: '5000', name: 'Direct Purchase & Service Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5001', name: 'Freight Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5002', name: 'Transport Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
@@ -122,6 +127,8 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   // one account for both directions, same convention as 5202 below.
   // Backfilled to existing tenants by migration 486.
   { code: '5011', name: 'Inventory Shrinkage/Write-off', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
+  { code: '5720', name: 'Insurance Commission Expense', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
+  { code: '5730', name: 'Insurance Claims Paid', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
   { code: '5100', name: 'Salaries & Wages', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
   // Employer-side cost of employing people (contributions matched/paid on
   // top of gross pay), kept out of 5100 for the same "spelled out, not

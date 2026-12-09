@@ -2,6 +2,7 @@ import { sql, type Transaction } from 'kysely';
 import { withTenant, type Database } from '../db/client.js';
 import { getIndustryWork, IndustryWorkError } from './finance-industry-work.service.js';
 import { GLService } from './gl.service.js';
+import { scheduleRows } from '../lib/loan-schedule.js';
 import { getNextDocNumber, getNextCustomerDocNumber } from '../lib/doc-numbering.js';
 import { invoiceJurisdictions, assertPeriodOpenForJurisdictions, reverseDocumentJournals, isPeriodError } from './vat-period.service.js';
 
@@ -531,6 +532,7 @@ export async function createLoan(tenantId: string, actorId: string, workId: stri
   loan_number: string; product_name: string; borrower_name: string;
   principal: number; interest_rate: number; interest_method?: string;
   term_months: number; currency?: string; collateral_desc?: string; guarantor_name?: string;
+  frequency?: 'monthly' | 'weekly'; balloon_amount?: number;
 }) {
   return withTenant(tenantId, async trx => {
     const work = await getIndustryWork(trx, tenantId, workId, true);
@@ -546,6 +548,7 @@ export async function createLoan(tenantId: string, actorId: string, workId: stri
       term_months: input.term_months, currency: input.currency ?? 'TZS',
       collateral_desc: input.collateral_desc ?? null,
       guarantor_name: input.guarantor_name ?? null,
+      frequency: input.frequency ?? 'monthly', balloon_amount: input.balloon_amount ?? 0,
     }).returningAll().executeTakeFirstOrThrow();
   });
 }
@@ -593,33 +596,7 @@ async function ledgerRate(trx: Trx, tenantId: string, loanCurrency: string, rate
   return { rate, currency: ccy, reporting };
 }
 
-function scheduleRows(loan: { principal: number | string; interest_rate: number | string; term_months: number; interest_method: string }, start: Date) {
-  const principal = Number(loan.principal);
-  const rate = Number(loan.interest_rate) / 100;
-  const months = loan.term_months;
-  const rows: { instalment_no: number; due_date: string; principal_due: number; interest_due: number }[] = [];
-  const dueOn = (i: number) => { const d = new Date(start); d.setMonth(d.getMonth() + i); return d.toISOString().slice(0, 10); };
-  if (loan.interest_method === 'flat') {
-    const totalInterest = principal * rate * (months / 12);
-    const monthlyPrincipal = r2(principal / months);
-    const monthlyInterest = r2(totalInterest / months);
-    for (let i = 1; i <= months; i++) {
-      rows.push({ instalment_no: i, due_date: dueOn(i), principal_due: i === months ? r2(principal - monthlyPrincipal * (months - 1)) : monthlyPrincipal, interest_due: monthlyInterest });
-    }
-  } else {
-    const monthlyRate = rate / 12;
-    const emi = monthlyRate > 0 ? principal * monthlyRate * Math.pow(1 + monthlyRate, months) / (Math.pow(1 + monthlyRate, months) - 1) : principal / months;
-    let balance = principal;
-    for (let i = 1; i <= months; i++) {
-      const interestDue = r2(balance * monthlyRate);
-      // The last instalment clears whatever principal remains, so principal sums exactly.
-      const principalDue = i === months ? r2(balance) : r2(emi - interestDue);
-      rows.push({ instalment_no: i, due_date: dueOn(i), principal_due: principalDue, interest_due: interestDue });
-      balance = r2(balance - principalDue);
-    }
-  }
-  return rows;
-}
+// The schedule itself is lib/loan-schedule.ts, shared with the financing marketplace's offers.
 
 async function writeSchedule(trx: Trx, tenantId: string, loanId: string, rows: ReturnType<typeof scheduleRows>) {
   if (rows.length) await trx.insertInto('finance_loan_schedule').values(rows.map(r => ({ tenant_id: tenantId, loan_id: loanId, ...r }))).execute();
@@ -798,6 +775,63 @@ export async function recordLoanRepayment(tenantId: string, actorId: string, loa
 }
 
 /**
+ * Early payoff. The borrower pays all principal outstanding plus interest already due (on or
+ * before the payment date); interest on instalments not yet due is waived, instalment by
+ * instalment. `expected_amount` must match today's figure, so a stale quote can't settle the loan.
+ * Posts like a repayment (Dr cash/bank, Cr 1140 principal, Cr 4610 interest) and closes the loan.
+ */
+export async function payoffLoan(tenantId: string, actorId: string, loanId: string, input: {
+  expected_amount: number; payment_date?: string; payment_method?: string; reference: string; received_into?: string; exchange_rate?: number;
+}) {
+  return withTenant(tenantId, async trx => {
+    const loan = await trx.selectFrom('finance_loans').selectAll().where('tenant_id', '=', tenantId).where('id', '=', loanId).forUpdate().executeTakeFirst();
+    if (!loan) throw new IndustryWorkError('Loan not found.', 404);
+    const prior = await trx.selectFrom('finance_loan_repayments').selectAll().where('tenant_id', '=', tenantId).where('loan_id', '=', loanId).where('reference', '=', input.reference).executeTakeFirst();
+    if (prior) {
+      if (prior.kind !== 'payoff' || Number(prior.amount) !== input.expected_amount) throw new IndustryWorkError('This reference was already used for a different payment.', 409);
+      return prior;
+    }
+    if (!['active', 'arrears', 'disbursed'].includes(loan.status)) throw new IndustryWorkError('Only an active loan can be paid off.');
+    if (!loan.disbursement_journal_id) throw new IndustryWorkError('Record the disbursement first.', 409);
+    const date = input.payment_date ?? new Date().toISOString().slice(0, 10);
+    const rows = await trx.selectFrom('finance_loan_schedule').selectAll().where('tenant_id', '=', tenantId).where('loan_id', '=', loanId).orderBy('instalment_no').forUpdate().execute();
+    const dayOf = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
+    let principalPart = 0, interestPart = 0;
+    for (const r of rows) {
+      principalPart = r2(principalPart + Number(r.principal_due) - Number(r.principal_paid));
+      if (dayOf(r.due_date) <= date) interestPart = r2(interestPart + Number(r.interest_due) - Number(r.interest_paid));
+    }
+    const amount = r2(principalPart + interestPart);
+    if (Math.abs(amount - input.expected_amount) > 0.005) throw new IndustryWorkError(`The payoff figure today is ${amount}, not ${input.expected_amount}.`, 409);
+    const receivedInto = await moneyAccount(trx, tenantId, input.received_into, 'The account the payoff went into');
+    const fx = await ledgerRate(trx, tenantId, loan.currency, input.exchange_rate);
+    for (const r of rows) {
+      const dueBy = dayOf(r.due_date) <= date;
+      const waive = dueBy ? 0 : r2(Number(r.interest_due) - Number(r.interest_paid));
+      await trx.updateTable('finance_loan_schedule').set({ principal_paid: r.principal_due, interest_paid: dueBy ? r.interest_due : r.interest_paid,
+        interest_waived: waive, status: 'paid', paid_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', r.id).execute();
+    }
+    const repayment = await trx.insertInto('finance_loan_repayments').values({ tenant_id: tenantId, loan_id: loanId, amount, principal_part: principalPart, interest_part: interestPart,
+      payment_date: date, payment_method: input.payment_method ?? null, reference: input.reference, received_by: actorId, received_into_account: receivedInto, fx_rate: fx.rate, kind: 'payoff' })
+      .returningAll().executeTakeFirstOrThrow();
+    const meta = fx.rate !== 1 ? { currency: fx.currency, exchangeRate: fx.rate } : {};
+    const dims = { loan_id: loan.id };
+    const conv = (v: number) => r2(v * fx.rate);
+    const journal = await GLService.post(tenantId, {
+      entryDate: new Date(`${date}T12:00:00Z`).toISOString(), description: `Loan paid off: ${loan.loan_number} — ${loan.borrower_name}`, reference: input.reference,
+      sourceModule: 'AR', sourceId: repayment.id, createdBy: actorId, postingKey: `loan.repayment:${repayment.id}`,
+      lines: [
+        { accountCode: receivedInto, debit: conv(amount), credit: 0, description: `Payoff ${loan.loan_number}`, dimensions: dims, ...meta },
+        ...(principalPart > 0 ? [{ accountCode: LOAN_RECEIVABLE, debit: 0, credit: conv(principalPart), description: 'Principal', dimensions: dims, ...meta }] : []),
+        ...(interestPart > 0 ? [{ accountCode: LOAN_INTEREST_INCOME, debit: 0, credit: conv(interestPart), description: 'Interest due', dimensions: dims, ...meta }] : []),
+      ],
+    }, trx);
+    await trx.updateTable('finance_loans').set({ status: 'closed', updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', loanId).execute();
+    return trx.updateTable('finance_loan_repayments').set({ journal_id: journal }).where('tenant_id', '=', tenantId).where('id', '=', repayment.id).returningAll().executeTakeFirstOrThrow();
+  });
+}
+
+/**
  * Reverses a repayment — a bounced payment or a data-entry correction.
  * The repayment row is never deleted (same reasoning GLService.voidEntry()
  * already applies to journal entries): it's marked reversed, and every
@@ -846,6 +880,8 @@ export async function reverseLoanRepayment(tenantId: string, actorId: string, re
       }).where('tenant_id', '=', tenantId).where('id', '=', inst.id).execute();
     }
 
+    // A reversed payoff restores the interest it waived (a loan has at most one payoff).
+    if (repayment.kind === 'payoff') await trx.updateTable('finance_loan_schedule').set({ interest_waived: 0 }).where('tenant_id', '=', tenantId).where('loan_id', '=', repayment.loan_id).execute();
     if (credit) await trx.updateTable('finance_loan_credits').set({ status: 'cancelled' }).where('tenant_id', '=', tenantId).where('id', '=', credit.id).execute();
     if (repayment.journal_id) await GLService.reverseBySource(tenantId, 'AR', repayment.id, actorId, `Loan repayment reversed: ${reason}`, trx);
 

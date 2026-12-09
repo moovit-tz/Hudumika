@@ -6977,6 +6977,8 @@ export interface Database {
     /** Migration 961 — disbursement posted to the ledger. */
     disbursement_journal_id: string | null; disbursed_from_account: string | null; disbursement_reference: string | null;
     disbursement_fx_rate: number | string | null; disbursed_by: string | null;
+    /** Migration 991 — weekly instalments and a balloon, shared with marketplace offers. */
+    frequency: Generated<'monthly' | 'weekly'>; balloon_amount: Generated<number | string>;
   };
   finance_loan_schedule: {
     id: Generated<string>; tenant_id: string; loan_id: string;
@@ -6985,6 +6987,8 @@ export interface Database {
     principal_paid: Generated<number>; interest_paid: Generated<number>;
     status: Generated<'pending' | 'partial' | 'paid' | 'overdue' | 'waived'>;
     paid_at: Date | null; created_at: Generated<Date>;
+    /** Migration 992 — interest not charged because the loan was paid off early. */
+    interest_waived: Generated<number | string>;
   };
   finance_loan_repayments: {
     id: Generated<string>; tenant_id: string; loan_id: string;
@@ -6994,6 +6998,8 @@ export interface Database {
     reversed_at: Date | null; reversed_by: string | null; reversal_reason: string | null;
     /** Migration 961. */
     journal_id: string | null; received_into_account: string | null; fx_rate: number | string | null;
+    /** Migration 992. */
+    kind: Generated<'instalment' | 'payoff'>;
   };
   finance_loan_credits: {
     id: Generated<string>; tenant_id: string; loan_id: string; source_repayment_id: string;
@@ -12366,7 +12372,7 @@ export interface SubscriptionInvoicesTable {
   tx_ref: string | null;
   created_at: Generated<Date>;
   // migration 504
-  kind: Generated<'period' | 'proration'>;
+  kind: Generated<'period' | 'proration' | 'data_product'>; // data_product: migration 996
   gateway: string | null;
   gateway_ref: string | null;
   checkout_url: string | null;

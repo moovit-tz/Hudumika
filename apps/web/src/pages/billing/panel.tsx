@@ -613,7 +613,7 @@ export function InvoiceDetailPanel({ inv, onClose, onEdit, onCopy, onDelete, onR
         <Banner variant="warning" className="rounded-none border-x-0 border-t-0" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="space-y-2">
             <div>TRA didn&apos;t reply to receipt {inv.traRctvnum ?? ''}, so it may already be filed. It won&apos;t be sent again until you check it
-              {inv.traQrUrl ? <> on <a href={inv.traQrUrl} target="_blank" rel="noreferrer" className="underline">TRA&apos;s verification page</a></> : ' on TRA's verification page'} and record what it shows.</div>
+              {inv.traQrUrl ? <> on <a href={inv.traQrUrl} target="_blank" rel="noreferrer" className="underline">TRA&apos;s verification page</a></> : ' on TRA’s verification page'} and record what it shows.</div>
             {onResolveTRA && (
               <div className="flex flex-wrap items-center gap-2">
                 <Input aria-label="What you checked" placeholder="What you checked" value={traNote} onChange={e => setTraNote(e.target.value)} className="h-8 max-w-xs" />

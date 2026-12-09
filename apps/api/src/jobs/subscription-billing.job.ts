@@ -97,7 +97,10 @@ export async function runSubscriptionBillingJob(now = new Date(), onlyTenantId?:
   // 3. Dunning.
   let overdueQuery = dbPlatform.selectFrom('subscription_invoices')
     .select(['id', 'tenant_id', 'invoice_number', 'amount', 'currency', 'plan_code', 'seats', 'due_date', 'dunning_stage', 'attempt_count'])
-    .where('status', '=', 'overdue').where('amount', '>', 0);
+    .where('status', '=', 'overdue').where('amount', '>', 0)
+    // A data-product purchase (migration 996) is not the subscription: unpaid, it simply
+    // never activates the entitlement. It must not climb the ladder or block uploads.
+    .where('kind', '<>', 'data_product');
   if (onlyTenantId) overdueQuery = overdueQuery.where('tenant_id', '=', onlyTenantId);
   const overdue = await overdueQuery.execute();
 

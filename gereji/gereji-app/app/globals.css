@@ -16,8 +16,8 @@
   --g-topbar-h:    69px;
   --g-topnav-h:    48px;
   --g-header-h:    44px;    /* per-page breadcrumb strip */
-  --font-sans:     'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-heading:  var(--font-noto-sans, 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif);
+  --font-sans:     var(--font-geist-sans), 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading:  var(--font-geist-sans), 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* ── Dark mode ──────────────────────────────────────────── */
@@ -3844,3 +3844,39 @@ tr:hover .ec-row-actions { opacity: 1; }
 [data-theme="dark"] .mkt2-payment-box { background: #10120f; }
 [data-theme="dark"] .mkt2-done-meta { background: #10120f; }
 [data-theme="dark"] .mkt2-detail-price-wrap { background: #10120f; }
+
+/* ── Settings ▸ CCTV Cameras (both skins: falls back from Classic 3D to Atmosphere to flat tokens) ── */
+.st-cam-list { display: grid; gap: 10px; margin-bottom: 18px; }
+.st-cam-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--g-border);
+  background: var(--c3-key-bg, var(--am-raise-bg, var(--g-white)));
+  box-shadow: var(--c3-key, var(--am-raise-sm, var(--g-shadow-card)));
+}
+.st-cam-row.is-editing { outline: 2px solid var(--g-brand, #ff9900); outline-offset: 2px; }
+.st-cam-code {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 5px 9px; border-radius: 8px;
+  background: var(--c3-well-bg, var(--am-well-bg, var(--g-bg))); box-shadow: var(--c3-well, none); color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+}
+.st-cam-main { min-width: 0; }
+.st-cam-name { font-weight: 700; font-size: 14px; color: var(--g-text); }
+.st-cam-meta { font-size: 12px; color: var(--g-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-cam-state { font-size: 11px; font-weight: 600; color: var(--g-text-muted); white-space: nowrap; }
+.st-cam-state.is-live { color: #15803d; }
+.st-cam-state.is-live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+.st-cam-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.st-cam-confirm { font-size: 12px; color: var(--g-text); margin-right: 4px; }
+.st-cam-empty { display: flex; align-items: center; gap: 10px; padding: 18px; border-radius: 14px; border: 1px dashed var(--g-border); color: var(--g-text-muted); font-size: 13px; }
+.st-cam-form {
+  display: grid; gap: 14px; padding: 18px; border-radius: 16px; border: 1px solid var(--g-border); margin-bottom: 20px;
+  background: var(--c3-well-bg, var(--am-well-bg, var(--g-bg))); box-shadow: var(--c3-well, none);
+}
+.st-cam-form-head { display: flex; align-items: center; justify-content: space-between; }
+.st-cam-form-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.st-cam-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--g-text); min-height: 44px; }
+.st-cam-hint { display: flex; gap: 8px; align-items: flex-start; }
+@media (max-width: 640px) {
+  .st-cam-row { grid-template-columns: auto minmax(0, 1fr); }
+  .st-cam-state, .st-cam-acts { grid-column: 1 / -1; justify-content: flex-start; }
+}

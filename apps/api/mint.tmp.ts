@@ -1,0 +1,11 @@
+import fs from 'fs';
+import Fastify from 'fastify';
+import jwt from '@fastify/jwt';
+import { env } from './src/config/env.js';
+import { dbPlatform } from './src/db/client.js';
+const f = Fastify(); await f.register(jwt, { secret: env.JWT_SECRET }); await f.ready();
+const u = await dbPlatform.selectFrom('users').selectAll().where('email', '=', process.argv[2]).executeTakeFirstOrThrow();
+const now = Math.floor(Date.now() / 1000);
+fs.writeFileSync(process.argv[3], f.jwt.sign({ sub: u.id, tenant_id: u.tenant_id, role: u.role, email: u.email, name: u.name, iat: now, exp: now + 4 * 3600 }));
+console.log('minted for', u.role);
+process.exit(0);

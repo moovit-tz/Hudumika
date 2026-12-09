@@ -11,7 +11,7 @@
  * the drawing through zoom, pan, resize and device rotation.
  */
 
-export const STARTER_RIGHTS = 'Original illustration made for Hudumika Gereji (generic layout; not drawn from any manufacturer’s material). Free to use within Hudumika.';
+export const STARTER_RIGHTS = 'Original illustration made for Hudumika Gulax (generic layout; not drawn from any manufacturer’s material). Free to use within Hudumika.';
 
 type Region = { key: string; label: string; assembly: string; x: number; y: number; w: number; h: number; child?: string };
 export type StarterDiagram = { code: string; title: string; asset_class: string; view_type: string; svg: string; regions: Region[]; parent?: string };

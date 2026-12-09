@@ -14,7 +14,7 @@ import { invoiceJournalLines } from './invoices.routes.js';
 import { moneyAccount } from '../services/industry-domains.service.js';
 import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
 
-const WARRANTY_STATUSES = ['submitted', 'under_review', 'approved', 'partially_approved', 'rejected', 'settled'] as const;
+const WARRANTY_STATUSES = ['submitted', 'under_review', 'approved', 'partially_approved', 'rejected', 'settled', 'withdrawn'] as const;
 const JOB_CARD_STATUSES = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check', 'ready', 'delivered', 'cancelled'] as const;
 const INSURANCE_CLAIM_STATUSES = ['reported', 'investigating', 'approved', 'denied', 'settled', 'closed'] as const;
 
@@ -35,8 +35,8 @@ for (const from of Object.keys(JOB_CARD_TRANSITIONS)) {
 }
 
 const INSURANCE_CLAIM_TRANSITIONS: Record<string, string[]> = {
-  reported:      ['investigating', 'denied'],
-  investigating: ['approved', 'denied'],
+  reported:      ['investigating', 'denied', 'closed'],   // closed = withdrawn by the workshop
+  investigating: ['approved', 'denied', 'closed'],
   approved:      ['settled'],
   denied:        ['closed'],
   settled:       ['closed'],
@@ -99,12 +99,13 @@ const ESTIMATE_TRANSITIONS: Record<string, string[]> = {
 };
 
 const WARRANTY_TRANSITIONS: Record<string, string[]> = {
-  submitted:          ['under_review'],
-  under_review:       ['approved', 'partially_approved', 'rejected'],
+  submitted:          ['under_review', 'withdrawn'],
+  under_review:       ['approved', 'partially_approved', 'rejected', 'withdrawn'],
   approved:           ['settled'],
   partially_approved: ['settled'],
   rejected:           [],
   settled:            [],
+  withdrawn:          [],
 };
 
 export async function gerejiCrudRoutes(fastify: FastifyInstance) {
@@ -279,6 +280,25 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         ...(body.notes !== undefined ? { notes: body.notes } : {}), ...(body.valid_until !== undefined ? { valid_until: body.valid_until } : {}),
       } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       return estimateWithLines(trx, tenantId, id);
+    });
+  });
+
+  /**
+   * Delete a draft that never reached the customer. Anything sent is kept
+   * (expire it instead), and a revision draft is kept so its predecessor's
+   * history stays readable.
+   */
+  fastify.delete('/estimates/:id', async (request, reply) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async (trx) => {
+      const estimate = await loadEstimate(trx, tenantId, id, true);
+      if (estimate.status !== 'draft') throw { statusCode: 409, message: 'Only a draft can be deleted; mark a sent estimate expired instead' };
+      if (estimate.supersedes_id) throw { statusCode: 409, message: 'This is a revision of an earlier estimate, so it is kept; mark it expired instead' };
+      await trx.deleteFrom('gereji_estimate_lines').where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
+      await trx.deleteFrom('gereji_estimates').where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      reply.status(204);
+      return null;
     });
   });
 

@@ -149,7 +149,7 @@ export function GerejiAngaRental() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Tooling &"
         titleEm="rental"
         subtitle="Rotable loans & ground-support equipment hire — tiered rate cards and overlap-protected reservations."

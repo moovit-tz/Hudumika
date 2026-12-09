@@ -1,3 +1,4 @@
+import "./yard.css"
 import Link from "next/link"
 import { MapPin, Settings2, Droplets } from "lucide-react"
 import { Header } from "@/components/layout/header"
@@ -36,23 +37,18 @@ export default async function YardPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <Header title="Yard & wash" />
-      <main className="g-main" style={{ maxWidth: "none" }}>
-        <div className="jc-page-head"><div className="jc-page-head-inner">
-          <div>
-            <h1 className="jc-page-title">Yard <span className="jc-page-title-accent">&amp; wash</span></h1>
-            <p className="jc-page-sub">Where every vehicle is now, what happens next, and what is due today at {current.name}.</p>
+      <main className="yard-screen">
+        <header className="yard-heading">
+          <div><h1>Yard <em>&amp; wash</em></h1><small>{current.name}</small></div>
+          <div className="yard-actions">
+            {branches.length > 1 && <form action="/dashboard/yard"><select name="branch" defaultValue={current.id} aria-label="Branch">
+              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select><button type="submit">Switch</button></form>}
+            <Link href={`/dashboard/yard/wash?branch=${current.id}`}><Droplets size={15}/> Book wash</Link>
+            {isManager && <Link aria-label="Yard setup" title="Yard setup" href={`/dashboard/yard/setup?branch=${current.id}`}><Settings2 size={16}/></Link>}
+            <Link className="yard-primary" href={`/dashboard/yard/check-in?branch=${current.id}`}>Check in</Link>
           </div>
-          <div className="jc-page-actions">
-            {branches.length > 1 && (
-              <form action="/dashboard/yard"><select name="branch" className="g-select" defaultValue={current.id} aria-label="Branch">
-                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-                <button className="g-btn g-btn-outline" type="submit" style={{ marginLeft: 8 }}>Switch</button></form>
-            )}
-            <Link href={`/dashboard/yard/wash?branch=${current.id}`} className="g-btn g-btn-outline"><Droplets size={15} /> Book a wash</Link>
-            {isManager && <Link href={`/dashboard/yard/setup?branch=${current.id}`} className="g-btn g-btn-ghost"><Settings2 size={15} /> Setup</Link>}
-          </div>
-        </div></div>
-        <YardBoard branchId={current.id} board={board} spaces={spaces} />
+        </header>
+        <YardBoard key={current.id} board={board} spaces={spaces} />
       </main>
     </>
   )

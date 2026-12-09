@@ -1,4 +1,3 @@
-import { Header } from "@/components/layout/header"
 import { listJobCards } from "@/lib/data/job-cards"
 import { JobCardsClient } from "./_jobcards-client"
 
@@ -14,11 +13,8 @@ export default async function JobCardsPage() {
   }))
 
   return (
-    <>
-      <Header title="Job Cards" />
-      <main className="kb-page">
-        <JobCardsClient jobs={jobs} />
-      </main>
-    </>
+    <main className="kb-page">
+      <JobCardsClient jobs={jobs} />
+    </main>
   )
 }

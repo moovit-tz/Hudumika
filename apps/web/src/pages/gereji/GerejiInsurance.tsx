@@ -178,7 +178,7 @@ export function GerejiInsurance() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'After-Sales']}
+        crumbs={['Gulax', 'After-Sales']}
         titlePlain="Motor"
         titleEm="insurance"
         subtitle="Comprehensive fleet policies, accident claim adjudication, premiums and insurer settlements."

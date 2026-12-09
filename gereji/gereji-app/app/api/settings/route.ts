@@ -58,7 +58,15 @@ export async function POST(req: Request) {
       }
       break
     case "branding":
-      patch = { branding: { accent: d.accent, cardRadius: Number(d.cardRadius), density: d.density as GerejiSettings["branding"]["density"] } }
+      patch = {
+        branding: {
+          theme: d.theme as GerejiSettings["branding"]["theme"],
+          ...(d.headingFont ? { headingFont: d.headingFont as GerejiSettings["branding"]["headingFont"] } : {}),
+          accent: d.accent,
+          cardRadius: Number(d.cardRadius),
+          density: d.density as GerejiSettings["branding"]["density"],
+        },
+      }
       break
     case "team":
       return Response.json({ error: "Roles are assigned in Hudumika ▸ Workspace ▸ People, so access stays the same in every Hudumika app." }, { status: 409 })

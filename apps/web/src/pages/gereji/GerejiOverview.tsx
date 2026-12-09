@@ -83,7 +83,7 @@ export function GerejiOverview() {
   if (loading) {
     return (
       <div className="page-layout gereji-page">
-        <PageHeader crumbs={['Gereji']} titlePlain="Workshop" titleEm="command" subtitle="Garage operations, vehicle registry, estimates, insurance and ANGA aviation parts." />
+        <PageHeader crumbs={['Gulax']} titlePlain="Workshop" titleEm="command" subtitle="Garage operations, vehicle registry, estimates, insurance and ANGA aviation parts." />
         <SectionLoading />
       </div>
     );
@@ -147,7 +147,7 @@ export function GerejiOverview() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji']}
+        crumbs={['Gulax']}
         titlePlain="Workshop"
         titleEm="command"
         subtitle="Unified garage operations, estimates, after-sales claims and ANGA aviation parts inside Hudumika."
@@ -169,7 +169,7 @@ export function GerejiOverview() {
       <div className="g-hero-card">
         <div>
           <div className="g-hero-status">
-            <span>Gereji Operations</span>
+            <span>Gulax Operations</span>
             <span className="g-live-dot" />
             <span>Live in Hudumika</span>
             <span aria-hidden>·</span>

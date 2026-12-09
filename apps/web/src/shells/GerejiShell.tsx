@@ -68,7 +68,7 @@ function GerejiHandoff({ url }: { url: string }) {
   useEffect(() => { window.location.replace(url); }, [url]);
   return (
     <div role="status" style={{ padding: 32, color: 'var(--ink2)' }}>
-      Opening Gereji… <a href={url} data-native-link>Continue</a>
+      Opening Gulax… <a href={url} data-native-link>Continue</a>
     </div>
   );
 }

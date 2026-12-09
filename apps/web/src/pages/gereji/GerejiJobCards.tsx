@@ -146,7 +146,7 @@ export function GerejiJobCards() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'Workshop']}
+        crumbs={['Gulax', 'Workshop']}
         titlePlain="Job"
         titleEm="cards"
         subtitle="Open and completed workshop jobs — diagnosis, bay allocation, labour hours and FinOps billing."

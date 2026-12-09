@@ -34,7 +34,6 @@ const NAV: SidebarSection[] = [
     title: 'API PLATFORM',
     items: [
       { label: 'Marketplace', icon: 'shoppingCart', path: '/developer?tab=marketplace' },
-      { label: 'Documentation', icon: 'bookOpen', path: '/developer?tab=marketplace' },
     ],
   },
   {

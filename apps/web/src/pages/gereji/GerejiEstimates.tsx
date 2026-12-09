@@ -167,7 +167,7 @@ export function GerejiEstimates() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'Sales']}
+        crumbs={['Gulax', 'Sales']}
         titlePlain="Repair"
         titleEm="estimates"
         subtitle="Quoted repairs awaiting customer sign-off — labour, parts, 18% VAT and one-click job card conversion."

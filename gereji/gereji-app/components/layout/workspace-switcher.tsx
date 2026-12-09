@@ -33,7 +33,7 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
     gms: { Icon: Wrench, color: "blue" }, marketplace: { Icon: ShoppingBag, color: "green" }, finance: { Icon: Banknote, color: "amber" },
     insurance: { Icon: Shield, color: "purple" }, anga: { Icon: Plane, color: "cyan" }, admin: { Icon: ShieldCheck, color: "slate" },
   }
-  const ORDER: WorkspaceId[] = ["gms", "marketplace", "finance", "insurance", "anga", "admin"]
+  const ORDER: WorkspaceId[] = ["gms", "marketplace", "finance", "insurance", "admin"]
   const workspaces: Workspace[] = ORDER
     .filter(id => moduleOn(id, modules) && (id !== "admin" || canSeeAdmin))
     .map(id => ({

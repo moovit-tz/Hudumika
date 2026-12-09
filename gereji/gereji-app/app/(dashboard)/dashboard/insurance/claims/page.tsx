@@ -24,16 +24,14 @@ export default async function ClaimsPage() {
 
   return (
     <>
-      <Header title="Claims" />
+      <Header title="Claims" badge={`${rows.length} ${rows.length === 1 ? "claim" : "claims"}`} />
       <main className="g-main">
-        <div className="g-page-actions">
-          <div className="g-page-title-group">
-            <FileText size={18} />
-            <span>{rows.length} {rows.length === 1 ? "claim" : "claims"}</span>
+        <div className="g-page-header">
+          <div className="g-page-actions">
+            <Link href="/dashboard/insurance/claims/new" className="g-btn g-btn-primary">
+              <Plus size={15} /> Lodge Claim
+            </Link>
           </div>
-          <Link href="/dashboard/insurance/claims/new" className="g-btn g-btn-primary">
-            <Plus size={15} /> Lodge Claim
-          </Link>
         </div>
 
         {rows.length === 0 ? (

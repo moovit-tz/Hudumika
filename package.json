@@ -17,7 +17,9 @@
     "dev:stride": "concurrently -n stride-api,stride-web \"npm run dev:stride:api\" \"npm run dev:stride:web\"",
     "dev:stride:api": "npm --prefix ../Stride/movara-backend run dev",
     "dev:stride:web": "npm --prefix ../Stride/movara-web run dev -- --port 3101 --strictPort",
-    "dev:gereji": "npm --prefix gereji/gereji-app run dev -- --port 3000",
+    "dev:gereji": "concurrently -n gereji-api,gereji-web \"npm run dev:gereji:api\" \"npm run dev:gereji:web\"",
+    "dev:gereji:api": "npm --prefix gereji/gereji-api run dev",
+    "dev:gereji:web": "npm --prefix gereji/gereji-web run dev -- --port 3000",
     "dev:lexcore": "concurrently -n api,web \"pnpm --dir ../LexCore --filter @lexcore/api dev\" \"pnpm --dir ../LexCore --filter @lexcore/web dev --port 5175\"",
     "build": "npm run build -w packages/types && npm run build -w packages/ui && npm run build -w apps/api && npm run build -w apps/web",
     "db:migrate": "npm run db:migrate -w apps/api",
@@ -33,7 +35,9 @@
     "typecheck:next": "tsc --noEmit -p apps/next/tsconfig.json",
     "verify": "npm run typecheck && npm run typecheck:next && npm run typecheck:gereji && npm run lint",
     "clean": "rimraf apps/*/dist packages/*/dist node_modules/.cache",
-    "typecheck:gereji": "tsc --noEmit -p gereji/gereji-app/tsconfig.json"
+    "typecheck:gereji": "tsc --noEmit -p gereji/gereji-api/tsconfig.json && tsc --noEmit -p gereji/gereji-web/tsconfig.json",
+    "typecheck:gereji:api": "tsc --noEmit -p gereji/gereji-api/tsconfig.json",
+    "typecheck:gereji:web": "tsc --noEmit -p gereji/gereji-web/tsconfig.json"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

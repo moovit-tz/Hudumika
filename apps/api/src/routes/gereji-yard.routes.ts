@@ -461,7 +461,7 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
       if (!v.customer_id) throw new HttpError(409, 'Choose the customer to bill before settling this visit');
       const currency = tariff?.currency ?? currencyFor((await branch(trx, tenantId, v.branch_id)).country);
       const { invoice, grand } = await issueGerejiInvoice(trx, tenantId, request.user.sub, {
-        customerId: v.customer_id, currency, workId, lines, notes: `Visit ${v.visit_number} · ${v.registration}`, description: `Gereji visit ${v.visit_number}`,
+        customerId: v.customer_id, currency, workId, lines, notes: `Visit ${v.visit_number} · ${v.registration}`, description: `Gulax visit ${v.visit_number}`,
       });
       if (workId) await attachIndustryInvoice(trx, tenantId, workId, jobLineIds, invoice.id);
       if (washes.rows.length) await sql`update gereji_wash_bookings set invoice_id = ${invoice.id} where tenant_id = ${tenantId} and id = any(${washes.rows.map((w: any) => w.id)})`.execute(trx);
@@ -469,7 +469,7 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
       // Wash deposits already taken count as payments on this invoice (once each).
       const deposits = await sql<any>`select id, deposit_amount from gereji_wash_bookings where tenant_id = ${tenantId} and visit_id = ${id} and deposit_amount > 0 and invoice_id = ${invoice.id}`.execute(trx);
       for (const d of deposits.rows) {
-        await recordInvoicePayment(trx, tenantId, invoice.id, { amount: Number(d.deposit_amount), method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${d.id}`, requestKey: `wash-deposit-${d.id}`, actorId: request.user.sub, actorName: 'Gereji' } as any);
+        await recordInvoicePayment(trx, tenantId, invoice.id, { amount: Number(d.deposit_amount), method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${d.id}`, requestKey: `wash-deposit-${d.id}`, actorId: request.user.sub, actorName: 'Gulax' } as any);
       }
       return { invoice_id: invoice.id, invoice_number: invoice.invoice_number, total: grand, lines: lines.length, parking: charge, replayed: false };
     });
@@ -632,10 +632,10 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
       if (!bk.customer_id) throw new HttpError(409, 'Choose the customer to bill');
       const { invoice, grand } = await issueGerejiInvoice(trx, tenantId, request.user.sub, {
         customerId: bk.customer_id, currency: bk.currency, lines: [{ name: `${bk.name} (${bk.registration})`, qty: 1, rate: Number(bk.price), unit: 'wash', line_group: 'Wash' }],
-        notes: `Wash ${bk.registration}`, description: `Gereji wash ${bk.registration}`,
+        notes: `Wash ${bk.registration}`, description: `Gulax wash ${bk.registration}`,
       });
       await sql`update gereji_wash_bookings set invoice_id = ${invoice.id} where id = ${id}`.execute(trx);
-      if (Number(bk.deposit_amount) > 0) await recordInvoicePayment(trx, tenantId, invoice.id, { amount: Number(bk.deposit_amount), method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${id}`, requestKey: `wash-deposit-${id}`, actorId: request.user.sub, actorName: 'Gereji' } as any);
+      if (Number(bk.deposit_amount) > 0) await recordInvoicePayment(trx, tenantId, invoice.id, { amount: Number(bk.deposit_amount), method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${id}`, requestKey: `wash-deposit-${id}`, actorId: request.user.sub, actorName: 'Gulax' } as any);
       return { invoice_id: invoice.id, invoice_number: invoice.invoice_number, total: grand, replayed: false };
     });
   });
@@ -650,7 +650,7 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
       if (b.service_id && !(await sql`select 1 from gereji_wash_services where tenant_id = ${tenantId} and id = ${b.service_id}`.execute(trx)).rows.length) throw new HttpError(404, 'Wash service not found');
       const { invoice } = await issueGerejiInvoice(trx, tenantId, request.user.sub, {
         customerId: b.customer_id, currency: b.currency.toUpperCase(), lines: [{ name: `${b.name}: ${b.total_washes} prepaid washes`, qty: 1, rate: b.price, unit: 'package', line_group: 'Wash package' }],
-        notes: `Prepaid wash package`, description: `Gereji wash package ${b.name}`,
+        notes: `Prepaid wash package`, description: `Gulax wash package ${b.name}`,
       });
       const r = await sql<any>`insert into gereji_wash_packages (tenant_id, customer_id, service_id, name, total_washes, price, currency, invoice_id, expires_at, created_by)
         values (${tenantId}, ${b.customer_id}, ${b.service_id ?? null}, ${b.name}, ${b.total_washes}, ${b.price}, ${b.currency.toUpperCase()}, ${invoice.id}, ${b.expires_at ?? null}, ${request.user.sub}) returning *`.execute(trx);

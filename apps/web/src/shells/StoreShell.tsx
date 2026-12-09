@@ -11,6 +11,8 @@ import type { IconName } from '../components/Icon.js';
 import { Store } from '../pages/Store.js';
 import { StoreDeveloperPortal } from '../pages/StoreDeveloperPortal.js';
 import { StoreAdmin } from '../pages/StoreAdmin.js';
+import { RequireRoles } from '../components/RequireRoles.js';
+import { useAuth } from '../hooks/useAuth.js';
 
 const NAV: SidebarSection[] = [
   {
@@ -25,10 +27,12 @@ const NAV: SidebarSection[] = [
     title: 'DEVELOPERS',
     items: [
       { label: 'Submit App', icon: 'terminal',     path: '/store/developer' },
-      { label: 'Store Admin', icon: 'shield',   path: '/store/admin' },
     ],
   },
 ];
+
+// Store Admin reviews submissions for every tenant; its API is SUPER_ADMIN-only.
+const ADMIN_ITEM = { label: 'Store Admin', icon: 'shield' as const, path: '/store/admin' };
 
 const STORE_CATEGORIES: { key: string; label: string; icon: IconName }[] = [
   { key: 'all',           label: 'All Apps',       icon: 'grid'          },
@@ -66,10 +70,14 @@ function StoreCategoryNav({ collapsed }: { collapsed: boolean }) {
 }
 
 export function StoreShell() {
+  const { user } = useAuth();
+  const sections = user?.role === 'SUPER_ADMIN'
+    ? NAV.map(sec => sec.title === 'DEVELOPERS' ? { ...sec, items: [...sec.items, ADMIN_ITEM] } : sec)
+    : NAV;
   return (
     <WorkspaceApp appId="store">
       <div className="app-shell" data-store="true">
-        <AppSidebar appId="store" sections={NAV}
+        <AppSidebar appId="store" sections={sections}
           afterNav={({ collapsed }) => <StoreCategoryNav collapsed={collapsed} />} />
         <div className="app-main">
           <AppHeader />
@@ -80,7 +88,7 @@ export function StoreShell() {
               <Route path="installed" element={<Store />} />
               <Route path="updates"   element={<Store />} />
               <Route path="developer" element={<StoreDeveloperPortal />} />
-              <Route path="admin" element={<StoreAdmin />} />
+              <Route path="admin" element={<RequireRoles roles={['SUPER_ADMIN']}><StoreAdmin /></RequireRoles>} />
             </Route>
             <Route path="*" element={<Navigate to="/store" replace />} />
           </Routes>

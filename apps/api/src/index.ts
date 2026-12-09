@@ -79,6 +79,8 @@ import { gerejiHireRoutes } from './routes/gereji-hire.routes.js';
 import { gerejiRecallRoutes } from './routes/gereji-recalls.routes.js';
 import { gerejiSpecialistRoutes } from './routes/gereji-specialist.routes.js';
 import { gerejiSharingRoutes, gerejiShareLinkRoutes } from './routes/gereji-sharing.routes.js';
+import { gerejiFinanceMarketRoutes, gerejiFinanceProviderAdminRoutes } from './routes/gereji-finance-market.routes.js';
+import { gerejiInsuranceMarketRoutes, gerejiInsuranceProviderAdminRoutes } from './routes/gereji-insurance-market.routes.js';
 import { gerejiAngaRoutes } from './routes/gereji-anga.routes.js';
 import { gerejiAngaQuotesRoutes } from './routes/gereji-anga-quotes.routes.js';
 import { gerejiAngaAogRoutes } from './routes/gereji-anga-aog.routes.js';
@@ -300,6 +302,8 @@ import securityRoutes from './routes/security.routes.js';
 import billingRoutes from './routes/billing.routes.js';
 import platformSupportRoutes from './routes/platform-support.routes.js';
 import { staffConsoleRoutes, staffEntryRoutes } from './routes/staff-console.routes.js';
+import { staffDataRoutes } from './routes/staff-data.routes.js';
+import { dataSharingRoutes, dataProductBuyerRoutes } from './routes/data-products.routes.js';
 import { staffCaseRoutes, customerAccessApprovalRoutes } from './routes/staff-cases.routes.js';
 import publicSupportRoutes from './routes/public-support.routes.js';
 import { workflowStudioRoutes } from './routes/workflow-studio.routes.js';
@@ -701,6 +705,10 @@ export async function registerApp() {
     await server.register(gerejiRecallRoutes, { prefix: '/v1/gereji' });
     await server.register(gerejiSpecialistRoutes, { prefix: '/v1/gereji' });
     await server.register(gerejiSharingRoutes, { prefix: '/v1/gereji/sharing' });
+    await server.register(gerejiFinanceMarketRoutes, { prefix: '/v1/gereji/finance-market' });
+    await server.register(gerejiFinanceProviderAdminRoutes, { prefix: '/v1/platform/gereji-finance' });
+    await server.register(gerejiInsuranceMarketRoutes, { prefix: '/v1/gereji/insurance-market' });
+    await server.register(gerejiInsuranceProviderAdminRoutes, { prefix: '/v1/platform/gereji-insurance' });
     // Public: shared passports and contractor job links (token-scoped). See gereji-sharing.routes.ts.
     await server.register(gerejiShareLinkRoutes, { prefix: '/v1/gereji-share' });
     // Public: the supplier's private link (no login; token-scoped). See gereji-supplier-portal.routes.ts.
@@ -952,6 +960,10 @@ export async function registerApp() {
     await server.register(staffConsoleRoutes, { prefix: '/v1/staff' });
     await server.register(staffEntryRoutes, { prefix: '/v1/staff-entry' });
     await server.register(staffCaseRoutes, { prefix: '/v1/staff' });
+    // Data control plane and data products (Gereji brief §8, migration 996).
+    await server.register(staffDataRoutes, { prefix: '/v1/staff/data' });
+    await server.register(dataSharingRoutes, { prefix: '/v1/data-sharing' });
+    await server.register(dataProductBuyerRoutes, { prefix: '/v1/data-products' });
     await server.register(customerAccessApprovalRoutes, { prefix: '/v1/platform-support' });
     await server.register(publicSupportRoutes, { prefix: '/v1/public-support' });
     await server.register(workflowStudioRoutes, { prefix: '/v1/workflow-studio' });

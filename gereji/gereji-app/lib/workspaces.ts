@@ -6,11 +6,11 @@ export type WorkspaceId = "gms" | "marketplace" | "finance" | "insurance" | "ang
 export type ModuleFlags = { marketplace?: boolean; insurance?: boolean; finance?: boolean; anga?: boolean }
 
 export const WORKSPACES: Record<WorkspaceId, { label: string; href: string; module?: keyof ModuleFlags }> = {
-  gms:         { label: "Garage Management", href: "/dashboard/gms" },
-  marketplace: { label: "Spares Store",      href: "/dashboard/store",         module: "marketplace" },
+  gms:         { label: "Operations & Service", href: "/dashboard/gms" },
+  marketplace: { label: "Spares & Rentals",     href: "/dashboard/store",         module: "marketplace" },
   finance:     { label: "Asset Finance",     href: "/dashboard/store/finance", module: "finance" },
   insurance:   { label: "Insurance",         href: "/dashboard/insurance",     module: "insurance" },
-  anga:        { label: "ANGA PartsOS",      href: "/dashboard/anga",          module: "anga" },
+  anga:        { label: "Aviation industry",    href: "/dashboard/anga",          module: "anga" },
   admin:       { label: "Administration",    href: "/dashboard/settings" },
 }
 

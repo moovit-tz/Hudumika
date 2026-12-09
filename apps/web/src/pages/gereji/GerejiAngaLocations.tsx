@@ -89,7 +89,7 @@ export function GerejiAngaLocations() {
   return (
     <div className="page-layout gereji-page">
       <PageHeader
-        crumbs={['Gereji', 'ANGA PartsOS']}
+        crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Warehouse"
         titleEm="locations"
         subtitle="Bin-addressable aviation storage — warehouse, zone, rack, shelf, bin and customs status."

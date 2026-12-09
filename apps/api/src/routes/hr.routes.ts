@@ -2982,19 +2982,19 @@ export async function hrRoutes(fastify: FastifyInstance) {
     const user = req.user;
     const year = Number((req.query as any)?.year) || new Date().getFullYear();
     return withTenant(user.tenant_id, async (trx) => {
+      // Same sources and rules as GET /workforce-planning, summed over departments, so the
+      // headline figures always equal the table's totals (hr_workforce_plans never existed).
       const row = await sql<{ approved: string; current: string; vacancies: string; planned: string }>`
-        WITH plans AS (
-          SELECT COALESCE(SUM(approved_headcount), 0) AS approved,
-                 COALESCE(SUM(planned_hiring), 0) AS planned
-          FROM hr_workforce_plans WHERE tenant_id = ${user.tenant_id} AND fiscal_year = ${year}
-        ), staff AS (
-          SELECT count(*) AS current FROM users
-          WHERE tenant_id = ${user.tenant_id} AND role NOT IN ('CUSTOMER','ORG') AND active
-        )
-        SELECT plans.approved::text, staff.current::text,
-               GREATEST(plans.approved - staff.current, 0)::text AS vacancies,
-               plans.planned::text
-        FROM plans, staff
+        WITH d AS (SELECT id FROM hr_departments WHERE tenant_id = ${user.tenant_id}),
+        plan AS (SELECT department_id, approved_headcount FROM hr_headcount_plans WHERE tenant_id = ${user.tenant_id} AND fiscal_year = ${year}),
+        cur AS (SELECT department_id, count(*) AS n FROM users WHERE tenant_id = ${user.tenant_id} AND department_id IS NOT NULL AND active GROUP BY 1),
+        pipe AS (SELECT department_id, sum(openings_count) AS n FROM hr_requisitions
+                 WHERE tenant_id = ${user.tenant_id} AND department_id IS NOT NULL AND status IN ('SUBMITTED','APPROVED','OPEN') GROUP BY 1)
+        SELECT coalesce(sum(coalesce(plan.approved_headcount, 0)), 0)::text AS approved,
+               coalesce(sum(coalesce(cur.n, 0)), 0)::text AS current,
+               coalesce(sum(greatest(coalesce(plan.approved_headcount, 0) - coalesce(cur.n, 0), 0)), 0)::text AS vacancies,
+               coalesce(sum(coalesce(pipe.n, 0)), 0)::text AS planned
+        FROM d LEFT JOIN plan ON plan.department_id = d.id LEFT JOIN cur ON cur.department_id = d.id LEFT JOIN pipe ON pipe.department_id = d.id
       `.execute(trx);
       const r = row.rows[0];
       return {
