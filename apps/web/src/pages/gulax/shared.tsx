@@ -58,7 +58,7 @@ const TONE_COLOR: Record<NonNullable<KpiItem['tone']>, string> = {
   red: 'var(--red)',
 };
 
-export function GerejiKpiGrid({ items }: { items: KpiItem[] }) {
+export function GulaxKpiGrid({ items }: { items: KpiItem[] }) {
   return (
     <div className="g-kpi-grid">
       {items.map((item) => {
@@ -101,7 +101,7 @@ export interface FilterPillOption {
   count?: number;
 }
 
-export function GerejiFilterPills({
+export function GulaxFilterPills({
   options,
   value,
   onChange,
@@ -131,7 +131,7 @@ export function GerejiFilterPills({
   );
 }
 
-export function GerejiDemoBanner({
+export function GulaxDemoBanner({
   visible,
   entityLabel,
 }: {
@@ -151,7 +151,7 @@ export function GerejiDemoBanner({
   );
 }
 
-export function GerejiProgressBar({
+export function GulaxProgressBar({
   label,
   valueText,
   percent,
@@ -181,7 +181,7 @@ export function GerejiProgressBar({
   );
 }
 
-export function GerejiEmptyState({
+export function GulaxEmptyState({
   icon = 'clipboard',
   title,
   description,

@@ -1,30 +1,30 @@
 import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from '../lib/router.js';
-import { gerejiAppUrl } from '../lib/gereji-app.js';
+import { gulaxAppUrl } from '../lib/gulax-app.js';
 import { WorkspaceApp } from './WorkspaceApp.js';
 import { GoogleWorkspaceRightSidebar } from '../components/GoogleWorkspaceRightSidebar.js';
 import { AppSidebar } from '../components/AppSidebar.js';
 import type { SidebarSection } from '../components/AppSidebar.js';
 import { AppHeader } from '../components/AppHeader.js';
 import { PageLayout } from '../components/PageLayout.js';
-import '../pages/gereji/gereji.css';
+import '../pages/gulax/gulax.css';
 
-import { GerejiOverview } from '../pages/gereji/GerejiOverview.js';
-import { GerejiJobCards } from '../pages/gereji/GerejiJobCards.js';
-import { GerejiVehicles } from '../pages/gereji/GerejiVehicles.js';
-import { GerejiEstimates } from '../pages/gereji/GerejiEstimates.js';
-import { GerejiWarranty } from '../pages/gereji/GerejiWarranty.js';
-import { GerejiInsurance } from '../pages/gereji/GerejiInsurance.js';
-import { GerejiAngaParts } from '../pages/gereji/GerejiAngaParts.js';
-import { GerejiAngaCustomers } from '../pages/gereji/GerejiAngaCustomers.js';
-import { GerejiAngaSuppliers } from '../pages/gereji/GerejiAngaSuppliers.js';
-import { GerejiAngaLocations } from '../pages/gereji/GerejiAngaLocations.js';
-import { GerejiAngaRfqs } from '../pages/gereji/GerejiAngaRfqs.js';
-import { GerejiAngaQuotes } from '../pages/gereji/GerejiAngaQuotes.js';
-import { GerejiAngaAog } from '../pages/gereji/GerejiAngaAog.js';
-import { GerejiAngaGoodsReceipts } from '../pages/gereji/GerejiAngaGoodsReceipts.js';
-import { GerejiAngaStockUnits } from '../pages/gereji/GerejiAngaStockUnits.js';
-import { GerejiAngaRental } from '../pages/gereji/GerejiAngaRental.js';
+import { GulaxOverview } from '../pages/gulax/GulaxOverview.js';
+import { GulaxJobCards } from '../pages/gulax/GulaxJobCards.js';
+import { GulaxVehicles } from '../pages/gulax/GulaxVehicles.js';
+import { GulaxEstimates } from '../pages/gulax/GulaxEstimates.js';
+import { GulaxWarranty } from '../pages/gulax/GulaxWarranty.js';
+import { GulaxInsurance } from '../pages/gulax/GulaxInsurance.js';
+import { GulaxAngaParts } from '../pages/gulax/GulaxAngaParts.js';
+import { GulaxAngaCustomers } from '../pages/gulax/GulaxAngaCustomers.js';
+import { GulaxAngaSuppliers } from '../pages/gulax/GulaxAngaSuppliers.js';
+import { GulaxAngaLocations } from '../pages/gulax/GulaxAngaLocations.js';
+import { GulaxAngaRfqs } from '../pages/gulax/GulaxAngaRfqs.js';
+import { GulaxAngaQuotes } from '../pages/gulax/GulaxAngaQuotes.js';
+import { GulaxAngaAog } from '../pages/gulax/GulaxAngaAog.js';
+import { GulaxAngaGoodsReceipts } from '../pages/gulax/GulaxAngaGoodsReceipts.js';
+import { GulaxAngaStockUnits } from '../pages/gulax/GulaxAngaStockUnits.js';
+import { GulaxAngaRental } from '../pages/gulax/GulaxAngaRental.js';
 
 const NAV: SidebarSection[] = [
   {
@@ -60,11 +60,11 @@ const NAV: SidebarSection[] = [
 ];
 
 /**
- * Gulax lives in its own app (gereji/gereji-app, on this API). When that app is configured,
- * any /gereji/* link hands over to the matching page there, signed in through Ondi. Without
- * it (a build with no VITE_GEREJI_URL), the older pages below still serve.
+ * Gulax lives in its own app (gulax/gulax-app, on this API). When that app is configured,
+ * any /gulax/* link hands over to the matching page there, signed in through Ondi. Without
+ * it (a build with no VITE_GULAX_URL), the older pages below still serve.
  */
-function GerejiHandoff({ url }: { url: string }) {
+function GulaxHandoff({ url }: { url: string }) {
   useEffect(() => { window.location.replace(url); }, [url]);
   return (
     <div role="status" style={{ padding: 32, color: 'var(--ink2)' }}>
@@ -73,35 +73,35 @@ function GerejiHandoff({ url }: { url: string }) {
   );
 }
 
-export function GerejiShell() {
+export function GulaxShell() {
   const location = useLocation();
-  const handoff = gerejiAppUrl(location.pathname);
-  if (handoff) return <GerejiHandoff url={handoff} />;
+  const handoff = gulaxAppUrl(location.pathname);
+  if (handoff) return <GulaxHandoff url={handoff} />;
   return (
-    <WorkspaceApp appId="gereji">
+    <WorkspaceApp appId="gulax">
       <div className="app-shell">
-        <AppSidebar appId="gereji" sections={NAV} />
+        <AppSidebar appId="gulax" sections={NAV} />
         <div className="app-main">
           <AppHeader />
           <div className="app-shell-content">
             <Routes>
               <Route element={<PageLayout />}>
-                <Route index element={<GerejiOverview />} />
-                <Route path="job-cards" element={<GerejiJobCards />} />
-                <Route path="vehicles" element={<GerejiVehicles />} />
-                <Route path="estimates" element={<GerejiEstimates />} />
-                <Route path="warranty" element={<GerejiWarranty />} />
-                <Route path="insurance" element={<GerejiInsurance />} />
-                <Route path="anga/aog" element={<GerejiAngaAog />} />
-                <Route path="anga/rfqs" element={<GerejiAngaRfqs />} />
-                <Route path="anga/quotes" element={<GerejiAngaQuotes />} />
-                <Route path="anga/parts" element={<GerejiAngaParts />} />
-                <Route path="anga/customers" element={<GerejiAngaCustomers />} />
-                <Route path="anga/suppliers" element={<GerejiAngaSuppliers />} />
-                <Route path="anga/locations" element={<GerejiAngaLocations />} />
-                <Route path="anga/goods-receipts" element={<GerejiAngaGoodsReceipts />} />
-                <Route path="anga/stock-units" element={<GerejiAngaStockUnits />} />
-                <Route path="anga/rental" element={<GerejiAngaRental />} />
+                <Route index element={<GulaxOverview />} />
+                <Route path="job-cards" element={<GulaxJobCards />} />
+                <Route path="vehicles" element={<GulaxVehicles />} />
+                <Route path="estimates" element={<GulaxEstimates />} />
+                <Route path="warranty" element={<GulaxWarranty />} />
+                <Route path="insurance" element={<GulaxInsurance />} />
+                <Route path="anga/aog" element={<GulaxAngaAog />} />
+                <Route path="anga/rfqs" element={<GulaxAngaRfqs />} />
+                <Route path="anga/quotes" element={<GulaxAngaQuotes />} />
+                <Route path="anga/parts" element={<GulaxAngaParts />} />
+                <Route path="anga/customers" element={<GulaxAngaCustomers />} />
+                <Route path="anga/suppliers" element={<GulaxAngaSuppliers />} />
+                <Route path="anga/locations" element={<GulaxAngaLocations />} />
+                <Route path="anga/goods-receipts" element={<GulaxAngaGoodsReceipts />} />
+                <Route path="anga/stock-units" element={<GulaxAngaStockUnits />} />
+                <Route path="anga/rental" element={<GulaxAngaRental />} />
               </Route>
               <Route path="*" element={<Navigate to="/gulax" replace />} />
             </Routes>

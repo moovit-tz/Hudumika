@@ -10,11 +10,11 @@
    menu and modal in the app when the classic skin is active. Selector lists
    mirror atmosphere.css so both skins cover the same UI points.
 
-   Scoped to html[data-gereji-skin="classic"]. !important is needed because
+   Scoped to html[data-gulax-skin="classic"]. !important is needed because
    buildora-theme.css / veylix-polish.css use it.
    ========================================================================== */
 
-html[data-gereji-skin="classic"] {
+html[data-gulax-skin="classic"] {
   --c3-card-bg: linear-gradient(180deg, #fffefa, #fffaf0);
   --c3-rim: rgba(255, 255, 255, 0.94);
   --c3-edge: rgba(196, 170, 130, 0.34);
@@ -41,7 +41,7 @@ html[data-gereji-skin="classic"] {
   --c3-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.75);
   --c3-ink: var(--g-text);
 }
-html[data-gereji-skin="classic"][data-theme="dark"] {
+html[data-gulax-skin="classic"][data-theme="dark"] {
   --c3-card-bg: linear-gradient(180deg, #22251f, #1c1f1a);
   --c3-rim: rgba(255, 255, 255, 0.07);
   --c3-edge: #0b0c0a;
@@ -59,7 +59,7 @@ html[data-gereji-skin="classic"][data-theme="dark"] {
 }
 
 /* ── Raised surfaces: cards, panels, stats, banners ───────────────────── */
-html[data-gereji-skin="classic"] :is(
+html[data-gulax-skin="classic"] :is(
   .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card,
   .gms-act, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-panel, .ec-form-card, .ec-order-card, .ec-module-gate,
   .ins-stat, .ins-card, .ins-panel, .ins-kpi-card, .njc-section, .njw-step, .mpi-section, .cust-card, .cust-stat,
@@ -74,14 +74,14 @@ html[data-gereji-skin="classic"] :is(
   outline: 0 !important;
   box-shadow: var(--c3-card) !important;
 }
-html[data-gereji-skin="classic"] :is(.vx-page-banner, .g-auth-card, .gms-hero) { box-shadow: var(--c3-card-lg) !important; }
-html[data-gereji-skin="classic"] :is(.veh-iso-card, .veh-iso-row, .kb-card, .mkt-card, .mkt2-card, .loc-card, .cust-card, .gms-act):hover {
+html[data-gulax-skin="classic"] :is(.vx-page-banner, .g-auth-card, .gms-hero) { box-shadow: var(--c3-card-lg) !important; }
+html[data-gulax-skin="classic"] :is(.veh-iso-card, .veh-iso-row, .kb-card, .mkt-card, .mkt2-card, .loc-card, .cust-card, .gms-act):hover {
   transform: translateY(-2px);
   box-shadow: var(--c3-card-hover) !important;
 }
 
 /* ── Wells: fields, selects, search, tracks ───────────────────────────── */
-html[data-gereji-skin="classic"] :is(
+html[data-gulax-skin="classic"] :is(
   .g-input, .g-select, .g-textarea, .njw-input, .njw-select, .st-form-input, .ec-price-input, .ec-filter-select,
   .mkt-search, .search-input, .veh-search-input, .jc-search-in, .jc-filter-sel, .jc-status-trigger,
   .njc-field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .njc-field select, .njc-field textarea,
@@ -94,25 +94,25 @@ html[data-gereji-skin="classic"] :is(
   color: var(--c3-ink) !important;
   box-shadow: var(--c3-well) !important;
 }
-html[data-gereji-skin="classic"] :is(.g-input, .g-select, .g-textarea, .njw-input, .njw-select, .st-form-input,
+html[data-gulax-skin="classic"] :is(.g-input, .g-select, .g-textarea, .njw-input, .njw-select, .st-form-input,
   .veh-search-input, .jc-search-in, .ec-price-input, .njc-field :is(input, select, textarea), .ins-field :is(input, select, textarea),
   select:not([multiple]):not([size])):focus {
   border-color: transparent !important;
   box-shadow: var(--c3-well), 0 0 0 3px rgba(255, 153, 0, 0.28) !important;
 }
-html[data-gereji-skin="classic"] :is(.bld-usage-track, .g-progress, .progress-track, .gms-progress) {
+html[data-gulax-skin="classic"] :is(.bld-usage-track, .g-progress, .progress-track, .gms-progress) {
   background: var(--c3-well-bg) !important;
   box-shadow: var(--c3-track) !important;
   border: 0 !important;
 }
-html[data-gereji-skin="classic"] :is(.mkt2-tab-bar, .mkt2-tabs, .mode-tabs, .g-tabs, .st-tabs, .veh-view-toggle) {
+html[data-gulax-skin="classic"] :is(.mkt2-tab-bar, .mkt2-tabs, .mode-tabs, .g-tabs, .st-tabs, .veh-view-toggle) {
   background: var(--c3-well-bg) !important;
   box-shadow: var(--c3-well) !important;
   border: 0 !important;
 }
 
 /* ── Keycaps: secondary buttons, icon buttons, chips, pagination ──────── */
-html[data-gereji-skin="classic"] :is(
+html[data-gulax-skin="classic"] :is(
   .g-btn-outline, .g-btn-secondary, .ins-quick-btn, .ec-action-btn, .g-hdr-icon-btn, .kb-modal-close, .ec-modal-close,
   .mkt2-drawer-close, .mkt2-drawer-back, .vx-sidebar-close-mobile, .vx-sidebar-collapse, .vx-sb-foot-icon,
   .vx-sb-lang-btn, .vx-mobile-menu-btn, .jc-pag-btn, .jc-pag-num, .jc-kpi-pill, .veh-kpi-pill,
@@ -129,7 +129,7 @@ html[data-gereji-skin="classic"] :is(
   transition: transform .08s ease, box-shadow .08s ease, color .15s ease !important;
 }
 /* Primary actions: orange keycap with a deep orange edge */
-html[data-gereji-skin="classic"] :is(
+html[data-gulax-skin="classic"] :is(
   .g-btn-primary, .btn-primary, .jc-new-btn, .ec-gate-btn, .gms-hero-cta-solid, .mkt-card-cta, .cust-hero-cta,
   .jc-kpi-pill.is-active, .veh-kpi-pill.is-active, .veh-view-toggle button.is-active, .yard-primary
 ) {
@@ -137,38 +137,38 @@ html[data-gereji-skin="classic"] :is(
   border: 1px solid #f08f00 !important;
   box-shadow: var(--c3-accent) !important;
 }
-html[data-gereji-skin="classic"] .vx-sb-switcher .ws-drop-btn {
+html[data-gulax-skin="classic"] .vx-sb-switcher .ws-drop-btn {
   box-shadow: 0 3px 0 #dfa64c, 0 8px 14px -8px rgba(184, 107, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
 }
-html[data-gereji-skin="classic"] :is(.g-btn, .btn, .jc-new-btn, .vx-sb-foot-icon, .vx-sb-lang-btn, .jc-pag-btn, .jc-pag-num,
+html[data-gulax-skin="classic"] :is(.g-btn, .btn, .jc-new-btn, .vx-sb-foot-icon, .vx-sb-lang-btn, .jc-pag-btn, .jc-pag-num,
   .jc-kpi-pill, .veh-kpi-pill, .g-hdr-icon-btn, .vx-sb-profile-btn, .gms-hero-cta, .ins-quick-btn, .ec-action-btn,
   .njc-mode-tab, .vnew-chip, .kb-filter-chip, .njc-priority-btn, .mkt-cat, .ec-filter-chip, .gms-iso-loc-btn, .ins-cover-tile, .ins-incident-tile, .njc-check-item, .mkt2-add-btn,
   .loc-iso-act, .ec-type-opt, .njw-lookup-btn, .ec-scan-btn, .yard-actions > a, .yard-views > button, .ec-quick-link):active:not(:disabled) {
   transform: translateY(2px) !important;
   box-shadow: var(--c3-key-down) !important;
 }
-html[data-gereji-skin="classic"] :is(.g-btn-primary, .btn-primary, .jc-new-btn, .gms-hero-cta-solid, .ec-gate-btn,
+html[data-gulax-skin="classic"] :is(.g-btn-primary, .btn-primary, .jc-new-btn, .gms-hero-cta-solid, .ec-gate-btn,
   .mkt-card-cta, .cust-hero-cta, .jc-kpi-pill.is-active, .veh-kpi-pill.is-active):active:not(:disabled) {
   box-shadow: var(--c3-accent-down) !important;
 }
-html[data-gereji-skin="classic"] :is(.g-btn-outline, .g-btn-secondary, .g-btn-primary, .btn-primary, .jc-new-btn,
+html[data-gulax-skin="classic"] :is(.g-btn-outline, .g-btn-secondary, .g-btn-primary, .btn-primary, .jc-new-btn,
   .vx-sb-foot-icon, .vx-sb-lang-btn, .jc-pag-btn, .g-hdr-icon-btn, .ins-quick-btn, .ec-action-btn,
   .jc-kpi-pill, .veh-kpi-pill):hover:not(:disabled) {
   transform: translateY(-1px);
 }
-html[data-gereji-skin="classic"] .g-btn-ghost { box-shadow: none !important; }
+html[data-gulax-skin="classic"] .g-btn-ghost { box-shadow: none !important; }
 /* Coloured actions keep their fill and gain a darker edge of the same hue */
-html[data-gereji-skin="classic"] :is(.g-btn-danger, .g-btn-success) {
+html[data-gulax-skin="classic"] :is(.g-btn-danger, .g-btn-success) {
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22), 0 8px 14px -8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
 }
-html[data-gereji-skin="classic"] :is(.vx-sb-foot-icon, .vx-sb-lang-btn).active {
+html[data-gulax-skin="classic"] :is(.vx-sb-foot-icon, .vx-sb-lang-btn).active {
   box-shadow: var(--c3-key-down) !important; transform: translateY(2px);
 }
 
 /* Active tab / chip / page rises as a keycap out of its well */
-html[data-gereji-skin="classic"] :is(.mkt2-tab-btn, .mode-tab, .g-tab, .subnav-tab).active,
-html[data-gereji-skin="classic"] :is(.njc-mode-tab, .vnew-chip, .kb-filter-chip, .mkt-cat, .mkt-vt, .ec-filter-chip).active,
-html[data-gereji-skin="classic"] :is(.jc-pag-num.is-active, .jc-pag-num[aria-current]) {
+html[data-gulax-skin="classic"] :is(.mkt2-tab-btn, .mode-tab, .g-tab, .subnav-tab).active,
+html[data-gulax-skin="classic"] :is(.njc-mode-tab, .vnew-chip, .kb-filter-chip, .mkt-cat, .mkt-vt, .ec-filter-chip).active,
+html[data-gulax-skin="classic"] :is(.jc-pag-num.is-active, .jc-pag-num[aria-current]) {
   background: var(--c3-key-bg) !important;
   color: var(--g-brand-text) !important;
   border-color: rgba(255, 153, 0, 0.45) !important;
@@ -176,15 +176,15 @@ html[data-gereji-skin="classic"] :is(.jc-pag-num.is-active, .jc-pag-num[aria-cur
 }
 
 /* ── Sidebar: the current link is a keycap ────────────────────────────── */
-html[data-gereji-skin="classic"] :is(.vx-sb-link.active, .st-nav-btn.active, .g-sidebar-link.active, .g-nav-link.active) {
+html[data-gulax-skin="classic"] :is(.vx-sb-link.active, .st-nav-btn.active, .g-sidebar-link.active, .g-nav-link.active) {
   box-shadow: 0 3px 0 rgba(223, 166, 76, 0.55), 0 8px 14px -8px rgba(184, 107, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
 }
-html[data-gereji-skin="classic"] :is(.vx-brand-mark, .vx-sb-avatar) {
+html[data-gulax-skin="classic"] :is(.vx-brand-mark, .vx-sb-avatar) {
   box-shadow: 0 3px 0 var(--c3-accent-edge), 0 8px 14px -8px rgba(255, 153, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 /* ── Icon tiles: tinted tile with its own edge in the icon's colour ───── */
-html[data-gereji-skin="classic"] :is(.svc-icon-wrap, .gms-act-icon, .gms-mi-icon, .ec-stat-icon-wrap, .ins-hdr-icon,
+html[data-gulax-skin="classic"] :is(.svc-icon-wrap, .gms-act-icon, .gms-mi-icon, .ec-stat-icon-wrap, .ins-hdr-icon,
   .st-module-icon, .svc-help-icon-wrap, .ec-gate-icon, .g-empty-icon, .cust-contact-icon, .vx-metric-ic, .g-stat-icon,
   .njw-step-num, .gms-hero-icon, .bl-plan-hdr-icon, .bl-legend-icon, .ws-drop-icon, .ins-stat-icon, .ins-kpi-icon,
   .loc-card-icon, .g-page-icon, .jc-page-icon, .st-nav-icon, .loc-iso-kpi-ic, .njw-lookup-empty-ic) {
@@ -193,12 +193,12 @@ html[data-gereji-skin="classic"] :is(.svc-icon-wrap, .gms-act-icon, .gms-mi-icon
 }
 
 /* ── Plates & chips: small raised pieces ──────────────────────────────── */
-html[data-gereji-skin="classic"] :is(.g-plate-pill, .kb-card-plate, .kb-modal-plate, .veh-plate-badge, .veh-plate-sm) {
+html[data-gulax-skin="classic"] :is(.g-plate-pill, .kb-card-plate, .kb-modal-plate, .veh-plate-badge, .veh-plate-sm) {
   box-shadow: 0 2px 0 var(--c3-edge), var(--c3-tile-rim) !important;
 }
 
 /* ── Menus, dropdowns, popovers ───────────────────────────────────────── */
-html[data-gereji-skin="classic"] :is(
+html[data-gulax-skin="classic"] :is(
   .hdm-select-menu, .ws-drop-menu, .g-lang-menu, .g-topbar-user-menu, .g-noti-panel, .gms-loc-menu, .g-dropdown,
   .vx-sb-profile-menu, .vx-sb-up-menu, .user-menu, .lang-menu, .loc-menu, .njw-dropdown, .g-srch-panel, .g-search-results
 ) {
@@ -208,42 +208,42 @@ html[data-gereji-skin="classic"] :is(
 }
 
 /* ── Modals & drawers ─────────────────────────────────────────────────── */
-html[data-gereji-skin="classic"] :is(.ec-modal, .kb-modal, .g-modal, .mkt2-drawer) {
+html[data-gulax-skin="classic"] :is(.ec-modal, .kb-modal, .g-modal, .mkt2-drawer) {
   background: var(--c3-card-bg) !important;
   border: 1px solid var(--c3-rim) !important;
   box-shadow: var(--c3-menu) !important;
 }
 
 /* ── Search popup ─────────────────────────────────────────────────────── */
-html[data-gereji-skin="classic"] :is(.g-srch-top-rim, .g-srch-bottom-rim) {
+html[data-gulax-skin="classic"] :is(.g-srch-top-rim, .g-srch-bottom-rim) {
   background: var(--c3-menu-bg) !important;
   border: 1px solid var(--c3-rim) !important;
   box-shadow: var(--c3-menu) !important;
 }
-html[data-gereji-skin="classic"] :is(.g-srch-box, .g-srch-results) {
+html[data-gulax-skin="classic"] :is(.g-srch-box, .g-srch-results) {
   background: var(--c3-well-bg) !important;
   border: 0 !important;
   box-shadow: var(--c3-well) !important;
 }
-html[data-gereji-skin="classic"] :is(.g-srch-pill-ic, .g-srch-shortcut kbd, kbd.g-header-kbd) {
+html[data-gulax-skin="classic"] :is(.g-srch-pill-ic, .g-srch-shortcut kbd, kbd.g-header-kbd) {
   background: var(--c3-key-bg) !important;
   box-shadow: 0 2px 0 var(--c3-edge) !important;
 }
 
 /* Upload slots read as a carved recess */
-html[data-gereji-skin="classic"] .ec-img-slot { background-color: var(--c3-well-bg) !important; box-shadow: var(--c3-well) !important; }
+html[data-gulax-skin="classic"] .ec-img-slot { background-color: var(--c3-well-bg) !important; box-shadow: var(--c3-well) !important; }
 
 /* ── Selection controls ───────────────────────────────────────────────── */
-html[data-gereji-skin="classic"] :is(.st-toggle, .bl-toggle-switch) { box-shadow: var(--c3-well) !important; }
-html[data-gereji-skin="classic"] :is(.st-toggle-knob, .bl-toggle-thumb) {
+html[data-gulax-skin="classic"] :is(.st-toggle, .bl-toggle-switch) { box-shadow: var(--c3-well) !important; }
+html[data-gulax-skin="classic"] :is(.st-toggle-knob, .bl-toggle-thumb) {
   box-shadow: 0 2px 0 var(--c3-edge), 0 3px 6px -2px var(--c3-drop), inset 0 1px 0 #ffffff !important;
 }
 
 /* ── Tables stay flat (dense data); rows just lift a hair on hover ────── */
-html[data-gereji-skin="classic"] :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table, .jc-list-table) tbody tr:hover {
+html[data-gulax-skin="classic"] :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table, .jc-list-table) tbody tr:hover {
   box-shadow: inset 3px 0 0 var(--g-brand) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-gereji-skin="classic"] * { transition: none !important; }
+  html[data-gulax-skin="classic"] * { transition: none !important; }
 }

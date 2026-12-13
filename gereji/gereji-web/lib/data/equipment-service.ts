@@ -1,7 +1,7 @@
 import "server-only"
 import { gulaxApi } from "@/lib/hudumika/gulax-api"
 
-/** One machine's service plan items, as evaluated by gereji-api (what is due, and why). */
+/** One machine's service plan items, as evaluated by gulax-api (what is due, and why). */
 export type ScheduleItem = {
   id: string; component_id?: string | null; task_code: string; title: string; meter_unit: string; requires_sign_off: boolean
   interval_days: number | null; interval_meter: string | number | null

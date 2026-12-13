@@ -167,8 +167,8 @@ export default function CategoriesPage() {
 
   useEffect(() => {
     function onFilter(e: Event) { setCatSearch(String((e as CustomEvent).detail ?? "")); setCatPage(0) }
-    window.addEventListener("gereji:filter-query", onFilter)
-    return () => window.removeEventListener("gereji:filter-query", onFilter)
+    window.addEventListener("gulax:filter-query", onFilter)
+    return () => window.removeEventListener("gulax:filter-query", onFilter)
   }, [])
   useEffect(() => {
     if (!toast) return

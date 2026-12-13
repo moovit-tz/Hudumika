@@ -12,7 +12,7 @@ import { defaultTaxCode } from '../services/tax-code.service.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
 import { invoiceJournalLines } from './invoices.routes.js';
 import { moneyAccount } from '../services/industry-domains.service.js';
-import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
+import { lineMetaSchema, applyLineMeta } from '../lib/gulax-job-line-meta.js';
 
 const WARRANTY_STATUSES = ['submitted', 'under_review', 'approved', 'partially_approved', 'rejected', 'settled', 'withdrawn'] as const;
 const JOB_CARD_STATUSES = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check', 'ready', 'delivered', 'cancelled'] as const;
@@ -61,14 +61,14 @@ function lineKindAndUnit(lineType: string): { kind: 'time' | 'material' | 'servi
  * the same maximum. The lock is released when the transaction ends.
  */
 async function nextInSeries(trx: any, tenantId: string, series: 'wo' | 'est'): Promise<string> {
-  await sql`select pg_advisory_xact_lock(hashtext(${`gereji:${series}:${tenantId}`}))`.execute(trx);
+  await sql`select pg_advisory_xact_lock(hashtext(${`gulax:${series}:${tenantId}`}))`.execute(trx);
   if (series === 'wo') {
     const [{ last }] = await trx.selectFrom('finance_industry_work')
       .where('tenant_id', '=', tenantId).where('industry', '=', 'automotive').where('reference', '~', '^WO-[0-9]+$')
       .select(sql<number>`coalesce(max(substring(reference from 4)::int), 0)`.as('last')).execute();
     return `WO-${String(Number(last) + 1).padStart(5, '0')}`;
   }
-  const [{ last }] = await trx.selectFrom('gereji_estimates')
+  const [{ last }] = await trx.selectFrom('gulax_estimates')
     .where('tenant_id', '=', tenantId).where('estimate_number', '~', '^EST-[0-9]+$')
     .select(sql<number>`coalesce(max(substring(estimate_number from 5)::int), 0)`.as('last')).execute();
   return `EST-${String(Number(last) + 1).padStart(5, '0')}`;
@@ -108,10 +108,10 @@ const WARRANTY_TRANSITIONS: Record<string, string[]> = {
   withdrawn:          [],
 };
 
-export async function gerejiCrudRoutes(fastify: FastifyInstance) {
-  // Was missing entirely — see the matching fix/comment in gereji.routes.ts.
+export async function gulaxCrudRoutes(fastify: FastifyInstance) {
+  // Was missing entirely — see the matching fix/comment in gulax.routes.ts.
   fastify.addHook('preHandler', fastify.authenticate);
-  fastify.addHook('preHandler', requireEntitlement('gereji'));
+  fastify.addHook('preHandler', requireEntitlement('gulax'));
 
   // index.ts's global error handler only reads `.statusCode` off a real
   // `Error` instance, not a plain object literal — every `throw { statusCode,
@@ -169,7 +169,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   }
 
   async function loadEstimate(trx: any, tenantId: string, id: string, lock = false) {
-    let q = trx.selectFrom('gereji_estimates').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id);
+    let q = trx.selectFrom('gulax_estimates').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id);
     if (lock) q = q.forUpdate();
     const estimate = await q.executeTakeFirst();
     if (!estimate) throw { statusCode: 404, message: 'Estimate not found' };
@@ -177,8 +177,8 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   }
   async function estimateWithLines(trx: any, tenantId: string, id: string) {
     const estimate = await loadEstimate(trx, tenantId, id);
-    const lines = await trx.selectFrom('gereji_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).orderBy('sort_order').execute();
-    const revisions = await trx.selectFrom('gereji_estimates').select(['id', 'revision', 'status', 'grand_total', 'approved_amount', 'created_at'])
+    const lines = await trx.selectFrom('gulax_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).orderBy('sort_order').execute();
+    const revisions = await trx.selectFrom('gulax_estimates').select(['id', 'revision', 'status', 'grand_total', 'approved_amount', 'created_at'])
       .where('tenant_id', '=', tenantId).where('estimate_number', '=', estimate.estimate_number).orderBy('revision').execute();
     return { ...estimate, lines, revisions };
   }
@@ -197,7 +197,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
 
     return withTenant(tenantId, async (trx) => {
       if (body.request_key) {
-        const prior = await trx.selectFrom('gereji_estimates').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
+        const prior = await trx.selectFrom('gulax_estimates').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
         if (prior) { reply.status(200); return estimateWithLines(trx, tenantId, prior.id); }
       }
       // Same-tenant checks on every foreign id.
@@ -217,13 +217,13 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       const taxPct = taxCode ? Number(taxCode.rate) : 0;
       const lines = await priceLines(trx, tenantId, body.lines);
       const number = await nextInSeries(trx, tenantId, 'est');
-      const estimate = await trx.insertInto('gereji_estimates').values({
+      const estimate = await trx.insertInto('gulax_estimates').values({
         tenant_id: tenantId, estimate_number: number, revision: 1, vehicle_id: body.vehicle_id, customer_id: customerId,
         status: 'draft', kind: body.parent_job_card_id ? 'supplementary' : 'estimate', parent_job_card_id: body.parent_job_card_id ?? null,
         tax_code_id: taxCode?.id ?? null, tax_pct: taxPct, ...estimateTotals(lines, taxPct),
         valid_until: body.valid_until ?? null, notes: body.notes ?? null, created_by: request.user.sub, request_key: body.request_key ?? null,
       } as any).returning('id').executeTakeFirstOrThrow();
-      await trx.insertInto('gereji_estimate_lines').values(lines.map(l => ({ ...l, tenant_id: tenantId, estimate_id: estimate.id }))).execute();
+      await trx.insertInto('gulax_estimate_lines').values(lines.map(l => ({ ...l, tenant_id: tenantId, estimate_id: estimate.id }))).execute();
       reply.status(201);
       return estimateWithLines(trx, tenantId, estimate.id);
     });
@@ -237,11 +237,11 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async (trx) => {
-      let query = trx.selectFrom('gereji_estimates as e')
+      let query = trx.selectFrom('gulax_estimates as e')
         .innerJoin('finance_vehicle_records as v', join => join.onRef('v.id', '=', 'e.vehicle_id').on('v.tenant_id', '=', tenantId))
         .leftJoin('customers as c', join => join.onRef('c.id', '=', 'e.customer_id').on('c.tenant_id', '=', tenantId))
         .selectAll('e').select(['v.registration', 'v.make', 'v.model', 'c.name as customer_name'])
-        .select(eb => eb.selectFrom('gereji_estimate_lines as l').whereRef('l.estimate_id', '=', 'e.id').where('l.tenant_id', '=', tenantId)
+        .select(eb => eb.selectFrom('gulax_estimate_lines as l').whereRef('l.estimate_id', '=', 'e.id').where('l.tenant_id', '=', tenantId)
           .select(sql<number>`count(*)::int`.as('n')).as('line_count'))
         .where('e.tenant_id', '=', tenantId);
       if (!q.include_superseded) query = query.where('e.status', '!=', 'superseded');
@@ -273,9 +273,9 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       const estimate = await loadEstimate(trx, tenantId, id, true);
       if (estimate.status !== 'draft') throw { statusCode: 409, message: 'Only a draft can be edited; revise a sent estimate instead' };
       const lines = await priceLines(trx, tenantId, body.lines);
-      await trx.deleteFrom('gereji_estimate_lines').where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
-      await trx.insertInto('gereji_estimate_lines').values(lines.map(l => ({ ...l, tenant_id: tenantId, estimate_id: id }))).execute();
-      await trx.updateTable('gereji_estimates').set({
+      await trx.deleteFrom('gulax_estimate_lines').where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
+      await trx.insertInto('gulax_estimate_lines').values(lines.map(l => ({ ...l, tenant_id: tenantId, estimate_id: id }))).execute();
+      await trx.updateTable('gulax_estimates').set({
         ...estimateTotals(lines, Number(estimate.tax_pct ?? 0)), updated_at: new Date(),
         ...(body.notes !== undefined ? { notes: body.notes } : {}), ...(body.valid_until !== undefined ? { valid_until: body.valid_until } : {}),
       } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
@@ -295,8 +295,8 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       const estimate = await loadEstimate(trx, tenantId, id, true);
       if (estimate.status !== 'draft') throw { statusCode: 409, message: 'Only a draft can be deleted; mark a sent estimate expired instead' };
       if (estimate.supersedes_id) throw { statusCode: 409, message: 'This is a revision of an earlier estimate, so it is kept; mark it expired instead' };
-      await trx.deleteFrom('gereji_estimate_lines').where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
-      await trx.deleteFrom('gereji_estimates').where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await trx.deleteFrom('gulax_estimate_lines').where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
+      await trx.deleteFrom('gulax_estimates').where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       reply.status(204);
       return null;
     });
@@ -311,9 +311,9 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       if (!['sent', 'rejected', 'expired', 'approved', 'partially_approved'].includes(old.status)) {
         throw { statusCode: 409, message: old.status === 'draft' ? 'Edit the draft directly' : `A ${old.status} estimate can't be revised` };
       }
-      const lines = await trx.selectFrom('gereji_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).orderBy('sort_order').execute();
-      await trx.updateTable('gereji_estimates').set({ status: 'superseded', updated_at: new Date() } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
-      const next = await trx.insertInto('gereji_estimates').values({
+      const lines = await trx.selectFrom('gulax_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).orderBy('sort_order').execute();
+      await trx.updateTable('gulax_estimates').set({ status: 'superseded', updated_at: new Date() } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      const next = await trx.insertInto('gulax_estimates').values({
         tenant_id: tenantId, estimate_number: old.estimate_number, revision: Number(old.revision) + 1, supersedes_id: old.id,
         vehicle_id: old.vehicle_id, customer_id: old.customer_id, status: 'draft', kind: old.kind, parent_job_card_id: old.parent_job_card_id,
         tax_code_id: old.tax_code_id, tax_pct: old.tax_pct, labour_total: old.labour_total, parts_total: old.parts_total,
@@ -321,7 +321,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         notes: old.notes, created_by: request.user.sub,
       } as any).returning('id').executeTakeFirstOrThrow();
       if (lines.length) {
-        await trx.insertInto('gereji_estimate_lines').values(lines.map((l: any) => ({
+        await trx.insertInto('gulax_estimate_lines').values(lines.map((l: any) => ({
           tenant_id: tenantId, estimate_id: next.id, line_type: l.line_type, description: l.description, quantity: l.quantity,
           unit_price: l.unit_price, total: l.total, part_number: l.part_number, product_id: l.product_id, sort_order: l.sort_order,
           catalogue_price: l.catalogue_price, price_source: l.price_source, price_effective_at: l.price_effective_at, cost_rate: l.cost_rate,
@@ -350,18 +350,18 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     return withTenant(tenantId, async (trx) => {
       const estimate = await loadEstimate(trx, tenantId, id, true);
       if (estimate.status !== 'sent') throw { statusCode: 409, message: estimate.status === 'draft' ? 'Send the estimate before recording the customer’s answer' : `This estimate is already ${estimate.status}` };
-      const lines = await trx.selectFrom('gereji_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
+      const lines = await trx.selectFrom('gulax_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
       const decided = new Map<string, string>((body.lines ?? []).map(l => [l.id, l.decision]));
       for (const lid of decided.keys()) if (!lines.some((l: any) => l.id === lid)) throw { statusCode: 400, message: 'A decided line is not on this estimate' };
       for (const l of lines as any[]) {
         const decision = body.approve_all ? 'approved' : (decided.get(l.id) ?? 'declined');
         l.decision = decision;
-        await trx.updateTable('gereji_estimate_lines').set({ decision } as any).where('tenant_id', '=', tenantId).where('id', '=', l.id).execute();
+        await trx.updateTable('gulax_estimate_lines').set({ decision } as any).where('tenant_id', '=', tenantId).where('id', '=', l.id).execute();
       }
       const approvedCount = (lines as any[]).filter(l => l.decision === 'approved').length;
       const status = approvedCount === 0 ? 'rejected' : approvedCount === lines.length ? 'approved' : 'partially_approved';
       const agreed = estimateTotals(lines as any, Number(estimate.tax_pct ?? 0), 'approved');
-      await trx.updateTable('gereji_estimates').set({
+      await trx.updateTable('gulax_estimates').set({
         status, approved_amount: agreed.grand_total, approved_by: request.user.sub, approved_at: new Date(),
         approved_by_name: body.approved_by_name, approval_channel: body.approval_channel, approval_note: body.note ?? null, updated_at: new Date(),
       } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
@@ -382,14 +382,14 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       if (body.status === 'sent') updates.sent_at = new Date();
       if (body.status === 'approved') {
         // Approving the whole estimate here = every line approved, by staff.
-        await trx.updateTable('gereji_estimate_lines').set({ decision: 'approved' } as any).where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
+        await trx.updateTable('gulax_estimate_lines').set({ decision: 'approved' } as any).where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
         updates.approved_by = request.user.sub; updates.approved_at = new Date();
         updates.approved_amount = current.grand_total; updates.approval_channel = 'in_person';
       }
       if (body.status === 'rejected') {
-        await trx.updateTable('gereji_estimate_lines').set({ decision: 'declined' } as any).where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
+        await trx.updateTable('gulax_estimate_lines').set({ decision: 'declined' } as any).where('tenant_id', '=', tenantId).where('estimate_id', '=', id).execute();
       }
-      await trx.updateTable('gereji_estimates').set(updates as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await trx.updateTable('gulax_estimates').set(updates as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       return estimateWithLines(trx, tenantId, id);
     });
   });
@@ -409,7 +409,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         return { estimate_id: id, job_card: await trx.selectFrom('finance_job_cards').selectAll().where('tenant_id', '=', tenantId).where('id', '=', estimate.job_card_id).executeTakeFirst(), replayed: true };
       }
       if (!['approved', 'partially_approved'].includes(estimate.status)) throw { statusCode: 422, message: 'Only an approved estimate can be converted' };
-      const lines = (await trx.selectFrom('gereji_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).orderBy('sort_order').execute())
+      const lines = (await trx.selectFrom('gulax_estimate_lines').selectAll().where('tenant_id', '=', tenantId).where('estimate_id', '=', id).orderBy('sort_order').execute())
         .filter((l: any) => l.decision === 'approved');
       if (lines.length === 0) throw { statusCode: 422, message: 'No approved lines to convert' };
 
@@ -446,9 +446,9 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
           cost_rate: line.cost_rate ?? 0, billable: true, approved: true, work_date: new Date().toISOString().slice(0, 10),
           created_by: request.user.sub, approved_by: estimate.approved_by ?? request.user.sub, approved_at: estimate.approved_at ?? new Date(),
         } as any).returning('id').executeTakeFirstOrThrow();
-        await trx.updateTable('gereji_estimate_lines').set({ work_line_id: wl.id } as any).where('tenant_id', '=', tenantId).where('id', '=', line.id).execute();
+        await trx.updateTable('gulax_estimate_lines').set({ work_line_id: wl.id } as any).where('tenant_id', '=', tenantId).where('id', '=', line.id).execute();
       }
-      await trx.updateTable('gereji_estimates').set({ status: 'converted', job_card_id: jobCard.id, updated_at: new Date() } as any)
+      await trx.updateTable('gulax_estimates').set({ status: 'converted', job_card_id: jobCard.id, updated_at: new Date() } as any)
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       reply.status(201);
       return { estimate_id: id, job_card: jobCard, replayed: false };
@@ -619,10 +619,10 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       if (updated?.technician_id && updated.technician_id !== request.user.sub) {
         const stage = String(body.status).replace(/_/g, ' ');
         await NotificationService.createNotificationInTrx(trx, {
-          tenantId: request.user.tenant_id, userId: updated.technician_id, app: 'gereji', type: 'task',
+          tenantId: request.user.tenant_id, userId: updated.technician_id, app: 'gulax', type: 'task',
           title: `Job card moved to ${stage}`,
           message: updated.reported_fault ? String(updated.reported_fault).slice(0, 160) : undefined,
-          link: '/gereji/job-cards', entityType: 'job_card', entityId: updated.id,
+          link: '/gulax/job-cards', entityType: 'job_card', entityId: updated.id,
         });
       }
       return updated;
@@ -888,12 +888,12 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         if (!jc) throw { statusCode: 404, message: 'Job card not found' };
       }
       // MAX-based under a lock (a count-based number repeats after any gap).
-      await sql`select pg_advisory_xact_lock(hashtext(${'gereji_wc_no:' + request.user.tenant_id}))`.execute(trx);
-      const { n } = (await sql<{ n: number }>`select coalesce(max(substring(claim_number from ${4}::int)::int), 0) + 1 as n from gereji_warranty_claims
+      await sql`select pg_advisory_xact_lock(hashtext(${'gulax_wc_no:' + request.user.tenant_id}))`.execute(trx);
+      const { n } = (await sql<{ n: number }>`select coalesce(max(substring(claim_number from ${4}::int)::int), 0) + 1 as n from gulax_warranty_claims
         where tenant_id = ${request.user.tenant_id} and claim_number ~ '^WC-[0-9]+$'`.execute(trx)).rows[0];
       const claimNumber = `WC-${String(n).padStart(5, '0')}`;
 
-      const [claim] = await trx.insertInto('gereji_warranty_claims')
+      const [claim] = await trx.insertInto('gulax_warranty_claims')
         .values({
           tenant_id: request.user.tenant_id,
           claim_number: claimNumber,
@@ -920,7 +920,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   fastify.get('/warranty/:id', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async (trx) => {
-      const row = await trx.selectFrom('gereji_warranty_claims')
+      const row = await trx.selectFrom('gulax_warranty_claims')
         .where('id', '=', id)
         .where('tenant_id', '=', request.user.tenant_id)
         .selectAll()
@@ -940,7 +940,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     const body = schema.parse(request.body);
 
     return withTenant(request.user.tenant_id, async (trx) => {
-      const current = await trx.selectFrom('gereji_warranty_claims')
+      const current = await trx.selectFrom('gulax_warranty_claims')
         .where('id', '=', id)
         .where('tenant_id', '=', request.user.tenant_id)
         .select(['status'])
@@ -966,7 +966,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       }
       // 'settled' is only set by POST /warranty/:id/settle, with the money (migration 963).
 
-      const [updated] = await trx.updateTable('gereji_warranty_claims')
+      const [updated] = await trx.updateTable('gulax_warranty_claims')
         .set(updates as any)
         .where('id', '=', id)
         .where('tenant_id', '=', request.user.tenant_id)
@@ -995,7 +995,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     }
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async (trx) => {
-      const claim = await trx.selectFrom('gereji_warranty_claims').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const claim = await trx.selectFrom('gulax_warranty_claims').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!claim) throw { statusCode: 404, message: 'Warranty claim not found' };
       if (claim.status === 'settled' && claim.recovery_journal_id) return { claim, replayed: true };
       if (!['approved', 'partially_approved'].includes(claim.status)) throw { statusCode: 409, message: `Only an approved claim can be settled (this one is ${claim.status})` };
@@ -1013,17 +1013,17 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         ],
       }, trx);
       // The workspace's own passport for this vehicle, if any (a customer's vehicle isn't our cost).
-      const passport = (await sql<any>`select id from gereji_assets where tenant_id = ${tenantId} and vehicle_record_id = ${claim.vehicle_id} and owner_customer_id is null limit 1`.execute(trx)).rows[0];
+      const passport = (await sql<any>`select id from gulax_assets where tenant_id = ${tenantId} and vehicle_record_id = ${claim.vehicle_id} and owner_customer_id is null limit 1`.execute(trx)).rows[0];
       let costId: string | null = null;
       if (passport) {
         const raw = (await sql<any>`select settings from tenant_settings where tenant_id = ${tenantId}`.execute(trx)).rows[0]?.settings;
         const st = typeof raw === 'string' ? JSON.parse(raw) : raw ?? {};
         const home = String(st?.company?.currency ?? claim.currency ?? 'TZS').toUpperCase();
-        costId = (await sql<any>`insert into gereji_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, fx_rate, excludes_from_tco, source_doc_type, source_doc_id, notes, created_by)
+        costId = (await sql<any>`insert into gulax_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, fx_rate, excludes_from_tco, source_doc_type, source_doc_id, notes, created_by)
           values (${tenantId}, ${passport.id}, ${on}::date, 'recovery', ${body.recovered_amount}, ${home}, 1, false, 'warranty_claim', ${claim.id},
             ${`Warranty recovery ${claim.claim_number}`}, ${request.user.sub}) returning id`.execute(trx)).rows[0].id;
       }
-      const updated = await trx.updateTable('gereji_warranty_claims').set({
+      const updated = await trx.updateTable('gulax_warranty_claims').set({
         status: 'settled', settled_at: new Date(), updated_at: new Date(), recovered_amount: body.recovered_amount, recovered_on: on, recovered_into: into,
         recovery_reference: body.reference ?? null, recovery_journal_id: journal, recovery_asset_cost_id: costId,
       } as any).where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
@@ -1051,7 +1051,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   }).refine(b => b.product_id || b.item_id, 'Choose the part to issue');
 
   async function issueRow(trx: any, tenantId: string, id: string) {
-    return trx.selectFrom('gereji_job_part_issues as g')
+    return trx.selectFrom('gulax_job_part_issues as g')
       .innerJoin('inventory_items as ii', 'ii.id', 'g.inventory_item_id')
       .leftJoin('products as p', (join: any) => join.onRef('p.id', '=', 'g.product_id').on('p.tenant_id', '=', tenantId))
       .selectAll('g').select(['ii.name as item_name', 'ii.sku', 'p.code as part_number', 'p.name as product_name'])
@@ -1068,7 +1068,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
 
     return withTenant(tenantId, async (trx) => {
       if (body.request_key) {
-        const prior = await trx.selectFrom('gereji_job_part_issues').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
+        const prior = await trx.selectFrom('gulax_job_part_issues').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
         if (prior) { reply.status(200); return { issue: await issueRow(trx, tenantId, prior.id), replayed: true }; }
       }
       const jobCard = await trx.selectFrom('finance_job_cards as j')
@@ -1139,7 +1139,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       } as any).returning('id').executeTakeFirstOrThrow();
       const lineMeta = await applyLineMeta(trx, tenantId, jobCard.id, line.id, meta);
 
-      const issue = await trx.insertInto('gereji_job_part_issues').values({
+      const issue = await trx.insertInto('gulax_job_part_issues').values({
         tenant_id: tenantId, job_card_id: jobCard.id, work_id: jobCard.work_id, product_id: linkedProduct?.id ?? null,
         inventory_item_id: item.id, location_id: locationId!, quantity: body.quantity, uom, batch_no: batchNo,
         unit_price: unitPrice, unit_cost: unitCost, issue_movement_id: movement.id as any, work_line_id: line.id,
@@ -1156,7 +1156,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     const { jobCardId, issueId } = z.object({ jobCardId: z.string().uuid(), issueId: z.string().uuid() }).parse(request.params);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async (trx) => {
-      const issue = await trx.selectFrom('gereji_job_part_issues').selectAll()
+      const issue = await trx.selectFrom('gulax_job_part_issues').selectAll()
         .where('tenant_id', '=', tenantId).where('id', '=', issueId).where('job_card_id', '=', jobCardId).forUpdate().executeTakeFirst();
       if (!issue) throw { statusCode: 404, message: 'Issued part not found' };
       if (issue.returned_at) return { issue: await issueRow(trx, tenantId, issue.id), replayed: true };
@@ -1170,7 +1170,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
         reference: `Returned from job card`, workId: issue.work_id,
       });
       if (issue.work_line_id) await trx.deleteFrom('finance_industry_work_lines').where('tenant_id', '=', tenantId).where('id', '=', issue.work_line_id).where('invoice_id', 'is', null).execute();
-      await trx.updateTable('gereji_job_part_issues').set({ return_movement_id: ret.id as any, returned_at: new Date(), work_line_id: null })
+      await trx.updateTable('gulax_job_part_issues').set({ return_movement_id: ret.id as any, returned_at: new Date(), work_line_id: null })
         .where('tenant_id', '=', tenantId).where('id', '=', issue.id).execute();
       return { issue: await issueRow(trx, tenantId, issue.id), replayed: false };
     });
@@ -1182,7 +1182,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
     return withTenant(tenantId, async (trx) => {
       const jc = await trx.selectFrom('finance_job_cards').select('id').where('tenant_id', '=', tenantId).where('id', '=', jobCardId).executeTakeFirst();
       if (!jc) throw { statusCode: 404, message: 'Job card not found' };
-      const parts = await trx.selectFrom('gereji_job_part_issues as g')
+      const parts = await trx.selectFrom('gulax_job_part_issues as g')
         .innerJoin('inventory_items as ii', 'ii.id', 'g.inventory_item_id')
         .leftJoin('products as p', join => join.onRef('p.id', '=', 'g.product_id').on('p.tenant_id', '=', tenantId))
         .selectAll('g').select(['ii.name as item_name', 'ii.sku', 'p.code as part_number', 'p.name as product_name'])

@@ -56,7 +56,7 @@ The Onsite acceptance run should cover a new direct visit, sign-in and return to
 | SEAL | Verify a SEAL-only purchase and bonded receipt, stock, and release workflow. Implement facility pricing only after the commercial unit is agreed. |
 | Tuma | Verify the separate web and API deployment and the intended sign-in. Implement the parcel trial and per-parcel charging with durable business-level eligibility, idempotent deductions, and existing-parcel tracking after the allowance is spent. |
 
-Keep LexCore, Gereji, and Ngao on the deployment verification list where their standalone applications already exist. Verify each against its actual configured Ondi client and supported dependencies. LexCore's job queue readiness is separate from its HTTP sign-in readiness.
+Keep LexCore, Gulax, and Ngao on the deployment verification list where their standalone applications already exist. Verify each against its actual configured Ondi client and supported dependencies. LexCore's job queue readiness is separate from its HTTP sign-in readiness.
 
 ## 4. Finish commercial rollout and backend separation
 

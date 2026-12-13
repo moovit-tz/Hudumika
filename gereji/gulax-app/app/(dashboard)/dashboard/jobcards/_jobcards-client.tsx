@@ -225,8 +225,8 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
     function onFilter(e: Event) {
       setSearch(String((e as CustomEvent).detail ?? ""))
     }
-    window.addEventListener("gereji:filter-query", onFilter)
-    return () => window.removeEventListener("gereji:filter-query", onFilter)
+    window.addEventListener("gulax:filter-query", onFilter)
+    return () => window.removeEventListener("gulax:filter-query", onFilter)
   }, [])
 
   const filtered = useMemo(() => {

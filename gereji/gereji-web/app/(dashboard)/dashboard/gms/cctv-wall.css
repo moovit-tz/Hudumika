@@ -291,41 +291,41 @@ html .cctv-log-dialog:not(#\#) {
 }
 
 /* ── Skins: 3D pieces (tokens from classic-3d.css / atmosphere.css) ─────── */
-html[data-gereji-skin] .cctv-grid:not(#\#) { padding: 2px 2px 8px; }
+html[data-gulax-skin] .cctv-grid:not(#\#) { padding: 2px 2px 8px; }
 
-html[data-gereji-skin] .cctv-grid .gms-cam-tile:not(#\#) {
+html[data-gulax-skin] .cctv-grid .gms-cam-tile:not(#\#) {
   border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: 0 4px 0 #0b0c0a, 0 14px 24px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-html[data-gereji-skin] :is(.cctv-pager-btn, .cctv-log-tabs > button):not(#\#) {
+html[data-gulax-skin] :is(.cctv-pager-btn, .cctv-log-tabs > button):not(#\#) {
   background: var(--sk-key-bg);
   border: 1px solid var(--sk-rim);
   box-shadow: var(--sk-key);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
-html[data-gereji-skin] :is(.cctv-pager-btn, .cctv-log-tabs > button):active:not(:disabled):not(#\#) {
+html[data-gulax-skin] :is(.cctv-pager-btn, .cctv-log-tabs > button):active:not(:disabled):not(#\#) {
   transform: translateY(2px);
   box-shadow: var(--sk-key-down);
 }
 
-html[data-gereji-skin] .cctv-log-tabs > button.is-active:not(#\#) {
+html[data-gulax-skin] .cctv-log-tabs > button.is-active:not(#\#) {
   background: var(--sk-accent-bg);
   border-color: transparent;
   color: #1a1204;
   box-shadow: var(--sk-accent);
 }
 
-html[data-gereji-skin] .cctv-log-tabs:not(#\#) { max-height: 36px; padding-bottom: 4px; }
+html[data-gulax-skin] .cctv-log-tabs:not(#\#) { max-height: 36px; padding-bottom: 4px; }
 
-html[data-gereji-skin] .cctv-logs .gms-cctv-log-item:not(#\#) {
+html[data-gulax-skin] .cctv-logs .gms-cctv-log-item:not(#\#) {
   background: var(--sk-raise-bg);
   border: 1px solid var(--sk-rim);
   box-shadow: var(--sk-raise);
 }
 
-html[data-gereji-skin] .cctv-logs:not(#\#) { border-top: 0; }
+html[data-gulax-skin] .cctv-logs:not(#\#) { border-top: 0; }
 
-html[data-gereji-skin] .cctv-dot::after { box-shadow: var(--sk-well); background: var(--sk-well-bg); }
-html[data-gereji-skin] .cctv-dot.is-on::after { background: var(--sk-accent-bg); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+html[data-gulax-skin] .cctv-dot::after { box-shadow: var(--sk-well); background: var(--sk-well-bg); }
+html[data-gulax-skin] .cctv-dot.is-on::after { background: var(--sk-accent-bg); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }

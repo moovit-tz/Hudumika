@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
-import { isStaff, type GerejiJwtUser } from '../middleware/auth.js';
+import { isStaff, type GulaxJwtUser } from '../middleware/auth.js';
 
 const uuid = z.string().uuid();
 
@@ -69,7 +69,7 @@ async function buildReminderSummary(
   }
   const res = await sql<{ delivery_state: string; cnt: number }>`
     SELECT delivery_state, COUNT(*)::int AS cnt
-    FROM gereji_service_reminders
+    FROM gulax_service_reminders
     WHERE tenant_id = ${tenantId}::uuid
       AND (${filters?.asset_id ?? null}::uuid IS NULL OR asset_id = ${filters?.asset_id ?? null}::uuid)
       AND (${filters?.customer_id ?? null}::uuid IS NULL OR customer_id = ${filters?.customer_id ?? null}::uuid)
@@ -89,7 +89,7 @@ function isChannelOptedOut(pref: any, channel: string): boolean {
   return false;
 }
 
-function actorKind(user: GerejiJwtUser): 'staff' | 'customer' | 'fleet_rep' | 'provider' | 'other' {
+function actorKind(user: GulaxJwtUser): 'staff' | 'customer' | 'fleet_rep' | 'provider' | 'other' {
   if (isStaff(user)) return 'staff';
   const r = String(user.role).toUpperCase();
   if (r === 'CUSTOMER') return 'customer';
@@ -111,9 +111,9 @@ export async function remindersRoutes(server: FastifyInstance) {
       customer_id: uuid.optional(),
       delivery_state: z.string().optional(),
     }).parse(request.query);
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const kind = actorKind(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const kind = actorKind(request.gulaxUser);
 
     if (kind === 'other') {
       return { reminders: [], local_comms_capture: [], summary: summarizeRows([]) };
@@ -123,8 +123,8 @@ export async function remindersRoutes(server: FastifyInstance) {
       if (kind === 'staff') {
         const reminders = await sql<any>`
           SELECT r.*, a.name AS asset_name, a.permanent_code, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
-          FROM gereji_service_reminders r
-          JOIN gereji_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+          FROM gulax_service_reminders r
+          JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
           JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
           WHERE r.tenant_id = ${tenantId}::uuid
             AND (${q.asset_id ?? null}::uuid IS NULL OR r.asset_id = ${q.asset_id ?? null}::uuid)
@@ -135,8 +135,8 @@ export async function remindersRoutes(server: FastifyInstance) {
         `.execute(trx);
 
         const captured = await sql<any>`
-          SELECT l.* FROM gereji_local_comms_capture l
-          LEFT JOIN gereji_service_reminders r ON r.id = l.reminder_id AND r.tenant_id = l.tenant_id
+          SELECT l.* FROM gulax_local_comms_capture l
+          LEFT JOIN gulax_service_reminders r ON r.id = l.reminder_id AND r.tenant_id = l.tenant_id
           WHERE l.tenant_id = ${tenantId}::uuid
             AND (${q.asset_id ?? null}::uuid IS NULL OR r.asset_id = ${q.asset_id ?? null}::uuid)
             AND (${q.customer_id ?? null}::uuid IS NULL OR r.customer_id = ${q.customer_id ?? null}::uuid)
@@ -151,12 +151,12 @@ export async function remindersRoutes(server: FastifyInstance) {
       if (kind === 'customer') {
         const reminders = await sql<any>`
           SELECT r.*, a.name AS asset_name, a.permanent_code, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
-          FROM gereji_service_reminders r
-          JOIN gereji_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+          FROM gulax_service_reminders r
+          JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
           JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
           WHERE r.tenant_id = ${tenantId}::uuid
             AND EXISTS (
-              SELECT 1 FROM gereji_profiles p
+              SELECT 1 FROM gulax_profiles p
               WHERE p.tenant_id = r.tenant_id AND p.customer_id = r.customer_id
                 AND p.user_id = ${userId}::uuid AND p.profile_type = 'customer' AND p.status = 'active'
             )
@@ -167,11 +167,11 @@ export async function remindersRoutes(server: FastifyInstance) {
         `.execute(trx);
 
         const captured = await sql<any>`
-          SELECT l.* FROM gereji_local_comms_capture l
-          JOIN gereji_service_reminders r ON r.id = l.reminder_id AND r.tenant_id = l.tenant_id
+          SELECT l.* FROM gulax_local_comms_capture l
+          JOIN gulax_service_reminders r ON r.id = l.reminder_id AND r.tenant_id = l.tenant_id
           WHERE l.tenant_id = ${tenantId}::uuid
             AND EXISTS (
-              SELECT 1 FROM gereji_profiles p
+              SELECT 1 FROM gulax_profiles p
               WHERE p.tenant_id = r.tenant_id AND p.customer_id = r.customer_id
                 AND p.user_id = ${userId}::uuid AND p.profile_type = 'customer' AND p.status = 'active'
             )
@@ -190,12 +190,12 @@ export async function remindersRoutes(server: FastifyInstance) {
         const reminders = await sql<any>`
           SELECT r.*, a.name AS asset_name, a.permanent_code, c.name AS customer_name,
                  NULL::text AS customer_phone, NULL::text AS customer_email
-          FROM gereji_service_reminders r
-          JOIN gereji_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+          FROM gulax_service_reminders r
+          JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
           JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
           WHERE r.tenant_id = ${tenantId}::uuid
             AND EXISTS (
-              SELECT 1 FROM gereji_fleet_authorizations fa
+              SELECT 1 FROM gulax_fleet_authorizations fa
               WHERE fa.tenant_id = r.tenant_id AND fa.asset_id = r.asset_id
                 AND fa.fleet_rep_user_id = ${userId}::uuid AND fa.status = 'active'
                 AND (fa.expires_at IS NULL OR fa.expires_at > now())
@@ -217,20 +217,20 @@ export async function remindersRoutes(server: FastifyInstance) {
       const reminders = await sql<any>`
         SELECT r.*, a.name AS asset_name, a.permanent_code, c.name AS customer_name,
                NULL::text AS customer_phone, NULL::text AS customer_email
-        FROM gereji_service_reminders r
-        JOIN gereji_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+        FROM gulax_service_reminders r
+        JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
         JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
         WHERE r.tenant_id = ${tenantId}::uuid
           AND (
             r.sent_by_user_id = ${userId}::uuid
             OR EXISTS (
-              SELECT 1 FROM gereji_contractor_assignments ca
+              SELECT 1 FROM gulax_contractor_assignments ca
               WHERE ca.tenant_id = r.tenant_id AND ca.asset_id = r.asset_id
                 AND ca.contractor_user_id = ${userId}::uuid
                 AND ca.status IN ('pending', 'accepted') AND ca.ends_at > now()
             )
             OR EXISTS (
-              SELECT 1 FROM gereji_service_bookings sb
+              SELECT 1 FROM gulax_service_bookings sb
               WHERE sb.tenant_id = r.tenant_id AND sb.asset_id = r.asset_id
                 AND sb.assigned_provider_id = ${userId}::uuid
                 AND sb.status NOT IN ('cancelled')
@@ -244,8 +244,8 @@ export async function remindersRoutes(server: FastifyInstance) {
       `.execute(trx);
 
       const captured = await sql<any>`
-        SELECT l.* FROM gereji_local_comms_capture l
-        JOIN gereji_service_reminders r ON r.id = l.reminder_id AND r.tenant_id = l.tenant_id
+        SELECT l.* FROM gulax_local_comms_capture l
+        JOIN gulax_service_reminders r ON r.id = l.reminder_id AND r.tenant_id = l.tenant_id
         WHERE l.tenant_id = ${tenantId}::uuid AND r.sent_by_user_id = ${userId}::uuid
         ORDER BY l.captured_at DESC
         LIMIT 50
@@ -274,9 +274,9 @@ export async function remindersRoutes(server: FastifyInstance) {
       suppressed_until: z.string().datetime({ offset: true }).optional().nullable(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const kind = actorKind(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const kind = actorKind(request.gulaxUser);
 
     return withTenant(tenantId, async (trx) => {
       const custCheck = await sql<any>`
@@ -291,7 +291,7 @@ export async function remindersRoutes(server: FastifyInstance) {
           return reply.status(403).send({ error: 'Only workspace staff or the customer may change communication preferences' });
         }
         const own = await sql<any>`
-          SELECT 1 FROM gereji_profiles
+          SELECT 1 FROM gulax_profiles
           WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
             AND profile_type = 'customer' AND customer_id = ${customerId}::uuid AND status = 'active'
         `.execute(trx);
@@ -301,7 +301,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       }
 
       const res = await sql<any>`
-        INSERT INTO gereji_customer_comm_prefs (
+        INSERT INTO gulax_customer_comm_prefs (
           tenant_id, customer_id, consent_in_app, consent_email, consent_sms, consent_whatsapp,
           preferred_channel, timezone, quiet_hours_start, quiet_hours_end, suppressed_until, updated_at
         ) VALUES (
@@ -439,9 +439,9 @@ export async function remindersRoutes(server: FastifyInstance) {
       window_tag: z.string().trim().max(40).optional(),
     }).parse(request.body ?? {});
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const kind = actorKind(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const kind = actorKind(request.gulaxUser);
     const windowTag = body.window_tag ?? new Date().toISOString().slice(0, 10);
 
     if (kind !== 'staff' && kind !== 'provider') {
@@ -457,12 +457,12 @@ export async function remindersRoutes(server: FastifyInstance) {
     const evalResult = await withTenant(tenantId, async (trx) => {
       if (kind === 'provider' && body.asset_id) {
         const assigned = await sql<any>`
-          SELECT 1 FROM gereji_contractor_assignments ca
+          SELECT 1 FROM gulax_contractor_assignments ca
           WHERE ca.tenant_id = ${tenantId}::uuid AND ca.asset_id = ${body.asset_id}::uuid
             AND ca.contractor_user_id = ${actorId}::uuid
             AND ca.status IN ('pending', 'accepted') AND ca.ends_at > now()
           UNION ALL
-          SELECT 1 FROM gereji_service_bookings sb
+          SELECT 1 FROM gulax_service_bookings sb
           WHERE sb.tenant_id = ${tenantId}::uuid AND sb.asset_id = ${body.asset_id}::uuid
             AND sb.assigned_provider_id = ${actorId}::uuid AND sb.status <> 'cancelled'
           LIMIT 1
@@ -475,8 +475,8 @@ export async function remindersRoutes(server: FastifyInstance) {
       const dueRes = await sql<any>`
         SELECT si.*, a.name AS asset_name, a.permanent_code, a.owner_customer_id,
                a.current_meter, a.meter_type, c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone
-        FROM gereji_asset_service_items si
-        JOIN gereji_assets a ON a.id = si.asset_id AND a.tenant_id = si.tenant_id
+        FROM gulax_asset_service_items si
+        JOIN gulax_assets a ON a.id = si.asset_id AND a.tenant_id = si.tenant_id
         JOIN customers c ON c.id = a.owner_customer_id AND c.tenant_id = si.tenant_id
         WHERE si.tenant_id = ${tenantId}::uuid
           AND si.status IN ('due_soon', 'due', 'overdue')
@@ -503,7 +503,7 @@ export async function remindersRoutes(server: FastifyInstance) {
         const dedupeKey = `auto:${row.id}:${kindTag}:${windowTag}`;
 
         const prefRes = await sql<any>`
-          SELECT * FROM gereji_customer_comm_prefs
+          SELECT * FROM gulax_customer_comm_prefs
           WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${row.owner_customer_id}::uuid
         `.execute(trx);
         const pref = prefRes.rows[0];
@@ -522,7 +522,7 @@ export async function remindersRoutes(server: FastifyInstance) {
         };
 
         const ins = await sql<any>`
-          INSERT INTO gereji_service_reminders (
+          INSERT INTO gulax_service_reminders (
             tenant_id, dedupe_key, asset_id, component_id, service_item_id, customer_id,
             reminder_kind, trigger_reason, trigger_reading, trigger_unit, trigger_date,
             sent_by_user_id, sent_by_name, channel, delivery_state, payload
@@ -554,7 +554,7 @@ export async function remindersRoutes(server: FastifyInstance) {
         const bodyText = `Hello ${row.customer_name}, ${row.asset_name} (${row.permanent_code}) needs attention for "${row.title}". Reason: ${row.due_reason || kindTag}. Current reading: ${row.current_meter} ${row.meter_type}.`;
 
         await sql`
-          INSERT INTO gereji_local_comms_capture (
+          INSERT INTO gulax_local_comms_capture (
             tenant_id, reminder_id, channel, recipient, subject, body, action_links
           ) VALUES (
             ${tenantId}::uuid, ${rem.id}::uuid, ${channel},
@@ -566,7 +566,7 @@ export async function remindersRoutes(server: FastifyInstance) {
         `.execute(trx);
 
         const custProf = await sql<{ user_id: string }>`
-          SELECT user_id FROM gereji_profiles
+          SELECT user_id FROM gulax_profiles
           WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${row.owner_customer_id}::uuid
             AND profile_type = 'customer' AND status = 'active'
           LIMIT 1
@@ -608,7 +608,7 @@ export async function remindersRoutes(server: FastifyInstance) {
         });
         const updated = await withTenant(tenantId, async (trx) => {
           const u = await sql<any>`
-            UPDATE gereji_service_reminders
+            UPDATE gulax_service_reminders
             SET delivery_state = ${outcome.delivery_state},
                 provider_attempt_id = ${outcome.provider_attempt_id},
                 allowance_status = ${outcome.allowance_status},
@@ -660,10 +660,10 @@ export async function remindersRoutes(server: FastifyInstance) {
       dedupe_key: z.string().trim().min(4).max(120),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const actorName = request.gerejiUser.name || 'Service Provider';
-    const kind = actorKind(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const actorName = request.gulaxUser.name || 'Service Provider';
+    const kind = actorKind(request.gulaxUser);
 
     if (kind !== 'staff' && kind !== 'provider') {
       return reply.status(403).send({ error: 'Only service staff or assigned providers may send reminders' });
@@ -672,12 +672,12 @@ export async function remindersRoutes(server: FastifyInstance) {
     const manualResult = await withTenant(tenantId, async (trx) => {
       if (kind === 'provider') {
         const assigned = await sql<any>`
-          SELECT 1 FROM gereji_contractor_assignments ca
+          SELECT 1 FROM gulax_contractor_assignments ca
           WHERE ca.tenant_id = ${tenantId}::uuid AND ca.asset_id = ${body.asset_id}::uuid
             AND ca.contractor_user_id = ${actorId}::uuid
             AND ca.status IN ('pending', 'accepted') AND ca.ends_at > now()
           UNION ALL
-          SELECT 1 FROM gereji_service_bookings sb
+          SELECT 1 FROM gulax_service_bookings sb
           WHERE sb.tenant_id = ${tenantId}::uuid AND sb.asset_id = ${body.asset_id}::uuid
             AND sb.assigned_provider_id = ${actorId}::uuid AND sb.status <> 'cancelled'
           LIMIT 1
@@ -687,13 +687,13 @@ export async function remindersRoutes(server: FastifyInstance) {
         }
       }
 
-      const aRes = await sql<any>`SELECT name, permanent_code, current_meter, meter_type, owner_customer_id FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
+      const aRes = await sql<any>`SELECT name, permanent_code, current_meter, meter_type, owner_customer_id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
       if (!aRes.rows[0]) return { errorStatus: 404 as const, errorMsg: 'Asset not found' };
       const cRes = await sql<any>`SELECT name, email, phone FROM customers WHERE tenant_id = ${tenantId}::uuid AND id = ${body.customer_id}::uuid`.execute(trx);
       if (!cRes.rows[0]) return { errorStatus: 404 as const, errorMsg: 'Customer not found' };
 
       const prefRes = await sql<any>`
-        SELECT * FROM gereji_customer_comm_prefs
+        SELECT * FROM gulax_customer_comm_prefs
         WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${body.customer_id}::uuid
       `.execute(trx);
       const isSuppressed = isChannelOptedOut(prefRes.rows[0], body.channel);
@@ -706,7 +706,7 @@ export async function remindersRoutes(server: FastifyInstance) {
           : 'captured_local';
 
       const ins = await sql<any>`
-        INSERT INTO gereji_service_reminders (
+        INSERT INTO gulax_service_reminders (
           tenant_id, dedupe_key, asset_id, component_id, service_item_id, customer_id,
           reminder_kind, trigger_reason, trigger_reading, trigger_unit, trigger_date,
           sent_by_user_id, sent_by_name, channel, delivery_state, payload
@@ -723,7 +723,7 @@ export async function remindersRoutes(server: FastifyInstance) {
 
       if (!ins.rows[0]) {
         const existing = await sql<any>`
-          SELECT * FROM gereji_service_reminders WHERE tenant_id = ${tenantId}::uuid AND dedupe_key = ${body.dedupe_key}
+          SELECT * FROM gulax_service_reminders WHERE tenant_id = ${tenantId}::uuid AND dedupe_key = ${body.dedupe_key}
         `.execute(trx);
         return { reminder: existing.rows[0], deduplicated: true as const };
       }
@@ -737,7 +737,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       const actionLink = `/dashboard/customer-portal?action=book&asset=${body.asset_id}&reminder=${rem.id}`;
 
       await sql`
-        INSERT INTO gereji_local_comms_capture (
+        INSERT INTO gulax_local_comms_capture (
           tenant_id, reminder_id, channel, recipient, subject, body, action_links
         ) VALUES (
           ${tenantId}::uuid, ${rem.id}::uuid, ${body.channel},
@@ -749,7 +749,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       `.execute(trx);
 
       const custProf = await sql<{ user_id: string }>`
-        SELECT user_id FROM gereji_profiles
+        SELECT user_id FROM gulax_profiles
         WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${body.customer_id}::uuid
           AND profile_type = 'customer' AND status = 'active'
         LIMIT 1
@@ -795,7 +795,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       });
       const updated = await withTenant(tenantId, async (trx) => {
         const u = await sql<any>`
-          UPDATE gereji_service_reminders
+          UPDATE gulax_service_reminders
           SET delivery_state = ${outcome.delivery_state},
               provider_attempt_id = ${outcome.provider_attempt_id},
               allowance_status = ${outcome.allowance_status},
@@ -816,9 +816,9 @@ export async function remindersRoutes(server: FastifyInstance) {
   // Retry a failed / queued / no-provider reminder without duplicating the reminder record.
   server.post('/:id/retry', async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const kind = actorKind(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const kind = actorKind(request.gulaxUser);
     if (kind !== 'staff' && kind !== 'provider') {
       return reply.status(403).send({ error: 'Only authorized staff or assigned providers can retry reminders' });
     }
@@ -828,8 +828,8 @@ export async function remindersRoutes(server: FastifyInstance) {
     const prep = await withTenant(tenantId, async (trx) => {
       const rRes = await sql<any>`
         SELECT r.*, a.name AS asset_name, c.name AS customer_name, c.phone AS customer_phone
-        FROM gereji_service_reminders r
-        JOIN gereji_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+        FROM gulax_service_reminders r
+        JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
         JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
         WHERE r.tenant_id = ${tenantId}::uuid AND r.id = ${id}::uuid
         FOR UPDATE OF r
@@ -845,12 +845,12 @@ export async function remindersRoutes(server: FastifyInstance) {
       }
 
       const prefRes = await sql<any>`
-        SELECT * FROM gereji_customer_comm_prefs
+        SELECT * FROM gulax_customer_comm_prefs
         WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${cur.customer_id}::uuid
       `.execute(trx);
       if (isChannelOptedOut(prefRes.rows[0], cur.channel)) {
         const sup = await sql<any>`
-          UPDATE gereji_service_reminders
+          UPDATE gulax_service_reminders
           SET delivery_state = 'suppressed', last_error = 'Customer opted out before retry', updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
           RETURNING *
@@ -860,7 +860,7 @@ export async function remindersRoutes(server: FastifyInstance) {
 
       const nextState: ReminderDeliveryState = isLiveBridge ? 'queued' : 'captured_local';
       const queued = await sql<any>`
-        UPDATE gereji_service_reminders
+        UPDATE gulax_service_reminders
         SET delivery_state = ${nextState},
             retry_count = COALESCE(retry_count, 0) + 1,
             last_error = NULL,
@@ -870,7 +870,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       `.execute(trx);
 
       const custProf = await sql<{ user_id: string }>`
-        SELECT user_id FROM gereji_profiles
+        SELECT user_id FROM gulax_profiles
         WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${cur.customer_id}::uuid
           AND profile_type = 'customer' AND status = 'active'
         LIMIT 1
@@ -912,7 +912,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       });
       const updated = await withTenant(tenantId, async (trx) => {
         const u = await sql<any>`
-          UPDATE gereji_service_reminders
+          UPDATE gulax_service_reminders
           SET delivery_state = ${outcome.delivery_state},
               provider_attempt_id = COALESCE(${outcome.provider_attempt_id}, provider_attempt_id),
               allowance_status = ${outcome.allowance_status},
@@ -932,7 +932,7 @@ export async function remindersRoutes(server: FastifyInstance) {
 
   // Idempotent delivery-receipt callback from provider webhooks or Hudumika bridge.
   server.post('/callback', async (request, reply) => {
-    if (actorKind(request.gerejiUser) !== 'staff') {
+    if (actorKind(request.gulaxUser) !== 'staff') {
       return reply.status(403).send({ error: 'Only staff or bridge callers can record delivery callbacks' });
     }
     const body = z.object({
@@ -947,10 +947,10 @@ export async function remindersRoutes(server: FastifyInstance) {
       return reply.status(400).send({ error: 'reminder_id or provider_attempt_id is required' });
     }
 
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     const out = await withTenant(tenantId, async (trx) => {
       const rRes = await sql<any>`
-        SELECT * FROM gereji_service_reminders
+        SELECT * FROM gulax_service_reminders
         WHERE tenant_id = ${tenantId}::uuid
           AND (
             (${body.reminder_id ?? null}::uuid IS NOT NULL AND id = ${body.reminder_id ?? null}::uuid)
@@ -973,7 +973,7 @@ export async function remindersRoutes(server: FastifyInstance) {
       }
 
       const upd = await sql<any>`
-        UPDATE gereji_service_reminders
+        UPDATE gulax_service_reminders
         SET delivery_state = ${body.status},
             callback_dedupe_key = ${body.callback_dedupe_key},
             last_callback_at = now(),

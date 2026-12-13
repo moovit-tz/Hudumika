@@ -11,7 +11,7 @@ import { createTestTenant, getApp, authHeaders, type TestTenant } from './helper
 let a: TestTenant, b: TestTenant;
 let manager: { userId: string; token: string }, junior: { userId: string; token: string };
 let customer: string, loan: string;
-const F = '/v1/gereji/financing';
+const F = '/v1/gulax/financing';
 const call = async (method: any, url: string, payload?: any, token = a.token) =>
   (await getApp()).inject({ method, url, headers: authHeaders(token), ...(payload !== undefined ? { payload } : {}) });
 
@@ -29,7 +29,7 @@ beforeAll(async () => {
   a = await createTestTenant(); b = await createTestTenant();
   manager = await a.addUser('MANAGER'); junior = await a.addUser('JUNIOR');
   for (const t of [a, b]) await withTenant(t.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
   });
   customer = (await withTenant(a.tenantId, trx => trx.insertInto('customers').values({ tenant_id: a.tenantId, name: 'FIXTURE Borrower' } as any).returning('id').executeTakeFirstOrThrow())).id;

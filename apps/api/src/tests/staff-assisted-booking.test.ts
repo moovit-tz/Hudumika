@@ -44,7 +44,7 @@ describe('Platform SuperAdmin Assisted Bookings (/v1/staff/bookings)', () => {
       rentalUnit1 = crypto.randomUUID();
 
       await sql`
-        INSERT INTO gereji_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
+        INSERT INTO gulax_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
         VALUES (${T1.tenantId}::uuid, 'generators', 'Power Generators', true, true)
       `.execute(trx);
 
@@ -54,17 +54,17 @@ describe('Platform SuperAdmin Assisted Bookings (/v1/staff/bookings)', () => {
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, registration_or_hull, owner_customer_id, meter_type, current_meter, status)
+        INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, registration_or_hull, owner_customer_id, meter_type, current_meter, status)
         VALUES (${genAssetId1}::uuid, ${T1.tenantId}::uuid, 'GEN-SA-01', 'generator', 'generators', 'Perkins 250kVA Standby GenSet', 'GEN-MOSHI-01', ${custId1}::uuid, 'engine_hours', 1500, 'active')
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_service_catalog (id, tenant_id, industry_key, service_code, category, name, line_type, unit_label, currency, default_price, is_active)
+        INSERT INTO gulax_service_catalog (id, tenant_id, industry_key, service_code, category, name, line_type, unit_label, currency, default_price, is_active)
         VALUES (${svcId1}::uuid, ${T1.tenantId}::uuid, 'generators', 'GEN-MOB-250', 'Preventive PM Servicing', 'Mobile 250-Hour GenSet Service', 'labour', 'visit', 'TZS', 295000, true)
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_transactable_units (id, tenant_id, sku, name, serial_number, industry_key, transaction_mode, availability_state, rental_daily_rate, deposit_amount)
+        INSERT INTO gulax_transactable_units (id, tenant_id, sku, name, serial_number, industry_key, transaction_mode, availability_state, rental_daily_rate, deposit_amount)
         VALUES (${rentalUnit1}::uuid, ${T1.tenantId}::uuid, 'RNT-GEN-BAK', 'Backup 30kVA Mobile Generator', 'BKP-SN-99', 'generators', 'rental_only', 'available', 180000, 300000)
       `.execute(trx);
     });
@@ -73,7 +73,7 @@ describe('Platform SuperAdmin Assisted Bookings (/v1/staff/bookings)', () => {
       const c2 = crypto.randomUUID();
       otherAsset2 = crypto.randomUUID();
       await sql`INSERT INTO customers (id, tenant_id, name) VALUES (${c2}::uuid, ${T2.tenantId}::uuid, 'Tenant 2 Hospital')`.execute(trx);
-      await sql`INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id) VALUES (${otherAsset2}::uuid, ${T2.tenantId}::uuid, 'GEN-T2-99', 'generator', 'generators', 'Tenant 2 Private GenSet', ${c2}::uuid)`.execute(trx);
+      await sql`INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id) VALUES (${otherAsset2}::uuid, ${T2.tenantId}::uuid, 'GEN-T2-99', 'generator', 'generators', 'Tenant 2 Private GenSet', ${c2}::uuid)`.execute(trx);
     });
   }, 300_000);
 
@@ -81,10 +81,10 @@ describe('Platform SuperAdmin Assisted Bookings (/v1/staff/bookings)', () => {
     for (const t of [T1, T2]) {
       if (!t) continue;
       await withTenant(t.tenantId, async (trx) => {
-        await sql`DELETE FROM gereji_unit_commitments WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_booking_audit_log WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_service_bookings WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_service_catalog WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_unit_commitments WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_booking_audit_log WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_service_bookings WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_service_catalog WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
       });
     }
     await Promise.all([P, T1, T2].map((t) => t?.cleanup()));
@@ -169,7 +169,7 @@ describe('Platform SuperAdmin Assisted Bookings (/v1/staff/bookings)', () => {
     expect(cancelRes.json().booking.status).toBe('cancelled');
 
     const unitState = await withTenant(T1.tenantId, async (trx) =>
-      (await sql<{ availability_state: string }>`SELECT availability_state FROM gereji_transactable_units WHERE tenant_id = ${T1.tenantId}::uuid AND id = ${rentalUnit1}::uuid`.execute(trx)).rows[0]?.availability_state,
+      (await sql<{ availability_state: string }>`SELECT availability_state FROM gulax_transactable_units WHERE tenant_id = ${T1.tenantId}::uuid AND id = ${rentalUnit1}::uuid`.execute(trx)).rows[0]?.availability_state,
     );
     expect(unitState).toBe('available');
   });

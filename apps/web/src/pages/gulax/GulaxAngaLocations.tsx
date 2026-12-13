@@ -11,10 +11,10 @@ import { Icon } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -25,7 +25,7 @@ interface Location { id: string; warehouse: string; zone: string | null; rack: s
 
 const CUSTOMS_BADGE: Record<string, 'gray' | 'warning' | 'brand'> = { DUTY_PAID: 'gray', BONDED: 'warning', FREE_ZONE: 'brand' };
 
-export function GerejiAngaLocations() {
+export function GulaxAngaLocations() {
   const [rows, setRows] = useState<Location[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -87,7 +87,7 @@ export function GerejiAngaLocations() {
   const freeZoneCount = rows.filter((l) => l.customs_zone === 'FREE_ZONE').length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Warehouse"
@@ -96,9 +96,9 @@ export function GerejiAngaLocations() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New Location</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="warehouse storage bins" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="warehouse storage bins" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Total Bins', value: rows.length, icon: 'mapPin', tone: 'teal', sub: `${new Set(rows.map((r) => r.warehouse)).size} warehouses`, delta: 'Addressable', deltaTone: 'neutral' },
           { label: 'Bonded Vaults', value: bondedCount, icon: 'shield', tone: 'gold', sub: 'TRA customs-bonded', delta: 'AOG ready', deltaTone: 'warn' },
@@ -108,7 +108,7 @@ export function GerejiAngaLocations() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={zoneFilter}
           onChange={setZoneFilter}
           options={[
@@ -123,7 +123,7 @@ export function GerejiAngaLocations() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="mapPin"
               title="No matching locations"
               description="Define bin-addressable storage locations with bonded or duty-paid customs regimes."

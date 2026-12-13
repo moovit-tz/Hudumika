@@ -10,11 +10,11 @@ let supplier: string, customer: string, existingContact: string, newContact: str
 const app = () => getApp();
 const call = async (method: any, url: string, payload?: any, tok = a.token) =>
   (await app()).inject({ method, url, headers: authHeaders(tok), ...(payload !== undefined ? { payload } : {}) });
-const P = '/v1/gereji/supplier-portal';
+const P = '/v1/gulax/supplier-portal';
 
 beforeAll(async () => {
   a = await createTestTenant(); b = await createTestTenant();
-  for (const t of [a, b]) await withTenant(t.tenantId, trx => trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true } }) as any }).execute());
+  for (const t of [a, b]) await withTenant(t.tenantId, trx => trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true } }) as any }).execute());
   const s = await call('POST', `${P}/suppliers`, { name: 'FIXTURE Tyre House Ltd', category: 'tyres', currency: 'TZS' });
   expect(s.statusCode, s.body).toBe(201); supplier = s.json().id;
   expect(s.json().category).toBe('tyres');

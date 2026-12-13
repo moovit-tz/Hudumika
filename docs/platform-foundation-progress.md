@@ -4,7 +4,7 @@ Tracks implementation of the platform-foundation directive (shared party model +
 
 ## Phase 1 — Audit (done)
 
-Found the party model, commercial packaging, usage metering, industry packs, Ondi OAuth2/OIDC provider, and tenant-scoped API keys already substantially built. Resolved naming ambiguity: Gereji/LexCore/Stride are separate from this pass; `tuma/tuma-api` ("mysafari-parcel-backend") is unrelated legacy and out of scope; `tuma/tuma-web` is the real Phase 4 pilot target (has a real, currently-stubbed `OndiOidc` adapter).
+Found the party model, commercial packaging, usage metering, industry packs, Ondi OAuth2/OIDC provider, and tenant-scoped API keys already substantially built. Resolved naming ambiguity: Gulax/LexCore/Stride are separate from this pass; `tuma/tuma-api` ("mysafari-parcel-backend") is unrelated legacy and out of scope; `tuma/tuma-web` is the real Phase 4 pilot target (has a real, currently-stubbed `OndiOidc` adapter).
 
 ## Phase 2 — Extend the party model (done, live-verified)
 

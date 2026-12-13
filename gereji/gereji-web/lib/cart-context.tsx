@@ -1,5 +1,7 @@
 "use client"
 
+import "./legacy-storage"
+
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
 
 export type CartItem = {
@@ -26,8 +28,8 @@ type CartCtx = {
   total: number
 }
 
-const KEY = "gereji_gms_cart_v1"
-const EVT = "gereji_cart_update"
+const KEY = "gulax_gms_cart_v1"
+const EVT = "gulax_cart_update"
 
 function readStorage(): CartItem[] {
   if (typeof window === "undefined") return []

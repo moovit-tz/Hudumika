@@ -1,7 +1,7 @@
 import { requireAnyEntitlement } from '../middleware/entitlement.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { SUPPLIER_CATEGORY } from './gereji-supplier-crm.routes.js';
+import { SUPPLIER_CATEGORY } from './gulax-supplier-crm.routes.js';
 import { withTenant } from '../db/client.js';
 import type { Transaction } from 'kysely';
 import type { Database } from '../db/client.js';

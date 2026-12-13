@@ -23,7 +23,7 @@ describe('Mobile Ondi PKCE & Session Security', () => {
       loadMobileEnv({
         EXPO_PUBLIC_APP_ENV: 'production',
         EXPO_PUBLIC_HUDUMIKA_API_URL: 'http://localhost:3001',
-        EXPO_PUBLIC_GEREJI_API_URL: 'https://api.gulax.example',
+        EXPO_PUBLIC_GULAX_API_URL: 'https://api.gulax.example',
         EXPO_PUBLIC_ONDI_ISSUER: 'https://auth.hudumika.example',
       }),
     ).toThrow(/https/);

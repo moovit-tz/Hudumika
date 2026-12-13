@@ -299,7 +299,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                 <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 8 }}>
                   {company.logo && !logoFailed
                     ? <img src={company.logo} alt={`${company.name} logo`} onError={() => setLogoFailed(true)} style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 14, background: "var(--g-white)", border: "1px solid var(--g-border)" }} />
-                    : <span className="vx-brand-mark" style={{ width: 56, height: 56, borderRadius: 16 }}><Image src="/gereji-icon.svg" alt="Gulax" width={28} height={28} unoptimized /></span>}
+                    : <span className="vx-brand-mark" style={{ width: 56, height: 56, borderRadius: 16 }}><Image src="/gulax-icon.svg" alt="Gulax" width={28} height={28} unoptimized /></span>}
                   <div>
                     <div className="st-acct-name">{company.name}</div>
                     <div className="st-acct-email">{company.slug} · {company.country ?? "Country not set"} · {company.currency}</div>
@@ -603,7 +603,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         {active === "branding" && (
           <form onSubmit={handleSubmit("branding")}>
             <SectionHeader title="Branding" desc="Make Gulax feel like your workshop. The gold Gulax defaults stay underneath; an accent must keep button text readable." />
-            <fieldset className="gereji-theme-picker" disabled={!canEdit}>
+            <fieldset className="gulax-theme-picker" disabled={!canEdit}>
               <legend className="g-label">Workspace theme</legend>
               {(["classic", "atmosphere"] as const).map(theme => (
                 <label key={theme}>
@@ -619,7 +619,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                 </label>
               ))}
             </fieldset>
-            <fieldset className="gereji-theme-picker" disabled={!canEdit}>
+            <fieldset className="gulax-theme-picker" disabled={!canEdit}>
               <legend className="g-label">Heading font (applies to all themes)</legend>
               {HEADING_FONT_OPTIONS.map(font => (
                 <label key={font.id}>

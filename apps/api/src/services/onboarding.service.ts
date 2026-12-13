@@ -63,7 +63,7 @@ const RESERVED_SUBDOMAINS = new Set([
   'bliss', 'calendar', 'clearos', 'cloud', 'cms', 'complyos', 'contacts', 'crm',
   'developer', 'email', 'esign', 'finops', 'hudubi', 'hudufreight', 'lens',
   'nexushr', 'ondi', 'onsite', 'petti', 'pos', 'projects', 'safetracker', 'seal',
-  'sms', 'studio', 'tasks', 'workspace', 'gereji', 'tuma', 'ngao', 'lexcore', 'zentra', 'pulse',
+  'sms', 'studio', 'tasks', 'workspace', 'gulax', 'tuma', 'ngao', 'lexcore', 'zentra', 'pulse',
   'store', 'drive', 'notes', 'sign', 'travel', 'tracking', 'finance', 'hr',
   // The names the apps use on hudumika.com since the 2026-12-01 rename.
   'custodia', 'source',

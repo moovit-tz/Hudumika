@@ -14,7 +14,7 @@ const uuid = z.string().uuid();
  * 2. Compatible industries/machines (what machines a part fits — retaining ONE stock balance)
  * 3. Transaction mode (sale_only | rental_only | sale_or_rental)
  *
- * Database partial unique index `idx_gereji_unit_single_active_commitment` prevents a sale,
+ * Database partial unique index `idx_gulax_unit_single_active_commitment` prevents a sale,
  * rental reservation, workshop issue, maintenance hold, or quarantine from committing the
  * same serialized unit concurrently.
  */
@@ -31,7 +31,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
       ]).optional(),
       q: z.string().max(120).optional(),
     }).parse(request.query);
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     const like = q.q ? `%${q.q.toLowerCase()}%` : null;
 
     return withTenant(tenantId, async (trx) => {
@@ -42,11 +42,11 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
               'id', c.id, 'commitment_type', c.commitment_type,
               'reference_number', c.reference_number, 'starts_at', c.starts_at, 'ends_at', c.ends_at
             )
-            FROM gereji_unit_commitments c
+            FROM gulax_unit_commitments c
             WHERE c.tenant_id = u.tenant_id AND c.unit_id = u.id AND c.status = 'active'
             LIMIT 1
           ) AS active_commitment
-        FROM gereji_transactable_units u
+        FROM gulax_transactable_units u
         WHERE u.tenant_id = ${tenantId}::uuid
           AND (${q.industry_key ?? null}::text IS NULL
                OR u.industry_key = ${q.industry_key ?? null}
@@ -88,13 +88,13 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
       stock_quantity: z.number().nonnegative().default(1),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const compat = Array.from(new Set([body.industry_key, ...body.compatible_industries]));
 
     const created = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        INSERT INTO gereji_transactable_units (
+        INSERT INTO gulax_transactable_units (
           tenant_id, sku, name, part_id, product_id, asset_id, anga_stock_unit_id,
           serial_number, lot_number, industry_key, compatible_industries, transaction_mode,
           availability_state, location_id, condition_code, quality_approved, certificate_ref,
@@ -116,7 +116,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
       // If created in quarantine or maintenance_hold, also insert an active commitment lock
       if (body.availability_state === 'quarantined' || body.availability_state === 'maintenance_hold') {
         await sql`
-          INSERT INTO gereji_unit_commitments (
+          INSERT INTO gulax_unit_commitments (
             tenant_id, unit_id, commitment_type, status, notes, committed_by
           ) VALUES (
             ${tenantId}::uuid, ${unit.id}::uuid,
@@ -146,15 +146,15 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
       quantity: z.number().positive().default(1),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     try {
       const result = await withTenant(tenantId, async (trx) => {
         // Idempotent replay check
         if (body.request_key) {
           const prior = await sql<any>`
-            SELECT * FROM gereji_unit_commitments
+            SELECT * FROM gulax_unit_commitments
             WHERE tenant_id = ${tenantId}::uuid AND request_key = ${body.request_key}::uuid
           `.execute(trx);
           if (prior.rows[0]) {
@@ -163,7 +163,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
         }
 
         const uRes = await sql<any>`
-          SELECT * FROM gereji_transactable_units
+          SELECT * FROM gulax_transactable_units
           WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
           FOR UPDATE
         `.execute(trx);
@@ -201,14 +201,14 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
             throw Object.assign(new Error(`Insufficient stock: ${avail} available, ${body.quantity} requested`), { statusCode: 409 });
           }
           await sql`
-            UPDATE gereji_transactable_units
+            UPDATE gulax_transactable_units
             SET stock_quantity = stock_quantity - ${body.quantity},
                 availability_state = CASE WHEN stock_quantity - ${body.quantity} <= 0 THEN 'sold' ELSE 'available' END,
                 updated_at = now()
             WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
           `.execute(trx);
           const cRes = await sql<any>`
-            INSERT INTO gereji_unit_commitments (
+            INSERT INTO gulax_unit_commitments (
               tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
               starts_at, ends_at, request_key, notes, committed_by
             ) VALUES (
@@ -225,7 +225,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
 
         // Serialized unit: insert active commitment (DB partial unique index rejects concurrent commitments)
         const cRes = await sql<any>`
-          INSERT INTO gereji_unit_commitments (
+          INSERT INTO gulax_unit_commitments (
             tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
             starts_at, ends_at, request_key, notes, committed_by
           ) VALUES (
@@ -247,7 +247,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
                     : 'reserved';
 
         await sql`
-          UPDATE gereji_transactable_units
+          UPDATE gulax_transactable_units
           SET availability_state = ${nextState}, updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
         `.execute(trx);
@@ -275,11 +275,11 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
       certificate_ref: z.string().trim().max(120).optional().nullable(),
     }).parse(request.body ?? {});
 
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
 
     return withTenant(tenantId, async (trx) => {
       const uRes = await sql<any>`
-        SELECT * FROM gereji_transactable_units
+        SELECT * FROM gulax_transactable_units
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
         FOR UPDATE
       `.execute(trx);
@@ -287,19 +287,19 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
       if (!unit) return reply.status(404).send({ error: 'Unit not found' });
 
       // Aviation quarantine release requires aviation quality authority
-      if (unit.availability_state === 'quarantined' && !canSignOffAviationQuality(request.gerejiUser)) {
+      if (unit.availability_state === 'quarantined' && !canSignOffAviationQuality(request.gulaxUser)) {
         return reply.status(403).send({ error: 'Releasing a quarantined aviation unit requires aviation quality authorization (manage:anga-quality)' });
       }
 
       await sql`
-        UPDATE gereji_unit_commitments
+        UPDATE gulax_unit_commitments
         SET status = 'released', released_at = now(),
             notes = COALESCE(notes || ' | ', '') || ${body.notes ?? 'Released'}
         WHERE tenant_id = ${tenantId}::uuid AND unit_id = ${id}::uuid AND status = 'active'
       `.execute(trx);
 
       const updated = await sql<any>`
-        UPDATE gereji_transactable_units
+        UPDATE gulax_transactable_units
         SET availability_state = ${body.next_state},
             quality_approved = CASE WHEN ${unit.availability_state} = 'quarantined' AND ${body.next_state} = 'available' THEN true ELSE quality_approved END,
             certificate_ref = COALESCE(${body.certificate_ref ?? null}, certificate_ref),
@@ -314,26 +314,26 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
 
   // Aviation migration reconciliation summary (pre/post identifiers, quantities, restrictions, commitments & money)
   server.get('/reconciliation', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const counts = await sql<any>`
         SELECT
-          (SELECT count(*)::int FROM gereji_anga_parts WHERE tenant_id = ${tenantId}::uuid) AS anga_parts_count,
-          (SELECT count(*)::int FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_units_count,
-          (SELECT coalesce(sum(quantity), 0)::numeric::float8 FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_qty_total,
-          (SELECT coalesce(sum(stock_quantity), 0)::numeric::float8 FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS migrated_stock_qty_total,
-          (SELECT count(*)::int FROM gereji_anga_stock_units su JOIN gereji_anga_parts p ON p.id = su.part_id WHERE su.tenant_id = ${tenantId}::uuid AND p.prohibited = true) AS anga_prohibited_units_count,
-          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL AND prohibited_flag = true) AS migrated_prohibited_units_count,
-          (SELECT count(*)::int FROM gereji_anga_hire_reservations WHERE tenant_id = ${tenantId}::uuid AND status IN ('held','confirmed','out')) AS anga_open_commitments_count,
-          (SELECT count(*)::int FROM gereji_unit_commitments c JOIN gereji_transactable_units u ON u.id = c.unit_id WHERE c.tenant_id = ${tenantId}::uuid AND c.status = 'active' AND u.anga_stock_unit_id IS NOT NULL) AS migrated_open_commitments_count,
-          (SELECT count(*)::int FROM gereji_anga_rfqs WHERE tenant_id = ${tenantId}::uuid) AS anga_rfqs_count,
-          (SELECT count(*)::int FROM gereji_anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_count,
-          (SELECT coalesce(sum(total_minor), 0)::bigint::text FROM gereji_anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_total_minor,
-          (SELECT count(*)::int FROM gereji_anga_aog_cases WHERE tenant_id = ${tenantId}::uuid) AS anga_aog_cases_count,
-          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid) AS unified_units_count,
-          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS migrated_anga_units_count,
-          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND industry_key = 'aviation') AS unified_aviation_units_count,
-          (SELECT count(*)::int FROM gereji_workspace_industries WHERE tenant_id = ${tenantId}::uuid AND industry_key = 'aviation' AND is_enabled = true) AS aviation_industry_enabled
+          (SELECT count(*)::int FROM gulax_anga_parts WHERE tenant_id = ${tenantId}::uuid) AS anga_parts_count,
+          (SELECT count(*)::int FROM gulax_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_units_count,
+          (SELECT coalesce(sum(quantity), 0)::numeric::float8 FROM gulax_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_qty_total,
+          (SELECT coalesce(sum(stock_quantity), 0)::numeric::float8 FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS migrated_stock_qty_total,
+          (SELECT count(*)::int FROM gulax_anga_stock_units su JOIN gulax_anga_parts p ON p.id = su.part_id WHERE su.tenant_id = ${tenantId}::uuid AND p.prohibited = true) AS anga_prohibited_units_count,
+          (SELECT count(*)::int FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL AND prohibited_flag = true) AS migrated_prohibited_units_count,
+          (SELECT count(*)::int FROM gulax_anga_hire_reservations WHERE tenant_id = ${tenantId}::uuid AND status IN ('held','confirmed','out')) AS anga_open_commitments_count,
+          (SELECT count(*)::int FROM gulax_unit_commitments c JOIN gulax_transactable_units u ON u.id = c.unit_id WHERE c.tenant_id = ${tenantId}::uuid AND c.status = 'active' AND u.anga_stock_unit_id IS NOT NULL) AS migrated_open_commitments_count,
+          (SELECT count(*)::int FROM gulax_anga_rfqs WHERE tenant_id = ${tenantId}::uuid) AS anga_rfqs_count,
+          (SELECT count(*)::int FROM gulax_anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_count,
+          (SELECT coalesce(sum(total_minor), 0)::bigint::text FROM gulax_anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_total_minor,
+          (SELECT count(*)::int FROM gulax_anga_aog_cases WHERE tenant_id = ${tenantId}::uuid) AS anga_aog_cases_count,
+          (SELECT count(*)::int FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid) AS unified_units_count,
+          (SELECT count(*)::int FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS migrated_anga_units_count,
+          (SELECT count(*)::int FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND industry_key = 'aviation') AS unified_aviation_units_count,
+          (SELECT count(*)::int FROM gulax_workspace_industries WHERE tenant_id = ${tenantId}::uuid AND industry_key = 'aviation' AND is_enabled = true) AS aviation_industry_enabled
       `.execute(trx);
       const r = counts.rows[0];
       return {
@@ -348,21 +348,21 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
     });
   });
 
-  // Idempotent migration of gereji_anga_stock_units & active holds into gereji_transactable_units (never alters source rows)
+  // Idempotent migration of gulax_anga_stock_units & active holds into gulax_transactable_units (never alters source rows)
   server.post('/reconcile-anga', async (request, reply) => {
-    if (!isManager(request.gerejiUser) && !canSignOffAviationQuality(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser) && !canSignOffAviationQuality(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager or aviation quality authority required to run ANGA reconciliation' });
     }
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     return withTenant(tenantId, async (trx) => {
       const units = (await sql<any>`
         SELECT u.*, p.pn, p.description, p.prohibited
-        FROM gereji_anga_stock_units u
-        JOIN gereji_anga_parts p ON p.id = u.part_id AND p.tenant_id = u.tenant_id
+        FROM gulax_anga_stock_units u
+        JOIN gulax_anga_parts p ON p.id = u.part_id AND p.tenant_id = u.tenant_id
         WHERE u.tenant_id = ${tenantId}::uuid
           AND NOT EXISTS (
-            SELECT 1 FROM gereji_transactable_units tu
+            SELECT 1 FROM gulax_transactable_units tu
             WHERE tu.tenant_id = u.tenant_id AND tu.anga_stock_unit_id = u.id
           )
       `.execute(trx)).rows;
@@ -379,12 +379,12 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
           : 'quarantined';
         const cert = (await sql<any>`
           SELECT coalesce(form_number, document_url, id::text) AS ref
-          FROM gereji_anga_certificates
+          FROM gulax_anga_certificates
           WHERE tenant_id = ${tenantId}::uuid AND stock_unit_id = ${u.id}::uuid
           ORDER BY created_at DESC LIMIT 1
         `.execute(trx)).rows[0];
         const inserted = (await sql<any>`
-          INSERT INTO gereji_transactable_units (
+          INSERT INTO gulax_transactable_units (
             tenant_id, sku, name, anga_stock_unit_id, serial_number, lot_number,
             industry_key, compatible_industries, transaction_mode, availability_state,
             condition_code, quality_approved, prohibited_flag, certificate_ref,
@@ -403,7 +403,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
         `.execute(trx)).rows[0];
 
         const activeRes = (await sql<any>`
-          SELECT * FROM gereji_anga_hire_reservations
+          SELECT * FROM gulax_anga_hire_reservations
           WHERE tenant_id = ${tenantId}::uuid AND stock_unit_id = ${u.id}::uuid
             AND status IN ('held', 'confirmed', 'out')
           ORDER BY created_at DESC LIMIT 1
@@ -411,7 +411,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
 
         if (activeRes) {
           await sql`
-            INSERT INTO gereji_unit_commitments (
+            INSERT INTO gulax_unit_commitments (
               tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
               starts_at, ends_at, notes, committed_by
             ) VALUES (
@@ -430,7 +430,7 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
               : mappedState === 'rented' ? 'rental_out'
                 : 'rental_reservation';
           await sql`
-            INSERT INTO gereji_unit_commitments (
+            INSERT INTO gulax_unit_commitments (
               tenant_id, unit_id, commitment_type, reference_id, status, notes, committed_by
             ) VALUES (
               ${tenantId}::uuid, ${inserted.id}::uuid, ${cType},
@@ -446,12 +446,12 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
 
       const totals = (await sql<any>`
         SELECT
-          (SELECT count(*)::int FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS source_units,
-          (SELECT coalesce(sum(quantity), 0)::numeric::float8 FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS source_quantity,
-          (SELECT count(*)::int FROM gereji_anga_stock_units su JOIN gereji_anga_parts p ON p.id = su.part_id WHERE su.tenant_id = ${tenantId}::uuid AND p.prohibited = true) AS source_prohibited,
-          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS target_migrated_units,
-          (SELECT coalesce(sum(stock_quantity), 0)::numeric::float8 FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS target_quantity,
-          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL AND prohibited_flag = true) AS target_prohibited
+          (SELECT count(*)::int FROM gulax_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS source_units,
+          (SELECT coalesce(sum(quantity), 0)::numeric::float8 FROM gulax_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS source_quantity,
+          (SELECT count(*)::int FROM gulax_anga_stock_units su JOIN gulax_anga_parts p ON p.id = su.part_id WHERE su.tenant_id = ${tenantId}::uuid AND p.prohibited = true) AS source_prohibited,
+          (SELECT count(*)::int FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS target_migrated_units,
+          (SELECT coalesce(sum(stock_quantity), 0)::numeric::float8 FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS target_quantity,
+          (SELECT count(*)::int FROM gulax_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL AND prohibited_flag = true) AS target_prohibited
       `.execute(trx)).rows[0];
 
       return {
@@ -470,27 +470,27 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
 
   // Safe migration rollback rehearsal: removes ONLY migrated target rows while keeping legacy ANGA source tables intact
   server.post('/rollback-anga', async (request, reply) => {
-    if (!isManager(request.gerejiUser) && !canSignOffAviationQuality(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser) && !canSignOffAviationQuality(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager or aviation quality authority required to rollback ANGA migration' });
     }
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const deletedCommitments = await sql<any>`
-        DELETE FROM gereji_unit_commitments
+        DELETE FROM gulax_unit_commitments
         WHERE tenant_id = ${tenantId}::uuid
           AND unit_id IN (
-            SELECT id FROM gereji_transactable_units
+            SELECT id FROM gulax_transactable_units
             WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL
           )
         RETURNING id
       `.execute(trx);
       const deletedUnits = await sql<any>`
-        DELETE FROM gereji_transactable_units
+        DELETE FROM gulax_transactable_units
         WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL
         RETURNING id
       `.execute(trx);
       const sourceCount = (await sql<{ c: number }>`
-        SELECT count(*)::int AS c FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid
+        SELECT count(*)::int AS c FROM gulax_anga_stock_units WHERE tenant_id = ${tenantId}::uuid
       `.execute(trx)).rows[0].c;
       return {
         rolled_back_units: deletedUnits.rows.length,

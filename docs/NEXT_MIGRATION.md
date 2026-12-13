@@ -32,7 +32,7 @@ deploy/contabo/nginx  gateway config: render-config.sh, gateway-entrypoint.sh, s
 - **API in development:** `next.config.ts` rewrites the API paths to `127.0.0.1:3001` (before the catch-all). In production nginx does it.
 - **Build gotchas (fixed):** Tailwind's own production optimiser unquotes `[class*="-tabs "]`, which Next's cssnano rejects, so `optimize: false` (Next minifies instead). `@hudumika/types` is aliased to its source, because a production build would otherwise take its stale `dist/` and drop newer exports. `tsconfig.json` includes `../web/src` with `composite` off so Next's typecheck covers the app.
 - **Page titles:** the root layout sets no `metadata.title`. Next streams metadata and rendered its `<title>` after the app mounted, overwriting the per-page title from `AutoSEO` (found by the screenshot baseline). The default title is a plain `<title>` in `app/layout.tsx`'s `<head>`.
-- **Plan gate:** `RequireAppEnabled` used to render the app while entitlements loaded. Under Next the app loads sooner, so a gated app (Tuma, Gereji, Ngao, LexCore) called the API first and its 403 popped an "Error" dialog over "Not included in your plan". It now shows `PageLoading` until entitlements arrive (cached per session), and `resetEntitlementsCache()` refetches for mounted consumers. This race existed under Vite too, hidden by slower dev loading.
+- **Plan gate:** `RequireAppEnabled` used to render the app while entitlements loaded. Under Next the app loads sooner, so a gated app (Tuma, Gulax, Ngao, LexCore) called the API first and its 403 popped an "Error" dialog over "Not included in your plan". It now shows `PageLoading` until entitlements arrive (cached per session), and `resetEntitlementsCache()` refetches for mounted consumers. This race existed under Vite too, hidden by slower dev loading.
 - **Verified 2026-12-02:** `next build --webpack` passes (typecheck included, 0 import warnings); the standalone server (`node apps/next/server.js`) served /login, the API rewrite and static files with 200, and the hub, ClearOS, FinOps, SEAL and Custodia rendered with their headings.
 - **Next version:** 16.4.6. 16.0–16.4.4 carry moderate advisories (npm audit, Dec 2026); tuma-web is still on 16.4.3.
 
@@ -155,7 +155,7 @@ deploy/contabo/nginx  gateway config: render-config.sh, gateway-entrypoint.sh, s
 
 - 35 products now have their own route under `app/(products)/<prefix>/[[...path]]`:
   - `finance`/`finops`, `clearos`, `nexushr`, `bliss`, `cloud`, `complyos`, `seal`, `email`, `crm`, `contacts`, `store`, `ondi`, `tracking`, `cargotracker`;
-  - `cms`, `studio`, `onsite`, `hudubi`, `petti`, `sms`, `developer`, `travel`, `tuma`, `lexcore`, `ngao`, `gereji`, `zentra`, `pulse`;
+  - `cms`, `studio`, `onsite`, `hudubi`, `petti`, `sms`, `developer`, `travel`, `tuma`, `lexcore`, `ngao`, `gulax`, `zentra`, `pulse`;
   - `calendar`, `tasks`, `projects`, `notes`, `sign`, `lens`, `design-system`.
 - **The registry** (`products.ts`) mirrors App.tsx:
   - Prefixes for each product.

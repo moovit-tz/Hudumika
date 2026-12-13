@@ -41,8 +41,8 @@ export function FinanceClient({
       setSearch(String((e as CustomEvent).detail ?? ""))
       setPage(1)
     }
-    window.addEventListener("gereji:filter-query", onFilter)
-    return () => window.removeEventListener("gereji:filter-query", onFilter)
+    window.addEventListener("gulax:filter-query", onFilter)
+    return () => window.removeEventListener("gulax:filter-query", onFilter)
   }, [])
 
   useEffect(() => {

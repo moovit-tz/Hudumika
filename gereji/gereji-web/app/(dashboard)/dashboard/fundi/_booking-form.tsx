@@ -66,7 +66,7 @@ export function BookingForm({
       ? { customer_id: f.customer_id, asset_id: f.asset_id, industry_key: f.industry_key, requested_tasks: tasks, preferred_date: preferred, assigned_provider_id: f.assigned_provider_id || null }
       : { requested_tasks: tasks, preferred_date: preferred, assigned_provider_id: f.assigned_provider_id || null, internal_notes: f.internal_notes || null }
     setSaving(true)
-    const res = await fetch(mode === "new" ? "/api/gereji-v2/bookings" : `/api/gereji-v2/bookings/${bookingId}`, {
+    const res = await fetch(mode === "new" ? "/api/gulax-v2/bookings" : `/api/gulax-v2/bookings/${bookingId}`, {
       method: mode === "new" ? "POST" : "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

@@ -14,9 +14,9 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -37,7 +37,7 @@ interface DraftLine { part_id: string; serial: string }
 
 const OUTCOME_BADGE: Record<string, 'gray' | 'success' | 'warning' | 'error'> = { pending: 'gray', accepted: 'success', quarantined: 'warning', rejected: 'error' };
 
-export function GerejiAngaGoodsReceipts() {
+export function GulaxAngaGoodsReceipts() {
   const [rows, setRows] = useState<Receipt[]>([]);
   const [parts, setParts] = useState<Part[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -157,7 +157,7 @@ export function GerejiAngaGoodsReceipts() {
   const acceptedLines = allDemoLines.filter((l) => l.inspection_outcome === 'accepted').length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Goods"
@@ -166,9 +166,9 @@ export function GerejiAngaGoodsReceipts() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> Receive Shipment</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="goods receipts & receiving inspections" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="goods receipts & receiving inspections" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Goods Receipts', value: rows.length, icon: 'package', tone: 'teal', sub: 'Inbound PO deliveries', delta: 'Logged', deltaTone: 'neutral' },
           { label: 'Pending QA Inspection', value: isDemo ? pendingLines : 'Expand row', icon: 'clock', tone: 'gold', sub: 'Held in QUARANTINE', delta: pendingLines > 0 ? 'Inspect' : 'Clear', deltaTone: pendingLines > 0 ? 'warn' : 'pos' },
@@ -180,7 +180,7 @@ export function GerejiAngaGoodsReceipts() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {rows.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="package"
               title="No goods receipts yet"
               description="Record an inbound supplier shipment to auto-create quarantined stock units for QA inspection."

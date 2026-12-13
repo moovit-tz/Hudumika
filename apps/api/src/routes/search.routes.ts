@@ -56,7 +56,7 @@ const CATEGORY_APP: Record<string, string> = {
   campaigns:    'sms',
   sms_templates: 'sms',
   parcels:      'tuma',
-  garage_vehicles: 'gereji',
+  garage_vehicles: 'gulax',
   matters:      'lexcore',
   permits:      'complyos',
   web_pages:    'onesite',
@@ -458,7 +458,7 @@ export async function searchRoutes(fastify: FastifyInstance) {
       if (campaigns.length) data.campaigns = campaigns.map((x: any) => ({ id: x.id, label: x.name, sublabel: pretty(x.status) || clip(x.body), path: `/sms/campaigns/${x.id}` }));
       if (smsTemplates.length) data.sms_templates = smsTemplates.map((x: any) => ({ id: x.id, label: x.name, sublabel: clip(x.body), path: '/sms/templates' }));
       if (parcels.length) data.parcels = parcels.map((x: any) => ({ id: x.id, label: x.parcel_number, sublabel: [x.name, x.recipient_name].filter(Boolean).join(' → ') || pretty(x.status), path: '/tuma/parcels' }));
-      if (garageVehicles.length) data.garage_vehicles = garageVehicles.map((x: any) => ({ id: x.id, label: x.registration, sublabel: [x.make, x.model].filter(Boolean).join(' ') || null, path: '/gereji/vehicles' }));
+      if (garageVehicles.length) data.garage_vehicles = garageVehicles.map((x: any) => ({ id: x.id, label: x.registration, sublabel: [x.make, x.model].filter(Boolean).join(' ') || null, path: '/gulax/vehicles' }));
       if (matters.length) data.matters = matters.map((x: any) => ({ id: x.id, label: x.matter_number, sublabel: clip(x.title), path: '/lexcore/matters' }));
       if (permits.length) data.permits = permits.map((x: any) => ({ id: x.id, label: x.name, sublabel: [x.cert_number, x.agency_name].filter(Boolean).join(' · ') || null, path: '/complyos/vault' }));
       if (webPages.length) data.web_pages = webPages.map((x: any) => ({ id: x.id, label: x.title || x.slug, sublabel: x.slug ? `/${x.slug}` : pretty(x.status), path: '/cms?v=pages' }));

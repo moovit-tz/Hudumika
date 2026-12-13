@@ -26,9 +26,9 @@ describe('hudumikaIdentityResolver', () => {
   it('asks Hudumika /v1/gulax/me and returns its user, role upper-cased, scopes from the token', async () => {
     const { impl, calls } = stubFetch([() => json(200, meBody)]);
     const resolve = hudumikaIdentityResolver('http://hud.test/', impl);
-    const r = await resolve(token({ scope: 'openid gereji.read', exp: Math.floor(Date.now() / 1000) + 3600 }));
+    const r = await resolve(token({ scope: 'openid gulax.read', exp: Math.floor(Date.now() / 1000) + 3600 }));
     expect(calls).toEqual(['http://hud.test/v1/gulax/me']);
-    expect(r).toEqual({ ok: true, identity: { sub: 'u1', tenant_id: 't1', role: 'MANAGER', email: 'asha@example.test', name: 'Asha', scopes: ['openid', 'gereji.read'] } });
+    expect(r).toEqual({ ok: true, identity: { sub: 'u1', tenant_id: 't1', role: 'MANAGER', email: 'asha@example.test', name: 'Asha', scopes: ['openid', 'gulax.read'] } });
   });
 
   it('caches a success, so the second request does not call Hudumika again', async () => {

@@ -27,11 +27,11 @@ export function LanguageProvider({
   const [lang, setLangState] = useState<Lang>(initialLang)
 
   useEffect(() => {
-    const saved = localStorage.getItem("gereji-lang")
+    const saved = localStorage.getItem("gulax-lang")
     if (saved && isLang(saved) && saved !== lang) {
       setLangState(saved)
       document.documentElement.lang = saved
-      document.cookie = `gereji-lang=${saved}; path=/; max-age=31536000; SameSite=Lax`
+      document.cookie = `gulax-lang=${saved}; path=/; max-age=31536000; SameSite=Lax`
     } else {
       document.documentElement.lang = lang
     }
@@ -40,10 +40,10 @@ export function LanguageProvider({
 
   const setLang = useCallback((code: Lang) => {
     setLangState(code)
-    localStorage.setItem("gereji-lang", code)
-    document.cookie = `gereji-lang=${code}; path=/; max-age=31536000; SameSite=Lax`
+    localStorage.setItem("gulax-lang", code)
+    document.cookie = `gulax-lang=${code}; path=/; max-age=31536000; SameSite=Lax`
     document.documentElement.lang = code
-    window.dispatchEvent(new CustomEvent("gereji-lang-change", { detail: code }))
+    window.dispatchEvent(new CustomEvent("gulax-lang-change", { detail: code }))
     router.refresh()
   }, [router])
 

@@ -89,7 +89,7 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
 
     await withTenant(tenantA, async (trx) => {
       await sql`
-        INSERT INTO gereji_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
+        INSERT INTO gulax_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
         VALUES (${tenantA}::uuid, 'cars', 'Cars & Light Vehicles', true, true)
       `.execute(trx);
     });
@@ -97,15 +97,15 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
 
   afterAll(async () => {
     await app?.close();
-    await withTenant(tenantA, (trx) => sql`DELETE FROM gereji_service_catalog WHERE tenant_id = ${tenantA}::uuid`.execute(trx));
-    await withTenant(tenantB, (trx) => sql`DELETE FROM gereji_service_catalog WHERE tenant_id = ${tenantB}::uuid`.execute(trx));
+    await withTenant(tenantA, (trx) => sql`DELETE FROM gulax_service_catalog WHERE tenant_id = ${tenantA}::uuid`.execute(trx));
+    await withTenant(tenantB, (trx) => sql`DELETE FROM gulax_service_catalog WHERE tenant_id = ${tenantB}::uuid`.execute(trx));
     await sql`DELETE FROM tenants WHERE id IN (${tenantA}::uuid, ${tenantB}::uuid)`.execute(db);
   }, 60000);
 
   it('auto-seeds LYC automotive services on first GET and lets managers create & price services', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/services',
+      url: '/v1/gulax/services',
       headers: { authorization: `Bearer test:${ownerA}:${tenantA}` },
     });
     expect(res.statusCode).toBe(200);
@@ -116,7 +116,7 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
     // Junior tech cannot create services
     const denied = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/services',
+      url: '/v1/gulax/services',
       headers: { authorization: `Bearer test:${juniorA}:${tenantA}` },
       payload: {
         industry_key: 'cars',
@@ -130,7 +130,7 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
     // Manager creates custom service in custom industry
     const created = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/services',
+      url: '/v1/gulax/services',
       headers: { authorization: `Bearer test:${ownerA}:${tenantA}` },
       payload: {
         industry_key: 'marine',
@@ -151,7 +151,7 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
     // Tenant B cannot update Tenant A's service
     const cross = await app.inject({
       method: 'PATCH',
-      url: `/v1/gereji/services/${createdId}`,
+      url: `/v1/gulax/services/${createdId}`,
       headers: { authorization: `Bearer test:${ownerB}:${tenantB}` },
       payload: { default_price: 1 },
     });
@@ -160,7 +160,7 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
     // Tenant A updates price
     const updated = await app.inject({
       method: 'PATCH',
-      url: `/v1/gereji/services/${createdId}`,
+      url: `/v1/gulax/services/${createdId}`,
       headers: { authorization: `Bearer test:${ownerA}:${tenantA}` },
       payload: { default_price: 345000, is_active: true },
     });
@@ -170,7 +170,7 @@ describe.skipIf(!DB_AVAILABLE)('Service Catalog API & RLS Integration', () => {
     // Bulk seed all 13 industries for Tenant A
     const seeded = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/services/seed',
+      url: '/v1/gulax/services/seed',
       headers: { authorization: `Bearer test:${ownerA}:${tenantA}` },
       payload: { scope: 'all' },
     });

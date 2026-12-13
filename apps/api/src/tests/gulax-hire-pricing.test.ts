@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { priceHire, roundUnits, HirePricingError, type HireTerms } from '../lib/gereji-hire-pricing.js';
+import { priceHire, roundUnits, HirePricingError, type HireTerms } from '../lib/gulax-hire-pricing.js';
 
 const at = (s: string) => new Date(`2026-12-0${s}Z`);
 const hourly: HireTerms = { basis: 'elapsed_hour', rate: 25000, minimum_units: 4, rounding: 'up', grace_minutes: 15, late_rate: 40000 };

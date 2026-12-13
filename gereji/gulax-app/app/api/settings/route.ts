@@ -1,5 +1,5 @@
 import { errorResponse } from "@/lib/hudumika/client"
-import { getSettings, updateSettings, toMeta, type GerejiSettings } from "@/lib/data/settings"
+import { getSettings, updateSettings, toMeta, type GulaxSettings } from "@/lib/data/settings"
 
 /** Defaults shown before Hudumika answers (and the type the settings page is written against). */
 export const DEFAULT_META = {
@@ -38,10 +38,10 @@ export async function POST(req: Request) {
       patch = { prefs: { quotePrefix: d.quotePrefix, jobCardPrefix: d.jobCardPrefix, invoiceDueDays: Number(d.invoiceDueDays), invoiceFooter: d.invoiceFooter, quoteFooter: d.quoteFooter, showTaxOnInvoice: bool(d.showTaxOnInvoice) } }
       break
     case "localization":
-      patch = { prefs: { timezone: d.timezone, dateFormat: d.dateFormat, mileageUnit: d.mileageUnit as GerejiSettings["prefs"]["mileageUnit"], ...(d.locale ? { locale: d.locale as GerejiSettings["prefs"]["locale"] } : {}) } }
+      patch = { prefs: { timezone: d.timezone, dateFormat: d.dateFormat, mileageUnit: d.mileageUnit as GulaxSettings["prefs"]["mileageUnit"], ...(d.locale ? { locale: d.locale as GulaxSettings["prefs"]["locale"] } : {}) } }
       break
     case "vehicles":
-      patch = { prefs: { defaultFuelType: d.defaultFuelType, mileageUnit: d.mileageUnit as GerejiSettings["prefs"]["mileageUnit"], requireMileageOnCheckin: bool(d.requireMileageOnCheckin), allowWalkinBooking: bool(d.allowWalkinBooking), autoGenerateJobNumber: bool(d.autoGenerateJobNumber) } }
+      patch = { prefs: { defaultFuelType: d.defaultFuelType, mileageUnit: d.mileageUnit as GulaxSettings["prefs"]["mileageUnit"], requireMileageOnCheckin: bool(d.requireMileageOnCheckin), allowWalkinBooking: bool(d.allowWalkinBooking), autoGenerateJobNumber: bool(d.autoGenerateJobNumber) } }
       break
     case "notifications":
       patch = { prefs: { notifyNewJob: bool(d.notifyNewJob), notifyJobComplete: bool(d.notifyJobComplete), notifyInvoicePaid: bool(d.notifyInvoicePaid), notifyLowStock: bool(d.notifyLowStock) } }
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       patch = {
         modules: { marketplace: bool(d.enableMarketplace), insurance: bool(d.enableInsurance), finance: bool(d.enableFinance), anga: bool(d.enableAnga) },
         prefs: {
-          ...(d.storeShipping ? { storeShipping: d.storeShipping as GerejiSettings["prefs"]["storeShipping"] } : {}),
+          ...(d.storeShipping ? { storeShipping: d.storeShipping as GulaxSettings["prefs"]["storeShipping"] } : {}),
           storeShippingRate: Number(d.storeShippingRate) || 0,
           ...(d.storeReturnPolicy !== undefined ? { storeReturnPolicy: d.storeReturnPolicy } : {}),
           ...(d.storeTerms !== undefined ? { storeTerms: d.storeTerms } : {}),
@@ -60,11 +60,11 @@ export async function POST(req: Request) {
     case "branding":
       patch = {
         branding: {
-          theme: d.theme as GerejiSettings["branding"]["theme"],
-          ...(d.headingFont ? { headingFont: d.headingFont as GerejiSettings["branding"]["headingFont"] } : {}),
+          theme: d.theme as GulaxSettings["branding"]["theme"],
+          ...(d.headingFont ? { headingFont: d.headingFont as GulaxSettings["branding"]["headingFont"] } : {}),
           accent: d.accent,
           cardRadius: Number(d.cardRadius),
-          density: d.density as GerejiSettings["branding"]["density"],
+          density: d.density as GulaxSettings["branding"]["density"],
         },
       }
       break

@@ -278,7 +278,7 @@ export function hasGulaxPermission(
   const resolved = resolveGulaxRole(role);
   if (!resolved) return false;
   if (grantedScopes && grantedScopes.length > 0) {
-    if (permission.startsWith('manage:') && !grantedScopes.includes('gereji.write')) {
+    if (permission.startsWith('manage:') && !grantedScopes.includes('gulax.write')) {
       return false;
     }
     if (permission === 'manage:anga-quality' && grantedScopes.includes('manage:anga-quality')) {

@@ -6,7 +6,7 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { disburseLoan, recordLoanRepayment, reverseLoanRepayment, refundLoanCredit, payoffLoan } from '../services/industry-domains.service.js';
 
 /**
- * Gulax asset-finance applications, /v1/gereji/financing.
+ * Gulax asset-finance applications, /v1/gulax/financing.
  *
  * Applications are real FinOps lending records: a `finance_industry_work` (industry 'lending')
  * plus a `finance_loans` row, both written in one transaction. Staff record and price an
@@ -15,7 +15,7 @@ import { disburseLoan, recordLoanRepayment, reverseLoanRepayment, refundLoanCred
  * (services/industry-domains.service.ts), which post to the general ledger (migration 961):
  * disbursement Dr 1140 / Cr cash-bank; repayment Dr cash-bank / Cr 1140 principal, 4610
  * interest, 2150 overpayment. Loan principal is a receivable, never a cost of the asset, so it
- * cannot inflate lifetime cost (the TCO in gereji-assets excludes 'loan_principal').
+ * cannot inflate lifetime cost (the TCO in gulax-assets excludes 'loan_principal').
  *
  * Before disbursement the schedule shown is a preview computed here; disbursement stores the
  * real schedule, dated from the payout day.
@@ -72,9 +72,9 @@ export function loanSchedule(t: z.infer<typeof terms>, start = new Date()) {
   return { rows, total_interest, total_payable: r2(principal + total_interest), first_instalment: rows[0]?.total_due ?? 0 };
 }
 
-export async function gerejiFinancingRoutes(server: FastifyInstance) {
+export async function gulaxFinancingRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
   server.setErrorHandler((error: any, _req, reply) => {
     if (error?.name === 'ZodError') return reply.status(400).send({ error: 'Validation failed', details: error.issues });
     const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
@@ -113,7 +113,7 @@ export async function gerejiFinancingRoutes(server: FastifyInstance) {
       const l = (await sql<any>`select * from (${loanQuery(tenantId)}) x where x.id = ${id}`.execute(trx)).rows[0];
       if (!l) throw new HttpError(404, 'Application not found');
       const spec = typeof l.specifications === 'string' ? JSON.parse(l.specifications) : l.specifications ?? {};
-      const asset = spec.asset_id ? (await sql<any>`select id, permanent_code, name, registration_or_hull from gereji_assets where tenant_id = ${tenantId} and id = ${spec.asset_id}`.execute(trx)).rows[0] ?? null : null;
+      const asset = spec.asset_id ? (await sql<any>`select id, permanent_code, name, registration_or_hull from gulax_assets where tenant_id = ${tenantId} and id = ${spec.asset_id}`.execute(trx)).rows[0] ?? null : null;
       const stored = (await sql<any>`select instalment_no, due_date, principal_due::float8, interest_due::float8, total_due::float8,
           principal_paid::float8, interest_paid::float8, status from finance_loan_schedule
         where tenant_id = ${tenantId} and loan_id = ${id} order by instalment_no`.execute(trx)).rows;
@@ -156,11 +156,11 @@ export async function gerejiFinancingRoutes(server: FastifyInstance) {
       const cust = (await sql<any>`select id, name from customers where tenant_id = ${tenantId} and id = ${b.customer_id}`.execute(trx)).rows[0];
       if (!cust) throw new HttpError(400, 'Choose a customer in this workspace');
       if (b.asset_id) {
-        const a = (await sql<any>`select id from gereji_assets where tenant_id = ${tenantId} and id = ${b.asset_id}`.execute(trx)).rows[0];
+        const a = (await sql<any>`select id from gulax_assets where tenant_id = ${tenantId} and id = ${b.asset_id}`.execute(trx)).rows[0];
         if (!a) throw new HttpError(400, 'Choose an asset in this workspace');
       }
       // A retried submit (same key) returns the application it already created.
-      await sql`select pg_advisory_xact_lock(hashtext(${'gereji_finance:' + tenantId}))`.execute(trx);
+      await sql`select pg_advisory_xact_lock(hashtext(${'gulax_finance:' + tenantId}))`.execute(trx);
       const again = (await sql<any>`select l.id from finance_loans l join finance_industry_work w on w.id = l.work_id
         where l.tenant_id = ${tenantId} and w.specifications->>'request_key' = ${b.request_key}`.execute(trx)).rows[0];
       if (again) return { id: again.id, replayed: true };
@@ -169,7 +169,7 @@ export async function gerejiFinancingRoutes(server: FastifyInstance) {
       const n = (await sql<{ n: number }>`select coalesce(max(substring(loan_number from ${4}::int)::int), 0) + 1 as n from finance_loans
         where tenant_id = ${tenantId} and loan_number ~ '^AF-[0-9]+$'`.execute(trx)).rows[0].n;
       const loanNumber = `AF-${String(n).padStart(5, '0')}`;
-      const spec = { source: 'gereji', asset_id: b.asset_id ?? null, item: b.item_description, price: b.price, deposit: b.deposit, request_key: b.request_key };
+      const spec = { source: 'gulax', asset_id: b.asset_id ?? null, item: b.item_description, price: b.price, deposit: b.deposit, request_key: b.request_key };
       const work = (await sql<any>`insert into finance_industry_work (tenant_id, industry, name, customer_id, currency, budget, specifications, reference, created_by, status)
         values (${tenantId}, 'lending', ${`Asset finance ${loanNumber}: ${b.item_description}`.slice(0, 200)}, ${b.customer_id}, ${currency}, ${b.principal},
           ${JSON.stringify(spec)}, ${`WORK-${loanNumber}`}, ${request.user.sub}, 'draft') returning id`.execute(trx)).rows[0];

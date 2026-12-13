@@ -21,9 +21,9 @@ import { computeAogSla } from '../lib/anga-aog-sla.js';
 
 const PAUSE_REASONS = ['AWAITING_CUSTOMER', 'PUBLIC_HOLIDAY', 'CARRIER_DELAY', 'CUSTOMS_QUERY'] as const;
 
-export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
+export async function gulaxAngaAogRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
-  fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  fastify.addHook('preHandler', requireEntitlement('gulax.anga'));
   // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
@@ -44,7 +44,7 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
 
   async function slaFor(trx: Transaction<Database>, tenantId: string, caseRow: { opened_at: Date; target_resolution_at: Date | null }, caseId: string) {
     if (!caseRow.target_resolution_at) return null;
-    const pauses = await trx.selectFrom('gereji_anga_aog_pause_events').select(['paused_at', 'resumed_at'])
+    const pauses = await trx.selectFrom('gulax_anga_aog_pause_events').select(['paused_at', 'resumed_at'])
       .where('tenant_id', '=', tenantId).where('case_id', '=', caseId).execute();
     return computeAogSla({
       openedAt: caseRow.opened_at, targetResolutionAt: caseRow.target_resolution_at,
@@ -55,7 +55,7 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
 
   fastify.get('/aog-cases', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const cases = await trx.selectFrom('gereji_anga_aog_cases').selectAll()
+      const cases = await trx.selectFrom('gulax_anga_aog_cases').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('opened_at', 'desc').limit(200).execute();
       const withSla = await Promise.all(cases.map(async c => ({ ...c, sla: await slaFor(trx, request.user.tenant_id, c, c.id) })));
       return { cases: withSla };
@@ -71,7 +71,7 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
       assigned_officer_id: z.string().uuid().optional(), target_resolution_at: z.string().optional(), notes: z.string().optional(),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const [row] = await trx.insertInto('gereji_anga_aog_cases').values({
+      const [row] = await trx.insertInto('gulax_anga_aog_cases').values({
         tenant_id: request.user.tenant_id, rfq_id: body.rfq_id ?? null, customer_id: body.customer_id ?? null,
         aircraft_reg: body.aircraft_reg ?? null, aircraft_type: body.aircraft_type ?? null, operator: body.operator ?? null,
         station: body.station ?? null, pn_required: body.pn_required ?? null, criticality: body.criticality,
@@ -80,7 +80,7 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
         notes: body.notes ?? null, created_by: request.user.sub,
       } as any).returningAll().execute();
 
-      await trx.insertInto('gereji_anga_aog_milestone_events').values({
+      await trx.insertInto('gulax_anga_aog_milestone_events').values({
         tenant_id: request.user.tenant_id, case_id: row.id, milestone: 'REQUEST_RECEIVED', reached_at: row.opened_at,
       }).execute();
       reply.status(201);
@@ -91,12 +91,12 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
   fastify.get('/aog-cases/:id', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const aogCase = await trx.selectFrom('gereji_anga_aog_cases').selectAll()
+      const aogCase = await trx.selectFrom('gulax_anga_aog_cases').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!aogCase) throw { statusCode: 404, message: 'Case not found' };
-      const milestoneHistory = await trx.selectFrom('gereji_anga_aog_milestone_events').selectAll()
+      const milestoneHistory = await trx.selectFrom('gulax_anga_aog_milestone_events').selectAll()
         .where('case_id', '=', id).where('tenant_id', '=', request.user.tenant_id).orderBy('reached_at', 'asc').execute();
-      const pauseHistory = await trx.selectFrom('gereji_anga_aog_pause_events').selectAll()
+      const pauseHistory = await trx.selectFrom('gulax_anga_aog_pause_events').selectAll()
         .where('case_id', '=', id).where('tenant_id', '=', request.user.tenant_id).orderBy('paused_at', 'asc').execute();
       const sla = await slaFor(trx, request.user.tenant_id, aogCase, id);
       return { ...aogCase, milestone_history: milestoneHistory, pause_history: pauseHistory, sla };
@@ -106,11 +106,11 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
   fastify.post('/aog-cases/:id/advance', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const aogCase = await trx.selectFrom('gereji_anga_aog_cases').selectAll()
+      const aogCase = await trx.selectFrom('gulax_anga_aog_cases').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!aogCase) throw { statusCode: 404, message: 'Case not found' };
 
-      const openPause = await trx.selectFrom('gereji_anga_aog_pause_events').select('id')
+      const openPause = await trx.selectFrom('gulax_anga_aog_pause_events').select('id')
         .where('case_id', '=', id).where('tenant_id', '=', request.user.tenant_id).where('resumed_at', 'is', null).executeTakeFirst();
       if (openPause) throw { statusCode: 409, message: 'Case is paused — resume it before advancing' };
 
@@ -120,10 +120,10 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
       assertCanAdvance(aogCase.current_milestone, target);
 
       const now = new Date();
-      await trx.insertInto('gereji_anga_aog_milestone_events').values({
+      await trx.insertInto('gulax_anga_aog_milestone_events').values({
         tenant_id: request.user.tenant_id, case_id: id, milestone: target, reached_at: now,
       }).execute();
-      const [updated] = await trx.updateTable('gereji_anga_aog_cases').set({ current_milestone: target as any, updated_at: now })
+      const [updated] = await trx.updateTable('gulax_anga_aog_cases').set({ current_milestone: target as any, updated_at: now })
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
       return updated;
     });
@@ -133,16 +133,16 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { reason } = z.object({ reason: z.enum(PAUSE_REASONS) }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const aogCase = await trx.selectFrom('gereji_anga_aog_cases').select('id')
+      const aogCase = await trx.selectFrom('gulax_anga_aog_cases').select('id')
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!aogCase) throw { statusCode: 404, message: 'Case not found' };
 
-      const openPause = await trx.selectFrom('gereji_anga_aog_pause_events').select('id')
+      const openPause = await trx.selectFrom('gulax_anga_aog_pause_events').select('id')
         .where('case_id', '=', id).where('tenant_id', '=', request.user.tenant_id).where('resumed_at', 'is', null).executeTakeFirst();
       if (openPause) throw { statusCode: 409, message: 'Case already has an open pause' };
 
       try {
-        const [pause] = await trx.insertInto('gereji_anga_aog_pause_events')
+        const [pause] = await trx.insertInto('gulax_anga_aog_pause_events')
           .values({ tenant_id: request.user.tenant_id, case_id: id, reason })
           .returningAll().execute();
         reply.status(201);
@@ -160,11 +160,11 @@ export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
   fastify.post('/aog-cases/:id/resume', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const openPause = await trx.selectFrom('gereji_anga_aog_pause_events').select('id')
+      const openPause = await trx.selectFrom('gulax_anga_aog_pause_events').select('id')
         .where('case_id', '=', id).where('tenant_id', '=', request.user.tenant_id).where('resumed_at', 'is', null).executeTakeFirst();
       if (!openPause) throw { statusCode: 409, message: 'Case has no open pause' };
 
-      const [resumed] = await trx.updateTable('gereji_anga_aog_pause_events').set({ resumed_at: new Date() })
+      const [resumed] = await trx.updateTable('gulax_anga_aog_pause_events').set({ resumed_at: new Date() })
         .where('id', '=', openPause.id).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
       return resumed;
     });

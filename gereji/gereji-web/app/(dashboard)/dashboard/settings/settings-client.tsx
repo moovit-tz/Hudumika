@@ -19,6 +19,8 @@ import type { LucideIcon } from "lucide-react"
 import { Glyph } from "@/components/ui/glyph"
 import { applyFont, applySkin, HEADING_FONT_OPTIONS, setDeviceFont, setDeviceSkin, type HeadingFont } from "@/lib/skin"
 import { NumberInput } from "@/components/ui/number-input"
+import { SettingsArt } from "./settings-art"
+import "./settings.css"
 
 type Company = {
   id: string; name: string; slug: string; country: string | null; currency: string
@@ -76,7 +78,7 @@ function ToggleRow({ label, desc, name, value, onChange }: {
 
 function SectionHeader({ title, desc }: { title: string; desc: string }) {
   return (
-    <div className="st-mb24">
+    <div className="st-mb24 st-sec-head">
       <div className="st-sec-title">{title}</div>
       <div className="st-sec-desc">{desc}</div>
       <div className="st-divider" />
@@ -258,10 +260,10 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
 
   return (
 
-    <div className="st-wrap">
+    <div className="st-wrap stg">
       {/* ── Left nav ── */}
       <aside className="st-nav">
-        <div className="st-nav-head">Settings</div>
+        <div className="st-nav-head">Settings · {company.name}</div>
         {SECTIONS.map(s => {
           const isActive = active === s.id
           return (
@@ -287,7 +289,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
       {/* ── Content ── */}
       <div ref={contentRef} className="st-content">
         {!canEdit && (
-          <div className="st-info-blue st-mb20" role="status">
+          <div className="st-info-blue st-mb20 st-span" role="status">
             You can view these settings. Only workspace admins can change them.
           </div>
         )}
@@ -566,7 +568,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         {active === "branding" && (
           <form onSubmit={handleSubmit("branding")}>
             <SectionHeader title="Branding" desc="Make Gulax feel like your workshop. The gold Gulax defaults stay underneath; an accent must keep button text readable." />
-            <fieldset className="gereji-theme-picker" disabled={!canEdit}>
+            <fieldset className="gulax-theme-picker" disabled={!canEdit}>
               <legend className="g-label">Workspace theme</legend>
               {(["classic", "atmosphere"] as const).map(theme => (
                 <label key={theme}>
@@ -582,7 +584,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                 </label>
               ))}
             </fieldset>
-            <fieldset className="gereji-theme-picker" disabled={!canEdit}>
+            <fieldset className="gulax-theme-picker" disabled={!canEdit}>
               <legend className="g-label">Heading font (applies to all themes)</legend>
               {HEADING_FONT_OPTIONS.map(font => (
                 <label key={font.id}>
@@ -676,6 +678,9 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         )}
 
       </div>
+
+      {/* ── Illustration and what each section changes ── */}
+      <SettingsArt section={active} label={SECTIONS.find(s => s.id === active)?.label ?? "Settings"} Icon={SECTIONS.find(s => s.id === active)?.Icon ?? Briefcase} />
     </div>
   )
 }

@@ -11,12 +11,12 @@ const app = () => getApp();
 const call = async (method: any, url: string, payload?: any, t = a, tok?: string) =>
   (await app()).inject({ method, url, headers: authHeaders(tok ?? t.token), ...(payload !== undefined ? { payload } : {}) });
 const anon = async (method: any, url: string, payload?: any) => (await app()).inject({ method, url, ...(payload !== undefined ? { payload } : {}) });
-const P = '/v1/gereji/supplier-portal';
-const L = '/v1/gereji-supplier-link';
+const P = '/v1/gulax/supplier-portal';
+const L = '/v1/gulax-supplier-link';
 
 beforeAll(async () => {
   a = await createTestTenant(); b = await createTestTenant();
-  for (const t of [a, b]) await withTenant(t.tenantId, trx => trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true } }) as any }).execute());
+  for (const t of [a, b]) await withTenant(t.tenantId, trx => trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true } }) as any }).execute());
 }, 120000);
 
 afterAll(async () => {
@@ -31,7 +31,7 @@ it('staff add a supplier and issue a link; only the hash is stored', async () =>
   const l = await call('POST', `${P}/suppliers/${supplier}/link`, { days: 7 });
   expect(l.statusCode, l.body).toBe(201);
   token = l.json().token; expect(l.json().path).toBe(`/supplier/${token}`);
-  const stored = await withTenant(a.tenantId, trx => trx.selectFrom('gereji_supplier_portal_links').select(['token_hash', 'created_by']).where('tenant_id', '=', a.tenantId).execute());
+  const stored = await withTenant(a.tenantId, trx => trx.selectFrom('gulax_supplier_portal_links').select(['token_hash', 'created_by']).where('tenant_id', '=', a.tenantId).execute());
   expect(stored.length).toBe(1); expect(stored[0].token_hash).not.toBe(token);
   expect(stored[0].created_by).toBe(a.userId);                         // who issued it is recorded
   const list = (await call('GET', `${P}/suppliers`)).json();
@@ -53,7 +53,7 @@ it('the supplier keeps a price list through the link, and every change is in the
   const h = (await call('GET', `${P}/listings/${listing}/history`)).json();
   expect(h.map((x: any) => x.action)).toEqual(['updated', 'created']);
   expect(h[0].changes.unit_price).toEqual([45000, 47500]); expect(h[0].via).toBe('supplier_link');
-  await expect_rejects(withTenant(a.tenantId, trx => sql`update gereji_supplier_listing_history set via = 'staff' where tenant_id = ${a.tenantId}`.execute(trx)));
+  await expect_rejects(withTenant(a.tenantId, trx => sql`update gulax_supplier_listing_history set via = 'staff' where tenant_id = ${a.tenantId}`.execute(trx)));
 });
 
 it('staff can hide a listing but cannot edit the supplier\'s price', async () => {

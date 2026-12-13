@@ -286,7 +286,7 @@ export const NAV_CONFIGS: Record<AppId, NavCategory[]> = {
   tuma:          [],
   lexcore:       [],
   ngao:          [],
-  gereji:        [],
+  gulax:        [],
   zentra:        [],
   pulse:         [],
 };

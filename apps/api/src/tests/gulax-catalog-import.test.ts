@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { parseCsv, csvToRecords, normaliseRow, contentHash, findDuplicateKeys } from '../lib/gereji-catalog-import.js';
+import { parseCsv, csvToRecords, normaliseRow, contentHash, findDuplicateKeys } from '../lib/gulax-catalog-import.js';
 
-describe('gereji catalogue import — CSV', () => {
+describe('gulax catalogue import — CSV', () => {
   it('parses quotes, doubled quotes, CRLF and a BOM', () => {
     const rows = parseCsv('﻿a,b,c\r\n"x, y","say ""hi""",3\r\n\r\n');
     expect(rows).toEqual([['a', 'b', 'c'], ['x, y', 'say "hi"', '3']]);
@@ -12,7 +12,7 @@ describe('gereji catalogue import — CSV', () => {
   });
 });
 
-describe('gereji catalogue import — validation', () => {
+describe('gulax catalogue import — validation', () => {
   it('accepts a good part and keys it by SKU when the feed has no id', () => {
     const r = normaliseRow('parts', { oem_pn: '04465-60320', name: 'Pad', list_price: '185,000' }, 2);
     expect(r.ok).toBe(true);
@@ -40,7 +40,7 @@ describe('gereji catalogue import — validation', () => {
   });
 });
 
-describe('gereji catalogue import — idempotency', () => {
+describe('gulax catalogue import — idempotency', () => {
   it('hashes the same content the same regardless of key order', () => {
     expect(contentHash({ a: 1, b: [1, { c: 2, d: 3 }] })).toBe(contentHash({ b: [1, { d: 3, c: 2 }], a: 1 }));
     expect(contentHash({ a: 1 })).not.toBe(contentHash({ a: 2 }));

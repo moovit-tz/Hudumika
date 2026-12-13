@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import type { IdentityResolver } from '../lib/identity.js';
 
-export interface GerejiJwtUser {
+export interface GulaxJwtUser {
   sub: string;
   tenant_id: string;
   role: string;
@@ -15,7 +15,7 @@ export interface GerejiJwtUser {
 
 declare module 'fastify' {
   interface FastifyRequest {
-    gerejiUser: GerejiJwtUser;
+    gulaxUser: GulaxJwtUser;
   }
   interface FastifyInstance {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
@@ -29,20 +29,20 @@ export const STAFF_ROLES = new Set([
 ]);
 export const AVIATION_QUALITY_ROLES = new Set(['SUPER_ADMIN', 'TENANT_ADMIN', 'ADMIN', 'OWNER', 'MANAGER', 'AVIATION_QUALITY']);
 
-export function isManager(user: GerejiJwtUser): boolean {
+export function isManager(user: GulaxJwtUser): boolean {
   return MANAGER_ROLES.has(String(user.role).toUpperCase());
 }
 
-export function isStaff(user: GerejiJwtUser): boolean {
+export function isStaff(user: GulaxJwtUser): boolean {
   return STAFF_ROLES.has(String(user.role).toUpperCase());
 }
 
-export function isCustomerOrFleet(user: GerejiJwtUser): boolean {
+export function isCustomerOrFleet(user: GulaxJwtUser): boolean {
   const r = String(user.role).toUpperCase();
   return r === 'CUSTOMER' || r === 'FLEET_REP';
 }
 
-export function canSignOffAviationQuality(user: GerejiJwtUser): boolean {
+export function canSignOffAviationQuality(user: GulaxJwtUser): boolean {
   if (AVIATION_QUALITY_ROLES.has(String(user.role).toUpperCase())) return true;
   return (user.scopes ?? []).includes('manage:anga-quality');
 }
@@ -81,14 +81,14 @@ export function registerAuth(server: FastifyInstance, resolveIdentity: IdentityR
     const id = result.identity;
 
     // An Ondi app token may only change data if the user granted this app write access.
-    if (id.scopes && !SAFE_METHODS.has(request.method) && !id.scopes.includes('gereji.write')) {
+    if (id.scopes && !SAFE_METHODS.has(request.method) && !id.scopes.includes('gulax.write')) {
       return reply.status(403).send({ error: 'This sign-in can read Gulax but was not granted write access' });
     }
 
     let profiles: Array<{ profile_type: string; customer_id: string | null }>;
     try {
       profiles = await withTenant(id.tenant_id, async (trx) => (await sql<{ profile_type: string; customer_id: string | null }>`
-        SELECT profile_type, customer_id::text AS customer_id FROM gereji_profiles
+        SELECT profile_type, customer_id::text AS customer_id FROM gulax_profiles
         WHERE tenant_id = ${id.tenant_id}::uuid AND user_id = ${id.sub}::uuid AND status = 'active'
       `.execute(trx)).rows);
     } catch (err) {
@@ -97,7 +97,7 @@ export function registerAuth(server: FastifyInstance, resolveIdentity: IdentityR
     }
 
     const mapped = gulaxRoleFor(id.role, profiles);
-    request.gerejiUser = {
+    request.gulaxUser = {
       sub: id.sub,
       tenant_id: id.tenant_id,
       role: mapped.role,
@@ -112,7 +112,7 @@ export function registerAuth(server: FastifyInstance, resolveIdentity: IdentityR
 export function requireRole(allowed: string[]) {
   const set = new Set(allowed.map((r) => r.toUpperCase()));
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const role = String(request.gerejiUser?.role ?? '').toUpperCase();
+    const role = String(request.gulaxUser?.role ?? '').toUpperCase();
     if (!set.has(role)) {
       return reply.status(403).send({ error: 'Insufficient role permissions for this action' });
     }

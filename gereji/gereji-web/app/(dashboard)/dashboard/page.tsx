@@ -34,7 +34,7 @@ export default async function DashboardPage() {
   const session = await auth()
   const currency = await getCurrency()
   const cookieStore = await cookies()
-  const rawLang = cookieStore.get("gereji-lang")?.value
+  const rawLang = (cookieStore.get("gulax-lang") ?? cookieStore.get("gereji-lang"))?.value
   const lang: Lang = isLang(rawLang) ? rawLang : "en"
   const t = (k: string) => translate(lang, k)
 

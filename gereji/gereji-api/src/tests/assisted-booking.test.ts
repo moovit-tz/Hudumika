@@ -80,7 +80,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
 
     await withTenant(tenantA, async (trx) => {
       await sql`
-        INSERT INTO gereji_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
+        INSERT INTO gulax_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
         VALUES
           (${tenantA}::uuid, 'cars', 'Cars & Light Vehicles', true, true),
           (${tenantA}::uuid, 'motorcycles', 'Motorcycles', false, true)
@@ -97,7 +97,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_profiles (tenant_id, user_id, profile_type, display_name, phone, email, customer_id, status)
+        INSERT INTO gulax_profiles (tenant_id, user_id, profile_type, display_name, phone, email, customer_id, status)
         VALUES
           (${tenantA}::uuid, ${custUserA}::uuid, 'customer', 'Amina Motors Customer', '+255712000101', 'amina@ab.test', ${customerA}::uuid, 'active'),
           (${tenantA}::uuid, ${fundiA}::uuid, 'independent_fundi', 'Juma Fundi', '+255712000202', 'juma@ab.test', null, 'active'),
@@ -105,26 +105,26 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, registration_or_hull, owner_customer_id, meter_type, current_meter, status)
+        INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, registration_or_hull, owner_customer_id, meter_type, current_meter, status)
         VALUES
           (${motoAssetA}::uuid, ${tenantA}::uuid, 'AB-MOTO-01', 'motorcycle', 'motorcycles', 'Honda Boxer BM150', 'MC 101 TZ', ${customerA}::uuid, 'km', 12400, 'active'),
           (${fleetCarAssetA}::uuid, ${tenantA}::uuid, 'AB-FLEET-01', 'car', 'cars', 'Toyota Hilux Fleet 4x4', 'T 800 FLX', ${customerA}::uuid, 'km', 58000, 'active')
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_fleet_authorizations (tenant_id, fleet_rep_user_id, customer_id, asset_id, can_view_history, can_approve_estimates, can_book_service, status)
+        INSERT INTO gulax_fleet_authorizations (tenant_id, fleet_rep_user_id, customer_id, asset_id, can_view_history, can_approve_estimates, can_book_service, status)
         VALUES (${tenantA}::uuid, ${fleetRepUserA}::uuid, ${customerA}::uuid, ${fleetCarAssetA}::uuid, true, true, true, 'active')
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_asset_service_items (id, tenant_id, asset_id, task_code, title, meter_unit, interval_days, interval_meter, status, due_reason)
+        INSERT INTO gulax_asset_service_items (id, tenant_id, asset_id, task_code, title, meter_unit, interval_days, interval_meter, status, due_reason)
         VALUES
           (${overdueMotoTaskId}::uuid, ${tenantA}::uuid, ${motoAssetA}::uuid, 'MOTO-OIL-5K', 'Overdue 5,000 km Oil & Chain Service', 'km', 90, 5000, 'overdue', 'Overdue by 1,200 km'),
           (${overdueRaceTaskId}::uuid, ${tenantA}::uuid, ${motoAssetA}::uuid, 'MOTO-BRK-RACE', 'Overdue Front Brake Shoe Replacement', 'km', 180, 10000, 'overdue', 'Overdue brake check')
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_transactable_units (id, tenant_id, sku, name, serial_number, industry_key, compatible_industries, transaction_mode, availability_state, stock_quantity, sale_price, rental_daily_rate, deposit_amount)
+        INSERT INTO gulax_transactable_units (id, tenant_id, sku, name, serial_number, industry_key, compatible_industries, transaction_mode, availability_state, stock_quantity, sale_price, rental_daily_rate, deposit_amount)
         VALUES
           (${partUnitId}::uuid, ${tenantA}::uuid, 'PRT-OIL-KIT', 'Motorcycle Service Kit', 'KIT-SN-001', 'motorcycles', '["motorcycles"]'::jsonb, 'sale_only', 'available', 1, 35000, 0, 0),
           (${rentalUnitId}::uuid, ${tenantA}::uuid, 'RNT-LOANER-01', 'Loaner Compression Tester & Stand', 'RNT-SN-001', 'motorcycles', '["motorcycles","cars"]'::jsonb, 'rental_only', 'available', 1, 0, 25000, 50000)
@@ -133,16 +133,16 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
 
     await withTenant(tenantB, async (trx) => {
       await sql`INSERT INTO customers (id, tenant_id, name) VALUES (${customerB}::uuid, ${tenantB}::uuid, 'Tenant B Confidential Customer')`.execute(trx);
-      await sql`INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id) VALUES (${otherTenantAssetB}::uuid, ${tenantB}::uuid, 'TB-CAR-01', 'car', 'cars', 'Tenant B Private Sedan', ${customerB}::uuid)`.execute(trx);
+      await sql`INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id) VALUES (${otherTenantAssetB}::uuid, ${tenantB}::uuid, 'TB-CAR-01', 'car', 'cars', 'Tenant B Private Sedan', ${customerB}::uuid)`.execute(trx);
     });
   }, 60000);
 
   afterAll(async () => {
     await app?.close();
     await withTenant(tenantA, async (trx) => {
-      await sql`DELETE FROM gereji_unit_commitments WHERE tenant_id = ${tenantA}::uuid`.execute(trx);
-      await sql`DELETE FROM gereji_booking_audit_log WHERE tenant_id = ${tenantA}::uuid`.execute(trx);
-      await sql`DELETE FROM gereji_service_bookings WHERE tenant_id = ${tenantA}::uuid`.execute(trx);
+      await sql`DELETE FROM gulax_unit_commitments WHERE tenant_id = ${tenantA}::uuid`.execute(trx);
+      await sql`DELETE FROM gulax_booking_audit_log WHERE tenant_id = ${tenantA}::uuid`.execute(trx);
+      await sql`DELETE FROM gulax_service_bookings WHERE tenant_id = ${tenantA}::uuid`.execute(trx);
     });
     await sql`DELETE FROM tenants WHERE id IN (${tenantA}::uuid, ${tenantB}::uuid)`.execute(db);
   }, 60000);
@@ -151,7 +151,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     const slotStart = new Date(Date.now() + 26 * 3600_000).toISOString();
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
       payload: {
         customer_id: customerA,
@@ -183,7 +183,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Customer portal sees the booking and customer instructions, NEVER staff_only_notes
     const custView = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer test:${custUserA}:${tenantA}` },
     });
     expect(custView.statusCode).toBe(200);
@@ -196,7 +196,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Provider work queue sees who requested it and whom to contact
     const provView = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer test:${fundiA}:${tenantA}` },
     });
     expect(provView.statusCode).toBe(200);
@@ -206,7 +206,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
 
     // Maintenance item remains overdue until actual service completion
     const itemStatus = await withTenant(tenantA, async (trx) =>
-      (await sql<{ status: string }>`SELECT status FROM gereji_asset_service_items WHERE tenant_id = ${tenantA}::uuid AND id = ${overdueMotoTaskId}::uuid`.execute(trx)).rows[0]?.status,
+      (await sql<{ status: string }>`SELECT status FROM gulax_asset_service_items WHERE tenant_id = ${tenantA}::uuid AND id = ${overdueMotoTaskId}::uuid`.execute(trx)).rows[0]?.status,
     );
     expect(itemStatus).toBe('overdue');
   });
@@ -214,7 +214,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
   it('3. Admin books for a fleet driver whose company pays, routing financial approval to authorized fleet approver', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
       payload: {
         customer_id: customerA,
@@ -243,19 +243,19 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Fleet approver sees the booking and can approve an estimate sent by the provider
     await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bk.id}/transition`,
+      url: `/v1/gulax/bookings/${bk.id}/transition`,
       headers: { authorization: `Bearer test:${fundiA}:${tenantA}` },
       payload: { action: 'accept' },
     });
     await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bk.id}/transition`,
+      url: `/v1/gulax/bookings/${bk.id}/transition`,
       headers: { authorization: `Bearer test:${fundiA}:${tenantA}` },
       payload: { action: 'send_estimate', customer_estimate_total: 185000 },
     });
     const approved = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bk.id}/transition`,
+      url: `/v1/gulax/bookings/${bk.id}/transition`,
       headers: { authorization: `Bearer test:${fleetRepUserA}:${tenantA}` },
       payload: { action: 'approve_estimate' },
     });
@@ -269,7 +269,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     const [rAdmin, rCust] = await Promise.all([
       app.inject({
         method: 'POST',
-        url: '/v1/gereji/bookings',
+        url: '/v1/gulax/bookings',
         headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
         payload: {
           customer_id: customerA,
@@ -282,7 +282,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
       }),
       app.inject({
         method: 'POST',
-        url: '/v1/gereji/bookings',
+        url: '/v1/gulax/bookings',
         headers: { authorization: `Bearer test:${custUserA}:${tenantA}` },
         payload: {
           customer_id: customerA,
@@ -305,7 +305,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
   it('5. Cross-tenant asset reference is rejected without exposing tenant B customer data', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
       payload: {
         customer_id: customerA,
@@ -321,7 +321,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
   it('6. Cancelling an assisted booking with reserved part & rental releases stock, retains audit, and leaves task due', async () => {
     const createRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
       payload: {
         customer_id: customerA,
@@ -339,7 +339,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Verify units became reserved
     const statesDuring = await withTenant(tenantA, async (trx) =>
       (await sql<{ id: string; availability_state: string }>`
-        SELECT id, availability_state FROM gereji_transactable_units WHERE tenant_id = ${tenantA}::uuid AND id IN (${partUnitId}::uuid, ${rentalUnitId}::uuid)
+        SELECT id, availability_state FROM gulax_transactable_units WHERE tenant_id = ${tenantA}::uuid AND id IN (${partUnitId}::uuid, ${rentalUnitId}::uuid)
       `.execute(trx)).rows,
     );
     expect(statesDuring.every((u) => u.availability_state === 'reserved')).toBe(true);
@@ -347,7 +347,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Cancel booking
     const cancelRes = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${booking.id}/transition`,
+      url: `/v1/gulax/bookings/${booking.id}/transition`,
       headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
       payload: { action: 'cancel', reason: 'Customer postponed by phone' },
     });
@@ -357,7 +357,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Units restored to available & commitments released
     const statesAfter = await withTenant(tenantA, async (trx) =>
       (await sql<{ availability_state: string }>`
-        SELECT availability_state FROM gereji_transactable_units WHERE tenant_id = ${tenantA}::uuid AND id IN (${partUnitId}::uuid, ${rentalUnitId}::uuid)
+        SELECT availability_state FROM gulax_transactable_units WHERE tenant_id = ${tenantA}::uuid AND id IN (${partUnitId}::uuid, ${rentalUnitId}::uuid)
       `.execute(trx)).rows,
     );
     expect(statesAfter.every((u) => u.availability_state === 'available')).toBe(true);
@@ -365,7 +365,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
     // Audit history retains both created and cancel events
     const auditRes = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/bookings/${booking.id}/audit`,
+      url: `/v1/gulax/bookings/${booking.id}/audit`,
       headers: { authorization: `Bearer test:${adminA}:${tenantA}` },
     });
     expect(auditRes.statusCode).toBe(200);
@@ -375,7 +375,7 @@ describe.skipIf(!DB_AVAILABLE)('Assisted Booking Acceptance Tests (Workspace Adm
 
     // Overdue task remains overdue
     const dueStatus = await withTenant(tenantA, async (trx) =>
-      (await sql<{ status: string }>`SELECT status FROM gereji_asset_service_items WHERE tenant_id = ${tenantA}::uuid AND id = ${overdueRaceTaskId}::uuid`.execute(trx)).rows[0]?.status,
+      (await sql<{ status: string }>`SELECT status FROM gulax_asset_service_items WHERE tenant_id = ${tenantA}::uuid AND id = ${overdueRaceTaskId}::uuid`.execute(trx)).rows[0]?.status,
     );
     expect(dueStatus).toBe('overdue');
   });

@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/utils"
 import { im } from "../_call"
 
 /** The exact wording the customer agrees to; its version is recorded with the consent. */
-const CONSENT_VERSION = "gereji-insurance-consent-2026-12"
+const CONSENT_VERSION = "gulax-insurance-consent-2026-12"
 const CONSENT_TEXT = "I agree that this business may send my quote request, and only the documents ticked for each insurer, to the insurers listed. Each insurer may use them only to quote, insure this asset and handle claims under a policy I take from it."
 const DOCS: [string, string][] = [["national_id", "National ID"], ["driving_licence", "Driving licence"], ["logbook", "Logbook"], ["valuation_report", "Valuation report"],
   ["inspection_photos", "Inspection photos"], ["proposal_form", "Proposal form"], ["other", "Other"]]

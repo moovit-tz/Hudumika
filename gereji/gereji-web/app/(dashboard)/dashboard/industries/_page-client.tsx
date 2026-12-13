@@ -177,7 +177,7 @@ export default function IndustriesOnboardingPage() {
     setErr("")
     setLoadState("loading")
     try {
-      const res = await fetch("/api/gereji-v2/industries")
+      const res = await fetch("/api/gulax-v2/industries")
       if (!res.ok) {
         const detail = await res.json().catch(() => null)
         throw new Error(res.status === 401 ? "Your session has expired. Sign in again to load workspace industries."
@@ -232,7 +232,7 @@ export default function IndustriesOnboardingPage() {
   async function toggleIndustry(ind: (typeof combinedIndustries)[number], modes?: string[]) {
     setSaving(true); setMsg(""); setErr("")
     const isNowEnabled = !ind.is_enabled
-    const res = await fetch("/api/gereji-v2/industries/configure", {
+    const res = await fetch("/api/gulax-v2/industries/configure", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -264,7 +264,7 @@ export default function IndustriesOnboardingPage() {
     if (has && current.length <= 1) return
     const nextModes = has ? current.filter((m) => m !== modeId) : [...current, modeId]
     setSaving(true); setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/industries/configure", {
+    const res = await fetch("/api/gulax-v2/industries/configure", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -292,7 +292,7 @@ export default function IndustriesOnboardingPage() {
 
   async function setAsDefault(ind: (typeof combinedIndustries)[number]) {
     setSaving(true); setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/industries/configure", {
+    const res = await fetch("/api/gulax-v2/industries/configure", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -323,7 +323,7 @@ export default function IndustriesOnboardingPage() {
     e.preventDefault()
     if (!customKey.trim() || !customName.trim()) return
     setSaving(true); setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/industries/configure", {
+    const res = await fetch("/api/gulax-v2/industries/configure", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -352,7 +352,7 @@ export default function IndustriesOnboardingPage() {
   async function addDestination(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true); setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/industries/payment-destinations", {
+    const res = await fetch("/api/gulax-v2/industries/payment-destinations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(destForm),
@@ -371,7 +371,7 @@ export default function IndustriesOnboardingPage() {
 
   async function toggleDestinationVerify(d: PaymentDestination) {
     setSaving(true); setMsg(""); setErr("")
-    const res = await fetch(`/api/gereji-v2/industries/payment-destinations/${encodeURIComponent(d.id)}/verify`, {
+    const res = await fetch(`/api/gulax-v2/industries/payment-destinations/${encodeURIComponent(d.id)}/verify`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_verified: !d.is_verified }),

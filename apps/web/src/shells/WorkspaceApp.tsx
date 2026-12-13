@@ -77,7 +77,7 @@ export const APP_PALETTE_SLOT: Record<ShellAppId, number> = {
   tuma: 5,    // fleet & freight — parcel delivery logistics
   lexcore: 2, // compliance & legal — law firm ERP
   ngao: 2,    // compliance & legal — privacy/data protection
-  gereji: 3,  // warehouse & stock — automotive workshop uses shared inventory
+  gulax: 3,  // warehouse & stock — automotive workshop uses shared inventory
   zentra: 2,  // compliance, trust & risk
   pulse: 6,   // support, comms & relationships — marketing sits with CRM, Email, SMS
 };

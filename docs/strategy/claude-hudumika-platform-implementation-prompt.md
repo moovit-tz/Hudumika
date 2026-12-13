@@ -46,7 +46,7 @@ Business product family 2: Hudumika Industries.
 Customer-facing solutions:
 - Hudumika for Logistics / Supply Chain: composed ClearOS, SEAL, HuduFreight/tracking and Tuma capabilities, with role-appropriate configurations.
 - Hudumika for Retail / Distribution: POS, commercial inventory, purchasing, financial controls and retail workflows.
-- Hudumika for Automotive: Gereji workshop experience composed with shared parts inventory, purchasing, POS and FinOps.
+- Hudumika for Automotive: Gulax workshop experience composed with shared parts inventory, purchasing, POS and FinOps.
 - Hudumika for Legal / Professional Services: LexCore domain capabilities after source verification.
 - Ngao: a cross-industry privacy/data-protection compliance product or capability pack, available across the appropriate solutions; it is not a replacement for baseline platform security or ComplyOS by default.
 - Future industry packs should use the same extension contracts.
@@ -54,7 +54,7 @@ Customer-facing solutions:
 Tuma web and API are two components of ONE product, not two separately billed applications.
 LexCore and Ngao are two user-requested app identities. Preserve distinct user journeys and commercial identities where justified while deduplicating overlapping implementation; do not delete one from scope because the sources overlap.
 
-Retain recognizable endorsed app brands: ClearOS, SEAL, HuduFreight, Tuma, Gereji, LexCore and Ngao. Reuse stable existing IDs and URL bookmarks where appropriate. Display-name changes must not silently rename database keys, pricing IDs or roles.
+Retain recognizable endorsed app brands: ClearOS, SEAL, HuduFreight, Tuma, Gulax, LexCore and Ngao. Reuse stable existing IDs and URL bookmarks where appropriate. Display-name changes must not silently rename database keys, pricing IDs or roles.
 
 Do not use HuduPlus as the industry family: it already appears in historical plan naming. Distinguish:
 - product family;
@@ -134,7 +134,7 @@ Likewise, adapt LexCore/Ngao's Prisma schema and providers to the existing DB/st
 
 One owner per fact:
 - Finance owns company books, journals, fiscal periods, receivables/payables, payment allocations and accounting postings.
-- Commercial Inventory owns company-owned stock, reservations, movement valuation and availability used by POS and Gereji.
+- Commercial Inventory owns company-owned stock, reservations, movement valuation and availability used by POS and Gulax.
 - Procurement owns purchasing workflows.
 - SEAL owns custody/customer-owned/bonded lots, owner provenance and customs state. Do not flatten its ledger into commercial saleable inventory.
 - Tuma owns parcels, custody/transport events, offices, handovers and delivery lifecycle.
@@ -237,7 +237,7 @@ Deduplicate shared source implementation with LexCore and compare overlap with C
 
 Implement the composition and integration needed for working Retail and Automotive experiences, not an unrelated rewrite of every existing ERP screen. Inventory current POS/FinOps capabilities, then fill critical verified gaps in complete workflows.
 
-If Gereji has no supplied source, implement a scoped native workshop module from explicit acceptance cases: vehicle, inspection, repair estimate, customer approval, job card, parts reservation/issue/return, labour and invoice/payment links. Do not invent a source repository or promise unrequested dealer/insurance functionality.
+If Gulax has no supplied source, implement a scoped native workshop module from explicit acceptance cases: vehicle, inspection, repair estimate, customer approval, job card, parts reservation/issue/return, labour and invoice/payment links. Do not invent a source repository or promise unrequested dealer/insurance functionality.
 
 Existing ClearOS, SEAL, HuduFreight, FinOps and other workspace apps must continue working, with compatible deep links and branding settings. Do not silently remove legacy functionality because imported source provides something similar.
 
@@ -268,7 +268,7 @@ A. Revalidate baseline/instructions and inspect/pin sources.
 B. Map existing capabilities and audit blockers; fix shared prerequisites needed for safe integration.
 C. Implement catalogue/organization/entitlement evolution and legacy compatibility tests.
 D. Implement one true vertical slice per source product, then complete the audited retained feature matrix.
-E. Implement industry composition and shared finance/stock integration; finish Retail/Gereji scoped workflows.
+E. Implement industry composition and shared finance/stock integration; finish Retail/Gulax scoped workflows.
 F. Shadow-test billing, source data mapping and legacy subscriptions.
 G. Run cross-product regression, isolation, browser and recovery checks; produce a reviewable release package.
 
@@ -303,7 +303,7 @@ Use the repository's existing test tools; add meaningful regressions rather than
 - Legal: client→conflict check→matter→time/disbursement→approved bill→payment; confidential access and trust reconciliation.
 - Privacy: assessment/register or incident/rights workflow→evidence/document→review/completion; versioned content and deadlines.
 - Retail: purchase→receive→sale→stock/accounting→return/refund→reconciliation.
-- Gereji: vehicle→inspection/estimate→approval→job→parts/labour→invoice/payment; correct returned-parts and reservation behavior.
+- Gulax: vehicle→inspection/estimate→approval→job→parts/labour→invoice/payment; correct returned-parts and reservation behavior.
 - Concurrent edits, retries and interruption at critical transaction boundaries preserve ledger and audit invariants.
 - Events dispatch after commit; external effects are idempotent and recoverable.
 

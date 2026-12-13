@@ -16,10 +16,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -53,7 +53,7 @@ const CLAIM_TRANSITIONS: Record<string, string[]> = {
   approved: ['settled'], denied: ['closed'], settled: ['closed'], closed: [],
 };
 
-export function GerejiInsurance() {
+export function GulaxInsurance() {
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -176,7 +176,7 @@ export function GerejiInsurance() {
   const settledValue = claims.filter((c) => ['approved', 'settled'].includes(c.status)).reduce((s, c) => s + Number(c.approved_amount ?? c.claim_amount ?? 0), 0);
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'After-Sales']}
         titlePlain="Motor"
@@ -190,9 +190,9 @@ export function GerejiInsurance() {
         }
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="motor insurance policies & claims" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="motor insurance policies & claims" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Active Policies', value: activePolicies, icon: 'shield', tone: 'teal', sub: `${policies.length} total on file`, delta: `${policies.filter((p) => p.status === 'lapsed').length} lapsed`, deltaTone: policies.some((p) => p.status === 'lapsed') ? 'warn' : 'pos' },
           { label: 'Total Sum Insured', value: fmtTzs(totalSumInsured), icon: 'invoice', tone: 'blue', sub: 'Fleet insured value', delta: 'Comprehensive', deltaTone: 'neutral' },
@@ -202,7 +202,7 @@ export function GerejiInsurance() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={activeTab}
           onChange={setActiveTab}
           options={[
@@ -215,7 +215,7 @@ export function GerejiInsurance() {
       {loading ? <SectionLoading /> : activeTab === 'policies' ? (
         <SectionCard title="Motor Insurance Policies">
           {policies.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="shield"
               title="No motor policies yet"
               description="Record a comprehensive or third-party motor policy linked to a customer vehicle."
@@ -260,7 +260,7 @@ export function GerejiInsurance() {
       ) : (
         <SectionCard title="Accident & Repair Claims" action={<Button variant="outline" size="sm" onClick={() => setShowNewClaim(true)}><Icon name="plus" size={14} /> New Claim</Button>}>
           {claims.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="fileText"
               title="No insurance claims filed"
               description="Open a claim against an active policy to track assessor inspection, approval and settlement."

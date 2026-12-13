@@ -15,10 +15,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -39,7 +39,7 @@ interface Customer { id: string; name: string }
 const RESERVATION_BADGE: Record<string, 'gray' | 'info' | 'brand' | 'success' | 'error'> = { held: 'gray', confirmed: 'info', out: 'brand', returned: 'success', cancelled: 'error' };
 const RESERVATION_TRANSITIONS: Record<string, string[]> = { held: ['confirmed', 'cancelled'], confirmed: ['out', 'cancelled'], out: ['returned'], returned: [], cancelled: [] };
 
-export function GerejiAngaRental() {
+export function GulaxAngaRental() {
   const [cards, setCards] = useState<RateCard[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [units, setUnits] = useState<StockUnit[]>([]);
@@ -147,7 +147,7 @@ export function GerejiAngaRental() {
   const availableUnits = units.filter((u) => u.availability === 'AVAILABLE');
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Tooling &"
@@ -161,9 +161,9 @@ export function GerejiAngaRental() {
         }
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="rental rate cards & hire reservations" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="rental rate cards & hire reservations" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Active On-Loan', value: outCount, icon: 'calendar', tone: 'teal', sub: 'Units dispatched to operators', delta: 'Mirrored to stock', deltaTone: 'pos' },
           { label: 'Upcoming Bookings', value: confirmedCount, icon: 'clock', tone: 'blue', sub: 'Held or confirmed', delta: 'Overlap-guarded', deltaTone: 'neutral' },
@@ -173,7 +173,7 @@ export function GerejiAngaRental() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={activeTab}
           onChange={setActiveTab}
           options={[
@@ -186,7 +186,7 @@ export function GerejiAngaRental() {
       {loading ? <SectionLoading /> : activeTab === 'reservations' ? (
         <SectionCard title="Hire Reservations">
           {reservations.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="calendar"
               title="No hire reservations yet"
               description="Reserve an available stock unit for an operator with automatic double-booking prevention."
@@ -244,7 +244,7 @@ export function GerejiAngaRental() {
       ) : (
         <SectionCard title="Rental Rate Cards">
           {cards.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="invoice"
               title="No rate cards configured"
               description="Define daily rates, minimum rental days and duration discount tiers."

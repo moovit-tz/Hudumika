@@ -31,7 +31,7 @@ type BookingAction = 'assign' | 'accept' | 'inspect' | 'record_evidence' | 'send
   | 'start_work' | 'complete' | 'partial_complete' | 'reschedule' | 'cancel';
 type Actor = 'customer' | 'provider' | 'staff';
 
-/** The states each action may start from (docs/gereji booking lifecycle). */
+/** The states each action may start from (docs/gulax booking lifecycle). */
 export const TRANSITION_FROM: Record<BookingAction, string[]> = {
   assign: ['requested', 'assigned', 'accepted', 'rescheduled'],
   accept: ['requested', 'assigned', 'rescheduled'],
@@ -126,7 +126,7 @@ async function checkQualifiedSignOff(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const assetRes = await sql<any>`
     SELECT a.asset_class, a.industry_key, a.specialist_meta
-    FROM gereji_assets a
+    FROM gulax_assets a
     WHERE a.tenant_id = ${tenantId}::uuid AND a.id = ${assetId}::uuid
   `.execute(trx);
   const ast = assetRes.rows[0];
@@ -144,7 +144,7 @@ async function checkQualifiedSignOff(
   // No role bypass: owners, admins and managers sign off regulated work only with their own credentials.
   const profRes = await sql<any>`
     SELECT profile_type, qualifications, trade_specialties, license_number, license_expires_at, verified_at, status
-    FROM gereji_profiles
+    FROM gulax_profiles
     WHERE tenant_id = ${tenantId}::uuid AND user_id = ${user.sub}::uuid AND status = 'active'
     ORDER BY created_at DESC
   `.execute(trx);
@@ -162,7 +162,7 @@ async function checkQualifiedSignOff(
   const roleUpper = String(user.role).toUpperCase();
   if (roleUpper === 'INDEPENDENT_FUNDI' || roleUpper === 'CONTRACTOR') {
     const caRes = await sql<any>`
-      SELECT 1 FROM gereji_contractor_assignments
+      SELECT 1 FROM gulax_contractor_assignments
       WHERE tenant_id = ${tenantId}::uuid AND contractor_user_id = ${user.sub}::uuid
         AND (asset_id = ${assetId}::uuid OR booking_id = ${bookingId ?? null}::uuid)
         AND scope = 'sign_off' AND status = 'accepted' AND ends_at > now()
@@ -180,22 +180,22 @@ async function loadAccessibleBooking(trx: any, user: { sub: string; tenant_id: s
   const t = user.tenant_id;
   const u = user.sub;
   const res = await sql<any>`
-    SELECT b.* FROM gereji_service_bookings b
+    SELECT b.* FROM gulax_service_bookings b
     WHERE b.tenant_id = ${t}::uuid AND b.id = ${id}::uuid
       AND (
         ${r} NOT IN ('CUSTOMER','FLEET_REP','CONTRACTOR','INDEPENDENT_FUNDI')
         OR (${r} = 'CUSTOMER' AND EXISTS (
-          SELECT 1 FROM gereji_profiles p WHERE p.tenant_id = b.tenant_id AND p.customer_id = b.customer_id
+          SELECT 1 FROM gulax_profiles p WHERE p.tenant_id = b.tenant_id AND p.customer_id = b.customer_id
             AND p.user_id = ${u}::uuid AND p.profile_type = 'customer' AND p.status = 'active'))
         OR (${r} = 'FLEET_REP' AND (
           b.financial_approver_user_id = ${u}::uuid
           OR EXISTS (
-            SELECT 1 FROM gereji_fleet_authorizations fa WHERE fa.tenant_id = b.tenant_id AND fa.asset_id = b.asset_id
+            SELECT 1 FROM gulax_fleet_authorizations fa WHERE fa.tenant_id = b.tenant_id AND fa.asset_id = b.asset_id
               AND fa.fleet_rep_user_id = ${u}::uuid AND fa.status = 'active' AND (fa.expires_at IS NULL OR fa.expires_at > now()))
         ))
         OR (${r} IN ('CONTRACTOR','INDEPENDENT_FUNDI') AND (
           b.assigned_provider_id = ${u}::uuid OR EXISTS (
-            SELECT 1 FROM gereji_contractor_assignments ca WHERE ca.tenant_id = b.tenant_id AND ca.contractor_user_id = ${u}::uuid
+            SELECT 1 FROM gulax_contractor_assignments ca WHERE ca.tenant_id = b.tenant_id AND ca.contractor_user_id = ${u}::uuid
               AND ca.booking_id = b.id AND ca.status IN ('pending','accepted') AND ca.ends_at > now())))
       )
     ${lock ? sql`FOR UPDATE OF b` : sql``}
@@ -208,7 +208,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
   // Context loader for Workspace Admin "Book for customer" workflow
   server.get('/bookings/assisted-context', async (request, reply) => {
-    if (!isStaff(request.gerejiUser)) {
+    if (!isStaff(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Workspace staff role required for assisted booking context' });
     }
     const q = z.object({
@@ -220,7 +220,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       industry_key: z.string().trim().max(64).optional(),
     }).parse(request.query);
 
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     const like = q.q ? `%${q.q.toLowerCase()}%` : null;
 
     return withTenant(tenantId, async (trx) => {
@@ -244,7 +244,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
           SELECT DISTINCT u.id, u.name, u.email, u.role,
                  gp.profile_type, gp.trade_specialties, gp.qualifications, gp.verified_at
           FROM users u
-          LEFT JOIN gereji_profiles gp ON gp.tenant_id = u.tenant_id AND gp.user_id = u.id AND gp.status = 'active'
+          LEFT JOIN gulax_profiles gp ON gp.tenant_id = u.tenant_id AND gp.user_id = u.id AND gp.status = 'active'
           WHERE u.tenant_id = ${tenantId}::uuid
             AND (
               upper(u.role) IN ('OWNER','ADMIN','TENANT_ADMIN','MANAGER','MECHANIC','TECHNICIAN','INDEPENDENT_FUNDI')
@@ -255,7 +255,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         `.execute(trx),
         sql<any>`
           SELECT industry_key, display_name, is_enabled, is_default
-          FROM gereji_workspace_industries
+          FROM gulax_workspace_industries
           WHERE tenant_id = ${tenantId}::uuid AND is_enabled = true
           ORDER BY is_default DESC, display_name ASC
         `.execute(trx),
@@ -264,7 +264,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       let prefilledReminder: any = null;
       if (q.reminder_id) {
         const rm = await sql<any>`
-          SELECT * FROM gereji_service_reminders WHERE tenant_id = ${tenantId}::uuid AND id = ${q.reminder_id}::uuid
+          SELECT * FROM gulax_service_reminders WHERE tenant_id = ${tenantId}::uuid AND id = ${q.reminder_id}::uuid
         `.execute(trx);
         prefilledReminder = rm.rows[0] ?? null;
       }
@@ -275,20 +275,20 @@ export async function bookingsRoutes(server: FastifyInstance) {
       let assetsRes: any[] = [];
       if (targetCustomerId) {
         const ar = await sql<any>`
-          SELECT * FROM gereji_assets
+          SELECT * FROM gulax_assets
           WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ${targetCustomerId}::uuid
           ORDER BY created_at DESC LIMIT 100
         `.execute(trx);
         assetsRes = ar.rows;
       } else {
         const ar = await sql<any>`
-          SELECT * FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 60
+          SELECT * FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 60
         `.execute(trx);
         assetsRes = ar.rows;
       }
 
       const activeAsset = targetAssetId
-        ? assetsRes.find((a) => a.id === targetAssetId) ?? (await sql<any>`SELECT * FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${targetAssetId}::uuid`.execute(trx)).rows[0] ?? null
+        ? assetsRes.find((a) => a.id === targetAssetId) ?? (await sql<any>`SELECT * FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${targetAssetId}::uuid`.execute(trx)).rows[0] ?? null
         : null;
 
       let components: any[] = [];
@@ -297,10 +297,10 @@ export async function bookingsRoutes(server: FastifyInstance) {
       let fleetApprovers: any[] = [];
       if (activeAsset) {
         const [compR, dueR, openR, fleetR] = await Promise.all([
-          sql<any>`SELECT id, component_name, position_code, serial_number, status FROM gereji_asset_components WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY component_name`.execute(trx),
-          sql<any>`SELECT * FROM gereji_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST`.execute(trx),
-          sql<any>`SELECT id, booking_number, status, preferred_date, slot_end_at, primary_service_item_id, requested_tasks, booking_channel, acting_staff_name FROM gereji_service_bookings WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid AND status NOT IN ('cancelled','declined','completed','partially_completed') ORDER BY created_at DESC`.execute(trx),
-          sql<any>`SELECT fa.*, u.name AS approver_name, u.email AS approver_email, u.role AS approver_role FROM gereji_fleet_authorizations fa JOIN users u ON u.id = fa.fleet_rep_user_id WHERE fa.tenant_id = ${tenantId}::uuid AND fa.asset_id = ${activeAsset.id}::uuid AND fa.status = 'active' AND fa.can_approve_estimates = true AND (fa.expires_at IS NULL OR fa.expires_at > now())`.execute(trx),
+          sql<any>`SELECT id, component_name, position_code, serial_number, status FROM gulax_asset_components WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY component_name`.execute(trx),
+          sql<any>`SELECT * FROM gulax_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST`.execute(trx),
+          sql<any>`SELECT id, booking_number, status, preferred_date, slot_end_at, primary_service_item_id, requested_tasks, booking_channel, acting_staff_name FROM gulax_service_bookings WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid AND status NOT IN ('cancelled','declined','completed','partially_completed') ORDER BY created_at DESC`.execute(trx),
+          sql<any>`SELECT fa.*, u.name AS approver_name, u.email AS approver_email, u.role AS approver_role FROM gulax_fleet_authorizations fa JOIN users u ON u.id = fa.fleet_rep_user_id WHERE fa.tenant_id = ${tenantId}::uuid AND fa.asset_id = ${activeAsset.id}::uuid AND fa.status = 'active' AND fa.can_approve_estimates = true AND (fa.expires_at IS NULL OR fa.expires_at > now())`.execute(trx),
         ]);
         components = compR.rows;
         dueItems = dueR.rows;
@@ -312,7 +312,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       const [servicesRes, partsRes, rentalsRes] = await Promise.all([
         sql<any>`
           SELECT id, industry_key, service_code, category, name, description, line_type, unit_label, currency, default_price, estimated_hours
-          FROM gereji_service_catalog
+          FROM gulax_service_catalog
           WHERE tenant_id = ${tenantId}::uuid AND is_active = true
             AND (${targetIndustry ?? null}::text IS NULL OR industry_key = ${targetIndustry ?? null})
           ORDER BY sort_order ASC, name ASC
@@ -320,7 +320,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         `.execute(trx),
         sql<any>`
           SELECT id, sku, name, serial_number, industry_key, compatible_industries, transaction_mode, availability_state, stock_quantity, sale_price, currency, prohibited_flag, quality_approved, certificate_ref
-          FROM gereji_transactable_units
+          FROM gulax_transactable_units
           WHERE tenant_id = ${tenantId}::uuid
             AND availability_state IN ('available', 'returned')
             AND transaction_mode IN ('sale_only', 'sale_or_rental')
@@ -330,7 +330,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         `.execute(trx),
         sql<any>`
           SELECT id, sku, name, serial_number, industry_key, compatible_industries, transaction_mode, availability_state, rental_daily_rate, deposit_amount, currency
-          FROM gereji_transactable_units
+          FROM gulax_transactable_units
           WHERE tenant_id = ${tenantId}::uuid
             AND availability_state IN ('available', 'returned')
             AND transaction_mode IN ('rental_only', 'sale_or_rental')
@@ -371,9 +371,9 @@ export async function bookingsRoutes(server: FastifyInstance) {
       customer_id: uuid.optional(),
       mine: z.enum(['1', 'true']).optional(),
     }).parse(request.query);
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const role = String(request.gerejiUser.role).toUpperCase();
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const role = String(request.gulaxUser.role).toUpperCase();
     // Company technicians see only bookings assigned to them; anyone can ask for just theirs (?mine=1, "My work").
     const mineOnly = q.mine !== undefined || ['MECHANIC', 'TECHNICIAN', 'SENIOR', 'JUNIOR'].includes(role);
 
@@ -382,9 +382,9 @@ export async function bookingsRoutes(server: FastifyInstance) {
         const res = await sql<any>`
           SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
                  loc.name AS branch_name, puser.name AS assigned_provider_name
-          FROM gereji_service_bookings b
-          JOIN gereji_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
-          JOIN gereji_profiles p ON p.customer_id = b.customer_id AND p.tenant_id = b.tenant_id
+          FROM gulax_service_bookings b
+          JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
+          JOIN gulax_profiles p ON p.customer_id = b.customer_id AND p.tenant_id = b.tenant_id
           LEFT JOIN locations loc ON loc.id = b.branch_id AND loc.tenant_id = b.tenant_id
           LEFT JOIN users puser ON puser.id = b.assigned_provider_id
           WHERE b.tenant_id = ${tenantId}::uuid
@@ -399,15 +399,15 @@ export async function bookingsRoutes(server: FastifyInstance) {
         const res = await sql<any>`
           SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
                  loc.name AS branch_name, puser.name AS assigned_provider_name
-          FROM gereji_service_bookings b
-          JOIN gereji_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
+          FROM gulax_service_bookings b
+          JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
           LEFT JOIN locations loc ON loc.id = b.branch_id AND loc.tenant_id = b.tenant_id
           LEFT JOIN users puser ON puser.id = b.assigned_provider_id
           WHERE b.tenant_id = ${tenantId}::uuid
             AND (
               b.financial_approver_user_id = ${userId}::uuid
               OR EXISTS (
-                SELECT 1 FROM gereji_fleet_authorizations fa
+                SELECT 1 FROM gulax_fleet_authorizations fa
                 WHERE fa.asset_id = b.asset_id AND fa.tenant_id = b.tenant_id
                   AND fa.fleet_rep_user_id = ${userId}::uuid
                   AND fa.status = 'active'
@@ -425,8 +425,8 @@ export async function bookingsRoutes(server: FastifyInstance) {
           SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
                  c.name AS customer_name, c.phone AS customer_phone, loc.name AS branch_name,
                  puser.name AS assigned_provider_name
-          FROM gereji_service_bookings b
-          JOIN gereji_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
+          FROM gulax_service_bookings b
+          JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
           JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id
           LEFT JOIN locations loc ON loc.id = b.branch_id AND loc.tenant_id = b.tenant_id
           LEFT JOIN users puser ON puser.id = b.assigned_provider_id
@@ -434,7 +434,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
             AND (
               b.assigned_provider_id = ${userId}::uuid
               OR EXISTS (
-                SELECT 1 FROM gereji_contractor_assignments ca
+                SELECT 1 FROM gulax_contractor_assignments ca
                 WHERE ca.tenant_id = b.tenant_id AND ca.contractor_user_id = ${userId}::uuid
                   AND ca.booking_id = b.id AND ca.status IN ('pending','accepted') AND ca.ends_at > now()
               )
@@ -448,8 +448,8 @@ export async function bookingsRoutes(server: FastifyInstance) {
         SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
                c.name AS customer_name, c.phone AS customer_phone,
                loc.name AS branch_name, puser.name AS assigned_provider_name
-        FROM gereji_service_bookings b
-        JOIN gereji_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
+        FROM gulax_service_bookings b
+        JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
         JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id
         LEFT JOIN locations loc ON loc.id = b.branch_id AND loc.tenant_id = b.tenant_id
         LEFT JOIN users puser ON puser.id = b.assigned_provider_id
@@ -512,10 +512,10 @@ export async function bookingsRoutes(server: FastifyInstance) {
       })).default([]),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const callerRole = String(request.gerejiUser.role).toUpperCase();
-    const callerIsStaff = isStaff(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const callerRole = String(request.gulaxUser.role).toUpperCase();
+    const callerIsStaff = isStaff(request.gulaxUser);
     const callerIsCustomer = callerRole === 'CUSTOMER' || callerRole === 'FLEET_REP';
 
     if (callerIsCustomer && (body.staff_only_notes || body.internal_notes || body.verbal_approval)) {
@@ -537,7 +537,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       createdOut = await withTenant(tenantId, async (trx) => {
         const aRes = await sql<any>`
           SELECT id, owner_customer_id, name, permanent_code, registration_or_hull, industry_key
-          FROM gereji_assets
+          FROM gulax_assets
           WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid
           FOR UPDATE
         `.execute(trx);
@@ -557,14 +557,14 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
         if (callerRole === 'CUSTOMER') {
           const own = await sql<any>`
-            SELECT 1 FROM gereji_profiles
+            SELECT 1 FROM gulax_profiles
             WHERE tenant_id = ${tenantId}::uuid AND user_id = ${actorId}::uuid
               AND customer_id = ${body.customer_id}::uuid AND profile_type = 'customer' AND status = 'active'
           `.execute(trx);
           if (!own.rows[0]) throw new BookingConflictError(403, 'You can only book for your own account');
         } else if (callerRole === 'FLEET_REP') {
           const fa = await sql<any>`
-            SELECT 1 FROM gereji_fleet_authorizations
+            SELECT 1 FROM gulax_fleet_authorizations
             WHERE tenant_id = ${tenantId}::uuid AND fleet_rep_user_id = ${actorId}::uuid
               AND asset_id = ${body.asset_id}::uuid AND status = 'active' AND can_book_service = true
               AND (expires_at IS NULL OR expires_at > now())
@@ -574,21 +574,21 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
         if (body.component_id) {
           const cmp = await sql<any>`
-            SELECT 1 FROM gereji_asset_components WHERE tenant_id = ${tenantId}::uuid AND id = ${body.component_id}::uuid AND asset_id = ${body.asset_id}::uuid
+            SELECT 1 FROM gulax_asset_components WHERE tenant_id = ${tenantId}::uuid AND id = ${body.component_id}::uuid AND asset_id = ${body.asset_id}::uuid
           `.execute(trx);
           if (!cmp.rows[0]) throw new BookingConflictError(400, 'Component not found on this asset');
         }
 
         if (linkedTaskId) {
           const it = await sql<any>`
-            SELECT id, status, title FROM gereji_asset_service_items
+            SELECT id, status, title FROM gulax_asset_service_items
             WHERE tenant_id = ${tenantId}::uuid AND id = ${linkedTaskId}::uuid AND asset_id = ${body.asset_id}::uuid
           `.execute(trx);
           if (!it.rows[0]) throw new BookingConflictError(400, 'Linked maintenance task not found on this asset');
 
           const dupTask = await sql<any>`
             SELECT id, booking_number, status, preferred_date
-            FROM gereji_service_bookings
+            FROM gulax_service_bookings
             WHERE tenant_id = ${tenantId}::uuid
               AND primary_service_item_id = ${linkedTaskId}::uuid
               AND status NOT IN ('completed','partially_completed','cancelled','declined')
@@ -619,7 +619,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
             await sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-slot:${tenantId}:${body.assigned_provider_id}`}))`.execute(trx);
             const overlap = await sql<any>`
               SELECT id, booking_number, preferred_date, slot_end_at
-              FROM gereji_service_bookings
+              FROM gulax_service_bookings
               WHERE tenant_id = ${tenantId}::uuid
                 AND assigned_provider_id = ${body.assigned_provider_id}::uuid
                 AND status NOT IN ('cancelled','declined','completed','partially_completed')
@@ -653,7 +653,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         if (body.selected_service_ids.length > 0) {
           const svcs = await sql<any>`
             SELECT id, service_code, category, name, line_type, unit_label, currency, default_price
-            FROM gereji_service_catalog
+            FROM gulax_service_catalog
             WHERE tenant_id = ${tenantId}::uuid
               AND id = ANY(${body.selected_service_ids}::uuid[])
               AND is_active = true
@@ -681,7 +681,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
           ? {
               ...body.verbal_approval,
               staff_user_id: actorId,
-              staff_name: request.gerejiUser.name,
+              staff_name: request.gulaxUser.name,
               staff_role: callerRole,
               recorded_at: new Date().toISOString(),
             }
@@ -703,7 +703,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
         const bookingId = crypto.randomUUID();
         const ins = await sql<any>`
-          INSERT INTO gereji_service_bookings (
+          INSERT INTO gulax_service_bookings (
             id, tenant_id, booking_number, customer_id, asset_id, component_id, industry_key,
             source_reminder_id, primary_service_item_id, requested_tasks, selected_services,
             preferred_date, slot_end_at, status, assigned_provider_id,
@@ -724,7 +724,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
             ${channel},
             ${callerIsStaff ? actorId : null}::uuid,
             ${callerIsStaff ? callerRole : null},
-            ${callerIsStaff ? request.gerejiUser.name : null},
+            ${callerIsStaff ? request.gulaxUser.name : null},
             ${actorScope},
             ${body.service_location_type},
             ${body.service_location_type === 'branch' ? (body.branch_id ?? null) : null}::uuid,
@@ -760,7 +760,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         });
 
         const custProf = await sql<{ user_id: string }>`
-          SELECT user_id FROM gereji_profiles
+          SELECT user_id FROM gulax_profiles
           WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${customer.id}::uuid
             AND profile_type = 'customer' AND status = 'active' AND user_id IS NOT NULL
           LIMIT 1
@@ -785,7 +785,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         });
 
         const bkUpd = await sql<any>`
-          UPDATE gereji_service_bookings
+          UPDATE gulax_service_bookings
           SET reserved_parts = ${JSON.stringify(reserved.reservedParts)}::jsonb,
               reserved_rentals = ${JSON.stringify(reserved.reservedRentals)}::jsonb,
               notification_log = ${JSON.stringify(notifEntries)}::jsonb,
@@ -796,7 +796,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
         if (body.source_reminder_id) {
           await sql`
-            UPDATE gereji_service_reminders
+            UPDATE gulax_service_reminders
             SET action_booking_id = ${bookingId}::uuid, delivery_state = 'cancelled',
                 cancelled_reason = 'Booking created from reminder', updated_at = now()
             WHERE tenant_id = ${tenantId}::uuid AND id = ${body.source_reminder_id}::uuid
@@ -809,7 +809,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
           action: 'created',
           actorUserId: actorId,
           actorRole: callerRole,
-          actorName: request.gerejiUser.name,
+          actorName: request.gulaxUser.name,
           actorScope,
           channel,
           detail: {
@@ -828,7 +828,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
             action: 'verbal_approval_recorded',
             actorUserId: actorId,
             actorRole: callerRole,
-            actorName: request.gerejiUser.name,
+            actorName: request.gulaxUser.name,
             actorScope,
             channel: verbalPayload.channel,
             detail: verbalPayload,
@@ -844,7 +844,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       if (err?.code === '23505' && linkedTaskId) {
         const existing = await withTenant(tenantId, async (trx) => {
           const r = await sql<any>`
-            SELECT id, booking_number, status, preferred_date FROM gereji_service_bookings
+            SELECT id, booking_number, status, preferred_date FROM gulax_service_bookings
             WHERE tenant_id = ${tenantId}::uuid AND primary_service_item_id = ${linkedTaskId}::uuid
               AND status NOT IN ('completed','partially_completed','cancelled','declined')
             LIMIT 1
@@ -863,7 +863,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
     }
 
     return reply.status(201).send({
-      booking: isCustomerOrFleet(request.gerejiUser) ? sanitizeBookingForCustomer(createdOut.booking) : createdOut.booking,
+      booking: isCustomerOrFleet(request.gulaxUser) ? sanitizeBookingForCustomer(createdOut.booking) : createdOut.booking,
       notifications: createdOut.notifications,
     });
   });
@@ -871,14 +871,14 @@ export async function bookingsRoutes(server: FastifyInstance) {
   // View booking audit trail
   server.get('/bookings/:id/audit', async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
-    const customerOrFleet = isCustomerOrFleet(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const customerOrFleet = isCustomerOrFleet(request.gulaxUser);
     return withTenant(tenantId, async (trx) => {
-      const cur = await loadAccessibleBooking(trx, request.gerejiUser, id);
+      const cur = await loadAccessibleBooking(trx, request.gulaxUser, id);
       if (!cur) return reply.status(404).send({ error: 'Booking not found' });
       const res = await sql<any>`
         SELECT id, action, actor_user_id, actor_role, actor_name, actor_scope, channel, reason, detail, created_at
-        FROM gereji_booking_audit_log
+        FROM gulax_booking_audit_log
         WHERE tenant_id = ${tenantId}::uuid AND booking_id = ${id}::uuid
         ORDER BY created_at DESC
       `.execute(trx);
@@ -930,9 +930,9 @@ export async function bookingsRoutes(server: FastifyInstance) {
       }))
       .digest('hex');
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const actor = bookingActor(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const actor = bookingActor(request.gulaxUser);
     if (!ACTOR_ACTIONS[actor].has(body.action)) {
       return reply.status(403).send({ error: `You can't ${body.action.replace(/_/g, ' ')} a booking.` });
     }
@@ -947,7 +947,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       if (requestKey) {
         const receipt = await sql<any>`
           SELECT request_hash, response_body
-          FROM gereji_offline_sync_receipts
+          FROM gulax_offline_sync_receipts
           WHERE tenant_id = ${tenantId}::uuid AND scope = 'booking_transition'
             AND entity_id = ${id}::uuid AND request_key = ${requestKey}
         `.execute(trx);
@@ -962,7 +962,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         }
       }
 
-      const cur = await loadAccessibleBooking(trx, request.gerejiUser, id, true);
+      const cur = await loadAccessibleBooking(trx, request.gulaxUser, id, true);
       if (!cur) return { status: 404 as const, error: 'Booking not found' };
       const currentVersion = Number(cur.sync_version ?? 1);
       if (body.base_version != null && body.base_version !== currentVersion) {
@@ -998,7 +998,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         nextApprovalState = 'declined';
       }
       if (body.action === 'complete' || body.action === 'partial_complete') {
-        const qual = await checkQualifiedSignOff(trx, tenantId, request.gerejiUser, cur.asset_id, id);
+        const qual = await checkQualifiedSignOff(trx, tenantId, request.gulaxUser, cur.asset_id, id);
         if (!qual.ok) {
           return { status: 403 as const, error: qual.reason };
         }
@@ -1014,7 +1014,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       if (body.action === 'reschedule' && targetProvider && nextSlotStart && nextSlotEnd) {
         await sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-slot:${tenantId}:${targetProvider}`}))`.execute(trx);
         const overlap = await sql<any>`
-          SELECT booking_number FROM gereji_service_bookings
+          SELECT booking_number FROM gulax_service_bookings
           WHERE tenant_id = ${tenantId}::uuid
             AND id != ${id}::uuid
             AND assigned_provider_id = ${targetProvider}::uuid
@@ -1028,7 +1028,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
           return { status: 409 as const, error: `Provider slot unavailable: ${overlap.rows[0].booking_number} already occupies this window.` };
         }
         await sql`
-          UPDATE gereji_unit_commitments
+          UPDATE gulax_unit_commitments
           SET starts_at = ${nextSlotStart}::timestamptz, ends_at = ${nextSlotEnd}::timestamptz
           WHERE tenant_id = ${tenantId}::uuid AND reference_id = ${id}::uuid AND status = 'active'
         `.execute(trx);
@@ -1054,7 +1054,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
         ?? (body.action === 'record_evidence' && body.notes ? [...(Array.isArray(cur.completion_evidence) ? cur.completion_evidence : []), { note: body.notes, at: new Date().toISOString(), by: actorId }] : null);
 
       const upd = await sql<any>`
-        UPDATE gereji_service_bookings SET
+        UPDATE gulax_service_bookings SET
           status = ${nextStatus},
           assigned_provider_id = COALESCE(${body.assigned_provider_id ?? null}::uuid, assigned_provider_id),
           preferred_date = COALESCE(${body.preferred_date ?? null}::timestamptz, preferred_date),
@@ -1083,9 +1083,9 @@ export async function bookingsRoutes(server: FastifyInstance) {
         const metaRes = await sql<any>`
           SELECT a.name AS asset_name, a.registration_or_hull, a.permanent_code,
                  c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
-                 (SELECT user_id FROM gereji_profiles gp WHERE gp.tenant_id = ${tenantId}::uuid AND gp.customer_id = c.id AND gp.profile_type = 'customer' AND gp.status = 'active' LIMIT 1) AS customer_user_id,
+                 (SELECT user_id FROM gulax_profiles gp WHERE gp.tenant_id = ${tenantId}::uuid AND gp.customer_id = c.id AND gp.profile_type = 'customer' AND gp.status = 'active' LIMIT 1) AS customer_user_id,
                  (SELECT name FROM users pu WHERE pu.id = ${row.assigned_provider_id ?? null}::uuid) AS provider_name
-          FROM gereji_assets a
+          FROM gulax_assets a
           JOIN customers c ON c.id = ${row.customer_id}::uuid AND c.tenant_id = a.tenant_id
           WHERE a.tenant_id = ${tenantId}::uuid AND a.id = ${row.asset_id}::uuid
         `.execute(trx);
@@ -1110,7 +1110,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
           });
           const mergedLog = [...(Array.isArray(row.notification_log) ? row.notification_log : []), ...addedNotifs];
           await sql`
-            UPDATE gereji_service_bookings SET notification_log = ${JSON.stringify(mergedLog)}::jsonb
+            UPDATE gulax_service_bookings SET notification_log = ${JSON.stringify(mergedLog)}::jsonb
             WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
           `.execute(trx);
           row.notification_log = mergedLog;
@@ -1123,8 +1123,8 @@ export async function bookingsRoutes(server: FastifyInstance) {
         bookingId: id,
         action: body.action,
         actorUserId: actorId,
-        actorRole: String(request.gerejiUser.role).toUpperCase(),
-        actorName: request.gerejiUser.name,
+        actorRole: String(request.gulaxUser.role).toUpperCase(),
+        actorName: request.gulaxUser.name,
         actorScope: auditScope,
         channel: row.booking_channel ?? null,
         reason: body.reason ?? null,
@@ -1137,7 +1137,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
       if (requestKey) {
         await sql`
-          INSERT INTO gereji_offline_sync_receipts (
+          INSERT INTO gulax_offline_sync_receipts (
             tenant_id, scope, entity_id, request_key, request_hash, response_status, response_body, created_by
           ) VALUES (
             ${tenantId}::uuid, 'booking_transition', ${id}::uuid, ${requestKey}, ${requestHash},
@@ -1156,16 +1156,16 @@ export async function bookingsRoutes(server: FastifyInstance) {
       });
     }
     return {
-      booking: isCustomerOrFleet(request.gerejiUser) ? sanitizeBookingForCustomer(result.booking) : result.booking,
+      booking: isCustomerOrFleet(request.gulaxUser) ? sanitizeBookingForCustomer(result.booking) : result.booking,
       ...(result.replayed ? { replayed: true } : {}),
     };
   });
 
   server.get('/bookings/:id', async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const row = await withTenant(request.gerejiUser.tenant_id, (trx) => loadAccessibleBooking(trx, request.gerejiUser, id));
+    const row = await withTenant(request.gulaxUser.tenant_id, (trx) => loadAccessibleBooking(trx, request.gulaxUser, id));
     if (!row) return reply.status(404).send({ error: 'Booking not found' });
-    return { booking: isCustomerOrFleet(request.gerejiUser) ? sanitizeBookingForCustomer(row) : row };
+    return { booking: isCustomerOrFleet(request.gulaxUser) ? sanitizeBookingForCustomer(row) : row };
   });
 
   // Edit a booking that hasn't started: tasks, date, notes, and (staff) who it's assigned to.
@@ -1182,8 +1182,8 @@ export async function bookingsRoutes(server: FastifyInstance) {
       assigned_provider_id: uuid.optional().nullable(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actor = bookingActor(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const actor = bookingActor(request.gulaxUser);
     if (actor === 'customer' && (body.internal_notes !== undefined || body.assigned_provider_id !== undefined)) {
       return reply.status(403).send({ error: 'Only the workshop can change notes or the assigned provider.' });
     }
@@ -1192,7 +1192,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
     }
 
     const result = await withTenant(tenantId, async (trx) => {
-      const cur = await loadAccessibleBooking(trx, request.gerejiUser, id, true);
+      const cur = await loadAccessibleBooking(trx, request.gulaxUser, id, true);
       if (!cur) return { status: 404 as const, error: 'Booking not found' };
       if (!EDITABLE_STATUSES.includes(cur.status)) {
         return { status: 409 as const, error: `A ${cur.status.replace(/_/g, ' ')} booking can no longer be edited.` };
@@ -1203,7 +1203,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       const nextStatus = body.assigned_provider_id && cur.status === 'requested' ? 'assigned'
         : body.assigned_provider_id === null && cur.status === 'assigned' ? 'requested' : cur.status;
       const upd = await sql<any>`
-        UPDATE gereji_service_bookings SET
+        UPDATE gulax_service_bookings SET
           requested_tasks = COALESCE(${body.requested_tasks ? JSON.stringify(body.requested_tasks) : null}::jsonb, requested_tasks),
           preferred_date = CASE WHEN ${body.preferred_date !== undefined} THEN ${body.preferred_date ?? null}::timestamptz ELSE preferred_date END,
           internal_notes = CASE WHEN ${body.internal_notes !== undefined} THEN ${body.internal_notes ?? null} ELSE internal_notes END,
@@ -1216,12 +1216,12 @@ export async function bookingsRoutes(server: FastifyInstance) {
       return { status: 200 as const, booking: upd.rows[0] };
     });
     if (result.status !== 200) return reply.status(result.status).send({ error: result.error });
-    return { booking: isCustomerOrFleet(request.gerejiUser) ? sanitizeBookingForCustomer(result.booking) : result.booking };
+    return { booking: isCustomerOrFleet(request.gulaxUser) ? sanitizeBookingForCustomer(result.booking) : result.booking };
   });
 
   // Issue a Digital Service Card (customer-safe record with sign-off, findings, deferred work, next due)
   server.post('/service-cards', async (request, reply) => {
-    if (isCustomerOrFleet(request.gerejiUser)) {
+    if (isCustomerOrFleet(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only authorized service providers can issue service cards' });
     }
     const body = z.object({
@@ -1242,16 +1242,16 @@ export async function bookingsRoutes(server: FastifyInstance) {
       next_due_summary: z.array(z.any()).default([]),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const actorName = request.gerejiUser.name || 'Authorized Technician';
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const actorName = request.gulaxUser.name || 'Authorized Technician';
     const cardNumber = `DSC-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const created = await withTenant(tenantId, async (trx) => {
-      const a = await sql<any>`SELECT id, owner_customer_id, current_meter, meter_type FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
+      const a = await sql<any>`SELECT id, owner_customer_id, current_meter, meter_type FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
       if (!a.rows[0]) throw Object.assign(new Error('Asset not found in this workspace'), { statusCode: 400 });
 
-      const qual = await checkQualifiedSignOff(trx, tenantId, request.gerejiUser, body.asset_id, body.booking_id ?? null);
+      const qual = await checkQualifiedSignOff(trx, tenantId, request.gulaxUser, body.asset_id, body.booking_id ?? null);
       if (!qual.ok) {
         throw Object.assign(new Error(qual.reason), { statusCode: 403 });
       }
@@ -1260,7 +1260,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       const meterUnit = body.meter_unit ?? a.rows[0].meter_type;
 
       const ins = await sql<any>`
-        INSERT INTO gereji_digital_service_cards (
+        INSERT INTO gulax_digital_service_cards (
           tenant_id, card_number, asset_id, customer_id, booking_id, job_card_id,
           provider_name, provider_user_id, service_date, meter_reading, meter_unit,
           template_snapshot, components_serviced, parts_fitted, findings,
@@ -1269,7 +1269,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
           ${tenantId}::uuid, ${cardNumber}, ${body.asset_id}::uuid,
           ${body.customer_id ?? a.rows[0].owner_customer_id ?? null}::uuid,
           ${body.booking_id ?? null}::uuid, ${body.job_card_id ?? null}::uuid,
-          ${body.provider_name ?? (request.gerejiUser.name || request.gerejiUser.email || "Service provider")}, ${actorId}::uuid,
+          ${body.provider_name ?? (request.gulaxUser.name || request.gulaxUser.email || "Service provider")}, ${actorId}::uuid,
           ${body.service_date ?? new Date().toISOString()}::timestamptz,
           ${meterReading},
           ${meterUnit},
@@ -1286,7 +1286,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
       // Record permanent service-card link into Asset Passport timeline
       await sql`
-        INSERT INTO gereji_asset_history (
+        INSERT INTO gulax_asset_history (
           tenant_id, asset_id, event_type, effective_at, from_value, to_value,
           actor_name, notes, evidence_ref
         ) VALUES (
@@ -1310,16 +1310,16 @@ export async function bookingsRoutes(server: FastifyInstance) {
   // Staff view of one machine's signed service cards (the service record page). Customers and fleet
   // reps see theirs through /customer-portal, which applies their ownership/authorisation rules.
   server.get('/assets/:assetId/service-cards', async (request, reply) => {
-    if (!isStaff(request.gerejiUser)) {
+    if (!isStaff(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Workshop staff only; customers see their cards in the customer portal' });
     }
     const { assetId } = z.object({ assetId: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT c.id, c.card_number, c.service_date, c.provider_name, c.meter_reading, c.meter_unit,
                c.components_serviced, c.parts_fitted, c.deferred_work, c.findings, c.signed_off_name, c.signed_off_at, c.booking_id
-        FROM gereji_digital_service_cards c
+        FROM gulax_digital_service_cards c
         WHERE c.tenant_id = ${tenantId}::uuid AND c.asset_id = ${assetId}::uuid
         ORDER BY c.service_date DESC, c.created_at DESC
         LIMIT 100
@@ -1329,7 +1329,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
   });
 
   server.post('/service-cards/:id/amend', async (request, reply) => {
-    if (isCustomerOrFleet(request.gerejiUser)) {
+    if (isCustomerOrFleet(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only authorized providers can amend signed service cards' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
@@ -1338,15 +1338,15 @@ export async function bookingsRoutes(server: FastifyInstance) {
       patch_summary: z.record(z.string(), z.any()),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
-    const actorName = request.gerejiUser.name || 'Authorized Staff';
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
+    const actorName = request.gulaxUser.name || 'Authorized Staff';
 
     const amendment = await withTenant(tenantId, async (trx) => {
-      const c = await sql<any>`SELECT id FROM gereji_digital_service_cards WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid`.execute(trx);
+      const c = await sql<any>`SELECT id FROM gulax_digital_service_cards WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid`.execute(trx);
       if (!c.rows[0]) return null;
       const ins = await sql<any>`
-        INSERT INTO gereji_service_card_amendments (
+        INSERT INTO gulax_service_card_amendments (
           tenant_id, card_id, reason, patch_summary, amended_by, amended_by_name
         ) VALUES (
           ${tenantId}::uuid, ${id}::uuid, ${body.reason},
@@ -1362,9 +1362,9 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
   // Customer & Fleet Rep Portal Overview (strictly scoped by authorized relationship; no internal notes/costs)
   server.get('/customer-portal', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const role = String(request.gerejiUser.role).toUpperCase();
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const role = String(request.gulaxUser.role).toUpperCase();
     const q = z.object({ customer_id: uuid.optional() }).parse(request.query);
 
     return withTenant(tenantId, async (trx) => {
@@ -1372,35 +1372,35 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
       if (role === 'FLEET_REP') {
         const fa = await sql<{ asset_id: string }>`
-          SELECT asset_id FROM gereji_fleet_authorizations
+          SELECT asset_id FROM gulax_fleet_authorizations
           WHERE tenant_id = ${tenantId}::uuid AND fleet_rep_user_id = ${userId}::uuid
             AND status = 'active' AND (expires_at IS NULL OR expires_at > now())
         `.execute(trx);
         assetIds = fa.rows.map((r) => r.asset_id);
       } else if (role === 'CUSTOMER') {
         const prof = await sql<{ customer_id: string }>`
-          SELECT customer_id FROM gereji_profiles
+          SELECT customer_id FROM gulax_profiles
           WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
             AND profile_type = 'customer' AND status = 'active' AND customer_id IS NOT NULL
         `.execute(trx);
         const cIds = prof.rows.map((r) => r.customer_id);
         if (cIds.length) {
           const as = await sql<{ id: string }>`
-            SELECT id FROM gereji_assets
+            SELECT id FROM gulax_assets
             WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ANY(${cIds}::uuid[])
           `.execute(trx);
           assetIds = as.rows.map((r) => r.id);
         }
-      } else if (isManager(request.gerejiUser) && q.customer_id) {
+      } else if (isManager(request.gulaxUser) && q.customer_id) {
         const as = await sql<{ id: string }>`
-          SELECT id FROM gereji_assets
+          SELECT id FROM gulax_assets
           WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ${q.customer_id}::uuid
         `.execute(trx);
         assetIds = as.rows.map((r) => r.id);
       } else {
         // Staff preview of all customer-linked assets in tenant
         const as = await sql<{ id: string }>`
-          SELECT id FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 50
+          SELECT id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 50
         `.execute(trx);
         assetIds = as.rows.map((r) => r.id);
       }
@@ -1412,7 +1412,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       const assets = await sql<any>`
         SELECT id, permanent_code, name, asset_class, industry_key, registration_or_hull,
                serial_or_vin, make, model, model_year, meter_type, current_meter, last_meter_at, status
-        FROM gereji_assets
+        FROM gulax_assets
         WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${assetIds}::uuid[])
         ORDER BY name ASC
       `.execute(trx);
@@ -1421,22 +1421,22 @@ export async function bookingsRoutes(server: FastifyInstance) {
         SELECT c.*,
           COALESCE((
             SELECT json_agg(am ORDER BY am.created_at)
-            FROM gereji_service_card_amendments am
+            FROM gulax_service_card_amendments am
             WHERE am.card_id = c.id AND am.tenant_id = c.tenant_id
           ), '[]'::json) AS amendments
-        FROM gereji_digital_service_cards c
+        FROM gulax_digital_service_cards c
         WHERE c.tenant_id = ${tenantId}::uuid AND c.asset_id = ANY(${assetIds}::uuid[])
         ORDER BY c.service_date DESC
       `.execute(trx);
 
       const dueItems = await sql<any>`
-        SELECT * FROM gereji_asset_service_items
+        SELECT * FROM gulax_asset_service_items
         WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${assetIds}::uuid[])
         ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST
       `.execute(trx);
 
       const reminders = await sql<any>`
-        SELECT * FROM gereji_service_reminders
+        SELECT * FROM gulax_service_reminders
         WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${assetIds}::uuid[])
           AND delivery_state <> 'cancelled'
         ORDER BY created_at DESC
@@ -1444,7 +1444,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       `.execute(trx);
 
       const bookings = await sql<any>`
-        SELECT * FROM gereji_service_bookings
+        SELECT * FROM gulax_service_bookings
         WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${assetIds}::uuid[])
         ORDER BY created_at DESC
         LIMIT 50

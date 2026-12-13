@@ -371,7 +371,7 @@ const APP_NAMES: Record<string, string> = {
   onsite: 'Onsite', ondi: 'Ondi', tracking: 'HuduFreight', cloud: 'Drive', email: 'Email', crm: 'CRM', contacts: 'Contacts',
   calendar: 'Calendar', tasks: 'Tasks', notes: 'Notes', sign: 'Sign', sms: 'SMS', demurrage: 'Demurrage',
   cargotracker: 'CargoTracker', seal: 'SEAL', studio: 'Studio', hudubi: 'HuduBI', petti: 'Petti', pos: 'POS',
-  projects: 'Projects', travel: 'Travel', tuma: 'Tuma', lexcore: 'LexCore', ngao: 'Ngao', gereji: 'Gulax',
+  projects: 'Projects', travel: 'Travel', tuma: 'Tuma', lexcore: 'LexCore', ngao: 'Ngao', gulax: 'Gulax',
 };
 export const MONITORED_APP_IDS = ALL_APP_IDS.filter(a => !NOT_MONITORED.has(a));
 const appName = (id: string) => APP_NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);

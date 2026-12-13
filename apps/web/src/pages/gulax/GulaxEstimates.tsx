@@ -16,10 +16,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -45,7 +45,7 @@ const EST_BADGE: Record<string, 'gray' | 'info' | 'success' | 'error' | 'warning
 };
 const LINE_TYPES = ['labour', 'part', 'sublet', 'misc'] as const;
 
-export function GerejiEstimates() {
+export function GulaxEstimates() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<Estimate[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -165,7 +165,7 @@ export function GerejiEstimates() {
   const conversionRate = rows.length ? Math.round((rows.filter((r) => ['approved', 'converted'].includes(r.status)).length / rows.length) * 100) : 0;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'Sales']}
         titlePlain="Repair"
@@ -174,9 +174,9 @@ export function GerejiEstimates() {
         actions={<Button onClick={() => setShowNew(true)}><Icon name="plus" size={14} /> New Estimate</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="repair estimates" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="repair estimates" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Total Quoted', value: fmtTzs(totalQuoted), icon: 'fileText', tone: 'teal', sub: `${rows.length} estimates`, delta: 'Incl. 18% VAT', deltaTone: 'neutral' },
           { label: 'Approved & Converted', value: fmtTzs(approvedValue), icon: 'checkCircle', tone: 'green', sub: 'Ready for workshop billing', delta: `${conversionRate}% win rate`, deltaTone: 'pos' },
@@ -186,7 +186,7 @@ export function GerejiEstimates() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -205,7 +205,7 @@ export function GerejiEstimates() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="fileText"
               title="No matching estimates"
               description="Create a repair estimate with labour and spare part lines to quote your customer."

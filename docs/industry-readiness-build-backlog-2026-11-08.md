@@ -525,7 +525,7 @@ Use existing repository tooling, including required typechecks. Report skipped c
 - `apps/web/src/pages/FinanceIndustries.tsx` and `apps/api/src/routes/finance-industry-work.routes.ts`.
 - `apps/api/src/services/finance-industry-work.service.ts`, `finance-production.service.ts`, `manufacturing-quality.service.ts`, `finance-stock-allocation.service.ts`.
 - `apps/api/src/services/industry-domains.service.ts`.
-- `apps/api/src/routes/pos.routes.ts`, `legal.routes.ts`, `lexcore.routes.ts`, `ngao-crud.routes.ts`, `gereji-crud.routes.ts`.
+- `apps/api/src/routes/pos.routes.ts`, `legal.routes.ts`, `lexcore.routes.ts`, `ngao-crud.routes.ts`, `gulax-crud.routes.ts`.
 - `apps/api/src/services/seal-customs-adapter.ts`.
 - Reusable `recurring-documents.service.ts`, `project-resources.service.ts`, `booking-pages.service.ts` and existing finance/payment/tax services.
 - `apps/api/src/services/marketplace.service.ts` and `apps/api/src/routes/store.routes.ts` have distinct purposes; inspect before extending.

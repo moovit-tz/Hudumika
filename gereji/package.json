@@ -5,22 +5,22 @@
   "description": "Gulax multi-industry spares, service, cover, capital, hire & asset passport monorepo (web, api, mobile)",
   "workspaces": [
     "packages/*",
-    "gereji-web",
-    "gereji-api",
-    "gereji-mobile"
+    "gulax-web",
+    "gulax-api",
+    "gulax-mobile"
   ],
   "scripts": {
     "build:contracts": "tsc -p packages/contracts/tsconfig.json",
     "dev": "concurrently -n api,web -c cyan,yellow \"npm run dev:api\" \"npm run dev:web\"",
-    "dev:api": "npm --prefix gereji-api run dev",
-    "dev:web": "npm --prefix gereji-web run dev -- --port 3000",
-    "dev:mobile": "npm --prefix gereji-mobile run start",
+    "dev:api": "npm --prefix gulax-api run dev",
+    "dev:web": "npm --prefix gulax-web run dev -- --port 3000",
+    "dev:mobile": "npm --prefix gulax-mobile run start",
     "typecheck": "npm run build:contracts && npm run typecheck:api && npm run typecheck:web && npm run typecheck:mobile",
-    "typecheck:api": "tsc --noEmit -p gereji-api/tsconfig.json",
-    "typecheck:web": "tsc --noEmit -p gereji-web/tsconfig.json",
-    "typecheck:mobile": "tsc --noEmit -p gereji-mobile/tsconfig.json",
-    "test:api": "npm --prefix gereji-api run test",
-    "test:web": "npm --prefix gereji-web run test",
-    "test:mobile": "npm --prefix gereji-mobile run test"
+    "typecheck:api": "tsc --noEmit -p gulax-api/tsconfig.json",
+    "typecheck:web": "tsc --noEmit -p gulax-web/tsconfig.json",
+    "typecheck:mobile": "tsc --noEmit -p gulax-mobile/tsconfig.json",
+    "test:api": "npm --prefix gulax-api run test",
+    "test:web": "npm --prefix gulax-web run test",
+    "test:mobile": "npm --prefix gulax-mobile run test"
   }
 }

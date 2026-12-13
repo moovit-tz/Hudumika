@@ -17,10 +17,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -41,7 +41,7 @@ const TRANSITIONS: Record<string, string[]> = {
   new: ['quoted', 'lost', 'expired'], quoted: ['won', 'lost', 'expired'], won: [], lost: [], expired: [],
 };
 
-export function GerejiAngaRfqs() {
+export function GulaxAngaRfqs() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<Rfq[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -128,7 +128,7 @@ export function GerejiAngaRfqs() {
   const winRate = rows.length ? Math.round((wonCount / rows.length) * 100) : 0;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="RFQ"
@@ -137,9 +137,9 @@ export function GerejiAngaRfqs() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New RFQ</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="aviation RFQs" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="aviation RFQs" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Total RFQs', value: rows.length, icon: 'fileText', tone: 'teal', sub: `${openCount} active pipeline`, delta: 'Live desk', deltaTone: 'neutral' },
           { label: 'AOG Priority', value: aogCount, icon: 'alertTriangle', tone: 'red', sub: 'Expedited aircraft-down', delta: aogCount > 0 ? 'Urgent' : 'None', deltaTone: aogCount > 0 ? 'neg' : 'pos' },
@@ -149,7 +149,7 @@ export function GerejiAngaRfqs() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -168,7 +168,7 @@ export function GerejiAngaRfqs() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="fileText"
               title="No matching RFQs"
               description="Log an incoming airline parts request to begin sourcing and cost-buildup quoting."
@@ -212,7 +212,7 @@ export function GerejiAngaRfqs() {
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button aria-label="More actions" variant="ghost" size="icon"><Icon name="moreHorizontal" size={16} /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => navigate(`/gereji/anga/quotes?rfq=${r.id}`)}>Create quote</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => navigate(`/gulax/anga/quotes?rfq=${r.id}`)}>Create quote</DropdownMenuItem>
                               {next.map((s) => (
                                 <DropdownMenuItem key={s} onClick={() => transition(r.id, s)}>Mark {s}</DropdownMenuItem>
                               ))}

@@ -18,9 +18,9 @@ import { intervalsOverlap } from '../lib/anga-reservation-overlap.js';
  * Milestone 5's lib files.
  */
 
-export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
+export async function gulaxAngaInventoryRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
-  fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  fastify.addHook('preHandler', requireEntitlement('gulax.anga'));
   // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
@@ -49,7 +49,7 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
 
   fastify.get('/goods-receipts', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const receipts = await trx.selectFrom('gereji_anga_goods_receipts').selectAll()
+      const receipts = await trx.selectFrom('gulax_anga_goods_receipts').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('received_at', 'desc').limit(200).execute();
       return { receipts };
     });
@@ -65,24 +65,24 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
       if (body.supplier_id) {
-        const supplier = await trx.selectFrom('gereji_anga_suppliers').select('id').where('id', '=', body.supplier_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        const supplier = await trx.selectFrom('gulax_anga_suppliers').select('id').where('id', '=', body.supplier_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
         if (!supplier) throw { statusCode: 404, message: 'Supplier not found' };
       }
-      const [receipt] = await trx.insertInto('gereji_anga_goods_receipts').values({
+      const [receipt] = await trx.insertInto('gulax_anga_goods_receipts').values({
         tenant_id: request.user.tenant_id, supplier_id: body.supplier_id ?? null, po_reference: body.po_reference ?? null,
         received_by: request.user.sub, notes: body.notes ?? null,
       }).returningAll().execute();
 
       for (const line of body.lines) {
-        const part = await trx.selectFrom('gereji_anga_parts').select('id').where('id', '=', line.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        const part = await trx.selectFrom('gulax_anga_parts').select('id').where('id', '=', line.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
         if (!part) throw { statusCode: 404, message: `Part ${line.part_id} not found` };
 
-        const [stockUnit] = await trx.insertInto('gereji_anga_stock_units').values({
+        const [stockUnit] = await trx.insertInto('gulax_anga_stock_units').values({
           tenant_id: request.user.tenant_id, part_id: line.part_id, serial: line.serial ?? null,
           lot_number: line.lot_number ?? null, quantity: line.quantity,
         }).returningAll().execute();
 
-        await trx.insertInto('gereji_anga_goods_receipt_lines').values({
+        await trx.insertInto('gulax_anga_goods_receipt_lines').values({
           tenant_id: request.user.tenant_id, receipt_id: receipt.id, stock_unit_id: stockUnit.id,
         }).execute();
       }
@@ -94,12 +94,12 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
   fastify.get('/goods-receipts/:id', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const receipt = await trx.selectFrom('gereji_anga_goods_receipts').selectAll()
+      const receipt = await trx.selectFrom('gulax_anga_goods_receipts').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!receipt) throw { statusCode: 404, message: 'Receipt not found' };
-      const lines = await trx.selectFrom('gereji_anga_goods_receipt_lines as l')
-        .innerJoin('gereji_anga_stock_units as su', 'su.id', 'l.stock_unit_id')
-        .innerJoin('gereji_anga_parts as p', 'p.id', 'su.part_id')
+      const lines = await trx.selectFrom('gulax_anga_goods_receipt_lines as l')
+        .innerJoin('gulax_anga_stock_units as su', 'su.id', 'l.stock_unit_id')
+        .innerJoin('gulax_anga_parts as p', 'p.id', 'su.part_id')
         .where('l.tenant_id', '=', request.user.tenant_id).where('l.receipt_id', '=', id)
         .select(['l.id', 'l.stock_unit_id', 'l.inspection_outcome', 'l.inspected_at', 'su.serial', 'su.condition', 'su.availability', 'p.pn'])
         .execute();
@@ -111,21 +111,21 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
     const { id, lineId } = request.params as { id: string; lineId: string };
     const { outcome, notes } = z.object({ outcome: z.enum(['accepted', 'quarantined', 'rejected']), notes: z.string().optional() }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const line = await trx.selectFrom('gereji_anga_goods_receipt_lines').selectAll()
+      const line = await trx.selectFrom('gulax_anga_goods_receipt_lines').selectAll()
         .where('id', '=', lineId).where('receipt_id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!line) throw { statusCode: 404, message: 'Receipt line not found' };
 
-      const stockUnit = await trx.selectFrom('gereji_anga_stock_units').select(['id', 'condition'])
+      const stockUnit = await trx.selectFrom('gulax_anga_stock_units').select(['id', 'condition'])
         .where('id', '=', line.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).forUpdate().executeTakeFirst();
       if (!stockUnit) throw { statusCode: 404, message: 'Stock unit not found' };
 
       const disposition = resolveDisposition(outcome as InspectionOutcome, stockUnit.condition as Condition);
 
-      await trx.updateTable('gereji_anga_stock_units').set({
+      await trx.updateTable('gulax_anga_stock_units').set({
         condition: disposition.condition, availability: disposition.availability, updated_at: new Date(),
       }).where('id', '=', stockUnit.id).where('tenant_id', '=', request.user.tenant_id).execute();
 
-      const [updatedLine] = await trx.updateTable('gereji_anga_goods_receipt_lines').set({
+      const [updatedLine] = await trx.updateTable('gulax_anga_goods_receipt_lines').set({
         inspection_outcome: outcome, inspected_by: request.user.sub, inspected_at: new Date(),
         inspection_notes: notes ?? null, updated_at: new Date(),
       }).where('id', '=', lineId).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
@@ -138,15 +138,15 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
     const { lineId } = request.params as { id: string; lineId: string };
     const { location_id } = z.object({ location_id: z.string().uuid() }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const location = await trx.selectFrom('gereji_anga_locations').select('id').where('id', '=', location_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+      const location = await trx.selectFrom('gulax_anga_locations').select('id').where('id', '=', location_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!location) throw { statusCode: 404, message: 'Location not found' };
-      const line = await trx.selectFrom('gereji_anga_goods_receipt_lines').select(['id', 'stock_unit_id'])
+      const line = await trx.selectFrom('gulax_anga_goods_receipt_lines').select(['id', 'stock_unit_id'])
         .where('id', '=', lineId).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!line) throw { statusCode: 404, message: 'Receipt line not found' };
 
-      await trx.updateTable('gereji_anga_stock_units').set({ location_id, updated_at: new Date() })
+      await trx.updateTable('gulax_anga_stock_units').set({ location_id, updated_at: new Date() })
         .where('id', '=', line.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).execute();
-      const [updated] = await trx.updateTable('gereji_anga_goods_receipt_lines').set({ putaway_location_id: location_id, putaway_at: new Date(), updated_at: new Date() })
+      const [updated] = await trx.updateTable('gulax_anga_goods_receipt_lines').set({ putaway_location_id: location_id, putaway_at: new Date(), updated_at: new Date() })
         .where('id', '=', lineId).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
       return updated;
     });
@@ -159,8 +159,8 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
   fastify.get('/stock-units', async (request) => {
     const { availability, condition } = z.object({ availability: z.string().optional(), condition: z.string().optional() }).parse(request.query);
     return withTenant(request.user.tenant_id, async trx => {
-      let query = trx.selectFrom('gereji_anga_stock_units as su')
-        .innerJoin('gereji_anga_parts as p', 'p.id', 'su.part_id')
+      let query = trx.selectFrom('gulax_anga_stock_units as su')
+        .innerJoin('gulax_anga_parts as p', 'p.id', 'su.part_id')
         .where('su.tenant_id', '=', request.user.tenant_id)
         .select(['su.id', 'su.part_id', 'su.serial', 'su.lot_number', 'su.quantity', 'su.condition', 'su.ownership', 'su.customs_status', 'su.availability', 'su.location_id', 'su.created_at', 'p.pn', 'p.description']);
       if (availability) query = query.where('su.availability', '=', availability as any);
@@ -173,12 +173,12 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
   fastify.get('/stock-units/:id', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const unit = await trx.selectFrom('gereji_anga_stock_units').selectAll()
+      const unit = await trx.selectFrom('gulax_anga_stock_units').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!unit) throw { statusCode: 404, message: 'Stock unit not found' };
-      const certificates = await trx.selectFrom('gereji_anga_certificates').selectAll()
+      const certificates = await trx.selectFrom('gulax_anga_certificates').selectAll()
         .where('stock_unit_id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
-      const traceChain = await trx.selectFrom('gereji_anga_trace_chain_links').selectAll()
+      const traceChain = await trx.selectFrom('gulax_anga_trace_chain_links').selectAll()
         .where('stock_unit_id', '=', id).where('tenant_id', '=', request.user.tenant_id).orderBy('sequence', 'asc').execute();
       return { ...unit, certificates, trace_chain: traceChain };
     });
@@ -188,29 +188,29 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { availability } = z.object({ availability: z.string() }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const unit = await trx.selectFrom('gereji_anga_stock_units').selectAll()
+      const unit = await trx.selectFrom('gulax_anga_stock_units').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).forUpdate().executeTakeFirst();
       if (!unit) throw { statusCode: 404, message: 'Stock unit not found' };
 
-      // Same gates as POST /stock-units/:id/transition (gereji-anga-extra.routes.ts).
+      // Same gates as POST /stock-units/:id/transition (gulax-anga-extra.routes.ts).
       if (unit.availability === 'QUARANTINE' && availability === 'AVAILABLE' && !['ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
         throw { statusCode: 403, message: 'Releasing a unit from quarantine needs quality sign-off' };
       }
       assertCanTransitionAvailability(unit.availability as Availability, availability as Availability);
       if (availability === 'SOLD') {
-        const p = await trx.selectFrom('gereji_anga_parts').select('prohibited').where('id', '=', unit.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        const p = await trx.selectFrom('gulax_anga_parts').select('prohibited').where('id', '=', unit.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
         if (p?.prohibited) throw { statusCode: 409, message: 'This part is prohibited and cannot ship. No override exists.' };
       }
 
       // Certificate gate (PRD M3.3): the ALLOCATED -> SOLD transition requires a
       // valid certificate whenever the part demands one.
       if (unit.availability === 'ALLOCATED' && availability === 'SOLD') {
-        const part = await trx.selectFrom('gereji_anga_parts').select('certificate_required').where('id', '=', unit.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirstOrThrow();
-        const certs = await trx.selectFrom('gereji_anga_certificates').select(['type', 'expiry_date']).where('stock_unit_id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
+        const part = await trx.selectFrom('gulax_anga_parts').select('certificate_required').where('id', '=', unit.part_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirstOrThrow();
+        const certs = await trx.selectFrom('gulax_anga_certificates').select(['type', 'expiry_date']).where('stock_unit_id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
         assertCertifiedForShipment({ certificateRequired: part.certificate_required, certificates: certs.map(c => ({ type: c.type, expiryDate: c.expiry_date })) });
       }
 
-      const [updated] = await trx.updateTable('gereji_anga_stock_units').set({ availability: availability as any, updated_at: new Date() })
+      const [updated] = await trx.updateTable('gulax_anga_stock_units').set({ availability: availability as any, updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
       return updated;
     });
@@ -224,9 +224,9 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
       issue_date: z.string().optional(), expiry_date: z.string().optional(), document_url: z.string().optional(),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const unit = await trx.selectFrom('gereji_anga_stock_units').select('id').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+      const unit = await trx.selectFrom('gulax_anga_stock_units').select('id').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!unit) throw { statusCode: 404, message: 'Stock unit not found' };
-      const [cert] = await trx.insertInto('gereji_anga_certificates').values({
+      const [cert] = await trx.insertInto('gulax_anga_certificates').values({
         tenant_id: request.user.tenant_id, stock_unit_id: id, type: body.type,
         issuing_authority: body.issuing_authority ?? null, form_number: body.form_number ?? null,
         issue_date: body.issue_date ? new Date(body.issue_date) : null, expiry_date: body.expiry_date ? new Date(body.expiry_date) : null,
@@ -244,11 +244,11 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
       occurred_at: z.string().optional(), notes: z.string().optional(),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const unit = await trx.selectFrom('gereji_anga_stock_units').select('id').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+      const unit = await trx.selectFrom('gulax_anga_stock_units').select('id').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!unit) throw { statusCode: 404, message: 'Stock unit not found' };
-      const [{ count }] = await trx.selectFrom('gereji_anga_trace_chain_links').where('stock_unit_id', '=', id).where('tenant_id', '=', request.user.tenant_id)
+      const [{ count }] = await trx.selectFrom('gulax_anga_trace_chain_links').where('stock_unit_id', '=', id).where('tenant_id', '=', request.user.tenant_id)
         .select(trx => trx.fn.count<number>('id').as('count')).execute();
-      const [link] = await trx.insertInto('gereji_anga_trace_chain_links').values({
+      const [link] = await trx.insertInto('gulax_anga_trace_chain_links').values({
         tenant_id: request.user.tenant_id, stock_unit_id: id, sequence: Number(count),
         from_party: body.from_party ?? null, to_party: body.to_party ?? null, hop_type: body.hop_type ?? null,
         occurred_at: body.occurred_at ? new Date(body.occurred_at) : null, notes: body.notes ?? null,
@@ -264,7 +264,7 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
 
   fastify.get('/rate-cards', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const cards = await trx.selectFrom('gereji_anga_rate_cards').selectAll()
+      const cards = await trx.selectFrom('gulax_anga_rate_cards').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).where('is_active', '=', true).execute();
       return { rateCards: cards };
     });
@@ -279,7 +279,7 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
       tier_90_discount_percent: z.number().min(0).max(100).default(0),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const [card] = await trx.insertInto('gereji_anga_rate_cards').values({ ...body, tenant_id: request.user.tenant_id } as any).returningAll().execute();
+      const [card] = await trx.insertInto('gulax_anga_rate_cards').values({ ...body, tenant_id: request.user.tenant_id } as any).returningAll().execute();
       reply.status(201);
       return card;
     });
@@ -290,7 +290,7 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { days } = z.object({ days: z.coerce.number().int().positive() }).parse(request.query);
     return withTenant(request.user.tenant_id, async trx => {
-      const card = await trx.selectFrom('gereji_anga_rate_cards').selectAll().where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+      const card = await trx.selectFrom('gulax_anga_rate_cards').selectAll().where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!card) throw { statusCode: 404, message: 'Rate card not found' };
       return computeRentalCost({
         dailyRateMinor: card.daily_rate_minor, minRentalDays: card.min_rental_days, minChargeMinor: card.min_charge_minor,
@@ -301,7 +301,7 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
 
   fastify.get('/hire-reservations', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const reservations = await trx.selectFrom('gereji_anga_hire_reservations').selectAll()
+      const reservations = await trx.selectFrom('gulax_anga_hire_reservations').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('start_date', 'desc').limit(200).execute();
       return { reservations };
     });
@@ -321,18 +321,18 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
       // guard against a concurrent double-booking race under Postgres's MVCC
       // (see anga-reservation-overlap.ts's own doc comment for why this
       // stands in for a Postgres exclusion constraint rather than adding one).
-      const unit = await trx.selectFrom('gereji_anga_stock_units').select('id')
+      const unit = await trx.selectFrom('gulax_anga_stock_units').select('id')
         .where('id', '=', body.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).forUpdate().executeTakeFirst();
       if (!unit) throw { statusCode: 404, message: 'Stock unit not found' };
 
-      const activeReservations = await trx.selectFrom('gereji_anga_hire_reservations').select(['start_date', 'end_date'])
+      const activeReservations = await trx.selectFrom('gulax_anga_hire_reservations').select(['start_date', 'end_date'])
         .where('stock_unit_id', '=', body.stock_unit_id).where('tenant_id', '=', request.user.tenant_id)
         .where('status', 'in', ['held', 'confirmed', 'out']).execute();
 
       const conflict = activeReservations.some(r => intervalsOverlap({ startDate, endDate }, { startDate: r.start_date, endDate: r.end_date }));
       if (conflict) throw { statusCode: 409, message: 'This stock unit is already reserved for an overlapping date range' };
 
-      const [reservation] = await trx.insertInto('gereji_anga_hire_reservations').values({
+      const [reservation] = await trx.insertInto('gulax_anga_hire_reservations').values({
         tenant_id: request.user.tenant_id, stock_unit_id: body.stock_unit_id, customer_id: body.customer_id ?? null,
         start_date: startDate, end_date: endDate, notes: body.notes ?? null,
       }).returningAll().execute();
@@ -349,17 +349,17 @@ export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { status } = z.object({ status: z.enum(['held', 'confirmed', 'out', 'returned', 'cancelled']) }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const current = await trx.selectFrom('gereji_anga_hire_reservations').select(['status', 'stock_unit_id'])
+      const current = await trx.selectFrom('gulax_anga_hire_reservations').select(['status', 'stock_unit_id'])
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'Reservation not found' };
       if (!RESERVATION_TRANSITIONS[current.status]?.includes(status)) throw { statusCode: 422, message: `Cannot transition from ${current.status} to ${status}` };
 
-      const [updated] = await trx.updateTable('gereji_anga_hire_reservations').set({ status, updated_at: new Date() })
+      const [updated] = await trx.updateTable('gulax_anga_hire_reservations').set({ status, updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
 
       // Mirror the reservation lifecycle onto the stock unit's own availability axis.
-      if (status === 'out') await trx.updateTable('gereji_anga_stock_units').set({ availability: 'ON_LOAN', updated_at: new Date() }).where('id', '=', current.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).execute();
-      if (status === 'returned') await trx.updateTable('gereji_anga_stock_units').set({ availability: 'AVAILABLE', updated_at: new Date() }).where('id', '=', current.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).execute();
+      if (status === 'out') await trx.updateTable('gulax_anga_stock_units').set({ availability: 'ON_LOAN', updated_at: new Date() }).where('id', '=', current.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).execute();
+      if (status === 'returned') await trx.updateTable('gulax_anga_stock_units').set({ availability: 'AVAILABLE', updated_at: new Date() }).where('id', '=', current.stock_unit_id).where('tenant_id', '=', request.user.tenant_id).execute();
 
       return updated;
     });

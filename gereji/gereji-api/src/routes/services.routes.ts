@@ -34,7 +34,7 @@ async function seedIndustryCatalog(
   for (const s of seeds) {
     const res = overwriteExisting
       ? await sql<{ id: string }>`
-          INSERT INTO gereji_service_catalog (
+          INSERT INTO gulax_service_catalog (
             tenant_id, industry_key, service_code, category, name, description,
             line_type, unit_label, currency, default_price, cost_price,
             estimated_hours, is_taxable, is_active, is_default_preset, sort_order, created_by
@@ -59,7 +59,7 @@ async function seedIndustryCatalog(
           RETURNING id
         `.execute(trx)
       : await sql<{ id: string }>`
-          INSERT INTO gereji_service_catalog (
+          INSERT INTO gulax_service_catalog (
             tenant_id, industry_key, service_code, category, name, description,
             line_type, unit_label, currency, default_price, cost_price,
             estimated_hours, is_taxable, is_active, is_default_preset, sort_order, created_by
@@ -101,7 +101,7 @@ function serializeServiceRow(r: any) {
 }
 
 export async function servicesRoutes(server: FastifyInstance) {
-  // GET /v1/gereji/services
+  // GET /v1/gulax/services
   server.get('/', async (request) => {
     const q = z.object({
       industry_key: z.string().trim().max(64).optional(),
@@ -111,8 +111,8 @@ export async function servicesRoutes(server: FastifyInstance) {
       auto_seed: z.enum(['true', 'false']).optional(),
     }).parse(request.query);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const activeOnly = q.active_only === 'true';
     const allowAutoSeed = q.auto_seed !== 'false';
 
@@ -125,7 +125,7 @@ export async function servicesRoutes(server: FastifyInstance) {
         is_enabled: boolean;
       }>`
         SELECT industry_key, display_name, is_custom, is_default, is_enabled
-        FROM gereji_workspace_industries
+        FROM gulax_workspace_industries
         WHERE tenant_id = ${tenantId}::uuid
         ORDER BY is_default DESC, is_enabled DESC, display_name ASC
       `.execute(trx);
@@ -168,7 +168,7 @@ export async function servicesRoutes(server: FastifyInstance) {
 
         for (const indKey of targetKeys) {
           const existingCount = await sql<{ n: number }>`
-            SELECT count(*)::int AS n FROM gereji_service_catalog
+            SELECT count(*)::int AS n FROM gulax_service_catalog
             WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${indKey}
           `.execute(trx);
           if ((existingCount.rows[0]?.n ?? 0) === 0) {
@@ -182,7 +182,7 @@ export async function servicesRoutes(server: FastifyInstance) {
       const searchLike = q.q ? `%${q.q}%` : null;
 
       const rows = await sql<any>`
-        SELECT * FROM gereji_service_catalog
+        SELECT * FROM gulax_service_catalog
         WHERE tenant_id = ${tenantId}::uuid
           AND (${industryFilter}::text IS NULL OR industry_key = ${industryFilter})
           AND (${categoryFilter}::text IS NULL OR category = ${categoryFilter})
@@ -203,7 +203,7 @@ export async function servicesRoutes(server: FastifyInstance) {
         SELECT industry_key,
                count(*)::int AS total,
                count(*) FILTER (WHERE is_active)::int AS active_total
-        FROM gereji_service_catalog
+        FROM gulax_service_catalog
         WHERE tenant_id = ${tenantId}::uuid
         GROUP BY industry_key
       `.execute(trx);
@@ -220,14 +220,14 @@ export async function servicesRoutes(server: FastifyInstance) {
           active_service_count: countsByIndustry[ind.industry_key]?.active ?? 0,
         })),
         default_industry_key: defaultIndustryKey,
-        manager_can_edit: canManageServices(request.gerejiUser),
+        manager_can_edit: canManageServices(request.gulaxUser),
       };
     });
   });
 
-  // POST /v1/gereji/services
+  // POST /v1/gulax/services
   server.post('/', async (request, reply) => {
-    if (!canManageServices(request.gerejiUser)) {
+    if (!canManageServices(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only workshop owners, admins, managers, or finance can create billable services' });
     }
 
@@ -248,13 +248,13 @@ export async function servicesRoutes(server: FastifyInstance) {
       sort_order: z.number().int().min(0).max(100000).default(500),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const code = normalizeServiceCode(body.service_code, body.industry_key, body.name);
 
     return withTenant(tenantId, async (trx) => {
       const dup = await sql<{ id: string }>`
-        SELECT id FROM gereji_service_catalog
+        SELECT id FROM gulax_service_catalog
         WHERE tenant_id = ${tenantId}::uuid
           AND industry_key = ${body.industry_key}
           AND service_code = ${code}
@@ -264,7 +264,7 @@ export async function servicesRoutes(server: FastifyInstance) {
       }
 
       const inserted = await sql<any>`
-        INSERT INTO gereji_service_catalog (
+        INSERT INTO gulax_service_catalog (
           tenant_id, industry_key, service_code, category, name, description,
           line_type, unit_label, currency, default_price, cost_price,
           estimated_hours, is_taxable, is_active, is_default_preset, sort_order, created_by
@@ -281,9 +281,9 @@ export async function servicesRoutes(server: FastifyInstance) {
     });
   });
 
-  // PATCH /v1/gereji/services/:id
+  // PATCH /v1/gulax/services/:id
   server.patch('/:id', async (request, reply) => {
-    if (!canManageServices(request.gerejiUser)) {
+    if (!canManageServices(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only workshop owners, admins, managers, or finance can update service pricing' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
@@ -304,10 +304,10 @@ export async function servicesRoutes(server: FastifyInstance) {
       sort_order: z.number().int().min(0).max(100000).optional(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const existing = await sql<any>`
-        SELECT * FROM gereji_service_catalog
+        SELECT * FROM gulax_service_catalog
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
       `.execute(trx);
       if (existing.rows.length === 0) {
@@ -321,7 +321,7 @@ export async function servicesRoutes(server: FastifyInstance) {
 
       if (nextIndustry !== cur.industry_key || nextCode !== cur.service_code) {
         const dup = await sql<{ id: string }>`
-          SELECT id FROM gereji_service_catalog
+          SELECT id FROM gulax_service_catalog
           WHERE tenant_id = ${tenantId}::uuid
             AND industry_key = ${nextIndustry}
             AND service_code = ${nextCode}
@@ -333,7 +333,7 @@ export async function servicesRoutes(server: FastifyInstance) {
       }
 
       const updated = await sql<any>`
-        UPDATE gereji_service_catalog
+        UPDATE gulax_service_catalog
         SET industry_key = ${nextIndustry},
             service_code = ${nextCode},
             category = ${body.category ?? cur.category},
@@ -357,17 +357,17 @@ export async function servicesRoutes(server: FastifyInstance) {
     });
   });
 
-  // DELETE /v1/gereji/services/:id
+  // DELETE /v1/gulax/services/:id
   server.delete('/:id', async (request, reply) => {
-    if (!canManageServices(request.gerejiUser)) {
+    if (!canManageServices(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only workshop owners, admins, managers, or finance can remove services' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
 
     return withTenant(tenantId, async (trx) => {
       const res = await sql<{ id: string }>`
-        DELETE FROM gereji_service_catalog
+        DELETE FROM gulax_service_catalog
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
         RETURNING id
       `.execute(trx);
@@ -378,9 +378,9 @@ export async function servicesRoutes(server: FastifyInstance) {
     });
   });
 
-  // POST /v1/gereji/services/seed
+  // POST /v1/gulax/services/seed
   server.post('/seed', async (request, reply) => {
-    if (!canManageServices(request.gerejiUser)) {
+    if (!canManageServices(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only workshop owners, admins, managers, or finance can seed industry packs' });
     }
     const body = z.object({
@@ -389,19 +389,19 @@ export async function servicesRoutes(server: FastifyInstance) {
       overwrite_existing: z.boolean().default(false),
     }).parse(request.body ?? {});
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     return withTenant(tenantId, async (trx) => {
       let keys: string[] = [];
       if (body.scope === 'all') {
         const ws = await sql<{ industry_key: string }>`
-          SELECT industry_key FROM gereji_workspace_industries WHERE tenant_id = ${tenantId}::uuid
+          SELECT industry_key FROM gulax_workspace_industries WHERE tenant_id = ${tenantId}::uuid
         `.execute(trx);
         keys = [...new Set([...Object.values(BUILT_IN_INDUSTRIES).map((b) => b.industry_key), ...ws.rows.map((r) => r.industry_key)])];
       } else if (body.scope === 'enabled') {
         const ws = await sql<{ industry_key: string }>`
-          SELECT industry_key FROM gereji_workspace_industries WHERE tenant_id = ${tenantId}::uuid AND is_enabled = true
+          SELECT industry_key FROM gulax_workspace_industries WHERE tenant_id = ${tenantId}::uuid AND is_enabled = true
         `.execute(trx);
         keys = ws.rows.length > 0 ? ws.rows.map((r) => r.industry_key) : ['cars'];
       } else {

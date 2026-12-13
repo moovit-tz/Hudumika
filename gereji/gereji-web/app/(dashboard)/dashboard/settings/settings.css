@@ -1,0 +1,133 @@
+/* ==========================================================================
+   Settings (/dashboard/settings) as one card filling the screen, no page
+   scrolling: section list · the section's form flowing into columns across
+   the space · a drawn panel with what the section changes. Overrides the
+   older st-* glass styles (buildora-theme.css) by specificity; theme tokens
+   only, so Classic / Atmosphere, light / dark all match. stg- prefix.
+   ========================================================================== */
+
+.g-layout:has(.stg) { height: 100dvh; min-height: 0 !important; }
+html .g-main.stg-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+html .st-wrap.stg:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  height: 100%;
+  display: grid !important;
+  grid-template-columns: 248px minmax(0, 1fr) 300px !important;
+  gap: 0 !important;
+  align-items: stretch !important;
+  overflow: hidden;
+  border-radius: var(--g-card-radius, 18px);
+  background: var(--g-card-bg, var(--g-white)) !important;
+  box-shadow: var(--sk-raise, 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px var(--g-border));
+}
+
+/* ── Section list ────────────────────────────────────────────────────────── */
+html .stg .st-nav:not(#\#) {
+  position: static !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-right: 1px solid var(--g-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3%, transparent)) !important;
+}
+html .stg .st-nav-head:not(#\#) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+html .stg .st-nav-btn:not(#\#) { flex: 1 1 0; min-height: 40px; max-height: 60px; margin: 0 !important; padding: 6px 10px !important; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+html .stg .st-nav-btn.active:not(#\#) { background: var(--sk-raise-bg, var(--g-card-bg)) !important; border-color: transparent !important; box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)), inset 3px 0 0 var(--g-brand) !important; }
+html .stg .st-nav-icon:not(#\#) { width: 32px !important; height: 32px !important; flex-shrink: 0; display: grid; place-items: center; background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent)) !important; color: var(--g-text-muted) !important; box-shadow: none !important; }
+html .stg .st-nav-icon.active:not(#\#) { background: var(--g-brand) !important; color: #1a1204 !important; }
+html .stg .st-nav-text:not(#\#) { min-width: 0; flex: 1; }
+html .stg .st-nav-label:not(#\#) { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html .stg .st-nav-desc:not(#\#) { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html .stg .st-nav-btn.active .st-nav-chevron:not(#\#) { color: var(--g-brand) !important; }
+
+/* ── The section: its form flows into columns that fill the space ────────── */
+html .stg .st-content:not(#\#) {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 20px 24px !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  background: transparent !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  column-width: 340px;
+  column-gap: 28px;
+  column-fill: auto;
+  column-rule: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent);
+}
+/* Headers and notices run across every column. */
+html .stg .st-sec-head:not(#\#), html .stg .st-span:not(#\#) { column-span: all; }
+html .stg .st-sec-head:not(#\#) { margin-bottom: 16px !important; }
+html .stg .st-sec-title:not(#\#) { font-size: 19px !important; }
+/* Keep each field, switch and block in one piece. */
+html .stg .st-content .g-form-group:not(#\#),
+html .stg .st-content .st-toggle-row:not(#\#),
+html .stg .st-content .st-info-blue:not(#\#),
+html .stg .st-content .st-acct-card:not(#\#),
+html .stg .st-content .st-plan-card:not(#\#),
+html .stg .st-content .st-save-bar:not(#\#),
+html .stg .st-content .g-card:not(#\#),
+html .stg .st-content table:not(#\#) { break-inside: avoid; }
+html .stg .st-content .st-subsec:not(#\#) { break-after: avoid; margin-top: 4px; }
+/* Inside a column, side-by-side grids stack; the columns already give the width. */
+html .stg .st-content .st-grid-2:not(#\#), html .stg .st-content .st-billing-grid:not(#\#) { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 12px; }
+html .stg .st-content .st-mb28:not(#\#) { margin-bottom: 18px !important; }
+html .stg .st-save-bar:not(#\#) { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--g-border); position: static !important; background: transparent !important; box-shadow: none !important; }
+
+/* ── Illustration panel ──────────────────────────────────────────────────── */
+.stg-aside {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 20px 18px; overflow: hidden;
+  border-left: 1px solid var(--g-border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--g-brand) 7%, transparent), transparent 70%);
+}
+.stg-art { position: relative; flex: 1 1 auto; min-height: 140px; max-height: 300px; display: grid; place-items: center; }
+.stg-art-svg { width: 100%; height: 100%; max-height: 260px; }
+.stg-art-badge {
+  position: absolute; left: 50%; top: 50%; transform: translate(-10%, -40%); width: 58px; height: 58px; display: grid; place-items: center; border-radius: 18px;
+  color: #1a1204; background: var(--g-brand); box-shadow: 0 12px 26px -12px color-mix(in srgb, var(--g-brand) 80%, transparent), 0 0 0 4px var(--g-card-bg, #fff);
+}
+.stg-p-soft { fill: color-mix(in srgb, var(--g-brand) 14%, transparent); }
+.stg-p-card { fill: var(--g-card-bg, #fff); stroke: color-mix(in srgb, var(--g-text) 14%, transparent); stroke-width: 1.5; }
+.stg-p-card.is-back { fill: color-mix(in srgb, var(--g-text) 5%, transparent); }
+.stg-p-bar { fill: color-mix(in srgb, var(--g-text) 7%, transparent); }
+.stg-p-dot { fill: color-mix(in srgb, var(--g-text) 25%, transparent); }
+.stg-p-line { fill: color-mix(in srgb, var(--g-text) 14%, transparent); }
+.stg-p-switch { fill: color-mix(in srgb, var(--g-text) 14%, transparent); }
+.stg-p-switch.is-on { fill: var(--g-brand); }
+.stg-p-knob { fill: var(--g-card-bg, #fff); }
+.stg-p-btn { fill: color-mix(in srgb, var(--g-brand) 70%, transparent); }
+.stg-p-spark { fill: color-mix(in srgb, var(--g-brand) 55%, transparent); }
+.stg-notes { flex-shrink: 0; display: grid; gap: 8px; }
+.stg-notes strong { font-size: 16px; font-weight: 800; color: var(--g-text); }
+.stg-notes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.stg-notes li { position: relative; padding-left: 18px; font-size: 13px; line-height: 1.45; color: var(--g-text-muted); }
+.stg-notes li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 7px; height: 7px; border-radius: 2px; background: var(--g-brand); }
+
+/* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 1280px) {
+  html .st-wrap.stg:not(#\#) { grid-template-columns: 220px minmax(0, 1fr) !important; }
+  .stg-aside { display: none; }
+}
+@media (max-width: 760px) {
+  html .st-wrap.stg:not(#\#) { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto minmax(0, 1fr); }
+  html .stg .st-nav:not(#\#) { flex-direction: row; overflow-x: auto !important; border-right: 0 !important; border-bottom: 1px solid var(--g-border) !important; padding: 8px !important; }
+  html .stg .st-nav-head:not(#\#), html .stg .st-nav-desc:not(#\#), html .stg .st-nav-chevron:not(#\#) { display: none; }
+  html .stg .st-nav-btn:not(#\#) { flex: 0 0 auto; width: auto; }
+  html .stg .st-content:not(#\#) { column-width: 300px; padding: 14px !important; }
+}

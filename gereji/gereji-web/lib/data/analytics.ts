@@ -25,6 +25,8 @@ export async function getAnalytics(months = 6) {
       newCustomersThis: a.customers.new_this_month, totalCustomers: a.customers.total, totalJobs, avgJobValue: a.avg_invoice_value,
     },
     monthlyRevenue: a.monthly.map(m => ({ month: m.month.slice(5), total: m.revenue })),
+    monthly: a.monthly,
+    invoiceCount: a.invoice_count,
     statusCounts,
     mechanics: a.technicians.map(t => ({ name: t.name ?? "Unnamed", completed: t.completed, total: t.total })),
     // FinOps statuses onto the chart's four slices; anything else is counted under its own name.
@@ -33,5 +35,29 @@ export async function getAnalytics(months = 6) {
       acc[k] = (acc[k] ?? 0) + r.count; return acc
     }, {}),
     isEmpty: totalJobs === 0 && a.invoice_count === 0,
+  }
+}
+
+/** The in-depth view (/v1/gulax/analytics/deep): earnings and cost by line type, best services, parts,
+ *  customers and makes, turnaround, weekday load, technicians, money owed (aged) and store sales. */
+export type DeepAnalytics = {
+  months: number
+  mix: { kind: string; billed: number; cost: number; lines: number }[]
+  services: { name: string; billed: number; cost: number; times: number }[]
+  parts: { name: string; billed: number; cost: number; qty: number }[]
+  customers: { id: string; name: string; billed: number; jobs: number }[]
+  makes: { make: string; jobs: number }[]
+  turnaround: { done: number; avg_h: number | null; median_h: number | null; p90_h: number | null; open: number; open_avg_age_h: number | null } | null
+  weekdays: { dow: number; jobs: number }[]
+  technicians: { id: string; name: string | null; billed: number; jobs: number; done: number; avg_h: number | null }[]
+  receivables: { bucket: string; owed: number; invoices: number }[]
+  store: { month: string; revenue: number; orders: number }[]
+}
+
+export async function getDeepAnalytics(months = 6): Promise<DeepAnalytics | null> {
+  try {
+    return await hudumika.get<DeepAnalytics>("/v1/gulax/analytics/deep", { months })
+  } catch {
+    return null
   }
 }

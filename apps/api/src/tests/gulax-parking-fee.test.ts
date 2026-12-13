@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { computeParkingCharge, cutoffsPassed, type Tariff } from '../lib/gereji-parking-fee.js';
+import { computeParkingCharge, cutoffsPassed, type Tariff } from '../lib/gulax-parking-fee.js';
 
 const tariff: Tariff = { grace_minutes: 15, hourly_rate: 1000, daily_cap: 10000, overnight_fee: 5000, overnight_cutoff: '22:00', lost_ticket_fee: 20000, charge_during_service: false, currency: 'TZS' };
 const tz = 'Africa/Dar_es_Salaam'; // UTC+3
 const at = (iso: string) => new Date(iso);
 
-describe('gereji parking fee', () => {
+describe('gulax parking fee', () => {
   it('is free within grace', () => {
     const c = computeParkingCharge({ intervals: [{ start: at('2026-12-06T07:00:00Z'), end: at('2026-12-06T07:14:00Z'), spaceType: 'parking' }], tariff, now: at('2026-12-06T08:00:00Z'), tz });
     expect(c.total).toBe(0);

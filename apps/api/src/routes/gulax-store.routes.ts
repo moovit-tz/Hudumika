@@ -17,14 +17,14 @@ import {
   commitUnitInTrx,
   transitionUnitByReferenceInTrx,
   UnitCommitmentError,
-} from '../services/gereji-unit-commitment.service.js';
+} from '../services/gulax-unit-commitment.service.js';
 
 /**
  * The Gulax spares store on Hudumika's own records (migration 944):
- *   catalogue + price → products tagged 'gereji_store' (channels), categories → product_categories
+ *   catalogue + price → products tagged 'gulax_store' (channels), categories → product_categories
  *   stock             → inventory_items (linked by product_id) and inventory_movements
  *   money             → one FinOps sales invoice per order; payments via recordInvoicePayment
- *   fulfilment        → gereji_store_orders / _order_items
+ *   fulfilment        → gulax_store_orders / _order_items
  * Nothing here keeps a second stock count, customer list or ledger.
  */
 
@@ -32,9 +32,9 @@ class HttpError extends Error {
   constructor(public statusCode: number, message: string) { super(message); }
 }
 
-const STORE_CHANNEL = 'gereji_store';
+const STORE_CHANNEL = 'gulax_store';
 /** The same catalogue serves the online store and the workshop's parts room; a product can be in both. */
-const PARTS_CHANNEL = 'gereji_parts';
+const PARTS_CHANNEL = 'gulax_parts';
 const channelQuery = z.object({ channel: z.enum([STORE_CHANNEL, PARTS_CHANNEL]).default(STORE_CHANNEL) });
 const inChannel = (channel: string) => sql<boolean>`coalesce(p.channels, '[]'::jsonb) @> ${JSON.stringify([channel])}::jsonb`;
 const uuid = z.string().uuid();
@@ -54,8 +54,9 @@ async function defaultLocation(trx: Trx, tenantId: string): Promise<string> {
     .orderBy('l.created_at').executeTakeFirst();
   if (existing) return existing.id;
   // A workspace that has never set up inventory gets one clearly named counter.
-  let wh = await trx.selectFrom('inventory_warehouses').select('id').where('tenant_id', '=', tenantId).where('code', '=', 'GEREJI').executeTakeFirst();
-  if (!wh) wh = await trx.insertInto('inventory_warehouses').values({ tenant_id: tenantId, code: 'GEREJI', name: 'Gulax store' }).returning('id').executeTakeFirstOrThrow();
+  // 'GULAX' is the code before migration 1013; still matched so an unmigrated database works.
+  let wh = await trx.selectFrom('inventory_warehouses').select('id').where('tenant_id', '=', tenantId).where('code', 'in', ['GULAX', 'GEREJI']).executeTakeFirst();
+  if (!wh) wh = await trx.insertInto('inventory_warehouses').values({ tenant_id: tenantId, code: 'GULAX', name: 'Gulax store' }).returning('id').executeTakeFirstOrThrow();
   const loc = await trx.insertInto('inventory_locations').values({ tenant_id: tenantId, warehouse_id: wh.id, code: 'COUNTER', name: 'Gulax counter', location_type: 'shelf', is_pickable: true })
     .returning('id').executeTakeFirstOrThrow();
   return loc.id;
@@ -83,7 +84,7 @@ function storeProducts(trx: Trx, tenantId: string, channel: string = STORE_CHANN
     .leftJoin('inventory_items as ii', join => join.onRef('ii.product_id', '=', 'p.id').on('ii.tenant_id', '=', tenantId))
     .selectAll('p')
     .select(['ii.id as inventory_item_id'])
-    .select(eb => eb.selectFrom('gereji_store_order_items as oi').innerJoin('gereji_store_orders as o', 'o.id', 'oi.order_id')
+    .select(eb => eb.selectFrom('gulax_store_order_items as oi').innerJoin('gulax_store_orders as o', 'o.id', 'oi.order_id')
       .whereRef('oi.product_id', '=', 'p.id').where('oi.tenant_id', '=', tenantId).where('o.status', '!=', 'cancelled')
       .select(sql<string>`coalesce(sum(oi.quantity), 0)`.as('n')).as('total_sold'))
     .select(eb => eb.selectFrom('inventory_stock_levels as sl').whereRef('sl.item_id', '=', 'ii.id').where('sl.tenant_id', '=', tenantId)
@@ -114,9 +115,9 @@ const productBody = z.object({
   url_handle: z.string().trim().max(200).nullable().optional(),
 });
 
-export async function gerejiStoreRoutes(server: FastifyInstance) {
+export async function gulaxStoreRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
   server.setErrorHandler((error: any, _request, reply) => {
     if (error?.name === 'ZodError') return reply.status(400).send({ error: 'Validation failed', details: error.issues });
     if (error instanceof InvalidMovement) return reply.status(409).send({ error: error.message });
@@ -246,7 +247,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
           select sum(oi.quantity) filter (where o.created_at > now() - interval '30 days') as qty_30,
                  sum(oi.quantity * oi.unit_price) filter (where o.created_at > now() - interval '30 days') as rev_30,
                  sum(oi.quantity * oi.unit_price) as rev_all
-          from gereji_store_order_items oi join gereji_store_orders o on o.id = oi.order_id and o.tenant_id = oi.tenant_id
+          from gulax_store_order_items oi join gulax_store_orders o on o.id = oi.order_id and o.tenant_id = oi.tenant_id
           where oi.tenant_id = p.tenant_id and oi.product_id = p.id and o.status <> 'cancelled'
         ) s on true
         left join lateral (
@@ -420,12 +421,12 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const q = z.object({ status: z.string().optional(), limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).max(1e6).default(0) }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
-      let query = trx.selectFrom('gereji_store_orders as o').selectAll('o')
-        .select(eb => eb.selectFrom('gereji_store_order_items as i').whereRef('i.order_id', '=', 'o.id').where('i.tenant_id', '=', tenantId)
+      let query = trx.selectFrom('gulax_store_orders as o').selectAll('o')
+        .select(eb => eb.selectFrom('gulax_store_order_items as i').whereRef('i.order_id', '=', 'o.id').where('i.tenant_id', '=', tenantId)
           .select(sql<number>`count(*)::int`.as('n')).as('item_count'))
         .where('o.tenant_id', '=', tenantId);
       if (q.status) query = query.where('o.status', 'in', q.status.split(',') as any);
-      let countQuery = trx.selectFrom('gereji_store_orders as o').select(sql<number>`count(*)::int`.as('n')).where('o.tenant_id', '=', tenantId);
+      let countQuery = trx.selectFrom('gulax_store_orders as o').select(sql<number>`count(*)::int`.as('n')).where('o.tenant_id', '=', tenantId);
       if (q.status) countQuery = countQuery.where('o.status', 'in', q.status.split(',') as any);
       const [{ n: total }] = await countQuery.execute();
       const orders = await query.orderBy('o.created_at', 'desc').limit(q.limit).offset(q.offset).execute();
@@ -438,9 +439,9 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
-      const order = await trx.selectFrom('gereji_store_orders').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+      const order = await trx.selectFrom('gulax_store_orders').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
       if (!order) throw new HttpError(404, 'Order not found');
-      const items = await trx.selectFrom('gereji_store_order_items').selectAll().where('tenant_id', '=', tenantId).where('order_id', '=', id).orderBy('created_at').execute();
+      const items = await trx.selectFrom('gulax_store_order_items').selectAll().where('tenant_id', '=', tenantId).where('order_id', '=', id).orderBy('created_at').execute();
       const payments = await trx.selectFrom('invoice_payments')
         .select([
           'id', 'amount', 'method', 'payment_date', 'note',
@@ -486,7 +487,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const canOverridePrice = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE'].includes(String(request.user.role));
 
     return withTenant(tenantId, async trx => {
-      const prior = await trx.selectFrom('gereji_store_orders').selectAll().where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
+      const prior = await trx.selectFrom('gulax_store_orders').selectAll().where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
       if (prior) {
         const priorTotals = (await orderTotals(trx, tenantId, [prior.invoice_id])).get(prior.invoice_id);
         return {
@@ -503,7 +504,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
 
       if (body.payment_destination_id) {
         const dest = await sql<{ id: string; is_active: boolean; is_verified: boolean }>`
-          SELECT id, is_active, is_verified FROM gereji_payment_destinations
+          SELECT id, is_active, is_verified FROM gulax_payment_destinations
           WHERE tenant_id = ${tenantId}::uuid AND id = ${body.payment_destination_id}::uuid
         `.execute(trx);
         if (!dest.rows[0] || !dest.rows[0].is_active) {
@@ -524,7 +525,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       if (!customerName) customerName = 'Walk-in customer';
 
       const tradeProfile = await sql<{ trade_verified: boolean }>`
-        SELECT trade_verified FROM gereji_profiles
+        SELECT trade_verified FROM gulax_profiles
         WHERE tenant_id = ${tenantId}::uuid AND user_id = ${request.user.sub}::uuid
           AND profile_type IN ('owner', 'staff', 'seller', 'independent_fundi', 'company_technician')
           AND status = 'active' AND trade_verified = true
@@ -547,7 +548,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
 
       const serviceIds = [...new Set(body.items.map(i => i.service_id).filter((v): v is string => Boolean(v)))];
       const services = serviceIds.length > 0
-        ? await trx.selectFrom('gereji_service_catalog').selectAll().where('tenant_id', '=', tenantId).where('id', 'in', serviceIds).execute()
+        ? await trx.selectFrom('gulax_service_catalog').selectAll().where('tenant_id', '=', tenantId).where('id', 'in', serviceIds).execute()
         : [];
       const svcById = new Map(services.map(s => [s.id, s]));
 
@@ -579,12 +580,12 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         notes: `Gulax store sale (${body.source}).`, created_by: request.user.sub,
       } as any).returningAll().executeTakeFirstOrThrow();
 
-      const [{ last }] = await trx.selectFrom('gereji_store_orders').where('tenant_id', '=', tenantId).where('order_number', '~', '^ORD-[0-9]+$')
+      const [{ last }] = await trx.selectFrom('gulax_store_orders').where('tenant_id', '=', tenantId).where('order_number', '~', '^ORD-[0-9]+$')
         .select(sql<number>`coalesce(max(substring(order_number from 5)::int), 0)`.as('last')).execute();
       const hasUnverifiedRef = Boolean(body.submitted_payment_ref?.trim()) || ['mpesa', 'tigopesa', 'airtel', 'bank'].includes(String(body.payment_method ?? '').toLowerCase());
       const initialStatus = hasUnverifiedRef ? 'pending' : 'confirmed';
       const verificationStatus: 'unverified' | 'not_required' = hasUnverifiedRef ? 'unverified' : 'not_required';
-      const order = await trx.insertInto('gereji_store_orders').values({
+      const order = await trx.insertInto('gulax_store_orders').values({
         tenant_id: tenantId, order_number: `ORD-${String(Number(last) + 1).padStart(5, '0')}`, invoice_id: inv.id,
         customer_id: customerId, customer_name: customerName, customer_email: body.customer_email ?? null, customer_phone: body.customer_phone ?? null,
         status: initialStatus, payment_method: body.payment_method ?? null,
@@ -611,7 +612,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
             line_group: order.order_number, currency, sort_order: idx,
           }).returning('id').executeTakeFirstOrThrow();
           lineRows.push({ qty: i.quantity, rate, tax_pct: taxPct, currency });
-          await trx.insertInto('gereji_store_order_items').values({
+          await trx.insertInto('gulax_store_order_items').values({
             tenant_id: tenantId, order_id: order.id, product_id: null, service_catalog_id: svc.id,
             inventory_item_id: null, name: svc.name, quantity: i.quantity, unit_price: rate,
             invoice_line_id: line.id, issue_movement_id: null,
@@ -655,7 +656,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
             throw err;
           }
         }
-        await trx.insertInto('gereji_store_order_items').values({
+        await trx.insertInto('gulax_store_order_items').values({
           tenant_id: tenantId, order_id: order.id, product_id: p.id, service_catalog_id: null, inventory_item_id: itemId, name: p.name,
           quantity: i.quantity, unit_price: rate, invoice_line_id: line.id, issue_movement_id: movementId,
         }).execute();
@@ -693,7 +694,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const body = z.object({ status: z.enum(ORDER_STATUSES).optional(), notes: z.string().max(5000).optional(), payment_method: z.string().trim().max(50).optional(), reason: z.string().trim().max(500).optional() }).parse(request.body);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
-      const order = await trx.selectFrom('gereji_store_orders').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const order = await trx.selectFrom('gulax_store_orders').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!order) throw new HttpError(404, 'Order not found');
       if (order.status === 'cancelled') throw new HttpError(409, 'This order is cancelled');
       if (order.status === 'delivered') {
@@ -714,7 +715,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         }
         await reverseDocumentJournals(trx, tenantId, 'AR', inv.id, request.user.sub, body.reason || `Store order ${order.order_number} cancelled`);
         await trx.updateTable('sales_invoices').set({ status: 'Void', updated_at: new Date() } as any).where('tenant_id', '=', tenantId).where('id', '=', inv.id).execute();
-        const items = await trx.selectFrom('gereji_store_order_items').selectAll().where('tenant_id', '=', tenantId).where('order_id', '=', id)
+        const items = await trx.selectFrom('gulax_store_order_items').selectAll().where('tenant_id', '=', tenantId).where('order_id', '=', id)
           .where('issue_movement_id', 'is not', null).where('return_movement_id', 'is', null).execute();
         const locationId = await defaultLocation(trx, tenantId);
         for (const it of items) {
@@ -724,14 +725,14 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
             enteredQty: Number(it.quantity), enteredUom: issue?.entered_uom ?? 'each', reference: `Cancelled ${order.order_number}`,
             batchNo: issue?.batch_no || undefined, expiryDate: (issue?.expiry_date as any) ?? undefined,
           });
-          await trx.updateTable('gereji_store_order_items').set({ return_movement_id: String(m.id) as any }).where('tenant_id', '=', tenantId).where('id', '=', it.id).execute();
+          await trx.updateTable('gulax_store_order_items').set({ return_movement_id: String(m.id) as any }).where('tenant_id', '=', tenantId).where('id', '=', it.id).execute();
         }
         await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: body.reason || `Cancelled ${order.order_number}` });
       }
       if (body.status === 'delivered') {
         await transitionUnitByReferenceInTrx(trx, tenantId, id, 'sold', { notes: `Delivered ${order.order_number}` });
       }
-      return trx.updateTable('gereji_store_orders').set({
+      return trx.updateTable('gulax_store_orders').set({
         ...(body.status ? { status: body.status } : {}), ...(body.notes !== undefined ? { notes: body.notes } : {}),
         ...(body.payment_method ? { payment_method: body.payment_method } : {}),
         ...(body.status === 'cancelled' ? { cancelled_at: new Date() } : {}), updated_at: new Date(),
@@ -771,7 +772,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const body = paymentBody.parse(request.body);
     const tenantId = request.user.tenant_id;
-    const order = await withTenant(tenantId, trx => trx.selectFrom('gereji_store_orders').select('invoice_id').where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst());
+    const order = await withTenant(tenantId, trx => trx.selectFrom('gulax_store_orders').select('invoice_id').where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst());
     if (!order) throw new HttpError(404, 'Order not found');
     return takePayment(tenantId, request.user as any, order.invoice_id, body);
   });
@@ -794,7 +795,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
 
     let event: DomainEvent | undefined;
     const out = await withTenant(tenantId, async (trx) => {
-      const order = await trx.selectFrom('gereji_store_orders')
+      const order = await trx.selectFrom('gulax_store_orders')
         .selectAll()
         .where('tenant_id', '=', tenantId)
         .where('id', '=', id)
@@ -820,7 +821,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         if (order.payment_verification_status === 'rejected' && order.payment_rejected_reason === body.reason) {
           return { order, payment: null, replayed: true };
         }
-        const updated = await trx.updateTable('gereji_store_orders')
+        const updated = await trx.updateTable('gulax_store_orders')
           .set({
             payment_verification_status: 'rejected',
             payment_rejected_reason: body.reason,
@@ -878,7 +879,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       }
 
       const verifiedRef = body.verified_ref || order.submitted_payment_ref;
-      const updated = await trx.updateTable('gereji_store_orders')
+      const updated = await trx.updateTable('gulax_store_orders')
         .set({
           payment_verification_status: 'verified',
           submitted_payment_ref: verifiedRef ?? null,
@@ -941,7 +942,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const tenantId = request.user.tenant_id;
 
     return withTenant(tenantId, async (trx) => {
-      const order = await trx.selectFrom('gereji_store_orders')
+      const order = await trx.selectFrom('gulax_store_orders')
         .selectAll()
         .where('tenant_id', '=', tenantId)
         .where('id', '=', id)
@@ -1016,7 +1017,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
             (order.payment_verification_status === 'verified' || order.payment_verification_status === 'not_required')
               ? 'reversed'
               : order.payment_verification_status;
-          const updatedOrder = await trx.updateTable('gereji_store_orders')
+          const updatedOrder = await trx.updateTable('gulax_store_orders')
             .set({
               payment_verification_status: nextVerStatus,
               payment_reversed_at: new Date(),
@@ -1054,7 +1055,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const tenantId = request.user.tenant_id;
     const inv = await withTenant(tenantId, trx => trx.selectFrom('sales_invoices as i')
       .leftJoin('finance_industry_work as w', join => join.onRef('w.id', '=', 'i.industry_work_id').on('w.tenant_id', '=', tenantId))
-      .leftJoin('gereji_store_orders as o', join => join.onRef('o.invoice_id', '=', 'i.id').on('o.tenant_id', '=', tenantId))
+      .leftJoin('gulax_store_orders as o', join => join.onRef('o.invoice_id', '=', 'i.id').on('o.tenant_id', '=', tenantId))
       .select(['i.id', 'w.industry', 'o.id as order_id']).where('i.tenant_id', '=', tenantId).where('i.id', '=', id).executeTakeFirst());
     if (!inv || (inv.industry !== 'automotive' && !inv.order_id)) throw new HttpError(404, 'Gulax invoice not found');
     return takePayment(tenantId, request.user as any, id, body);
@@ -1075,7 +1076,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
       const products = await storeProducts(trx, tenantId).execute();
-      const orders = await trx.selectFrom('gereji_store_orders').select(['id', 'status', 'invoice_id', 'created_at']).where('tenant_id', '=', tenantId).execute();
+      const orders = await trx.selectFrom('gulax_store_orders').select(['id', 'status', 'invoice_id', 'created_at']).where('tenant_id', '=', tenantId).execute();
       const totals = await orderTotals(trx, tenantId, orders.filter(o => o.status !== 'cancelled').map(o => o.invoice_id));
       const live = [...totals.values()];
       const monthStart = new Date();

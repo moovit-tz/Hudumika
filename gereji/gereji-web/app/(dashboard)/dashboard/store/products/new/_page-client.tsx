@@ -71,7 +71,7 @@ export default function AddProductPage() {
 
   useEffect(() => {
     fetch("/api/ec/categories").then(r => (r.ok ? r.json() : { categories: [] })).then(d => setCategories(d.categories ?? [])).catch(() => {})
-    fetch("/api/gereji-v2/industries")
+    fetch("/api/gulax-v2/industries")
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         const ws: { industry_key: string; display_name: string; is_enabled: boolean; is_default?: boolean }[] = d?.workspace_industries ?? []

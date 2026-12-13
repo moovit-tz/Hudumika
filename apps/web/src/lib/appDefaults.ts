@@ -49,7 +49,7 @@ export const DEFAULT_APP_COLORS: Record<ShellAppId, string> = {
   tuma:           '#0891b2',
   lexcore:        '#7c3aed',
   ngao:           '#059669',
-  gereji:         '#d97706',
+  gulax:         '#d97706',
   zentra:         '#0f766e',
   pulse:          '#e11d48',
 };
@@ -94,7 +94,7 @@ export const APP_LABELS: Record<ShellAppId, string> = {
   tuma:          'Tuma',
   lexcore:       'LexCore',
   ngao:          'Ngao',
-  gereji:        'Gulax',
+  gulax:        'Gulax',
   zentra:        'Zentra',
   pulse:         'Pulse',
 };

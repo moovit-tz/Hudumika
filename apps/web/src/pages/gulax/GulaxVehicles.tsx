@@ -16,10 +16,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -39,7 +39,7 @@ type Draft = {
 };
 const EMPTY_DRAFT: Draft = { registration: '', customer: null, make: '', model: '', year: '', vin: '', mileage: '', color: '', notes: '' };
 
-export function GerejiVehicles() {
+export function GulaxVehicles() {
   const [rows, setRows] = useState<Vehicle[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -134,7 +134,7 @@ export function GerejiVehicles() {
   const highMileage = rows.filter((r) => (r.mileage ?? 0) >= 100000).length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'Registry']}
         titlePlain="Customer"
@@ -143,9 +143,9 @@ export function GerejiVehicles() {
         actions={<Button onClick={openCreate}><Icon name="plus" size={14} /> New Vehicle</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="fleet & customer vehicles" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="fleet & customer vehicles" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Total Vehicles', value: rows.length, icon: 'truck', tone: 'teal', sub: `${makes.length} manufacturers`, delta: 'VIN verified', deltaTone: 'pos' },
           { label: 'Linked to Customers', value: linkedCount, icon: 'users', tone: 'blue', sub: `${rows.length - linkedCount} unlinked`, delta: `${rows.length ? Math.round((linkedCount / rows.length) * 100) : 0}%`, deltaTone: 'pos' },
@@ -155,7 +155,7 @@ export function GerejiVehicles() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={makeFilter}
           onChange={setMakeFilter}
           options={[
@@ -175,7 +175,7 @@ export function GerejiVehicles() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="truck"
               title="No matching vehicles"
               description="Register a customer vehicle to track its VIN, service history, estimates and job cards."

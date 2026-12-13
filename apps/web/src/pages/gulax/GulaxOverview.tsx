@@ -9,9 +9,9 @@ import { Icon, type IconName } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiKpiGrid,
-  GerejiProgressBar,
+  GulaxDemoBanner,
+  GulaxKpiGrid,
+  GulaxProgressBar,
   TH,
   TD,
   fmtTzs,
@@ -42,7 +42,7 @@ const JC_BADGE: Record<string, 'info' | 'warning' | 'brand' | 'success' | 'gray'
   in_progress: 'brand', quality_check: 'brand', ready: 'success', delivered: 'success',
 };
 
-export function GerejiOverview() {
+export function GulaxOverview() {
   const navigate = useNavigate();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [jobCards, setJobCards] = useState<JobCard[]>([]);
@@ -82,7 +82,7 @@ export function GerejiOverview() {
 
   if (loading) {
     return (
-      <div className="page-layout gereji-page">
+      <div className="page-layout gulax-page">
         <PageHeader crumbs={['Gulax']} titlePlain="Workshop" titleEm="command" subtitle="Garage operations, vehicle registry, estimates, insurance and ANGA aviation parts." />
         <SectionLoading />
       </div>
@@ -145,7 +145,7 @@ export function GerejiOverview() {
   const occupiedCount = bays.filter((b) => b.job).length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax']}
         titlePlain="Workshop"
@@ -163,7 +163,7 @@ export function GerejiOverview() {
         }
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="workshop & fleet overview metrics" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="workshop & fleet overview metrics" />
 
       {/* Standalone Gulax Welcome Strip — Beautified Buildora Style */}
       <div className="g-hero-card">
@@ -191,7 +191,7 @@ export function GerejiOverview() {
       </div>
 
       {/* KPI Strip */}
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           {
             label: 'Registered Vehicles',
@@ -308,7 +308,7 @@ export function GerejiOverview() {
 
         <SectionCard title="Bay Capacity & Utilisation">
           <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <GerejiProgressBar
+            <GulaxProgressBar
               label="Current Floor Utilisation"
               valueText={`${occupiedCount} / ${bays.length} bays (${Math.round((occupiedCount / bays.length) * 100)}%)`}
               percent={(occupiedCount / bays.length) * 100}

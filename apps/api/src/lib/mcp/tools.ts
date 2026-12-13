@@ -757,17 +757,17 @@ const ngao: McpTool[] = [
   }),
 ];
 
-const gereji: McpTool[] = [
+const gulax: McpTool[] = [
   listTool({
-    id: 'gereji.list_job_cards', app: 'gereji', entitlement: 'gereji',
+    id: 'gulax.list_job_cards', app: 'gulax', entitlement: 'gulax',
     title: 'List workshop job cards', description: 'Vehicle job cards with fault, bay and status.',
-    path: '/v1/gereji/job-cards', itemsKey: 'jobCards',
+    path: '/v1/gulax/job-cards', itemsKey: 'jobCards',
     fields: { id: 'string', vehicle_id: 'string', reported_fault: 'string', diagnosis: 'string', bay_number: 'string', status: 'string', mileage_in: 'integer', estimated_hours: 'number', received_at: 'string', completed_at: 'string' },
   }),
   listTool({
-    id: 'gereji.list_vehicles', app: 'gereji', entitlement: 'gereji',
+    id: 'gulax.list_vehicles', app: 'gulax', entitlement: 'gulax',
     title: 'List customer vehicles', description: 'Vehicles serviced by the workshop.',
-    path: '/v1/gereji/vehicles', itemsKey: 'vehicles',
+    path: '/v1/gulax/vehicles', itemsKey: 'vehicles',
     fields: { id: 'string', registration: 'string', make: 'string', model: 'string', year: 'integer', mileage: 'integer', color: 'string', vin: 'string', customer_id: 'string' },
   }),
 ];
@@ -1293,7 +1293,7 @@ export const MCP_TOOLS: McpTool[] = [
   ...clearos, ...finops, ...pos, ...petti, ...complyos, ...bliss, ...nexushr, ...onesite, ...onsite, ...ondi,
   ...tracking, ...cargotracker, ...demurrage, ...seal, ...cloud, ...workspace, ...crossApp, ...email, ...contacts, ...crm,
   ...store, ...developer, ...calendar, ...tasks, ...notes, ...sign, ...sms, ...studio, ...hudubi, ...pulse, ...zentra,
-  ...projects, ...travel, ...tuma, ...lexcore, ...ngao, ...gereji, ...lensTools,
+  ...projects, ...travel, ...tuma, ...lexcore, ...ngao, ...gulax, ...lensTools,
   ...moreReads, ...moreWrites, ...highImpact, ...chatgpt,
 ];
 

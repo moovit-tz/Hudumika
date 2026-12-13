@@ -25,16 +25,16 @@ const QUOTE_TRANSITIONS: Record<string, string[]> = {
 };
 
 /** MAX-based (never COUNT) and serialised per tenant+series, so concurrent creates can't share a number. */
-async function nextNumber(trx: Transaction<Database>, tenantId: string, table: 'gereji_anga_rfqs' | 'gereji_anga_quotes', prefix: string) {
+async function nextNumber(trx: Transaction<Database>, tenantId: string, table: 'gulax_anga_rfqs' | 'gulax_anga_quotes', prefix: string) {
   await sql`select pg_advisory_xact_lock(hashtext(${`anga:${table}:${tenantId}`}))`.execute(trx);
   const [{ last }] = await trx.selectFrom(table).where('tenant_id', '=', tenantId).where('number', '~', `^${prefix}-[0-9]+$`)
     .select(sql<number>`coalesce(max(substring(number from ${prefix.length + 2}::int)::int), 0)`.as('last')).execute();
   return `${prefix}-${String(Number(last) + 1).padStart(5, '0')}`;
 }
 
-export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
+export async function gulaxAngaQuotesRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
-  fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  fastify.addHook('preHandler', requireEntitlement('gulax.anga'));
   // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
@@ -65,7 +65,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
 
   fastify.get('/rfqs', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const rfqs = await trx.selectFrom('gereji_anga_rfqs').selectAll()
+      const rfqs = await trx.selectFrom('gulax_anga_rfqs').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('created_at', 'desc').limit(200).execute();
       return { rfqs };
     });
@@ -79,18 +79,18 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
       if (body.customer_id) {
-        const customer = await trx.selectFrom('gereji_anga_customers').select('id').where('id', '=', body.customer_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        const customer = await trx.selectFrom('gulax_anga_customers').select('id').where('id', '=', body.customer_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
         if (!customer) throw { statusCode: 404, message: 'Customer not found' };
       }
-      const number = await nextNumber(trx, request.user.tenant_id, 'gereji_anga_rfqs', 'RFQ');
-      const [rfq] = await trx.insertInto('gereji_anga_rfqs').values({
+      const number = await nextNumber(trx, request.user.tenant_id, 'gulax_anga_rfqs', 'RFQ');
+      const [rfq] = await trx.insertInto('gulax_anga_rfqs').values({
         tenant_id: request.user.tenant_id, number, customer_id: body.customer_id ?? null, source: body.source,
         aircraft_reg: body.aircraft_reg ?? null, required_by: body.required_by ? new Date(body.required_by) : null,
         aog_flag: body.aog_flag, notes: body.notes ?? null, created_by: request.user.sub,
       } as any).returningAll().execute();
 
       if (body.items.length > 0) {
-        await trx.insertInto('gereji_anga_rfq_items').values(
+        await trx.insertInto('gulax_anga_rfq_items').values(
           body.items.map(it => ({
             tenant_id: request.user.tenant_id, rfq_id: rfq.id, part_id: it.part_id ?? null,
             pn_free_text: it.pn_free_text ?? null, quantity: it.quantity, condition_acceptable: it.condition_acceptable ?? null,
@@ -105,10 +105,10 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
   fastify.get('/rfqs/:id', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const rfq = await trx.selectFrom('gereji_anga_rfqs').selectAll()
+      const rfq = await trx.selectFrom('gulax_anga_rfqs').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!rfq) throw { statusCode: 404, message: 'RFQ not found' };
-      const items = await trx.selectFrom('gereji_anga_rfq_items').selectAll()
+      const items = await trx.selectFrom('gulax_anga_rfq_items').selectAll()
         .where('rfq_id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
       return { ...rfq, items };
     });
@@ -118,10 +118,10 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { status } = z.object({ status: z.enum(['new', 'sourcing', 'quoted', 'won', 'lost', 'expired', 'closed', 'cancelled']) }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const current = await trx.selectFrom('gereji_anga_rfqs').select('status').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+      const current = await trx.selectFrom('gulax_anga_rfqs').select('status').where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'RFQ not found' };
       if (!RFQ_TRANSITIONS[current.status]?.includes(status)) throw { statusCode: 422, message: `Cannot transition from ${current.status} to ${status}` };
-      const [updated] = await trx.updateTable('gereji_anga_rfqs').set({ status, updated_at: new Date() })
+      const [updated] = await trx.updateTable('gulax_anga_rfqs').set({ status, updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
       return updated;
     });
@@ -150,7 +150,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
 
   fastify.get('/quotes', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const quotes = await trx.selectFrom('gereji_anga_quotes').selectAll()
+      const quotes = await trx.selectFrom('gulax_anga_quotes').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('created_at', 'desc').limit(200).execute();
       return { quotes };
     });
@@ -166,9 +166,9 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
     return withTenant(request.user.tenant_id, async trx => {
       const lines = buildLines(body.items);
       const totals = computeQuoteTotals(lines);
-      const number = await nextNumber(trx, request.user.tenant_id, 'gereji_anga_quotes', 'AQT');
+      const number = await nextNumber(trx, request.user.tenant_id, 'gulax_anga_quotes', 'AQT');
 
-      const [quote] = await trx.insertInto('gereji_anga_quotes').values({
+      const [quote] = await trx.insertInto('gulax_anga_quotes').values({
         tenant_id: request.user.tenant_id, number, rfq_id: body.rfq_id ?? null, customer_id: body.customer_id ?? null,
         currency: body.currency, fx_rate: body.fx_rate ?? null, fx_buffer_percent: body.fx_buffer_percent,
         valid_until: body.valid_until ? new Date(body.valid_until) : null,
@@ -177,7 +177,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
       } as any).returningAll().execute();
 
       if (lines.length > 0) {
-        await trx.insertInto('gereji_anga_quote_items').values(
+        await trx.insertInto('gulax_anga_quote_items').values(
           lines.map(l => ({
             tenant_id: request.user.tenant_id, quote_id: quote.id, part_id: l.part_id ?? null, pn_free_text: l.pn_free_text ?? null,
             description: l.description ?? null, quantity: l.quantity, part_cost_minor: l.part_cost_minor, freight_minor: l.freight_minor,
@@ -194,10 +194,10 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
   fastify.get('/quotes/:id', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const quote = await trx.selectFrom('gereji_anga_quotes').selectAll()
+      const quote = await trx.selectFrom('gulax_anga_quotes').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!quote) throw { statusCode: 404, message: 'Quote not found' };
-      const items = await trx.selectFrom('gereji_anga_quote_items').selectAll()
+      const items = await trx.selectFrom('gulax_anga_quote_items').selectAll()
         .where('quote_id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
       return { ...quote, items };
     });
@@ -207,10 +207,10 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { status } = z.object({ status: z.enum(['draft', 'sent', 'accepted', 'rejected', 'expired', 'converted']) }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const current = await trx.selectFrom('gereji_anga_quotes').select(['status', 'rfq_id']).where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+      const current = await trx.selectFrom('gulax_anga_quotes').select(['status', 'rfq_id']).where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'Quote not found' };
       if (!QUOTE_TRANSITIONS[current.status]?.includes(status)) throw { statusCode: 422, message: `Cannot transition from ${current.status} to ${status}` };
-      const [updated] = await trx.updateTable('gereji_anga_quotes').set({ status, updated_at: new Date() })
+      const [updated] = await trx.updateTable('gulax_anga_quotes').set({ status, updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).returningAll().execute();
 
       // A quote that's actually been sent means its RFQ has been quoted;
@@ -218,13 +218,13 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
       // already moved on (e.g. a later version), so a blocked transition
       // here is silently skipped rather than failing the quote update.
       if (current.rfq_id) {
-        const rfq = await trx.selectFrom('gereji_anga_rfqs').select('status').where('id', '=', current.rfq_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        const rfq = await trx.selectFrom('gulax_anga_rfqs').select('status').where('id', '=', current.rfq_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
         if (rfq) {
           if (status === 'sent' && RFQ_TRANSITIONS[rfq.status]?.includes('quoted')) {
-            await trx.updateTable('gereji_anga_rfqs').set({ status: 'quoted', updated_at: new Date() }).where('id', '=', current.rfq_id).where('tenant_id', '=', request.user.tenant_id).execute();
+            await trx.updateTable('gulax_anga_rfqs').set({ status: 'quoted', updated_at: new Date() }).where('id', '=', current.rfq_id).where('tenant_id', '=', request.user.tenant_id).execute();
           }
           if (status === 'accepted' && RFQ_TRANSITIONS[rfq.status]?.includes('won')) {
-            await trx.updateTable('gereji_anga_rfqs').set({ status: 'won', updated_at: new Date() }).where('id', '=', current.rfq_id).where('tenant_id', '=', request.user.tenant_id).execute();
+            await trx.updateTable('gulax_anga_rfqs').set({ status: 'won', updated_at: new Date() }).where('id', '=', current.rfq_id).where('tenant_id', '=', request.user.tenant_id).execute();
           }
         }
       }
@@ -236,18 +236,18 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
   fastify.post('/quotes/:id/version', async (request, reply) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const original = await trx.selectFrom('gereji_anga_quotes').selectAll()
+      const original = await trx.selectFrom('gulax_anga_quotes').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!original) throw { statusCode: 404, message: 'Quote not found' };
 
-      const originalItems = await trx.selectFrom('gereji_anga_quote_items').selectAll()
+      const originalItems = await trx.selectFrom('gulax_anga_quote_items').selectAll()
         .where('quote_id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
 
-      await trx.updateTable('gereji_anga_quotes').set({ status: 'superseded', updated_at: new Date() })
+      await trx.updateTable('gulax_anga_quotes').set({ status: 'superseded', updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).execute();
 
-      const number = await nextNumber(trx, request.user.tenant_id, 'gereji_anga_quotes', 'AQT');
-      const [row] = await trx.insertInto('gereji_anga_quotes').values({
+      const number = await nextNumber(trx, request.user.tenant_id, 'gulax_anga_quotes', 'AQT');
+      const [row] = await trx.insertInto('gulax_anga_quotes').values({
         tenant_id: request.user.tenant_id, number, rfq_id: original.rfq_id, customer_id: original.customer_id,
         version: original.version + 1, previous_version_id: original.id, status: 'draft' as any,
         currency: original.currency, fx_rate: original.fx_rate, fx_buffer_percent: original.fx_buffer_percent,
@@ -256,7 +256,7 @@ export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
       } as any).returningAll().execute();
 
       if (originalItems.length > 0) {
-        await trx.insertInto('gereji_anga_quote_items').values(
+        await trx.insertInto('gulax_anga_quote_items').values(
           originalItems.map(it => ({
             tenant_id: request.user.tenant_id, quote_id: row.id, part_id: it.part_id, pn_free_text: it.pn_free_text,
             description: it.description, quantity: it.quantity, part_cost_minor: it.part_cost_minor, freight_minor: it.freight_minor,

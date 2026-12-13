@@ -6,7 +6,7 @@ import { partyVisibleSql } from '../lib/party-visibility.js';
 import { PartyService, PartyError } from '../services/party.service.js';
 
 /**
- * Gulax suppliers ▸ CRM (migration 1011), registered under /v1/gereji/supplier-portal.
+ * Gulax suppliers ▸ CRM (migration 1011), registered under /v1/gulax/supplier-portal.
  *
  * Everything is written to the shared CRM / party model, not to Gulax-only tables, so it shows
  * wherever those records are read:

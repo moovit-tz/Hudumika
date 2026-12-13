@@ -31,7 +31,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
       await withTenant(t.tenantId, async (trx) => {
         await trx.insertInto('tenant_settings').values({
           tenant_id: t.tenantId,
-          settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any,
+          settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any,
         }).execute();
         await GLService.seedChartOfAccounts(trx, t.tenantId);
       });
@@ -46,7 +46,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
       } as any).returning('id').executeTakeFirstOrThrow()).id;
 
       destA = (await sql<{ id: string }>`
-        INSERT INTO gereji_payment_destinations (tenant_id, method, provider_name, account_number, account_name, is_verified, is_active)
+        INSERT INTO gulax_payment_destinations (tenant_id, method, provider_name, account_number, account_name, is_verified, is_active)
         VALUES (${a.tenantId}::uuid, 'mpesa', 'Vodacom M-Pesa', '555111', 'Gulax Shop A', true, true)
         RETURNING id
       `.execute(trx)).rows[0].id;
@@ -54,20 +54,20 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     await withTenant(b.tenantId, async (trx) => {
       destB = (await sql<{ id: string }>`
-        INSERT INTO gereji_payment_destinations (tenant_id, method, provider_name, account_number, account_name, is_verified, is_active)
+        INSERT INTO gulax_payment_destinations (tenant_id, method, provider_name, account_number, account_name, is_verified, is_active)
         VALUES (${b.tenantId}::uuid, 'mpesa', 'Vodacom M-Pesa', '555222', 'Gulax Shop B', true, true)
         RETURNING id
       `.execute(trx)).rows[0].id;
     });
 
-    const pRes = await call('POST', '/v1/gereji/store/products', {
+    const pRes = await call('POST', '/v1/gulax/store/products', {
       name: 'FIXTURE Spark Plug',
       code: 'SP-FIX-01',
       sale_price: 25000,
       purchase_price: 15000,
       track_inventory: false,
       status: 'active',
-      channel: 'gereji_store',
+      channel: 'gulax_store',
     }, managerA.token);
     expect(pRes.statusCode, pRes.body).toBe(201);
     prodA = pRes.json().id;
@@ -77,15 +77,15 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     for (const t of [a, b]) {
       if (!t) continue;
       await withTenant(t.tenantId, async (trx) => {
-        await sql`DELETE FROM gereji_hire_contracts WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_hire_contracts WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
         await sql`DELETE FROM finance_industry_work_lines WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
         await sql`DELETE FROM finance_job_cards WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
         await sql`DELETE FROM finance_vehicle_records WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
         await sql`DELETE FROM finance_industry_work WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_store_orders WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_payment_destinations WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_assets WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_profiles WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_store_orders WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_payment_destinations WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_assets WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_profiles WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
         await sql`DELETE FROM notifications WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
         await sql`DELETE FROM sms_messages WHERE tenant_id = ${t.tenantId}::uuid`.execute(trx);
       }).catch(() => {});
@@ -96,7 +96,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
   it('rejects cross-tenant payment_destination_id and verifies unverified mobile-money order into FinOps payment', async () => {
     // Cross-tenant destination ID smuggling must fail (404)
-    const smuggle = await call('POST', '/v1/gereji/store/orders', {
+    const smuggle = await call('POST', '/v1/gulax/store/orders', {
       request_key: `rk-${randomUUID()}`,
       customer_id: cust1,
       payment_method: 'mpesa',
@@ -110,12 +110,12 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     let unverifiedDestA = '';
     await withTenant(a.tenantId, async (trx) => {
       unverifiedDestA = (await sql<{ id: string }>`
-        INSERT INTO gereji_payment_destinations (tenant_id, method, provider_name, account_number, account_name, is_verified, is_active)
+        INSERT INTO gulax_payment_destinations (tenant_id, method, provider_name, account_number, account_name, is_verified, is_active)
         VALUES (${a.tenantId}::uuid, 'mpesa', 'Pending M-Pesa', '555999', 'Unverified Till', false, true)
         RETURNING id
       `.execute(trx)).rows[0].id;
     });
-    const unverifiedCheckout = await call('POST', '/v1/gereji/store/orders', {
+    const unverifiedCheckout = await call('POST', '/v1/gulax/store/orders', {
       request_key: `rk-${randomUUID()}`,
       customer_id: cust1,
       payment_method: 'mpesa',
@@ -127,7 +127,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // Valid tenant destination creates pending + unverified order
     const rkOrder = `rk-${randomUUID()}`;
-    const created = await call('POST', '/v1/gereji/store/orders', {
+    const created = await call('POST', '/v1/gulax/store/orders', {
       request_key: rkOrder,
       customer_id: cust1,
       payment_method: 'mpesa',
@@ -141,7 +141,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     const total = Number(created.json().total);
 
     // Replay returns same order
-    const replayed = await call('POST', '/v1/gereji/store/orders', {
+    const replayed = await call('POST', '/v1/gulax/store/orders', {
       request_key: rkOrder,
       customer_id: cust1,
       payment_method: 'mpesa',
@@ -153,13 +153,13 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(replayed.json().id).toBe(orderId);
 
     // Junior role cannot verify payment (403)
-    const juniorVerify = await call('POST', `/v1/gereji/store/orders/${orderId}/verify-payment`, {
+    const juniorVerify = await call('POST', `/v1/gulax/store/orders/${orderId}/verify-payment`, {
       action: 'verify',
     }, juniorA.token);
     expect(juniorVerify.statusCode).toBe(403);
 
     // Manager verifies and settles in FinOps
-    const verified = await call('POST', `/v1/gereji/store/orders/${orderId}/verify-payment`, {
+    const verified = await call('POST', `/v1/gulax/store/orders/${orderId}/verify-payment`, {
       action: 'verify',
       verified_ref: 'MPESA-TX-001-CONFIRMED',
       record_payment_amount: total,
@@ -172,7 +172,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
   });
 
   it('enforces claim trust tiers (V0..V4), transfer dispute/encumbrance blocks, and privacy-filtered passport view', async () => {
-    const aRes = await call('POST', '/v1/gereji/assets', {
+    const aRes = await call('POST', '/v1/gulax/assets', {
       asset_class: 'car',
       name: 'FIXTURE Hilux Passport',
       owner_customer_id: cust1,
@@ -184,7 +184,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     const assetId = aRes.json().asset.id;
 
     // Junior cannot assert V3/V4 trust claims (403), but can assert V0/V1
-    const v4Denied = await call('POST', `/v1/gereji/assets/${assetId}/identifiers`, {
+    const v4Denied = await call('POST', `/v1/gulax/assets/${assetId}/identifiers`, {
       kind: 'vin',
       value: 'jtmhv05j-001234',
       jurisdiction: 'TZ',
@@ -192,7 +192,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     }, juniorA.token);
     expect(v4Denied.statusCode).toBe(403);
 
-    const v3Ok = await call('POST', `/v1/gereji/assets/${assetId}/identifiers`, {
+    const v3Ok = await call('POST', `/v1/gulax/assets/${assetId}/identifiers`, {
       kind: 'vin',
       value: 'jtmhv05j-001234',
       jurisdiction: 'TZ',
@@ -205,47 +205,47 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(v3Ok.json().identifier.trust_level).toBe('V3');
 
     // Open dispute blocks ownership transfer initiation (409)
-    const disp = await call('POST', `/v1/gereji/assets/${assetId}/disputes`, {
+    const disp = await call('POST', `/v1/gulax/assets/${assetId}/disputes`, {
       reason: 'Mileage discrepancy reported during intake',
     }, juniorA.token);
     expect(disp.statusCode).toBe(201);
 
-    const blockedTransfer = await call('POST', `/v1/gereji/assets/${assetId}/transfers`, {
+    const blockedTransfer = await call('POST', `/v1/gulax/assets/${assetId}/transfers`, {
       to_customer_id: cust2,
     }, managerA.token);
     expect(blockedTransfer.statusCode).toBe(409);
 
     // Resolve dispute, then transfer succeeds
     await withTenant(a.tenantId, (trx) =>
-      sql`UPDATE gereji_asset_disputes SET status = 'resolved', resolved_at = now() WHERE tenant_id = ${a.tenantId}::uuid AND asset_id = ${assetId}::uuid`.execute(trx),
+      sql`UPDATE gulax_asset_disputes SET status = 'resolved', resolved_at = now() WHERE tenant_id = ${a.tenantId}::uuid AND asset_id = ${assetId}::uuid`.execute(trx),
     );
 
-    const txInit = await call('POST', `/v1/gereji/assets/${assetId}/transfers`, {
+    const txInit = await call('POST', `/v1/gulax/assets/${assetId}/transfers`, {
       to_customer_id: cust2,
       notes: 'Sold via dealer showroom',
     }, managerA.token);
     expect(txInit.statusCode, txInit.body).toBe(201);
     const txId = txInit.json().transfer.id;
 
-    const txAccept = await call('POST', `/v1/gereji/assets/${assetId}/transfers/${txId}/accept`, {}, managerA.token);
+    const txAccept = await call('POST', `/v1/gulax/assets/${assetId}/transfers/${txId}/accept`, {}, managerA.token);
     expect(txAccept.statusCode, txAccept.body).toBe(200);
     expect(txAccept.json().owner_customer_id).toBe(cust2);
 
     // Public/transferable view omits private owner ID & sensitive notes while preserving eligible service history
-    const view = await call('GET', `/v1/gereji/assets/${assetId}/passport-view`, undefined, juniorA.token);
+    const view = await call('GET', `/v1/gulax/assets/${assetId}/passport-view`, undefined, juniorA.token);
     expect(view.statusCode).toBe(200);
     expect(view.json().passport.owner_customer_id).toBeNull();
     expect(view.json().identifiers[0].normalized_value).toBe('JTMHV05J001234');
     expect(view.json().events.some((e: any) => e.event_type === 'owner_change' && e.trust_level === 'V2')).toBe(true);
 
     // Tenant B cannot see Tenant A's asset passport
-    const crossTenant = await call('GET', `/v1/gereji/assets/${assetId}/passport-view`, undefined, b.token);
+    const crossTenant = await call('GET', `/v1/gulax/assets/${assetId}/passport-view`, undefined, b.token);
     expect(crossTenant.statusCode).toBe(404);
   });
 
   it('enforces server-side trade vs retail marketplace pricing and honest SMS allowance fallback', async () => {
     // 1. Create product with distinct retail (50,000) and trade (38,000) prices
-    const pRes = await call('POST', '/v1/gereji/store/products', {
+    const pRes = await call('POST', '/v1/gulax/store/products', {
       name: 'FIXTURE Brake Pad Set',
       code: 'BP-TRADE-01',
       sale_price: 50000,
@@ -253,13 +253,13 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
       purchase_price: 28000,
       track_inventory: false,
       status: 'active',
-      channel: 'gereji_store',
+      channel: 'gulax_store',
     }, managerA.token);
     expect(pRes.statusCode, pRes.body).toBe(201);
     const prodTradeId = pRes.json().id;
 
     // 2. Junior buyer WITHOUT trade_verified profile cannot request 'trade' tier (403) and cannot pass tampered unit_price (403)
-    const deniedTrade = await call('POST', '/v1/gereji/store/orders', {
+    const deniedTrade = await call('POST', '/v1/gulax/store/orders', {
       request_key: `rk-${randomUUID()}`,
       customer_id: cust1,
       requested_price_tier: 'trade',
@@ -267,7 +267,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     }, juniorA.token);
     expect(deniedTrade.statusCode).toBe(403);
 
-    const tamperedPrice = await call('POST', '/v1/gereji/store/orders', {
+    const tamperedPrice = await call('POST', '/v1/gulax/store/orders', {
       request_key: `rk-${randomUUID()}`,
       customer_id: cust1,
       items: [{ product_id: prodTradeId, quantity: 1, unit_price: 100 }],
@@ -276,11 +276,11 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // 3. Verified fundi/garage gets server-resolved trade_price automatically (38,000, ignoring retail 50,000)
     await withTenant(a.tenantId, (trx) => sql`
-      INSERT INTO gereji_profiles (tenant_id, user_id, profile_type, display_name, status, trade_verified, trade_verified_at)
+      INSERT INTO gulax_profiles (tenant_id, user_id, profile_type, display_name, status, trade_verified, trade_verified_at)
       VALUES (${a.tenantId}::uuid, ${juniorA.userId}::uuid, 'independent_fundi', 'Verified Trade Fundi', 'active', true, now())
     `.execute(trx));
 
-    const tradeOrder = await call('POST', '/v1/gereji/store/orders', {
+    const tradeOrder = await call('POST', '/v1/gulax/store/orders', {
       request_key: `rk-${randomUUID()}`,
       customer_id: cust1,
       requested_price_tier: 'trade',
@@ -291,7 +291,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(Number(tradeOrder.json().total)).toBeLessThan(100000);
 
     // 4. SMS reminder dispatch returns honest 'not_sent_no_provider' (never 'sent') when no SMS gateway exists
-    const smsRes = await call('POST', '/v1/gereji/platform/reminders/dispatch', {
+    const smsRes = await call('POST', '/v1/gulax/platform/reminders/dispatch', {
       channel: 'sms',
       recipient_user_id: juniorA.userId,
       recipient_phone: '+255700000888',
@@ -347,7 +347,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
         );
       }
 
-      const exhaustedRes = await call('POST', '/v1/gereji/platform/reminders/dispatch', {
+      const exhaustedRes = await call('POST', '/v1/gulax/platform/reminders/dispatch', {
         channel: 'sms',
         recipient_user_id: juniorA.userId,
         recipient_phone: '+255700000888',
@@ -380,7 +380,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // Helper: create unverified mpesa order
     const mkOrder = async (ref: string) => {
-      const r = await call('POST', '/v1/gereji/store/orders', {
+      const r = await call('POST', '/v1/gulax/store/orders', {
         request_key: `rk-${randomUUID()}`,
         customer_id: cust1,
         payment_method: 'mpesa',
@@ -395,7 +395,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     // 1. Verify + lost-response replay + verify->reject guard (409)
     const ord1 = await mkOrder('MPESA-REV-001');
     const rkVerify1 = `ver-${randomUUID()}`;
-    const v1 = await call('POST', `/v1/gereji/store/orders/${ord1.id}/verify-payment`, {
+    const v1 = await call('POST', `/v1/gulax/store/orders/${ord1.id}/verify-payment`, {
       action: 'verify',
       verified_ref: 'MPESA-REV-001-OK',
       record_payment_amount: Number(ord1.total),
@@ -406,7 +406,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(origPaymentId).toBeTruthy();
 
     // Exact replay (lost response recovery): must NOT double post
-    const v1Replay = await call('POST', `/v1/gereji/store/orders/${ord1.id}/verify-payment`, {
+    const v1Replay = await call('POST', `/v1/gulax/store/orders/${ord1.id}/verify-payment`, {
       action: 'verify',
       verified_ref: 'MPESA-REV-001-OK',
       record_payment_amount: Number(ord1.total),
@@ -416,7 +416,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(v1Replay.json().replayed).toBe(true);
 
     // Different request_key trying to re-post payment via verify-payment -> 409
-    const v1DupKey = await call('POST', `/v1/gereji/store/orders/${ord1.id}/verify-payment`, {
+    const v1DupKey = await call('POST', `/v1/gulax/store/orders/${ord1.id}/verify-payment`, {
       action: 'verify',
       verified_ref: 'MPESA-REV-001-OK',
       record_payment_amount: Number(ord1.total),
@@ -425,20 +425,20 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(v1DupKey.statusCode).toBe(409);
 
     // Verify -> reject MUST fail (409), preserving verified status & payment
-    const rejectAfterVerify = await call('POST', `/v1/gereji/store/orders/${ord1.id}/verify-payment`, {
+    const rejectAfterVerify = await call('POST', `/v1/gulax/store/orders/${ord1.id}/verify-payment`, {
       action: 'reject',
       reason: 'Late rejection attempt must fail',
     }, managerA.token);
     expect(rejectAfterVerify.statusCode).toBe(409);
 
     // Cashier (SALES) cannot reverse FinOps payment (403); cross-tenant cannot reverse (404)
-    const cashierReverse = await call('POST', `/v1/gereji/store/orders/${ord1.id}/reverse-payment`, {
+    const cashierReverse = await call('POST', `/v1/gulax/store/orders/${ord1.id}/reverse-payment`, {
       reason: 'Cashier attempt',
       request_key: `rev-${randomUUID()}`,
     }, salesA.token);
     expect(cashierReverse.statusCode).toBe(403);
 
-    const crossReverse = await call('POST', `/v1/gereji/store/orders/${ord1.id}/reverse-payment`, {
+    const crossReverse = await call('POST', `/v1/gulax/store/orders/${ord1.id}/reverse-payment`, {
       reason: 'Cross tenant attempt',
       request_key: `rev-${randomUUID()}`,
     }, b.token);
@@ -446,7 +446,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // Authorized FinOps reversal via store/FinOps endpoint + idempotent replay
     const rkRev1 = `rev-${randomUUID()}`;
-    const rev1 = await call('POST', `/v1/gereji/store/orders/${ord1.id}/reverse-payment`, {
+    const rev1 = await call('POST', `/v1/gulax/store/orders/${ord1.id}/reverse-payment`, {
       payment_id: origPaymentId,
       reason: 'Bank settlement returned unpaid',
       request_key: rkRev1,
@@ -511,13 +511,13 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // Concurrent verify vs reject serialized by row lock: verify+payment and reject cannot both corrupt state
     const [raceA, raceB] = await Promise.all([
-      call('POST', `/v1/gereji/store/orders/${ord2.id}/verify-payment`, {
+      call('POST', `/v1/gulax/store/orders/${ord2.id}/verify-payment`, {
         action: 'verify',
         verified_ref: 'MPESA-PART-OK',
         record_payment_amount: half1,
         request_key: `race-v-${randomUUID()}`,
       }, managerA.token),
-      call('POST', `/v1/gereji/store/orders/${ord2.id}/verify-payment`, {
+      call('POST', `/v1/gulax/store/orders/${ord2.id}/verify-payment`, {
         action: 'reject',
         reason: 'Concurrent reject race test',
       }, managerA.token),
@@ -527,7 +527,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect([200, 409]).toContain(raceB.statusCode);
     if (raceA.statusCode === 200 && raceB.statusCode === 200) {
       // Only possible if reject ran BEFORE verify; final state must still be 'verified' and immune to any post-verify reject!
-      const afterRaceReject = await call('POST', `/v1/gereji/store/orders/${ord2.id}/verify-payment`, {
+      const afterRaceReject = await call('POST', `/v1/gulax/store/orders/${ord2.id}/verify-payment`, {
         action: 'reject',
         reason: 'Post-race reject blocked',
       }, managerA.token);
@@ -535,7 +535,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     }
 
     // Second partial payment brings total to full
-    const pay2 = await call('POST', `/v1/gereji/store/orders/${ord2.id}/payments`, {
+    const pay2 = await call('POST', `/v1/gulax/store/orders/${ord2.id}/payments`, {
       amount: half2,
       method: 'mpesa',
       request_key: `part2-${randomUUID()}`,
@@ -545,7 +545,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(pay2.json().status).toBe('Paid');
 
     // Read order payments and reverse ONLY the first partial installment via direct FinOps route
-    const ord2Detail = await call('GET', `/v1/gereji/store/orders/${ord2.id}`, undefined, managerA.token);
+    const ord2Detail = await call('GET', `/v1/gulax/store/orders/${ord2.id}`, undefined, managerA.token);
     const firstPayRow = ord2Detail.json().payments.find((p: any) => Number(p.amount) === half1);
     expect(firstPayRow).toBeTruthy();
 
@@ -567,14 +567,14 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     // 1. Seed a serialized transactable unit (sale_or_rental), an aviation quarantined unit, a hire asset, and a workshop vehicle/job card
     await withTenant(a.tenantId, async (trx) => {
       await sql`
-        INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id, meter_type, status)
+        INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id, meter_type, status)
         VALUES
           (${hireAssetId}::uuid, ${a.tenantId}::uuid, 'WS5-GEN-UNIT', 'generator', 'generators', 'Caterpillar 50kVA Spare', ${cust1}::uuid, 'engine_hours', 'active'),
           (${hireAsset2Id}::uuid, ${a.tenantId}::uuid, 'WS5-GEN-HIRE', 'generator', 'generators', 'Perkins 30kVA Hire Set', ${cust1}::uuid, 'engine_hours', 'active')
       `.execute(trx);
 
       await sql`
-        INSERT INTO gereji_transactable_units (
+        INSERT INTO gulax_transactable_units (
           id, tenant_id, sku, name, asset_id, product_id, serial_number,
           industry_key, compatible_industries, transaction_mode, availability_state,
           quality_approved, certificate_ref, prohibited_flag, sale_price, rental_daily_rate, deposit_amount, stock_quantity
@@ -597,17 +597,17 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     });
 
     // Rate card on hireAssetId & hireAsset2Id
-    const rateRes = await call('POST', '/v1/gereji/hire/rates', {
+    const rateRes = await call('POST', '/v1/gulax/hire/rates', {
       asset_id: hireAssetId, basis: 'day', rate: 120000, currency: 'TZS', deposit_amount: 300000,
     }, managerA.token);
     expect(rateRes.statusCode, rateRes.body).toBe(201);
-    const rate2Res = await call('POST', '/v1/gereji/hire/rates', {
+    const rate2Res = await call('POST', '/v1/gulax/hire/rates', {
       asset_id: hireAsset2Id, basis: 'day', rate: 80000, currency: 'TZS', deposit_amount: 200000,
     }, managerA.token);
     expect(rate2Res.statusCode, rate2Res.body).toBe(201);
 
     // Job card in Workshop
-    const jcRes = await call('POST', '/v1/gereji/job-cards', {
+    const jcRes = await call('POST', '/v1/gulax/job-cards', {
       vehicle_id: vehicleId,
       customer_id: cust1,
       reported_fault: 'Backup alternator replacement',
@@ -622,12 +622,12 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     const rkHireRace = randomUUID();
 
     const [claimStore, claimHire, claimWorkshop] = await Promise.all([
-      call('POST', '/v1/gereji/store/orders', {
+      call('POST', '/v1/gulax/store/orders', {
         request_key: rkStoreRace,
         customer_id: cust1,
         items: [{ product_id: prodA, quantity: 1, unit_id: assetUnitId }],
       }, managerA.token),
-      call('POST', '/v1/gereji/hire/contracts', {
+      call('POST', '/v1/gulax/hire/contracts', {
         asset_id: hireAssetId,
         unit_id: assetUnitId,
         customer_id: cust2,
@@ -636,7 +636,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
         agreed_end: end1,
         request_key: rkHireRace,
       }, managerA.token),
-      call('POST', `/v1/gereji/job-cards/${jcId}/lines`, {
+      call('POST', `/v1/gulax/job-cards/${jcId}/lines`, {
         type: 'part',
         description: 'CAT 50kVA Serialized Unit',
         quantity: 1,
@@ -653,24 +653,24 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // Release whichever won so availability reconciles back to 'available'
     if (claimStore.statusCode === 201) {
-      const cancelOrd = await call('PATCH', `/v1/gereji/store/orders/${claimStore.json().id}`, {
+      const cancelOrd = await call('PATCH', `/v1/gulax/store/orders/${claimStore.json().id}`, {
         status: 'cancelled',
         reason: 'Race winner cleanup',
       }, managerA.token);
       expect(cancelOrd.statusCode).toBe(200);
     } else if (claimHire.statusCode === 201) {
-      const cancelHire = await call('POST', `/v1/gereji/hire/contracts/${claimHire.json().id}/cancel`, {
+      const cancelHire = await call('POST', `/v1/gulax/hire/contracts/${claimHire.json().id}/cancel`, {
         reason: 'Race winner cleanup',
       }, managerA.token);
       expect(cancelHire.statusCode).toBe(200);
     } else if (claimWorkshop.statusCode === 201) {
-      const delLine = await call('DELETE', `/v1/gereji/job-cards/${jcId}/lines/${claimWorkshop.json().id}`, undefined, managerA.token);
+      const delLine = await call('DELETE', `/v1/gulax/job-cards/${jcId}/lines/${claimWorkshop.json().id}`, undefined, managerA.token);
       expect(delLine.statusCode).toBe(204);
     }
 
     // Verify unit is cleanly available again, then run Store response-loss retry between create, payment, and delivery
     const rkLost = `ws5-lost-${randomUUID()}`;
-    const ordCreate1 = await call('POST', '/v1/gereji/store/orders', {
+    const ordCreate1 = await call('POST', '/v1/gulax/store/orders', {
       request_key: rkLost,
       customer_id: cust1,
       items: [{ product_id: prodA, quantity: 1, unit_id: assetUnitId }],
@@ -680,7 +680,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     const lostTotal = Number(ordCreate1.json().total);
 
     // Lost response retry on order create must replay cleanly with no double-commit error
-    const ordCreateRetry = await call('POST', '/v1/gereji/store/orders', {
+    const ordCreateRetry = await call('POST', '/v1/gulax/store/orders', {
       request_key: rkLost,
       customer_id: cust1,
       items: [{ product_id: prodA, quantity: 1, unit_id: assetUnitId }],
@@ -691,13 +691,13 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
 
     // Payment retry with lost response
     const rkPayLost = `ws5-pay-${randomUUID()}`;
-    const p1 = await call('POST', `/v1/gereji/store/orders/${lostOrderId}/payments`, {
+    const p1 = await call('POST', `/v1/gulax/store/orders/${lostOrderId}/payments`, {
       amount: lostTotal,
       method: 'cash',
       request_key: rkPayLost,
     }, managerA.token);
     expect(p1.statusCode).toBe(200);
-    const pRetry = await call('POST', `/v1/gereji/store/orders/${lostOrderId}/payments`, {
+    const pRetry = await call('POST', `/v1/gulax/store/orders/${lostOrderId}/payments`, {
       amount: lostTotal,
       method: 'cash',
       request_key: rkPayLost,
@@ -706,14 +706,14 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(pRetry.json().replayed).toBe(true);
 
     // Delivery retry with lost response transitions unit to 'sold' idempotently
-    const d1 = await call('PATCH', `/v1/gereji/store/orders/${lostOrderId}`, { status: 'delivered' }, managerA.token);
+    const d1 = await call('PATCH', `/v1/gulax/store/orders/${lostOrderId}`, { status: 'delivered' }, managerA.token);
     expect(d1.statusCode).toBe(200);
-    const dRetry = await call('PATCH', `/v1/gereji/store/orders/${lostOrderId}`, { status: 'delivered' }, managerA.token);
+    const dRetry = await call('PATCH', `/v1/gulax/store/orders/${lostOrderId}`, { status: 'delivered' }, managerA.token);
     expect(dRetry.statusCode).toBe(200);
     expect(dRetry.json().replayed).toBe(true);
 
     const unitSoldRow = (await withTenant(a.tenantId, (trx) => sql<any>`
-      SELECT availability_state FROM gereji_transactable_units WHERE tenant_id = ${a.tenantId}::uuid AND id = ${assetUnitId}::uuid
+      SELECT availability_state FROM gulax_transactable_units WHERE tenant_id = ${a.tenantId}::uuid AND id = ${assetUnitId}::uuid
     `.execute(trx))).rows[0];
     expect(unitSoldRow.availability_state).toBe('sold');
 
@@ -721,7 +721,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     const nowMs = Date.now();
     const outAt = new Date(nowMs - 86_400_000 * 2).toISOString();
     const retAt = new Date(nowMs - 86_400_000).toISOString(); // 1 day -> 80,000 hire + 25,000 damage = 105,000 vs 200,000 deposit => 95,000 refund
-    const hCreate = await call('POST', '/v1/gereji/hire/contracts', {
+    const hCreate = await call('POST', '/v1/gulax/hire/contracts', {
       asset_id: hireAsset2Id,
       customer_id: cust1,
       basis: 'day',
@@ -732,31 +732,31 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(hCreate.statusCode, hCreate.body).toBe(201);
     const contractId = hCreate.json().id;
 
-    const depRes = await call('POST', `/v1/gereji/hire/contracts/${contractId}/deposit`, {
+    const depRes = await call('POST', `/v1/gulax/hire/contracts/${contractId}/deposit`, {
       amount: 200000,
       request_key: randomUUID(),
     }, managerA.token);
     expect(depRes.statusCode, depRes.body).toBe(201);
 
-    const outRes = await call('POST', `/v1/gereji/hire/contracts/${contractId}/out`, {
+    const outRes = await call('POST', `/v1/gulax/hire/contracts/${contractId}/out`, {
       out_at: outAt,
     }, managerA.token);
     expect(outRes.statusCode, outRes.body).toBe(200);
 
-    const retRes = await call('POST', `/v1/gereji/hire/contracts/${contractId}/return`, {
+    const retRes = await call('POST', `/v1/gulax/hire/contracts/${contractId}/return`, {
       returned_at: retAt,
       condition: 'Scuffed cover panel',
     }, managerA.token);
     expect(retRes.statusCode, retRes.body).toBe(200);
 
-    const dmgRes = await call('POST', `/v1/gereji/hire/contracts/${contractId}/damage`, {
+    const dmgRes = await call('POST', `/v1/gulax/hire/contracts/${contractId}/damage`, {
       description: 'Side latch replacement',
       amount: 25000,
       decision: 'charge',
     }, managerA.token);
     expect(dmgRes.statusCode, dmgRes.body).toBe(201);
 
-    const settleRes = await call('POST', `/v1/gereji/hire/contracts/${contractId}/settle`, {}, managerA.token);
+    const settleRes = await call('POST', `/v1/gulax/hire/contracts/${contractId}/settle`, {}, managerA.token);
     expect(settleRes.statusCode, settleRes.body).toBe(200);
     const sJson = settleRes.json();
     expect(Number(sJson.invoice_total)).toBeCloseTo(105000, 2);
@@ -777,7 +777,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
   });
 
   it('registers non-vehicle equipment with its industry, own meter unit and specs (aircon), merges spec edits, and refuses an unmetered "other"', async () => {
-    const created = await call('POST', '/v1/gereji/assets', {
+    const created = await call('POST', '/v1/gulax/assets', {
       asset_class: 'other', industry_key: 'ac', name: 'Server room split 1', make: 'Daikin', model: 'FTKF50', model_year: 2022,
       meter_type: 'engine_hours', registration_or_hull: 'IDU-7781', serial_or_vin: 'ODU-9902', station_name: 'Mlimani City, 3rd floor',
       specs: { unit_type: 'Split', capacity_btu: 18000, refrigerant: 'R32' },
@@ -787,7 +787,7 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(created.json().asset.industry_key).toBe('ac');
     expect(created.json().asset.meter_type).toBe('engine_hours');
 
-    const detail = await call('GET', `/v1/gereji/assets/${id}`, undefined, managerA.token);
+    const detail = await call('GET', `/v1/gulax/assets/${id}`, undefined, managerA.token);
     expect(detail.statusCode, detail.body).toBe(200);
     // The asset's own make/model/year are returned (a linked vehicle used to overwrite them with nulls).
     expect(detail.json().asset.make).toBe('Daikin');
@@ -796,15 +796,15 @@ describe('Gulax P0 Store Verification + Asset Passport Trust & Transfers', () =>
     expect(detail.json().asset.specialist_meta.specs).toEqual({ unit_type: 'Split', capacity_btu: 18000, refrigerant: 'R32' });
 
     // Edit: change one, remove one (null), add one; untouched specs stay.
-    const patched = await call('PATCH', `/v1/gereji/assets/${id}`, { specs: { refrigerant: 'R410A', unit_type: null, inverter: 'Yes' } }, managerA.token);
+    const patched = await call('PATCH', `/v1/gulax/assets/${id}`, { specs: { refrigerant: 'R410A', unit_type: null, inverter: 'Yes' } }, managerA.token);
     expect(patched.statusCode, patched.body).toBe(200);
     expect(patched.json().asset.specialist_meta.specs).toEqual({ capacity_btu: 18000, refrigerant: 'R410A', inverter: 'Yes' });
 
     // No meter and no class default: refused rather than silently km.
-    const unmetered = await call('POST', '/v1/gereji/assets', { asset_class: 'other', name: 'Pressure washer' }, managerA.token);
+    const unmetered = await call('POST', '/v1/gulax/assets', { asset_class: 'other', name: 'Pressure washer' }, managerA.token);
     expect(unmetered.statusCode).toBe(400);
     // A generator without a stated meter gets engine hours from its class, and an industry from its class.
-    const gen = await call('POST', '/v1/gereji/assets', { asset_class: 'generator', name: 'Standby genset B' }, managerA.token);
+    const gen = await call('POST', '/v1/gulax/assets', { asset_class: 'generator', name: 'Standby genset B' }, managerA.token);
     expect(gen.statusCode, gen.body).toBe(201);
     expect(gen.json().asset.meter_type).toBe('engine_hours');
     expect(gen.json().asset.industry_key).toBe('generators');

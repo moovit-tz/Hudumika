@@ -8649,7 +8649,7 @@ export interface Database {
   // ─── Gulax — Automotive Workshop (Migration 658) ─────────────
   /** Migration 944: a store order's fulfilment; its money is the linked sales invoice. */
   /** Migrations 943 + 949 — Gulax catalogue import batches and their change log. */
-  gereji_catalog_imports: {
+  gulax_catalog_imports: {
     id: Generated<string>; tenant_id: string; kind: Generated<'models' | 'parts' | 'fitment' | 'images'>;
     source_name: string; license_terms: string; license_url: string | null; source_url: string | null; territory: string;
     effective_date: string | null; status: Generated<'preview' | 'completed' | 'rolled_back' | 'failed'>;
@@ -8658,12 +8658,12 @@ export interface Database {
     rows_rejected: Generated<number>; rows_unchanged: Generated<number>; coverage_summary: Generated<unknown>;
     created_by: string | null; created_at: Generated<Date>; applied_at: Date | null; rolled_back_at: Date | null; rolled_back_by: string | null;
   };
-  gereji_catalog_import_changes: {
+  gulax_catalog_import_changes: {
     id: Generated<string>; tenant_id: string; batch_id: string; entity: 'model' | 'part' | 'fitment' | 'media';
     entity_id: string; action: 'insert' | 'update'; before: unknown | null; created_at: Generated<Date>;
   };
   /** Migration 946 — a part issued from stock to a job card (movement + billable line + traceability). */
-  gereji_job_part_issues: {
+  gulax_job_part_issues: {
     id: Generated<string>; tenant_id: string; job_card_id: string; work_id: string; product_id: string | null;
     inventory_item_id: string; location_id: string; quantity: string | number; uom: string; batch_no: string | null;
     unit_price: string | number; unit_cost: string | number | null; issue_movement_id: string | number;
@@ -8671,7 +8671,7 @@ export interface Database {
     request_key: string | null; notes: string | null; created_by: string | null; created_at: Generated<Date>;
   };
   /** Migration 945 — Gulax workspace settings (no secrets; validated by the API). */
-  gereji_workspace_settings: {
+  gulax_workspace_settings: {
     tenant_id: string;
     modules: Generated<unknown>;
     prefs: Generated<unknown>;
@@ -8680,7 +8680,7 @@ export interface Database {
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
   };
-  gereji_store_orders: {
+  gulax_store_orders: {
     id: Generated<string>; tenant_id: string; order_number: string; invoice_id: string;
     customer_id: string | null; customer_name: string; customer_email: string | null; customer_phone: string | null;
     status: Generated<'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'>;
@@ -8699,19 +8699,19 @@ export interface Database {
     created_at: Generated<Date>; updated_at: Generated<Date>; cancelled_at: Date | null;
   };
   /** Migration 960 — supplier portal: private links and the supplier's price list for this garage. */
-  gereji_supplier_portal_links: {
+  gulax_supplier_portal_links: {
     id: Generated<string>; tenant_id: string; supplier_id: string; token_hash: string;
     expires_at: Date; revoked_at: Date | null; revoked_by: string | null; last_used_at: Date | null;
     created_by: string | null; created_at: Generated<Date>;
   };
-  gereji_supplier_listings: {
+  gulax_supplier_listings: {
     id: Generated<string>; tenant_id: string; supplier_id: string; name: string;
     part_number: string | null; brand: string | null; category: string | null; description: string | null;
     condition: Generated<'new' | 'oem' | 'aftermarket' | 'used' | 'refurbished'>;
     unit_price: number | string; currency: string; available_qty: number | null; lead_time_days: number | null;
     is_active: Generated<boolean>; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_supplier_listing_history: {
+  gulax_supplier_listing_history: {
     id: Generated<string>; tenant_id: string; listing_id: string;
     action: 'created' | 'updated' | 'deactivated' | 'reactivated'; changes: Generated<unknown>;
     via: 'supplier_link' | 'staff'; via_link_id: string | null; actor_user_id: string | null; created_at: Generated<Date>;
@@ -8723,26 +8723,26 @@ export interface Database {
     held_by: string | null; held_at: Generated<Date>; released_by: string | null; released_at: Date | null; release_note: string | null;
   };
   /** Migration 964 — recalls, provenance evidence, transfers with an in-transit leg. */
-  gereji_recalls: {
+  gulax_recalls: {
     id: Generated<string>; tenant_id: string; recall_number: string; item_id: string; batch_nos: string[];
     issuer: string; issuer_reference: string | null; reason: string; severity: Generated<'safety' | 'quality' | 'regulatory' | 'precautionary'>;
     remedy: string | null; status: Generated<'open' | 'closed'>; opened_by: string | null; opened_at: Generated<Date>;
     closed_by: string | null; closed_at: Date | null; close_note: string | null;
   };
-  gereji_recall_actions: {
+  gulax_recall_actions: {
     id: Generated<string>; tenant_id: string; recall_id: string;
     kind: 'opened' | 'quarantined' | 'outreach' | 'unit_returned' | 'unit_replaced' | 'public_notice' | 'note' | 'closed';
     target_type: 'location' | 'customer' | 'vehicle' | 'store_order' | 'pos_sale' | 'job_card' | 'transfer' | 'anonymous' | null;
     target_id: string | null; qty: number | string | null; detail: Generated<unknown>; actor_id: string | null; created_at: Generated<Date>;
   };
-  gereji_provenance_evidence: {
+  gulax_provenance_evidence: {
     id: Generated<string>; tenant_id: string; item_id: string; batch_no: Generated<string>;
     kind: 'supplier_declaration' | 'manufacturer_certificate' | 'manufacturer_portal_check' | 'lab_test' | 'physical_inspection' | 'identifier_scan'
       | 'remanufacture_certificate' | 'alternative_approval' | 'suspect_report';
     issuer: string | null; verifier_id: string | null; verifier_name: string | null; method: string; checked_on: string;
     result: 'pass' | 'fail' | 'inconclusive'; document_ref: string | null; notes: string | null; created_at: Generated<Date>;
   };
-  gereji_stock_transfers: {
+  gulax_stock_transfers: {
     id: Generated<string>; tenant_id: string; transfer_number: string; item_id: string; batch_no: Generated<string>; qty: number | string;
     from_location_id: string; to_location_id: string; transit_location_id: string; status: Generated<'in_transit' | 'received' | 'returned'>;
     dispatch_movement_id: string | number | null; receive_movement_id: string | number | null;
@@ -8750,13 +8750,13 @@ export interface Database {
     /** Migration 1001 */ return_reason: string | null; return_movement_id: string | number | null;
   };
   /** Migration 962 — hire of assets by elapsed hour, meter hour or day. */
-  gereji_hire_rates: {
+  gulax_hire_rates: {
     id: Generated<string>; tenant_id: string; asset_id: string; basis: 'elapsed_hour' | 'meter_hour' | 'day';
     rate: number | string; currency: string; minimum_units: Generated<number | string>; rounding: Generated<'up' | 'half_up' | 'exact'>;
     grace_minutes: Generated<number>; late_rate: number | string; deposit_amount: Generated<number | string>;
     is_active: Generated<boolean>; created_by: string | null; created_at: Generated<Date>;
   };
-  gereji_hire_contracts: {
+  gulax_hire_contracts: {
     id: Generated<string>; tenant_id: string; contract_number: string; asset_id: string; customer_id: string; rate_id: string | null;
     basis: 'elapsed_hour' | 'meter_hour' | 'day'; rate: number | string; currency: string; minimum_units: number | string;
     rounding: 'up' | 'half_up' | 'exact'; grace_minutes: number; late_rate: number | string; deposit_required: Generated<number | string>;
@@ -8768,17 +8768,17 @@ export interface Database {
     invoice_id: string | null; charge_total: number | string | null; settled_at: Date | null; settled_by: string | null;
     request_key: string | null; notes: string | null; created_by: string | null; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_hire_events: {
+  gulax_hire_events: {
     id: Generated<string>; tenant_id: string; contract_id: string;
     kind: 'reserved' | 'extended' | 'amended' | 'deposit_received' | 'out' | 'returned' | 'damage_assessed' | 'invoiced' | 'deposit_applied' | 'deposit_refunded' | 'cancelled';
     detail: Generated<unknown>; amount: number | string | null; journal_id: string | null; request_key: string | null;
     actor_id: string | null; created_at: Generated<Date>;
   };
-  gereji_hire_damage: {
+  gulax_hire_damage: {
     id: Generated<string>; tenant_id: string; contract_id: string; description: string; amount: number | string;
     decision: 'charge' | 'waive'; reason: string | null; assessed_by: string | null; created_at: Generated<Date>;
   };
-  gereji_service_catalog: {
+  gulax_service_catalog: {
     id: Generated<string>; tenant_id: string; industry_key: string; service_code: string; category: string; name: string;
     description: string | null; line_type: Generated<'labour' | 'sublet' | 'other'>; unit_label: Generated<string>;
     currency: Generated<string>; default_price: Generated<number | string>; cost_price: Generated<number | string>;
@@ -8786,12 +8786,12 @@ export interface Database {
     is_default_preset: Generated<boolean>; sort_order: Generated<number>; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_store_order_items: {
+  gulax_store_order_items: {
     id: Generated<string>; tenant_id: string; order_id: string; product_id: string | null; service_catalog_id: string | null; inventory_item_id: string | null;
     name: string; quantity: number | string; unit_price: number | string; invoice_line_id: string | null;
     issue_movement_id: string | number | null; return_movement_id: string | number | null; created_at: Generated<Date>;
   };
-  gereji_estimates: {
+  gulax_estimates: {
     id: Generated<string>; tenant_id: string; estimate_number: string;
     vehicle_id: string; customer_id: string | null;
     status: Generated<'draft' | 'sent' | 'approved' | 'partially_approved' | 'rejected' | 'expired' | 'converted' | 'superseded'>;
@@ -8808,7 +8808,7 @@ export interface Database {
     approval_channel: 'in_person' | 'phone' | 'email' | 'whatsapp' | 'portal' | 'fleet_requisition' | null;
     approval_note: string | null; sent_at: Date | null; request_key: string | null;
   };
-  gereji_estimate_lines: {
+  gulax_estimate_lines: {
     id: Generated<string>; tenant_id: string; estimate_id: string;
     line_type: 'labour' | 'part' | 'sublet' | 'misc';
     description: string; quantity: Generated<number>;
@@ -8819,7 +8819,7 @@ export interface Database {
     catalogue_price: string | number | null; price_source: string | null; price_effective_at: Date | null;
     cost_rate: string | number | null; work_line_id: string | null;
   };
-  gereji_warranty_claims: {
+  gulax_warranty_claims: {
     id: Generated<string>; tenant_id: string; claim_number: string;
     vehicle_id: string; job_card_id: string | null;
     claim_type: Generated<'parts' | 'labour' | 'both'>;
@@ -8835,13 +8835,13 @@ export interface Database {
     recovery_reference: string | null; recovery_journal_id: string | null; recovery_asset_cost_id: string | null;
   };
   // ─── Gulax — ANGA PartsOS foundation (Migration 744) ─────────
-  gereji_anga_audit_events: {
+  gulax_anga_audit_events: {
     id: Generated<string>; tenant_id: string; actor_id: string | null;
     entity_type: string; entity_id: string; action: string;
     before: unknown | null; after: unknown | null; reason: string | null;
     created_at: Generated<Date>;
   };
-  gereji_anga_parts: {
+  gulax_anga_parts: {
     id: Generated<string>; tenant_id: string; pn: string; pn_normalized: string;
     description: string | null; manufacturer: string | null; cage_code: string | null; ata_chapter: string | null;
     uom: Generated<string>; serialised: Generated<boolean>; rotable: Generated<boolean>;
@@ -8850,11 +8850,11 @@ export interface Database {
     duty_suspension_eligible: Generated<boolean>; certificate_required: Generated<boolean>;
     lead_time_days: number | null; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_part_alternates: {
+  gulax_anga_part_alternates: {
     id: Generated<string>; tenant_id: string; part_id: string; alternate_part_id: string;
     relation: Generated<string>; created_at: Generated<Date>;
   };
-  gereji_anga_customers: {
+  gulax_anga_customers: {
     id: Generated<string>; tenant_id: string; party_id: string | null;
     name: string; email: string | null; phone: string | null; address: string | null;
     currency: Generated<string>; credit_limit_minor: number | null; payment_terms_days: number | null;
@@ -8862,30 +8862,30 @@ export interface Database {
     escalation_contact_email: string | null; notes: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_aircraft: {
+  gulax_anga_aircraft: {
     id: Generated<string>; tenant_id: string; customer_id: string;
     registration: string; aircraft_type: string | null; msn: string | null; base: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_suppliers: {
+  gulax_anga_suppliers: {
     id: Generated<string>; tenant_id: string; party_id: string | null;
     name: string; contact_email: string | null; contact_phone: string | null;
     approval_status: Generated<'pending' | 'approved' | 'suspended' | 'rejected' | 'expired'>;
     approval_scope: string | null; approval_expiry: Date | null; notes: string | null;
     created_by: string | null; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_supplier_certifications: {
+  gulax_anga_supplier_certifications: {
     id: Generated<string>; tenant_id: string; supplier_id: string;
     type: string; reference: string | null; expiry: Date | null; created_at: Generated<Date>;
   };
-  gereji_anga_locations: {
+  gulax_anga_locations: {
     id: Generated<string>; tenant_id: string; warehouse: Generated<string>;
     zone: string | null; rack: string | null; shelf: string | null; bin: string | null;
     customs_zone: Generated<'DUTY_PAID' | 'BONDED' | 'FREE_ZONE'>;
     is_active: Generated<boolean>; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
   // ─── Gulax — ANGA RFQ + quote engine (Migration 745) ─────────
-  gereji_anga_rfqs: {
+  gulax_anga_rfqs: {
     id: Generated<string>; tenant_id: string; number: string; customer_id: string | null;
     source: Generated<'phone' | 'email' | 'portal' | 'walk_in' | 'other' | 'whatsapp' | 'marketplace'>;
     status: Generated<'new' | 'sourcing' | 'quoted' | 'won' | 'lost' | 'expired' | 'closed' | 'cancelled'>;
@@ -8893,12 +8893,12 @@ export interface Database {
     notes: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_rfq_items: {
+  gulax_anga_rfq_items: {
     id: Generated<string>; tenant_id: string; rfq_id: string; part_id: string | null;
     pn_free_text: string | null; quantity: Generated<number>; condition_acceptable: string | null;
     created_at: Generated<Date>;
   };
-  gereji_anga_quotes: {
+  gulax_anga_quotes: {
     id: Generated<string>; tenant_id: string; number: string; rfq_id: string | null; customer_id: string | null;
     version: Generated<number>; previous_version_id: string | null;
     status: Generated<'draft' | 'sent' | 'accepted' | 'rejected' | 'expired' | 'superseded' | 'converted'>;
@@ -8907,7 +8907,7 @@ export interface Database {
     total_minor: Generated<number>; notes: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_quote_items: {
+  gulax_anga_quote_items: {
     id: Generated<string>; tenant_id: string; quote_id: string; part_id: string | null;
     pn_free_text: string | null; description: string | null; quantity: Generated<number>;
     part_cost_minor: Generated<number>; freight_minor: Generated<number>; duty_vat_minor: Generated<number>;
@@ -8916,7 +8916,7 @@ export interface Database {
     created_at: Generated<Date>;
   };
   // ─── Gulax — ANGA AOG case + SLA engine (Migration 746) ───────
-  gereji_anga_aog_cases: {
+  gulax_anga_aog_cases: {
     id: Generated<string>; tenant_id: string; rfq_id: string | null; customer_id: string | null;
     aircraft_reg: string | null; aircraft_type: string | null; operator: string | null; station: string | null;
     pn_required: string | null; criticality: Generated<'low' | 'medium' | 'high' | 'critical'>;
@@ -8925,22 +8925,22 @@ export interface Database {
     opened_at: Generated<Date>; target_resolution_at: Date | null; notes: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_aog_milestone_events: {
+  gulax_anga_aog_milestone_events: {
     id: Generated<string>; tenant_id: string; case_id: string; milestone: string;
     reached_at: Generated<Date>; created_at: Generated<Date>;
   };
-  gereji_anga_aog_pause_events: {
+  gulax_anga_aog_pause_events: {
     id: Generated<string>; tenant_id: string; case_id: string;
     reason: 'AWAITING_CUSTOMER' | 'PUBLIC_HOLIDAY' | 'CARRIER_DELAY' | 'CUSTOMS_QUERY';
     paused_at: Generated<Date>; resumed_at: Date | null; created_at: Generated<Date>;
   };
   // ─── Gulax — ANGA inventory, certificates, rental (Migration 747) ───
-  gereji_anga_goods_receipts: {
+  gulax_anga_goods_receipts: {
     id: Generated<string>; tenant_id: string; supplier_id: string | null; po_reference: string | null;
     received_at: Generated<Date>; received_by: string | null; notes: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_stock_units: {
+  gulax_anga_stock_units: {
     id: Generated<string>; tenant_id: string; part_id: string; serial: string | null; lot_number: string | null;
     quantity: Generated<number>; shelf_life_expiry: Date | null; location_id: string | null;
     condition: Generated<'NE' | 'NS' | 'OH' | 'SV' | 'IN' | 'RP' | 'AR' | 'US' | 'SCRAP'>;
@@ -8951,37 +8951,37 @@ export interface Database {
     last_shop_visit_at: Date | null; warranty_expires_at: Date | null; notes: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_goods_receipt_lines: {
+  gulax_anga_goods_receipt_lines: {
     id: Generated<string>; tenant_id: string; receipt_id: string; stock_unit_id: string;
     inspection_outcome: Generated<'pending' | 'accepted' | 'quarantined' | 'rejected'>;
     inspected_by: string | null; inspected_at: Date | null; inspection_notes: string | null;
     putaway_location_id: string | null; putaway_at: Date | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_certificates: {
+  gulax_anga_certificates: {
     id: Generated<string>; tenant_id: string; stock_unit_id: string;
     type: 'FAA_8130_3' | 'EASA_FORM_1' | 'UK_CAA_FORM_1' | 'TCCA_FORM_ONE' | 'CASA_FORM_1' | 'ANAC_F100' | 'COFC' | 'ATA_106' | 'TEARDOWN_REPORT' | 'NON_INCIDENT_STATEMENT';
     issuing_authority: string | null; issuing_org_approval_ref: string | null; form_number: string | null;
     issue_date: Date | null; tag_date: Date | null; expiry_date: Date | null; document_url: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_trace_chain_links: {
+  gulax_anga_trace_chain_links: {
     id: Generated<string>; tenant_id: string; stock_unit_id: string; sequence: Generated<number>;
     from_party: string | null; to_party: string | null; hop_type: string | null;
     occurred_at: Date | null; document_url: string | null; notes: string | null; created_at: Generated<Date>;
   };
-  gereji_anga_rate_cards: {
+  gulax_anga_rate_cards: {
     id: Generated<string>; tenant_id: string; name: string; part_id: string | null; part_class: string | null;
     currency: Generated<string>; daily_rate_minor: Generated<number>; weekly_rate_minor: number | null; monthly_rate_minor: number | null;
     min_rental_days: Generated<number>; min_charge_minor: Generated<number>;
     tier_7_discount_percent: Generated<number>; tier_30_discount_percent: Generated<number>; tier_90_discount_percent: Generated<number>;
     is_active: Generated<boolean>; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  gereji_anga_rate_card_charges: {
+  gulax_anga_rate_card_charges: {
     id: Generated<string>; tenant_id: string; rate_card_id: string; component_type: string;
     amount_minor: Generated<number>; is_per_day: Generated<boolean>; created_at: Generated<Date>;
   };
-  gereji_anga_hire_reservations: {
+  gulax_anga_hire_reservations: {
     id: Generated<string>; tenant_id: string; stock_unit_id: string; customer_id: string | null;
     status: Generated<'held' | 'confirmed' | 'out' | 'returned' | 'cancelled'>;
     start_date: Date; end_date: Date; hold_expires_at: Date | null; notes: string | null;

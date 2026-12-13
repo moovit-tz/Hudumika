@@ -504,10 +504,10 @@ describe('MCP gateway', () => {
     const courtEvent = await post(`/v1/legal/matters/${matter}/events`, { court_case_id: courtCase, event_type: 'HEARING', scheduled_at: '2026-12-10T09:00:00Z' });
     const assessment = await post('/v1/ngao/assessments', { title: 'MCP DPIA', assessment_type: 'dpia' });
     const incident = await post('/v1/ngao/incidents', { title: 'MCP test incident', severity: 'low', data_subjects_affected: 3 });
-    const vehicle = await post('/v1/gereji/vehicles', { registration: `T${suffix.toUpperCase()}`, make: 'Toyota', model: 'Hilux', year: 2020, mileage: 41000 });
+    const vehicle = await post('/v1/gulax/vehicles', { registration: `T${suffix.toUpperCase()}`, make: 'Toyota', model: 'Hilux', year: 2020, mileage: 41000 });
     const [o1, o2] = await withTenant(A.tenantId, async trx => Promise.all(['MCP Origin', 'MCP Destination'].map(async name =>
       (await trx.insertInto('tuma_booking_offices').values({ tenant_id: A.tenantId, name, code: name.slice(4, 7).toUpperCase() }).returning('id').executeTakeFirstOrThrow()).id)));
-    await post('/v1/gereji/job-cards', { vehicle_id: vehicle, customer_id: ids.c1, reported_fault: 'MCP brake noise', mileage_in: 41010 });
+    await post('/v1/gulax/job-cards', { vehicle_id: vehicle, customer_id: ids.c1, reported_fault: 'MCP brake noise', mileage_in: 41010 });
     const parcel = await post('/v1/tuma/parcels', { name: 'Spare parts', sender_name: 'Asha', sender_phone: '+255700000001', recipient_name: 'Juma', recipient_phone: '+255700000002', origin_office_id: o1, dest_office_id: o2, price: 5000 });
     const sale = await withTenant(A.tenantId, async trx => {
       const shift = await trx.insertInto('pos_shifts' as any).values({ tenant_id: A.tenantId, opened_by: A.userId, status: 'OPEN', opening_float: 0 }).returning('id').executeTakeFirstOrThrow();
@@ -523,13 +523,13 @@ describe('MCP gateway', () => {
       ['lexcore.list_court_events', courtEvent, { event_type: 'HEARING', matter_id: matter }],
       ['ngao.list_assessments', assessment, { title: 'MCP DPIA', assessment_type: 'dpia' }],
       // The job-card route returns the work order and the card; match the card by its content.
-      ['gereji.list_job_cards', null, { reported_fault: 'MCP brake noise', vehicle_id: vehicle, mileage_in: 41010 }],
+      ['gulax.list_job_cards', null, { reported_fault: 'MCP brake noise', vehicle_id: vehicle, mileage_in: 41010 }],
       ['onesite.list_pages', page, { title: 'MCP Test Page', slug: `mcp-${suffix}` }],
       ['onesite.list_posts', blog, { title: 'MCP Test Post', category: 'News' }],
       ['onesite.list_forms', form, { name: 'MCP Contact form' }],
       ['lexcore.list_matters', matter, { title: 'MCP v. Example', client_name: 'MCP Legal Client' }],
       ['ngao.list_incidents', incident, { title: 'MCP test incident', severity: 'low', data_subjects_affected: 3 }],
-      ['gereji.list_vehicles', vehicle, { make: 'Toyota', model: 'Hilux', year: 2020, mileage: 41000 }],
+      ['gulax.list_vehicles', vehicle, { make: 'Toyota', model: 'Hilux', year: 2020, mileage: 41000 }],
       ['tuma.list_offices', o1, { name: 'MCP Origin' }],
       ['tuma.list_parcels', parcel, { sender_name: 'Asha', recipient_name: 'Juma', origin_office_id: o1, price: 5000 }],
       ['pos.list_sales', sale, { sale_number: `POS-MCP-${suffix}`, grand_total: 1180, status: 'COMPLETED' }],

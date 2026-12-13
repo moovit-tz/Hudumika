@@ -5,10 +5,11 @@
  * have arrived, the quality-check results beside the check-in inspection, and an activity
  * timeline of ticks, proof and step notes. All read the same workflow as "This step".
  */
-import { useState } from "react"
-import { Check, CircleDashed, ClipboardCheck, MessageSquarePlus, Paperclip, ShieldCheck, Trash2, Truck } from "lucide-react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { Car, Check, CircleDashed, ClipboardCheck, MessageSquarePlus, Paperclip, ShieldCheck, Trash2, Truck, Wrench } from "lucide-react"
 import { STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-status"
-import { CHECK_NAMES, evidenceFor, type Workflow } from "@/lib/job-workflow"
+import { CHECK_NAMES, evidenceFor, parseInspection, type Workflow } from "@/lib/job-workflow"
 import { evidenceUrl, type JobWorkflow } from "./use-job-workflow"
 import { ProofButton, ProofModal, ProofThumbs } from "./job-proof"
 
@@ -49,26 +50,160 @@ const QC: [string, string][] = [
   ["levels", "Fasteners torqued, fluids topped up"], ["clean", "Cleaned, old parts bagged"],
 ]
 
+/** Parse saved Multi-Point Inspection counters from finance_job_cards.inspection JSON. */
+export function summarizeMpi(inspectionRaw: string | null | undefined) {
+  const { base } = parseInspection(inspectionRaw)
+  let ok = 0, attention = 0, critical = 0
+  for (const sec of ["interior", "underhood", "underVehicle"] as const) {
+    const rec = base[sec]
+    if (!rec || typeof rec !== "object") continue
+    for (const val of Object.values(rec as Record<string, unknown>)) {
+      if (val === "ok") ok += 1
+      else if (val === "attention") attention += 1
+      else if (val === "critical") critical += 1
+    }
+  }
+  for (const kind of ["tires", "brakes"] as const) {
+    const rec = base[kind]
+    if (!rec || typeof rec !== "object") continue
+    for (const item of Object.values(rec as Record<string, { status?: unknown }>)) {
+      if (item?.status === "ok") ok += 1
+      else if (item?.status === "attention") attention += 1
+      else if (item?.status === "critical") critical += 1
+    }
+  }
+  return { ok, attention, critical, total: ok + attention + critical }
+}
+
+/** Body damage diagram: detects blank transparent canvas PNGs so clean vehicles show a crisp outline instead of an empty grey slab. */
+export function BodyDamagePanel({ scratchMap, editHref }: { scratchMap: string | null; editHref?: string }) {
+  const [status, setStatus] = useState<"checking" | "ink" | "empty">(scratchMap ? "checking" : "empty")
+
+  useEffect(() => {
+    if (!scratchMap) return
+    let active = true
+    const img = new window.Image()
+    img.onload = () => {
+      if (!active) return
+      try {
+        const probe = document.createElement("canvas")
+        probe.width = Math.min(80, img.naturalWidth || 80)
+        probe.height = Math.min(80, img.naturalHeight || 80)
+        const ctx = probe.getContext("2d")
+        if (!ctx) { setStatus("ink"); return }
+        ctx.drawImage(img, 0, 0, probe.width, probe.height)
+        const px = ctx.getImageData(0, 0, probe.width, probe.height).data
+        let hasInk = false
+        for (let i = 3; i < px.length; i += 4) {
+          if (px[i] > 0) { hasInk = true; break }
+        }
+        setStatus(hasInk ? "ink" : "empty")
+      } catch {
+        setStatus("ink")
+      }
+    }
+    img.onerror = () => { if (active) setStatus("empty") }
+    img.src = scratchMap
+    return () => { active = false }
+  }, [scratchMap])
+
+  return (
+    <div className="jcx-panel is-map">
+      <div className="jcx-panel-head">
+        <span><Car size={14} /> Dents &amp; scratches</span>
+        <span className="jcx-legend">
+          <span><i className="is-dent" aria-hidden="true" /> dent</span>
+          <span><i className="is-scratch" aria-hidden="true" /> scratch</span>
+        </span>
+      </div>
+
+      {scratchMap && status === "ink" ? (
+        <div className="jtb-map-stage">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={scratchMap} alt="Damage marked at check-in" className="jcx-map" />
+        </div>
+      ) : (
+        <div className="jtb-map-stage is-empty">
+          <svg viewBox="0 0 180 260" className="jtb-map-svg" role="img" aria-label="Clean vehicle body outline">
+            <text x="90" y="16" textAnchor="middle" className="jtb-map-dir">FRONT</text>
+            <rect x="20" y="54" width="14" height="36" rx="4" className="jtb-map-wheel" />
+            <rect x="146" y="54" width="14" height="36" rx="4" className="jtb-map-wheel" />
+            <rect x="20" y="170" width="14" height="36" rx="4" className="jtb-map-wheel" />
+            <rect x="146" y="170" width="14" height="36" rx="4" className="jtb-map-wheel" />
+            <rect x="34" y="28" width="112" height="204" rx="26" className="jtb-map-body" />
+            <rect x="46" y="72" width="88" height="114" rx="12" className="jtb-map-cabin" />
+            <rect x="50" y="44" width="80" height="34" rx="8" className="jtb-map-glass" />
+            <rect x="50" y="178" width="80" height="32" rx="8" className="jtb-map-glass" />
+            <line x1="90" y1="74" x2="90" y2="184" className="jtb-map-spine" />
+            <text x="90" y="250" textAnchor="middle" className="jtb-map-dir">REAR</text>
+          </svg>
+        </div>
+      )}
+
+      <div className="jtb-map-foot">
+        <span className="g-td-muted">
+          {scratchMap && status === "ink" ? "Check-in damage diagram" : "Clean body — no marks recorded"}
+        </span>
+        {editHref && (
+          <Link href={editHref} className="jtb-map-link">
+            <Wrench size={12} aria-hidden="true" /> {scratchMap && status === "ink" ? "Update" : "Mark damage"}
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** Inspection tab: the quality check (and check-in proof) beside the check-in inspection. */
-export function QualityPanel({ jobId, wf }: { jobId: string; wf: Workflow }) {
+export function QualityPanel({ jobId, wf, flow, canEdit = false }: {
+  jobId: string; wf: Workflow; flow?: JobWorkflow; canEdit?: boolean
+}) {
+  const [proofOpen, setProofOpen] = useState(false)
   const qc = wf.checks?.quality_check ?? {}
   const done = QC.filter(([k]) => qc[k]).length
+  const pct = Math.round((done / QC.length) * 100)
   const proof = (wf.evidence ?? []).filter(e => e.stage === "quality_check" || e.stage === "received")
   return (
-    <div className="jcx-panel">
-      <div className="jcx-panel-head"><span><ShieldCheck size={14} /> Quality check</span><span className="g-td-muted">{done} / {QC.length} passed</span></div>
+    <div className="jcx-panel jtb-qc-panel">
+      <div className="jcx-panel-head">
+        <span><ShieldCheck size={14} /> Quality check</span>
+        <span className={`jtb-qc-badge${done === QC.length ? " is-done" : ""}`}>{done} / {QC.length} passed</span>
+      </div>
+
+      <div className="jtb-qc-prog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Quality check progress">
+        <div className="jtb-qc-fill" style={{ width: `${pct}%` }} />
+      </div>
+
       <ul className="jtb-qc">
         {QC.map(([k, label]) => (
           <li key={k} className={qc[k] ? "is-ok" : ""}>
-            {qc[k] ? <Check size={13} /> : <CircleDashed size={13} />}<span>{label}</span>{qc[k] && <small>{when(qc[k])}</small>}
+            <span className="jtb-qc-ic" aria-hidden="true">
+              {qc[k] ? <Check size={12} /> : <CircleDashed size={12} />}
+            </span>
+            <span className="jtb-qc-lbl">{label}</span>
+            {qc[k] ? <small>{when(qc[k])}</small> : <small className="is-pend">Pending</small>}
           </li>
         ))}
       </ul>
-      {proof.length > 0 && (
-        <>
-          <div className="jcx-panel-head" style={{ marginTop: 4 }}><span><Paperclip size={14} /> Check-in &amp; QC proof</span></div>
-          <ProofThumbs items={proof.slice(0, 6)} url={f => evidenceUrl(jobId, f)} />
-        </>
+
+      <div className="jtb-qc-proof">
+        <div className="jcx-panel-head">
+          <span><Paperclip size={13} /> Check-in &amp; QC proof</span>
+          {flow && canEdit && (
+            <button type="button" className="g-btn g-btn-ghost g-btn-sm" style={{ height: 24, padding: "0 8px", fontSize: 11.5 }} onClick={() => setProofOpen(true)}>
+              <Paperclip size={12} /> Add proof
+            </button>
+          )}
+        </div>
+        {proof.length > 0 ? (
+          <ProofThumbs items={proof.slice(0, 4)} url={f => evidenceUrl(jobId, f)} />
+        ) : (
+          <p className="jtb-proof-empty">No check-in photos or QC reports attached yet.</p>
+        )}
+      </div>
+
+      {proofOpen && flow && (
+        <ProofModal jobId={jobId} flow={flow} stage="quality_check" target={null} title="Check-in & Quality check proof" canEdit={canEdit} onClose={() => setProofOpen(false)} />
       )}
     </div>
   )

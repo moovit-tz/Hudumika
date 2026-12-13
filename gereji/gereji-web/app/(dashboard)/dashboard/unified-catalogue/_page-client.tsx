@@ -51,8 +51,8 @@ export default function UnifiedCataloguePage() {
     if (industryFilter) qs.set("industry_key", industryFilter)
     if (modeFilter) qs.set("transaction_mode", modeFilter)
     const [uRes, rRes] = await Promise.all([
-      fetch(`/api/gereji-v2/unified-catalog/units?${qs.toString()}`),
-      fetch("/api/gereji-v2/unified-catalog/reconciliation"),
+      fetch(`/api/gulax-v2/unified-catalog/units?${qs.toString()}`),
+      fetch("/api/gulax-v2/unified-catalog/reconciliation"),
     ])
     if (uRes.ok) {
       const d = await uRes.json()
@@ -71,7 +71,7 @@ export default function UnifiedCataloguePage() {
   async function addUnit(e: React.FormEvent) {
     e.preventDefault()
     setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/unified-catalog/units", {
+    const res = await fetch("/api/gulax-v2/unified-catalog/units", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -99,7 +99,7 @@ export default function UnifiedCataloguePage() {
 
   async function commitUnit(id: string, commitment_type: string) {
     setMsg(""); setErr("")
-    const res = await fetch(`/api/gereji-v2/unified-catalog/units/${id}/commit`, {
+    const res = await fetch(`/api/gulax-v2/unified-catalog/units/${id}/commit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ commitment_type, request_key: crypto.randomUUID() }),
@@ -115,7 +115,7 @@ export default function UnifiedCataloguePage() {
 
   async function releaseUnit(id: string) {
     setMsg(""); setErr("")
-    const res = await fetch(`/api/gereji-v2/unified-catalog/units/${id}/release`, {
+    const res = await fetch(`/api/gulax-v2/unified-catalog/units/${id}/release`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ next_state: "available", notes: "Released back to available stock" }),

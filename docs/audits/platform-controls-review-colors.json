@@ -3851,7 +3851,7 @@
       "bareFieldExemptions": 0
     },
     {
-      "file": "apps/web/src/pages/gereji/GerejiEstimates.tsx",
+      "file": "apps/web/src/pages/gulax/GulaxEstimates.tsx",
       "sharedTabs": 0,
       "semanticStrips": 0,
       "legacyStrips": [],
@@ -3867,7 +3867,7 @@
       "bareFieldExemptions": 0
     },
     {
-      "file": "apps/web/src/pages/gereji/GerejiJobCards.tsx",
+      "file": "apps/web/src/pages/gulax/GulaxJobCards.tsx",
       "sharedTabs": 0,
       "semanticStrips": 0,
       "legacyStrips": [],
@@ -3883,7 +3883,7 @@
       "bareFieldExemptions": 0
     },
     {
-      "file": "apps/web/src/pages/gereji/GerejiOverview.tsx",
+      "file": "apps/web/src/pages/gulax/GulaxOverview.tsx",
       "sharedTabs": 0,
       "semanticStrips": 0,
       "legacyStrips": [],
@@ -3899,7 +3899,7 @@
       "bareFieldExemptions": 0
     },
     {
-      "file": "apps/web/src/pages/gereji/GerejiVehicles.tsx",
+      "file": "apps/web/src/pages/gulax/GulaxVehicles.tsx",
       "sharedTabs": 0,
       "semanticStrips": 0,
       "legacyStrips": [],
@@ -3915,7 +3915,7 @@
       "bareFieldExemptions": 0
     },
     {
-      "file": "apps/web/src/pages/gereji/GerejiWarranty.tsx",
+      "file": "apps/web/src/pages/gulax/GulaxWarranty.tsx",
       "sharedTabs": 0,
       "semanticStrips": 0,
       "legacyStrips": [],

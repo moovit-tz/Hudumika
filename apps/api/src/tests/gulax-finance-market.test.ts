@@ -10,7 +10,7 @@ import { createTestTenant, getApp, authHeaders, type TestTenant } from './helper
 
 let dealer: TestTenant, lenderA: TestTenant, lenderB: TestTenant, outsider: TestTenant, platform: TestTenant, winner: TestTenant;
 let customer: string, app: string, productA: string, productB: string, shareA: string, shareB: string, offerA: string, offerB: string, agreement: string, saleInvoice: string;
-const M = '/v1/gereji/finance-market';
+const M = '/v1/gulax/finance-market';
 const call = async (method: any, url: string, payload?: any, t: TestTenant | { token: string } = dealer) =>
   (await getApp()).inject({ method, url, headers: authHeaders(t.token), ...(payload !== undefined ? { payload } : {}) });
 const slugOf = async (t: TestTenant) => (await dbPlatform.selectFrom('tenants').select('slug').where('id', '=', t.tenantId).executeTakeFirstOrThrow()).slug;
@@ -26,7 +26,7 @@ beforeAll(async () => {
   [dealer, lenderA, lenderB, outsider] = await Promise.all([createTestTenant(), createTestTenant(), createTestTenant(), createTestTenant()]);
   platform = await createTestTenant('SUPER_ADMIN');
   for (const t of [dealer, lenderA, lenderB, outsider]) await withTenant(t.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
   });
   await withTenant(dealer.tenantId, async trx => {
@@ -40,8 +40,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const t of [dealer, lenderA, lenderB, outsider, platform]) if (t) {
-    for (const tbl of ['gereji_finance_agreements', 'gereji_finance_offers', 'gereji_finance_shares', 'gereji_finance_documents', 'gereji_finance_applications', 'gereji_finance_dealer_auths', 'gereji_finance_products', 'gereji_finance_providers'])
-      await withTenant(t.tenantId, trx => sql`delete from ${sql.table(tbl)} where ${sql.ref(tbl === 'gereji_finance_providers' || tbl === 'gereji_finance_products' ? 'provider_tenant_id' : tbl === 'gereji_finance_dealer_auths' ? 'provider_tenant_id' : 'origin_tenant_id')} = ${t.tenantId}`.execute(trx)).catch(e => console.log('cleanup', tbl, (e as Error).message));
+    for (const tbl of ['gulax_finance_agreements', 'gulax_finance_offers', 'gulax_finance_shares', 'gulax_finance_documents', 'gulax_finance_applications', 'gulax_finance_dealer_auths', 'gulax_finance_products', 'gulax_finance_providers'])
+      await withTenant(t.tenantId, trx => sql`delete from ${sql.table(tbl)} where ${sql.ref(tbl === 'gulax_finance_providers' || tbl === 'gulax_finance_products' ? 'provider_tenant_id' : tbl === 'gulax_finance_dealer_auths' ? 'provider_tenant_id' : 'origin_tenant_id')} = ${t.tenantId}`.execute(trx)).catch(e => console.log('cleanup', tbl, (e as Error).message));
     for (const tbl of ['finance_loan_credits', 'finance_loan_repayments', 'finance_loan_schedule', 'finance_loans', 'finance_industry_work', 'invoice_payments', 'sales_invoice_lines'])
       await withTenant(t.tenantId, trx => tbl === 'sales_invoice_lines' ? sql`delete from sales_invoice_lines where invoice_id in (select id from sales_invoices where tenant_id = ${t.tenantId})`.execute(trx)
         : sql`delete from ${sql.table(tbl)} where tenant_id = ${t.tenantId}`.execute(trx)).catch(() => {});
@@ -56,11 +56,11 @@ it('lenders appear only once the platform has verified them, and publish version
     expect((await call('PUT', `${M}/provider`, { display_name: name, kind: 'bank', licence_ref: `FX-BOT-${name.length}` }, t)).statusCode).toBe(200);
     expect((await call('POST', `${M}/provider/publish`, { publish: true }, t)).statusCode).toBe(409);       // not verified yet
   }
-  const list = (await call('GET', '/v1/platform/gereji-finance/providers', undefined, platform)).json().providers;
+  const list = (await call('GET', '/v1/platform/gulax-finance/providers', undefined, platform)).json().providers;
   for (const t of [lenderA, lenderB]) {
     const p = list.find((x: any) => x.provider_tenant_id === t.tenantId);
-    expect((await call('POST', `/v1/platform/gereji-finance/providers/${p.id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, lenderA)).statusCode).toBe(403);
-    expect((await call('POST', `/v1/platform/gereji-finance/providers/${p.id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, platform)).statusCode).toBe(200);
+    expect((await call('POST', `/v1/platform/gulax-finance/providers/${p.id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, lenderA)).statusCode).toBe(403);
+    expect((await call('POST', `/v1/platform/gulax-finance/providers/${p.id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, platform)).statusCode).toBe(200);
     expect((await call('POST', `${M}/provider/publish`, { publish: true }, t)).statusCode).toBe(200);
   }
   const base = { currency: 'TZS', min_amount: 5000000, max_amount: 100000000, min_term_months: 6, max_term_months: 60, arrangement_fee_pct: 2, min_deposit_pct: 20, asset_classes: ['car'], required_documents: ['national_id', 'payslip'] };
@@ -97,7 +97,7 @@ it('an application reaches lenders only under consent, and each sees only the do
   for (const kind of ['national_id', 'payslip']) expect((await call('POST', `${M}/applications/${app}/documents`, { kind, file_name: `fixture-${kind}.pdf`, file_ref: `fixture/${kind}` })).statusCode).toBe(201);
   // The lenders can't see it before submission.
   expect((await call('GET', `${M}/applications/${app}`, undefined, lenderA)).statusCode).toBe(404);
-  const sub = await call('POST', `${M}/applications/${app}/submit`, { consent: { text_version: 'gereji-finance-consent-2026-12', customer_agreed: true },
+  const sub = await call('POST', `${M}/applications/${app}/submit`, { consent: { text_version: 'gulax-finance-consent-2026-12', customer_agreed: true },
     lenders: [{ product_id: productA, document_kinds: ['national_id', 'payslip'] }, { product_id: productB, document_kinds: ['national_id'] }] });
   expect(sub.statusCode, sub.body).toBe(200); expect(sub.json().shares_created).toBe(2);
   const seenA = (await call('GET', `${M}/applications/${app}`, undefined, lenderA)).json();
@@ -135,9 +135,9 @@ it('accepting two lenders\' offers at once: exactly one agreement, the other ref
   expect([x, y].find(r => r.statusCode !== 201)!.statusCode).toBe(409);
   // Whichever lender won funds the purchase for the rest of the journey.
   agreement = ok[0].json().agreement.id;
-  const g = await withTenant(dealer.tenantId, async trx => (await sql<any>`select provider_tenant_id from gereji_finance_agreements where id = ${agreement}`.execute(trx)).rows[0]);
+  const g = await withTenant(dealer.tenantId, async trx => (await sql<any>`select provider_tenant_id from gulax_finance_agreements where id = ${agreement}`.execute(trx)).rows[0]);
   winner = g.provider_tenant_id === lenderA.tenantId ? lenderA : lenderB;
-  const count = await withTenant(dealer.tenantId, async trx => Number((await sql<any>`select count(*)::int n from gereji_finance_agreements where application_id = ${app} and stage <> 'cancelled'`.execute(trx)).rows[0].n));
+  const count = await withTenant(dealer.tenantId, async trx => Number((await sql<any>`select count(*)::int n from gulax_finance_agreements where application_id = ${app} and stage <> 'cancelled'`.execute(trx)).rows[0].n));
   expect(count).toBe(1);
 });
 
@@ -154,7 +154,7 @@ it('conditions, then payout in the lender\'s own ledger (retry-safe), dealer rec
     call('POST', `${M}/agreements/${agreement}/disburse`, { bank_reference: 'FX-EFT-1', paid_from: '1010' }, winner),
   ]);
   expect([d1.statusCode, d2.statusCode].filter(s => s === 200).length, `${d1.body} | ${d2.body}`).toBeGreaterThanOrEqual(1);
-  const loanId = (d1.statusCode === 200 && d1.json().loan_id) || (await withTenant(winner.tenantId, async trx => (await sql<any>`select lender_loan_id from gereji_finance_agreements where id = ${agreement}`.execute(trx)).rows[0].lender_loan_id));
+  const loanId = (d1.statusCode === 200 && d1.json().loan_id) || (await withTenant(winner.tenantId, async trx => (await sql<any>`select lender_loan_id from gulax_finance_agreements where id = ${agreement}`.execute(trx)).rows[0].lender_loan_id));
   expect(await ledger(winner, loanId)).toEqual({ '1140': 30000000, '1010': -30000000 });                  // paid out once
   const loans = await withTenant(winner.tenantId, async trx => Number((await sql<any>`select count(*)::int n from finance_loans where tenant_id = ${winner.tenantId}`.execute(trx)).rows[0].n));
   expect(loans).toBe(1);
@@ -170,7 +170,7 @@ it('conditions, then payout in the lender\'s own ledger (retry-safe), dealer rec
 
 it('repayment, reversal, payoff, and collateral release only once the ledger shows it paid', async () => {
   const loanId = (await call('GET', `${M}/agreements/${agreement}/loan`, undefined, winner)).json().loan.id;
-  const F = '/v1/gereji/financing';
+  const F = '/v1/gulax/financing';
   const p1 = await call('POST', `${F}/${loanId}/repayments`, { amount: 500000, reference: 'FX-REPAY-1' }, winner);
   expect(p1.statusCode, p1.body).toBe(201);
   expect((await call('POST', `${M}/agreements/${agreement}/sync`, {}, winner)).json().stage).toBe('repaying');
@@ -193,10 +193,10 @@ it('repayment, reversal, payoff, and collateral release only once the ledger sho
 
 it('a lender may move only the status of an application it funds — never its other fields, never someone else\'s', async () => {
   const tryAs = (t: TestTenant, q: ReturnType<typeof sql>) => withTenant(t.tenantId, async trx => { await q.execute(trx); }).then(() => 'ok', (e: any) => e.code);
-  expect(await tryAs(winner, sql`update gereji_finance_applications set applicant_name = 'FIXTURE tampered' where id = ${app}`)).toBe('42501');
-  expect(await tryAs(winner, sql`update gereji_finance_applications set status = 'withdrawn' where id = ${app}`)).toBe('42501');
+  expect(await tryAs(winner, sql`update gulax_finance_applications set applicant_name = 'FIXTURE tampered' where id = ${app}`)).toBe('42501');
+  expect(await tryAs(winner, sql`update gulax_finance_applications set status = 'withdrawn' where id = ${app}`)).toBe('42501');
   const other = winner === lenderA ? lenderB : lenderA;
-  await tryAs(other, sql`update gereji_finance_applications set status = 'closed' where id = ${app}`);   // no agreement: zero rows visible to update
-  const row = await withTenant(dealer.tenantId, async trx => (await sql<any>`select status, applicant_name from gereji_finance_applications where id = ${app}`.execute(trx)).rows[0]);
+  await tryAs(other, sql`update gulax_finance_applications set status = 'closed' where id = ${app}`);   // no agreement: zero rows visible to update
+  const row = await withTenant(dealer.tenantId, async trx => (await sql<any>`select status, applicant_name from gulax_finance_applications where id = ${app}`.execute(trx)).rows[0]);
   expect(row.applicant_name).not.toBe('FIXTURE tampered'); expect(row.status).toBe('closed');
 });

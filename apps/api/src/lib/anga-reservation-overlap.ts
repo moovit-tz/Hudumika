@@ -8,7 +8,7 @@
  * existing precedent anywhere in this codebase, so rather than introduce a
  * new extension dependency for one table, the route layer uses this same
  * pure check plus `SELECT ... FOR UPDATE` on the stock unit row within the
- * creating transaction (gereji-anga-inventory.routes.ts), which is enough
+ * creating transaction (gulax-anga-inventory.routes.ts), which is enough
  * to close the concurrent-double-booking race under Postgres's real MVCC —
  * a race the source app never had to worry about (SQLite is single-writer).
  *

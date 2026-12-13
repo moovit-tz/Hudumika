@@ -12,10 +12,10 @@ import { invoiceJournalLines } from '../routes/invoices.routes.js';
  * workspace's default sales tax code on every line, and the AR journal with
  * the idempotent posting key `ar.invoice:<id>`.
  */
-export type GerejiInvoiceLine = { name: string; qty: number; rate: number; unit: string; line_group: string };
+export type GulaxInvoiceLine = { name: string; qty: number; rate: number; unit: string; line_group: string };
 
-export async function issueGerejiInvoice(trx: Transaction<Database>, tenantId: string, actorId: string, p: {
-  customerId: string; currency: string; notes: string; lines: GerejiInvoiceLine[]; workId?: string | null; description: string;
+export async function issueGulaxInvoice(trx: Transaction<Database>, tenantId: string, actorId: string, p: {
+  customerId: string; currency: string; notes: string; lines: GulaxInvoiceLine[]; workId?: string | null; description: string;
 }) {
   const number = (await getNextCustomerDocNumber(trx, tenantId, p.customerId)) || await getNextDocNumber(trx, tenantId, 'invoice');
   const inv = await trx.insertInto('sales_invoices').values({

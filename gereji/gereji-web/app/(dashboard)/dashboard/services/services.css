@@ -430,19 +430,19 @@ html .spc-shell:not(#\#) {
 }
 
 /* ── Skins: raised cards, sunken toggles/search, keycap pager ────────────── */
-html[data-gereji-skin] .spc-card:not(#\#) {
+html[data-gulax-skin] .spc-card:not(#\#) {
   background: var(--sk-raise-bg);
   border: 1px solid var(--sk-rim);
   box-shadow: var(--sk-raise);
   transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
 }
-html[data-gereji-skin] .spc-card:hover:not(#\#) { transform: translateY(-2px); box-shadow: var(--sk-raise-hover); }
-html[data-gereji-skin] .spc-card-foot:not(#\#) { border-top-color: color-mix(in srgb, var(--g-text) 8%, transparent); background: transparent; }
-html[data-gereji-skin] :is(.spc-seg, .spc-search):not(#\#) { background: var(--sk-well-bg); border-color: transparent; box-shadow: var(--sk-well); }
-html[data-gereji-skin] .spc-seg > button.is-on:not(#\#) { background: var(--sk-key-bg); box-shadow: var(--sk-key), inset 0 -2px 0 var(--g-brand); }
-html[data-gereji-skin] .spc-pager-btn:not(#\#) { background: var(--sk-key-bg); border-color: var(--sk-rim); box-shadow: var(--sk-key); }
-html[data-gereji-skin] .spc-search input:not(#\#) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
-html[data-gereji-skin] .spc-grid:not(#\#) { padding: 2px 2px 8px; }
+html[data-gulax-skin] .spc-card:hover:not(#\#) { transform: translateY(-2px); box-shadow: var(--sk-raise-hover); }
+html[data-gulax-skin] .spc-card-foot:not(#\#) { border-top-color: color-mix(in srgb, var(--g-text) 8%, transparent); background: transparent; }
+html[data-gulax-skin] :is(.spc-seg, .spc-search):not(#\#) { background: var(--sk-well-bg); border-color: transparent; box-shadow: var(--sk-well); }
+html[data-gulax-skin] .spc-seg > button.is-on:not(#\#) { background: var(--sk-key-bg); box-shadow: var(--sk-key), inset 0 -2px 0 var(--g-brand); }
+html[data-gulax-skin] .spc-pager-btn:not(#\#) { background: var(--sk-key-bg); border-color: var(--sk-rim); box-shadow: var(--sk-key); }
+html[data-gulax-skin] .spc-search input:not(#\#) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+html[data-gulax-skin] .spc-grid:not(#\#) { padding: 2px 2px 8px; }
 
 /* ── Industry picker popup ───────────────────────────────────────────────── */
 .spc-ind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }

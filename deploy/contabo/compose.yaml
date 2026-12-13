@@ -174,7 +174,7 @@ services:
   # non-API path on every app host here.
   next:
     image: hudumika-next:${RELEASE_TAG:-local}
-    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: next, args: {NEXT_PUBLIC_GEREJI_URL: '${GEREJI_DOMAIN:+https://${GEREJI_DOMAIN}}'}}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: next, args: {NEXT_PUBLIC_GULAX_URL: '${GULAX_DOMAIN:+https://${GULAX_DOMAIN}}'}}
     restart: unless-stopped
     init: true
     environment:
@@ -195,11 +195,11 @@ services:
       start_period: 30s
       retries: 5
 
-  # Gulax domain API (gereji/gereji-api). Opt-in: `docker compose --profile gereji up -d`.
-  gereji-api:
-    profiles: [gereji]
+  # Gulax domain API (gulax/gulax-api). Opt-in: `docker compose --profile gulax up -d`.
+  gulax-api:
+    profiles: [gulax]
     image: hudumika-gereji-api:${RELEASE_TAG:-local}
-    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: gereji-api}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: gulax-api}
     restart: unless-stopped
     init: true
     environment:
@@ -209,14 +209,14 @@ services:
       HOST: '0.0.0.0'
       DATABASE_URL: postgresql://hudumika_app:${DB_APP_PASSWORD}@db:5432/hudumika
       HUDUMIKA_API_URL: http://api:3001
-      CORS_ORIGINS: https://${GEREJI_DOMAIN:-gereji.invalid},https://${APP_DOMAIN}
+      CORS_ORIGINS: https://${GULAX_DOMAIN:-gulax.invalid},https://${APP_DOMAIN}
     depends_on:
       db: {condition: service_healthy}
       api: {condition: service_healthy}
     networks: [private, edge]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    mem_limit: ${GEREJI_API_MEMORY:-512m}
+    mem_limit: ${GULAX_API_MEMORY:-512m}
     healthcheck:
       test: [CMD, node, -e, 'fetch("http://127.0.0.1:3003/ready").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
       interval: 30s
@@ -224,35 +224,35 @@ services:
       start_period: 30s
       retries: 5
 
-  # Gulax web (gereji/gereji-web). Opt-in: `docker compose --profile gereji up -d`, with
-  # GEREJI_DOMAIN, GEREJI_AUTH_SECRET and the Ondi client (hudumika-gereji) secret set,
-  # and https://GEREJI_DOMAIN/api/auth/callback/ondi registered as that client's
-  # redirect URI. Calls Hudumika api (:3001) + Gulax gereji-api (:3003).
-  gereji:
-    profiles: [gereji]
+  # Gulax web (gulax/gulax-web). Opt-in: `docker compose --profile gulax up -d`, with
+  # GULAX_DOMAIN, GULAX_AUTH_SECRET and the Ondi client (hudumika-gereji) secret set,
+  # and https://GULAX_DOMAIN/api/auth/callback/ondi registered as that client's
+  # redirect URI. Calls Hudumika api (:3001) + Gulax gulax-api (:3003).
+  gulax:
+    profiles: [gulax]
     image: hudumika-gereji:${RELEASE_TAG:-local}
-    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: gereji}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: gulax}
     restart: unless-stopped
     init: true
     environment:
       NODE_ENV: production
       TZ: ${TZ:-Africa/Dar_es_Salaam}
       HUDUMIKA_API_URL: http://api:3001
-      GEREJI_API_URL: http://gereji-api:3003
+      GULAX_API_URL: http://gulax-api:3003
       ONDI_ISSUER: https://${APP_DOMAIN}
-      ONDI_CLIENT_ID: ${GEREJI_ONDI_CLIENT_ID:-hudumika-gereji}
-      ONDI_CLIENT_SECRET: ${GEREJI_ONDI_CLIENT_SECRET:-}
-      AUTH_SECRET: ${GEREJI_AUTH_SECRET:-}
-      AUTH_URL: https://${GEREJI_DOMAIN:-gereji.invalid}
+      ONDI_CLIENT_ID: ${GULAX_ONDI_CLIENT_ID:-hudumika-gereji}
+      ONDI_CLIENT_SECRET: ${GULAX_ONDI_CLIENT_SECRET:-}
+      AUTH_SECRET: ${GULAX_AUTH_SECRET:-}
+      AUTH_URL: https://${GULAX_DOMAIN:-gulax.invalid}
       AUTH_TRUST_HOST: 'true'
-      NEXT_PUBLIC_APP_URL: https://${GEREJI_DOMAIN:-gereji.invalid}
+      NEXT_PUBLIC_APP_URL: https://${GULAX_DOMAIN:-gulax.invalid}
     depends_on:
       api: {condition: service_healthy}
-      gereji-api: {condition: service_healthy}
+      gulax-api: {condition: service_healthy}
     networks: [edge]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    mem_limit: ${GEREJI_MEMORY:-512m}
+    mem_limit: ${GULAX_MEMORY:-512m}
     healthcheck:
       test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/api/health").then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))']
       interval: 30s
@@ -265,7 +265,7 @@ services:
     image: hudumika-web:${RELEASE_TAG:-local}
     build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: web}
     restart: unless-stopped
-    environment: {APP_DOMAIN: '${APP_DOMAIN}', APP_HOSTS: '${APP_HOSTS:-}', ACME_EMAIL: '${ACME_EMAIL:?Set certificate email}', ADMIN_DOMAIN: '${ADMIN_DOMAIN:-}', ADMIN_ALLOWED_CIDRS: '${ADMIN_ALLOWED_CIDRS:-}', HSTS_MAX_AGE: '${HSTS_MAX_AGE:-}', HSTS_INCLUDE_SUBDOMAINS: '${HSTS_INCLUDE_SUBDOMAINS:-}', GEREJI_DOMAIN: '${GEREJI_DOMAIN:-}'}
+    environment: {APP_DOMAIN: '${APP_DOMAIN}', APP_HOSTS: '${APP_HOSTS:-}', ACME_EMAIL: '${ACME_EMAIL:?Set certificate email}', ADMIN_DOMAIN: '${ADMIN_DOMAIN:-}', ADMIN_ALLOWED_CIDRS: '${ADMIN_ALLOWED_CIDRS:-}', HSTS_MAX_AGE: '${HSTS_MAX_AGE:-}', HSTS_INCLUDE_SUBDOMAINS: '${HSTS_INCLUDE_SUBDOMAINS:-}', GULAX_DOMAIN: '${GULAX_DOMAIN:-}'}
     ports: ['80:80', '443:443']
     volumes: [letsencrypt:/etc/letsencrypt, acme_webroot:/var/www/certbot]
     depends_on: {api: {condition: service_healthy}, next: {condition: service_healthy}}

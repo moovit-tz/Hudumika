@@ -19,7 +19,7 @@ export default async function MarketplacePage() {
   const session  = await auth()
   const currency = await getCurrency()
 
-  // This workspace's published store catalogue (Hudumika products on the gereji_store channel).
+  // This workspace's published store catalogue (Hudumika products on the gulax_store channel).
   const [rows, ws] = await Promise.all([
     (async () => { const out = []; for (let off = 0; off < 1000; off += 200) { const page = await listProducts({ status: "active", limit: 200, offset: off }); out.push(...page); if (page.length < 200) break } return out })(),
     getWorkspace().catch(() => null),

@@ -929,10 +929,10 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
     const out = await createSuperAdminAssistedBooking(ctx, b);
     await staffAudit(ctx, {
       action: 'booking.assisted_created',
-      targetType: 'gereji_booking',
+      targetType: 'gulax_booking',
       targetId: out.booking.id,
       tenantId: b.tenant_id,
-      appId: 'gereji',
+      appId: 'gulax',
       detail: {
         booking_number: out.booking.booking_number,
         customer_id: b.customer_id,
@@ -958,10 +958,10 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
     const out = await transitionSuperAdminAssistedBooking(ctx, { ...b, booking_id: bookingId });
     await staffAudit(ctx, {
       action: `booking.assisted_${b.action}`,
-      targetType: 'gereji_booking',
+      targetType: 'gulax_booking',
       targetId: bookingId,
       tenantId: b.tenant_id,
-      appId: 'gereji',
+      appId: 'gulax',
       purpose: b.reason ?? null,
     });
     return out;

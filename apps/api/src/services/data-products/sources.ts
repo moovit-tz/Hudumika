@@ -67,7 +67,7 @@ const tenantCurrency = sql`(select upper(coalesce(ts.settings->'company'->>'curr
 const partsDemand: Source = {
   key: 'parts_demand',
   label: 'Spare-parts demand and availability',
-  owner_app: 'gereji',
+  owner_app: 'gulax',
   restricted: false,
   description: 'Store order lines (observed sales, returns, cancellations), aviation RFQ lines that closed without a sale (recorded unmet demand), and the current stock and supplier-listing position.',
   notes: [
@@ -78,29 +78,29 @@ const partsDemand: Source = {
   dimensions: [
     COUNTRY,
     { key: 'part_group', label: 'Part group', definition: 'Inventory item type of the part sold; aviation RFQ parts are grouped as "aviation". Unclassified items stay visible as "unknown".', fields: ['inventory_items.item_type'] },
-    { key: 'channel', label: 'Channel', definition: 'Where demand arrived: the store order source, or "rfq" for aviation requests, or "stock" for availability snapshots.', fields: ['gereji_store_orders.source'] },
+    { key: 'channel', label: 'Channel', definition: 'Where demand arrived: the store order source, or "rfq" for aviation requests, or "stock" for availability snapshots.', fields: ['gulax_store_orders.source'] },
   ],
   measures: [
-    { key: 'order_lines', label: 'Order lines', unit: 'count', agg: { kind: 'sum', field: 'order_line' }, definition: 'Store order lines created in the period, any status.', fields: ['gereji_store_order_items.id', 'gereji_store_orders.created_at'] },
-    { key: 'sold_qty', label: 'Units sold (observed)', unit: 'units', agg: { kind: 'sum', field: 'sold_qty' }, definition: 'Units on order lines whose order was not cancelled and whose line was not returned.', fields: ['gereji_store_order_items.quantity', 'gereji_store_orders.status', 'gereji_store_order_items.return_movement_id'] },
-    { key: 'returned_qty', label: 'Units returned', unit: 'units', agg: { kind: 'sum', field: 'returned_qty' }, definition: 'Units on order lines returned to stock.', fields: ['gereji_store_order_items.quantity', 'gereji_store_order_items.return_movement_id'] },
-    { key: 'cancelled_qty', label: 'Units on cancelled orders', unit: 'units', agg: { kind: 'sum', field: 'cancelled_qty' }, definition: 'Units on orders cancelled before fulfilment. Reason is not recorded, so this is not counted as unmet demand.', fields: ['gereji_store_order_items.quantity', 'gereji_store_orders.status'] },
-    { key: 'sales_value_usd', label: 'Sales value (USD)', unit: 'USD', money: true, agg: { kind: 'sum', field: 'sales_value' }, definition: 'Units sold × order-line unit price, converted to USD at the month’s rate.', fields: ['gereji_store_order_items.unit_price', 'gereji_store_order_items.quantity'] },
-    { key: 'median_unit_price_usd', label: 'Median unit price (USD)', unit: 'USD', money: true, agg: { kind: 'median', field: 'unit_price' }, definition: 'Median order-line unit price of sold lines, in USD.', fields: ['gereji_store_order_items.unit_price'] },
-    { key: 'unmet_qty', label: 'Recorded unmet demand (units)', unit: 'units', agg: { kind: 'sum', field: 'unmet_qty' }, definition: 'Units requested on aviation RFQs that were lost, expired or cancelled.', fields: ['gereji_anga_rfq_items.quantity', 'gereji_anga_rfqs.status'] },
+    { key: 'order_lines', label: 'Order lines', unit: 'count', agg: { kind: 'sum', field: 'order_line' }, definition: 'Store order lines created in the period, any status.', fields: ['gulax_store_order_items.id', 'gulax_store_orders.created_at'] },
+    { key: 'sold_qty', label: 'Units sold (observed)', unit: 'units', agg: { kind: 'sum', field: 'sold_qty' }, definition: 'Units on order lines whose order was not cancelled and whose line was not returned.', fields: ['gulax_store_order_items.quantity', 'gulax_store_orders.status', 'gulax_store_order_items.return_movement_id'] },
+    { key: 'returned_qty', label: 'Units returned', unit: 'units', agg: { kind: 'sum', field: 'returned_qty' }, definition: 'Units on order lines returned to stock.', fields: ['gulax_store_order_items.quantity', 'gulax_store_order_items.return_movement_id'] },
+    { key: 'cancelled_qty', label: 'Units on cancelled orders', unit: 'units', agg: { kind: 'sum', field: 'cancelled_qty' }, definition: 'Units on orders cancelled before fulfilment. Reason is not recorded, so this is not counted as unmet demand.', fields: ['gulax_store_order_items.quantity', 'gulax_store_orders.status'] },
+    { key: 'sales_value_usd', label: 'Sales value (USD)', unit: 'USD', money: true, agg: { kind: 'sum', field: 'sales_value' }, definition: 'Units sold × order-line unit price, converted to USD at the month’s rate.', fields: ['gulax_store_order_items.unit_price', 'gulax_store_order_items.quantity'] },
+    { key: 'median_unit_price_usd', label: 'Median unit price (USD)', unit: 'USD', money: true, agg: { kind: 'median', field: 'unit_price' }, definition: 'Median order-line unit price of sold lines, in USD.', fields: ['gulax_store_order_items.unit_price'] },
+    { key: 'unmet_qty', label: 'Recorded unmet demand (units)', unit: 'units', agg: { kind: 'sum', field: 'unmet_qty' }, definition: 'Units requested on aviation RFQs that were lost, expired or cancelled.', fields: ['gulax_anga_rfq_items.quantity', 'gulax_anga_rfqs.status'] },
     { key: 'stockout_share', label: 'Stock-out share', unit: '%', agg: { kind: 'ratio', num: 'at_or_below_reorder', den: 'tracked_items', scale: 100 }, definition: 'Share of tracked stock lines at or below their reorder point, at the time the dataset ran.', fields: ['inventory_stock_levels.qty_on_hand', 'inventory_items.reorder_point'] },
-    { key: 'listings_in_stock', label: 'Supplier listings in stock', unit: 'count', agg: { kind: 'sum', field: 'listing_in_stock' }, definition: 'Active supplier listings with a positive available quantity, at the time the dataset ran.', fields: ['gereji_supplier_listings.available_qty', 'gereji_supplier_listings.is_active'] },
+    { key: 'listings_in_stock', label: 'Supplier listings in stock', unit: 'count', agg: { kind: 'sum', field: 'listing_in_stock' }, definition: 'Active supplier listings with a positive available quantity, at the time the dataset ran.', fields: ['gulax_supplier_listings.available_qty', 'gulax_supplier_listings.is_active'] },
   ],
   async fetch(from, to) {
     const orders = (await sql<any>`
       select o.tenant_id, o.created_at as at, ${tenantCurrency} as currency, t.country, coalesce(ii.item_type, 'unknown') as part_group, coalesce(o.source, 'unknown') as channel,
         o.status, i.quantity, i.unit_price, i.return_movement_id
-      from gereji_store_order_items i join gereji_store_orders o on o.id = i.order_id join tenants t on t.id = o.tenant_id
+      from gulax_store_order_items i join gulax_store_orders o on o.id = i.order_id join tenants t on t.id = o.tenant_id
       left join inventory_items ii on ii.id = i.inventory_item_id
       where o.created_at >= ${from}::date and o.created_at < ${to}::date + 1`.execute(dbPlatform)).rows;
     const rfqs = (await sql<any>`
       select r.tenant_id, r.created_at as at, t.country, r.status, ri.quantity
-      from gereji_anga_rfq_items ri join gereji_anga_rfqs r on r.id = ri.rfq_id join tenants t on t.id = r.tenant_id
+      from gulax_anga_rfq_items ri join gulax_anga_rfqs r on r.id = ri.rfq_id join tenants t on t.id = r.tenant_id
       where r.created_at >= ${from}::date and r.created_at < ${to}::date + 1`.execute(dbPlatform)).rows;
     const out: Observation[] = [];
     for (const r of orders) {
@@ -121,7 +121,7 @@ const partsDemand: Source = {
       for (const r of stock) out.push({ tenant_id: r.tenant_id, at: new Date().toISOString(), currency: null, dims: { country: r.country, part_group: r.part_group, channel: 'stock' },
         vals: { tracked_items: 1, at_or_below_reorder: Number(r.qty_on_hand) <= Number(r.reorder_point) ? 1 : 0 } });
       const listings = (await sql<any>`
-        select l.tenant_id, t.country, l.available_qty from gereji_supplier_listings l join tenants t on t.id = l.tenant_id where l.is_active`.execute(dbPlatform)).rows;
+        select l.tenant_id, t.country, l.available_qty from gulax_supplier_listings l join tenants t on t.id = l.tenant_id where l.is_active`.execute(dbPlatform)).rows;
       for (const r of listings) out.push({ tenant_id: r.tenant_id, at: new Date().toISOString(), currency: null, dims: { country: r.country, part_group: 'unknown', channel: 'stock' },
         vals: { listing_in_stock: Number(r.available_qty) > 0 ? 1 : 0 } });
     }
@@ -134,7 +134,7 @@ const machineClass = sql`coalesce(a.asset_class, case when v.id is not null then
 const maintenance: Source = {
   key: 'maintenance',
   label: 'Maintenance and component replacement',
-  owner_app: 'gereji',
+  owner_app: 'gulax',
   restricted: false,
   description: 'Completed workshop job cards (turnaround, labour, parts cost) and component removals, by machine class.',
   notes: [
@@ -144,29 +144,29 @@ const maintenance: Source = {
   ],
   dimensions: [
     COUNTRY,
-    { key: 'machine_class', label: 'Machine class', definition: 'Asset class from the asset register (car, truck, plant, generator, …).', fields: ['gereji_assets.asset_class', 'finance_vehicle_records.id'] },
-    { key: 'industry', label: 'Industry', definition: 'The asset’s industry key; "unknown" when not set.', fields: ['gereji_assets.industry_key'] },
+    { key: 'machine_class', label: 'Machine class', definition: 'Asset class from the asset register (car, truck, plant, generator, …).', fields: ['gulax_assets.asset_class', 'finance_vehicle_records.id'] },
+    { key: 'industry', label: 'Industry', definition: 'The asset’s industry key; "unknown" when not set.', fields: ['gulax_assets.industry_key'] },
   ],
   measures: [
     { key: 'jobs_completed', label: 'Jobs completed', unit: 'count', agg: { kind: 'sum', field: 'job' }, definition: 'Job cards that reached ready or delivered in the period.', fields: ['finance_job_cards.status', 'finance_job_cards.completed_at', 'finance_job_cards.delivered_at'] },
     { key: 'median_turnaround_hours', label: 'Median turnaround (hours)', unit: 'hours', agg: { kind: 'median', field: 'turnaround_h' }, definition: 'Median hours from received to completed.', fields: ['finance_job_cards.received_at', 'finance_job_cards.completed_at'] },
     { key: 'avg_labour_hours', label: 'Average labour hours per job', unit: 'hours', agg: { kind: 'ratio', num: 'labour_h', den: 'labour_job' }, definition: 'Recorded actual hours ÷ jobs that recorded hours.', fields: ['finance_job_cards.actual_hours'] },
-    { key: 'median_parts_cost_usd', label: 'Median parts cost per job (USD)', unit: 'USD', money: true, agg: { kind: 'median', field: 'parts_cost' }, definition: 'Median cost of parts issued to a job (net of returns), in USD. Jobs with no parts count as zero.', fields: ['gereji_job_part_issues.quantity', 'gereji_job_part_issues.unit_cost', 'gereji_job_part_issues.returned_at'] },
-    { key: 'components_replaced', label: 'Components replaced', unit: 'count', agg: { kind: 'sum', field: 'component_removed' }, definition: 'Components removed from an asset in the period.', fields: ['gereji_asset_components.removed_at'] },
-    { key: 'median_component_hours_at_removal', label: 'Median component life at removal (hours)', unit: 'hours', agg: { kind: 'median', field: 'hours_at_removal' }, definition: 'Median hours since new of removed components, where recorded.', fields: ['gereji_asset_components.hours_since_new'] },
+    { key: 'median_parts_cost_usd', label: 'Median parts cost per job (USD)', unit: 'USD', money: true, agg: { kind: 'median', field: 'parts_cost' }, definition: 'Median cost of parts issued to a job (net of returns), in USD. Jobs with no parts count as zero.', fields: ['gulax_job_part_issues.quantity', 'gulax_job_part_issues.unit_cost', 'gulax_job_part_issues.returned_at'] },
+    { key: 'components_replaced', label: 'Components replaced', unit: 'count', agg: { kind: 'sum', field: 'component_removed' }, definition: 'Components removed from an asset in the period.', fields: ['gulax_asset_components.removed_at'] },
+    { key: 'median_component_hours_at_removal', label: 'Median component life at removal (hours)', unit: 'hours', agg: { kind: 'median', field: 'hours_at_removal' }, definition: 'Median hours since new of removed components, where recorded.', fields: ['gulax_asset_components.hours_since_new'] },
   ],
   async fetch(from, to) {
     const jobs = (await sql<any>`
       select j.tenant_id, coalesce(j.completed_at, j.delivered_at) as at, ${tenantCurrency} as currency, t.country, ${machineClass} as machine_class, coalesce(a.industry_key, 'unknown') as industry,
         extract(epoch from (coalesce(j.completed_at, j.delivered_at) - j.received_at)) / 3600 as turnaround_h, j.actual_hours,
-        (select coalesce(sum(p.quantity * coalesce(p.unit_cost, 0)), 0) from gereji_job_part_issues p where p.job_card_id = j.id and p.returned_at is null) as parts_cost
+        (select coalesce(sum(p.quantity * coalesce(p.unit_cost, 0)), 0) from gulax_job_part_issues p where p.job_card_id = j.id and p.returned_at is null) as parts_cost
       from finance_job_cards j join tenants t on t.id = j.tenant_id
       left join finance_vehicle_records v on v.id = j.vehicle_id
-      left join lateral (select ga.asset_class, ga.industry_key from gereji_assets ga where ga.vehicle_record_id = j.vehicle_id and ga.tenant_id = j.tenant_id limit 1) a on true
+      left join lateral (select ga.asset_class, ga.industry_key from gulax_assets ga where ga.vehicle_record_id = j.vehicle_id and ga.tenant_id = j.tenant_id limit 1) a on true
       where j.status in ('ready', 'delivered') and coalesce(j.completed_at, j.delivered_at) >= ${from}::date and coalesce(j.completed_at, j.delivered_at) < ${to}::date + 1`.execute(dbPlatform)).rows;
     const comps = (await sql<any>`
       select c.tenant_id, c.removed_at as at, t.country, coalesce(a.asset_class, 'unknown') as machine_class, coalesce(a.industry_key, 'unknown') as industry, c.hours_since_new
-      from gereji_asset_components c join tenants t on t.id = c.tenant_id left join gereji_assets a on a.id = c.asset_id
+      from gulax_asset_components c join tenants t on t.id = c.tenant_id left join gulax_assets a on a.id = c.asset_id
       where c.removed_at >= ${from}::date and c.removed_at < ${to}::date + 1`.execute(dbPlatform)).rows;
     const out: Observation[] = [];
     for (const r of jobs) out.push({ tenant_id: r.tenant_id, at: new Date(r.at).toISOString(), currency: r.currency, dims: { country: r.country, machine_class: r.machine_class, industry: r.industry },
@@ -181,7 +181,7 @@ const maintenance: Source = {
 const rental: Source = {
   key: 'rental',
   label: 'Rental utilisation and pricing',
-  owner_app: 'gereji',
+  owner_app: 'gulax',
   restricted: false,
   description: 'Hire contracts against the hireable fleet: days on hire, days available, advertised rate-card prices versus prices actually charged.',
   notes: [
@@ -191,29 +191,29 @@ const rental: Source = {
   ],
   dimensions: [
     COUNTRY,
-    { key: 'machine_class', label: 'Machine class', definition: 'Asset class from the asset register.', fields: ['gereji_assets.asset_class'] },
-    { key: 'basis', label: 'Rate basis', definition: 'day, elapsed_hour or meter_hour.', fields: ['gereji_hire_rates.basis', 'gereji_hire_contracts.basis'] },
+    { key: 'machine_class', label: 'Machine class', definition: 'Asset class from the asset register.', fields: ['gulax_assets.asset_class'] },
+    { key: 'basis', label: 'Rate basis', definition: 'day, elapsed_hour or meter_hour.', fields: ['gulax_hire_rates.basis', 'gulax_hire_contracts.basis'] },
   ],
   measures: [
-    { key: 'contracts', label: 'Hire contracts', unit: 'count', agg: { kind: 'sum', field: 'contract' }, definition: 'Contracts starting in the period, any status.', fields: ['gereji_hire_contracts.agreed_start'] },
-    { key: 'cancelled_contracts', label: 'Cancelled contracts', unit: 'count', agg: { kind: 'sum', field: 'cancelled' }, definition: 'Contracts starting in the period that were cancelled.', fields: ['gereji_hire_contracts.status'] },
-    { key: 'hire_days', label: 'Days on hire', unit: 'days', agg: { kind: 'sum', field: 'hire_days' }, definition: 'Days between release and return within the period.', fields: ['gereji_hire_contracts.out_at', 'gereji_hire_contracts.returned_at'] },
-    { key: 'available_days', label: 'Fleet days available', unit: 'days', agg: { kind: 'sum', field: 'available_days' }, definition: 'Days in the period each rate-carded asset was held.', fields: ['gereji_hire_rates.is_active', 'gereji_assets.acquired_on', 'gereji_assets.disposed_on'] },
-    { key: 'utilisation', label: 'Utilisation', unit: '%', agg: { kind: 'ratio', num: 'hire_days', den: 'available_days', scale: 100 }, definition: 'Days on hire ÷ fleet days available.', fields: ['gereji_hire_contracts.out_at', 'gereji_hire_contracts.returned_at', 'gereji_hire_rates.is_active'] },
-    { key: 'median_advertised_rate_usd', label: 'Median advertised rate (USD per basis unit)', unit: 'USD', money: true, agg: { kind: 'median', field: 'advertised_rate' }, definition: 'Median active rate-card rate, per basis unit, in USD.', fields: ['gereji_hire_rates.rate', 'gereji_hire_rates.currency'] },
-    { key: 'median_agreed_rate_usd', label: 'Median agreed rate (USD per basis unit)', unit: 'USD', money: true, agg: { kind: 'median', field: 'agreed_rate' }, definition: 'Median rate recorded on contracts that went out, per basis unit, in USD.', fields: ['gereji_hire_contracts.rate', 'gereji_hire_contracts.currency'] },
-    { key: 'median_realised_daily_usd', label: 'Median realised charge per hire day (USD)', unit: 'USD', money: true, agg: { kind: 'median', field: 'realised_daily' }, definition: 'Settled contracts: charge total ÷ days on hire, in USD.', fields: ['gereji_hire_contracts.charge_total', 'gereji_hire_contracts.status'] },
+    { key: 'contracts', label: 'Hire contracts', unit: 'count', agg: { kind: 'sum', field: 'contract' }, definition: 'Contracts starting in the period, any status.', fields: ['gulax_hire_contracts.agreed_start'] },
+    { key: 'cancelled_contracts', label: 'Cancelled contracts', unit: 'count', agg: { kind: 'sum', field: 'cancelled' }, definition: 'Contracts starting in the period that were cancelled.', fields: ['gulax_hire_contracts.status'] },
+    { key: 'hire_days', label: 'Days on hire', unit: 'days', agg: { kind: 'sum', field: 'hire_days' }, definition: 'Days between release and return within the period.', fields: ['gulax_hire_contracts.out_at', 'gulax_hire_contracts.returned_at'] },
+    { key: 'available_days', label: 'Fleet days available', unit: 'days', agg: { kind: 'sum', field: 'available_days' }, definition: 'Days in the period each rate-carded asset was held.', fields: ['gulax_hire_rates.is_active', 'gulax_assets.acquired_on', 'gulax_assets.disposed_on'] },
+    { key: 'utilisation', label: 'Utilisation', unit: '%', agg: { kind: 'ratio', num: 'hire_days', den: 'available_days', scale: 100 }, definition: 'Days on hire ÷ fleet days available.', fields: ['gulax_hire_contracts.out_at', 'gulax_hire_contracts.returned_at', 'gulax_hire_rates.is_active'] },
+    { key: 'median_advertised_rate_usd', label: 'Median advertised rate (USD per basis unit)', unit: 'USD', money: true, agg: { kind: 'median', field: 'advertised_rate' }, definition: 'Median active rate-card rate, per basis unit, in USD.', fields: ['gulax_hire_rates.rate', 'gulax_hire_rates.currency'] },
+    { key: 'median_agreed_rate_usd', label: 'Median agreed rate (USD per basis unit)', unit: 'USD', money: true, agg: { kind: 'median', field: 'agreed_rate' }, definition: 'Median rate recorded on contracts that went out, per basis unit, in USD.', fields: ['gulax_hire_contracts.rate', 'gulax_hire_contracts.currency'] },
+    { key: 'median_realised_daily_usd', label: 'Median realised charge per hire day (USD)', unit: 'USD', money: true, agg: { kind: 'median', field: 'realised_daily' }, definition: 'Settled contracts: charge total ÷ days on hire, in USD.', fields: ['gulax_hire_contracts.charge_total', 'gulax_hire_contracts.status'] },
   ],
   async fetch(from, to) {
     const contracts = (await sql<any>`
       select c.tenant_id, c.agreed_start as at, c.currency, t.country, coalesce(a.asset_class, 'unknown') as machine_class, c.basis, c.status, c.rate, c.charge_total, c.out_at,
         case when c.out_at is null then null else extract(epoch from (least(coalesce(c.returned_at, now()), ${to}::date + 1) - greatest(c.out_at, ${from}::date))) / 86400 end as hire_days
-      from gereji_hire_contracts c join tenants t on t.id = c.tenant_id left join gereji_assets a on a.id = c.asset_id
+      from gulax_hire_contracts c join tenants t on t.id = c.tenant_id left join gulax_assets a on a.id = c.asset_id
       where c.agreed_start >= ${from}::date and c.agreed_start < ${to}::date + 1`.execute(dbPlatform)).rows;
     const fleet = (await sql<any>`
       select r.tenant_id, r.currency, t.country, coalesce(a.asset_class, 'unknown') as machine_class, r.basis, r.rate, r.created_at,
         greatest(0, (least(coalesce(a.disposed_on, ${to}::date), ${to}::date) - greatest(coalesce(a.acquired_on, ${from}::date), ${from}::date, r.created_at::date)) + 1) as available_days
-      from gereji_hire_rates r join tenants t on t.id = r.tenant_id left join gereji_assets a on a.id = r.asset_id
+      from gulax_hire_rates r join tenants t on t.id = r.tenant_id left join gulax_assets a on a.id = r.asset_id
       where r.is_active and r.created_at < ${to}::date + 1`.execute(dbPlatform)).rows;
     const out: Observation[] = [];
     for (const r of contracts) {
@@ -237,7 +237,7 @@ const rental: Source = {
 const insurancePortfolio: Source = {
   key: 'insurance_portfolio',
   label: 'Motor and asset insurance portfolio',
-  owner_app: 'gereji',
+  owner_app: 'gulax',
   restricted: true,
   description: 'Policies issued through the insurance marketplace and their claims, attributed to the insurer’s workspace. Aggregate rates only — no individual underwriting or claims records.',
   notes: [
@@ -246,22 +246,22 @@ const insurancePortfolio: Source = {
   ],
   dimensions: [
     COUNTRY,
-    { key: 'asset_class', label: 'Asset class', definition: 'Asset class on the quote request.', fields: ['gereji_ins_requests.asset_class'] },
-    { key: 'cover_type', label: 'Cover type', definition: 'Comprehensive, third party fire and theft, third party only or act only.', fields: ['gereji_ins_quotes.cover_type'] },
+    { key: 'asset_class', label: 'Asset class', definition: 'Asset class on the quote request.', fields: ['gulax_ins_requests.asset_class'] },
+    { key: 'cover_type', label: 'Cover type', definition: 'Comprehensive, third party fire and theft, third party only or act only.', fields: ['gulax_ins_quotes.cover_type'] },
   ],
   measures: [
-    { key: 'policies', label: 'Policies issued', unit: 'count', agg: { kind: 'sum', field: 'policy' }, definition: 'Bindings issued in the period.', fields: ['gereji_ins_bindings.issued_at'] },
-    { key: 'median_rate_pct', label: 'Median premium rate (% of sum insured)', unit: '%', agg: { kind: 'median', field: 'rate_pct' }, definition: 'Median of total payable ÷ sum insured × 100.', fields: ['gereji_ins_quotes.total_payable', 'gereji_ins_quotes.sum_insured'] },
-    { key: 'claim_frequency', label: 'Claims per 100 policies', unit: 'per 100', agg: { kind: 'ratio', num: 'claims', den: 'policy', scale: 100 }, definition: 'Claims lodged against these policies ÷ policies × 100.', fields: ['gereji_ins_claims.binding_id'] },
-    { key: 'loss_ratio', label: 'Loss ratio (settled)', unit: '%', agg: { kind: 'ratio', num: 'claims_paid', den: 'premium', scale: 100 }, definition: 'Insurer-settled claim amounts ÷ premium due × 100 (both in USD).', fields: ['gereji_ins_claims.insurer_settled', 'gereji_ins_bindings.premium_due'] },
+    { key: 'policies', label: 'Policies issued', unit: 'count', agg: { kind: 'sum', field: 'policy' }, definition: 'Bindings issued in the period.', fields: ['gulax_ins_bindings.issued_at'] },
+    { key: 'median_rate_pct', label: 'Median premium rate (% of sum insured)', unit: '%', agg: { kind: 'median', field: 'rate_pct' }, definition: 'Median of total payable ÷ sum insured × 100.', fields: ['gulax_ins_quotes.total_payable', 'gulax_ins_quotes.sum_insured'] },
+    { key: 'claim_frequency', label: 'Claims per 100 policies', unit: 'per 100', agg: { kind: 'ratio', num: 'claims', den: 'policy', scale: 100 }, definition: 'Claims lodged against these policies ÷ policies × 100.', fields: ['gulax_ins_claims.binding_id'] },
+    { key: 'loss_ratio', label: 'Loss ratio (settled)', unit: '%', agg: { kind: 'ratio', num: 'claims_paid', den: 'premium', scale: 100 }, definition: 'Insurer-settled claim amounts ÷ premium due × 100 (both in USD).', fields: ['gulax_ins_claims.insurer_settled', 'gulax_ins_bindings.premium_due'] },
   ],
   async fetch(from, to) {
     const rows = (await sql<any>`
       select b.provider_tenant_id as tenant_id, b.issued_at as at, q.currency, t.country, coalesce(r.asset_class, 'unknown') as asset_class, q.cover_type,
         q.total_payable, q.sum_insured, b.premium_due,
-        (select count(*) from gereji_ins_claims c where c.binding_id = b.id)::int as claims,
-        (select coalesce(sum(c.insurer_settled), 0) from gereji_ins_claims c where c.binding_id = b.id) as claims_paid
-      from gereji_ins_bindings b join gereji_ins_quotes q on q.id = b.quote_id join gereji_ins_requests r on r.id = b.request_id join tenants t on t.id = b.provider_tenant_id
+        (select count(*) from gulax_ins_claims c where c.binding_id = b.id)::int as claims,
+        (select coalesce(sum(c.insurer_settled), 0) from gulax_ins_claims c where c.binding_id = b.id) as claims_paid
+      from gulax_ins_bindings b join gulax_ins_quotes q on q.id = b.quote_id join gulax_ins_requests r on r.id = b.request_id join tenants t on t.id = b.provider_tenant_id
       where b.issued_at >= ${from}::date and b.issued_at < ${to}::date + 1`.execute(dbPlatform)).rows;
     return rows.map(r => ({ tenant_id: r.tenant_id, at: new Date(r.at).toISOString(), currency: r.currency?.trim() ?? null,
       dims: { country: r.country, asset_class: r.asset_class, cover_type: r.cover_type },

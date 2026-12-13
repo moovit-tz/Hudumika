@@ -16,10 +16,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -53,7 +53,7 @@ const TRANSITIONS: Record<string, string[]> = {
   draft: ['sent'], sent: ['accepted', 'rejected', 'expired'], accepted: ['converted'], rejected: [], expired: [], superseded: [], converted: [],
 };
 
-export function GerejiAngaQuotes() {
+export function GulaxAngaQuotes() {
   const [params] = useSearchParams();
   const [rows, setRows] = useState<Quote[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -190,7 +190,7 @@ export function GerejiAngaQuotes() {
   const acceptedMinor = rows.filter((r) => ['accepted', 'converted'].includes(r.status)).reduce((s, r) => s + Number(r.total_minor || 0), 0);
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Cost-buildup"
@@ -199,9 +199,9 @@ export function GerejiAngaQuotes() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New Quote</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="aviation quotes" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="aviation quotes" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Quoted Pipeline', value: fmtMinor(totalPipeline, 'USD'), icon: 'invoice', tone: 'teal', sub: `${rows.length} quotes`, delta: 'Minor-unit exact', deltaTone: 'neutral' },
           { label: 'Gross Margin', value: fmtMinor(totalMargin, 'USD'), icon: 'trendingUp', tone: 'green', sub: 'Across quoted lines', delta: `${avgMarginPct}% avg`, deltaTone: 'pos' },
@@ -211,7 +211,7 @@ export function GerejiAngaQuotes() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -229,7 +229,7 @@ export function GerejiAngaQuotes() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="invoice"
               title="No matching quotes"
               description="Build a landed-cost aviation quote from an open RFQ or directly for an operator."

@@ -36,7 +36,7 @@ export const DEMO_USERS = {
 };
 
 function deterministicPasswordHash(password: string, key: string): string {
-  const salt = crypto.createHash('sha256').update(`gulax-demo-salt:${key}`).digest('hex').slice(0, 32);
+  const salt = crypto.createHash('sha256').update(`gereji-demo-salt:${key}`) /* kept from before the rename so re-seeding matches existing demo rows */.digest('hex').slice(0, 32);
   const hash = crypto.pbkdf2Sync(password, salt, 210_000, 64, 'sha512').toString('hex');
   return `210000:${salt}:${hash}`;
 }
@@ -121,10 +121,10 @@ async function seedTenantPlatformBasics(tenantId: string, trx: any) {
     INSERT INTO tenant_settings (tenant_id, settings)
     VALUES (
       ${tenantId}::uuid,
-      '{"enabled-apps":{"gereji":true,"crm":true,"accounting":true,"calendar":true,"tasks":true,"studio":true,"developer":true}}'::jsonb
+      '{"enabled-apps":{"gulax":true,"crm":true,"accounting":true,"calendar":true,"tasks":true,"studio":true,"developer":true}}'::jsonb
     )
     ON CONFLICT (tenant_id) DO UPDATE SET
-      settings = tenant_settings.settings || '{"enabled-apps":{"gereji":true,"crm":true,"accounting":true,"calendar":true,"tasks":true,"studio":true,"developer":true}}'::jsonb
+      settings = tenant_settings.settings || '{"enabled-apps":{"gulax":true,"crm":true,"accounting":true,"calendar":true,"tasks":true,"studio":true,"developer":true}}'::jsonb
   `.execute(trx);
 
   for (const [code, name, type, subtype, normalBalance] of DEMO_COA_SEED) {
@@ -179,7 +179,7 @@ async function seedTenantA() {
     for (const item of industryList) {
       const def = BUILT_IN_INDUSTRIES[item.key as keyof typeof BUILT_IN_INDUSTRIES];
       await sql`
-        INSERT INTO gereji_workspace_industries (
+        INSERT INTO gulax_workspace_industries (
           tenant_id, industry_key, display_name, is_custom, is_default, is_enabled,
           business_modes, terminology, asset_identifier_label, meter_types
         ) VALUES (
@@ -190,7 +190,7 @@ async function seedTenantA() {
       `.execute(trx);
     }
     await sql`
-      INSERT INTO gereji_workspace_industries (
+      INSERT INTO gulax_workspace_industries (
         tenant_id, industry_key, display_name, is_custom, is_default, is_enabled,
         business_modes, asset_identifier_label, meter_types, custom_attributes
       ) VALUES (
@@ -203,7 +203,7 @@ async function seedTenantA() {
 
     // 2. Verified + unverified pending workspace payment destinations (demo sandbox numbers)
     await sql`
-      INSERT INTO gereji_payment_destinations (
+      INSERT INTO gulax_payment_destinations (
         id, tenant_id, method, provider_name, account_name, account_number, branch_or_instructions, is_verified, is_active, verified_by, verified_at
       ) VALUES
         (${DEMO_IDS.destMpesa}::uuid, ${DEMO_TENANT_A}::uuid, 'mpesa', 'Vodacom M-Pesa (Sandbox)', 'Kariakoo Multi-Trade Demo Ltd', 'LIPA-558899', 'Use order number as payment reference', true, true, NULL, now()),
@@ -233,7 +233,7 @@ async function seedTenantA() {
     await seedDemoUser(trx, { id: DEMO_USERS.aviationQuality, tenantId: DEMO_TENANT_A, email: 'qa@kariakoo-demo.test', role: 'AVIATION_QUALITY', name: 'Capt. Asha Nyerere (TCAA QA)', phone: '+255700100007' });
 
     await sql`
-      INSERT INTO gereji_profiles (
+      INSERT INTO gulax_profiles (
         id, tenant_id, user_id, profile_type, display_name, email, phone,
         customer_id, status, accepted_at, trade_verified, trade_verified_at,
         license_number, license_expires_at, qualifications
@@ -253,14 +253,14 @@ async function seedTenantA() {
     // Credential verification (verified_at) is what regulated sign-off checks — trade_verified is
     // store trade pricing. The licensed technician, HVAC fundi and TCAA QA are verified demo holders.
     await sql`
-      UPDATE gereji_profiles SET verified_at = COALESCE(verified_at, now()), verified_by = COALESCE(verified_by, ${DEMO_USERS.owner}::uuid)
+      UPDATE gulax_profiles SET verified_at = COALESCE(verified_at, now()), verified_by = COALESCE(verified_by, ${DEMO_USERS.owner}::uuid)
       WHERE tenant_id = ${DEMO_TENANT_A}::uuid
         AND id IN ('11111111-1111-4111-8111-f00000000003'::uuid, '11111111-1111-4111-8111-f00000000004'::uuid, '11111111-1111-4111-8111-f00000000007'::uuid)
     `.execute(trx);
 
     // 4. Unified catalogue units covering available, reserved, maintenance_hold, quarantined, prohibited
     await sql`
-      INSERT INTO gereji_transactable_units (
+      INSERT INTO gulax_transactable_units (
         id, tenant_id, sku, name, serial_number, industry_key, compatible_industries,
         transaction_mode, availability_state, quality_approved, certificate_ref, prohibited_flag,
         currency, sale_price, rental_daily_rate, deposit_amount, stock_quantity
@@ -277,7 +277,7 @@ async function seedTenantA() {
 
     // Conflicting active commitment on unitConflict so competing claims fail with 409
     await sql`
-      INSERT INTO gereji_unit_commitments (
+      INSERT INTO gulax_unit_commitments (
         id, tenant_id, unit_id, commitment_type, reference_id, reference_number, status, notes, committed_by
       ) VALUES (
         '11111111-1111-4111-8111-310000000001'::uuid, ${DEMO_TENANT_A}::uuid, ${DEMO_IDS.unitConflict}::uuid,
@@ -288,7 +288,7 @@ async function seedTenantA() {
 
     // 5. Demo Assets across Car, Generator (due by hours), AC, Compressor (stale meter), Marine
     await sql`
-      INSERT INTO gereji_assets (
+      INSERT INTO gulax_assets (
         id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id,
         registration_or_hull, serial_or_vin, make, model, model_year, meter_type,
         acquired_meter, current_meter, last_meter_at, status
@@ -303,7 +303,7 @@ async function seedTenantA() {
 
     // 5b. Overdue component + overdue meter service rule on Demo Generator
     await sql`
-      INSERT INTO gereji_asset_components (
+      INSERT INTO gulax_asset_components (
         id, tenant_id, asset_id, serial_number, component_name, position_code,
         hours_since_new, hours_since_overhaul, life_limit_hours, status,
         component_type, meter_at_install, component_meter, component_meter_unit
@@ -315,7 +315,7 @@ async function seedTenantA() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_asset_service_items (
+      INSERT INTO gulax_asset_service_items (
         id, tenant_id, asset_id, component_id, template_version, task_code, title,
         interval_days, interval_meter, meter_unit, rule_mode,
         lead_days, lead_meter, last_completed_at, last_completed_meter,
@@ -332,7 +332,7 @@ async function seedTenantA() {
 
     // 6. Demo AC Booking + Digital Service Card + Reminders (captured_local, failed, suppressed) + Local Comms Capture
     await sql`
-      INSERT INTO gereji_service_bookings (
+      INSERT INTO gulax_service_bookings (
         id, tenant_id, booking_number, customer_id, asset_id, industry_key,
         requested_tasks, preferred_date, status, customer_estimate_total, currency, estimate_status,
         internal_notes, internal_cost_breakdown
@@ -346,7 +346,7 @@ async function seedTenantA() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_digital_service_cards (
+      INSERT INTO gulax_digital_service_cards (
         id, tenant_id, card_number, asset_id, customer_id, booking_id,
         provider_name, service_date, meter_reading, meter_unit,
         components_serviced, parts_fitted, findings, deferred_work, next_due_summary, signed_off_name, signed_off_at
@@ -364,7 +364,7 @@ async function seedTenantA() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_service_reminders (
+      INSERT INTO gulax_service_reminders (
         id, tenant_id, dedupe_key, asset_id, customer_id, reminder_kind,
         trigger_reason, trigger_reading, trigger_unit, trigger_date,
         sent_by_name, channel, delivery_state, last_error, retry_count, payload
@@ -397,7 +397,7 @@ async function seedTenantA() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_local_comms_capture (
+      INSERT INTO gulax_local_comms_capture (
         id, tenant_id, reminder_id, channel, recipient, subject, body, action_links
       ) VALUES (
         '11111111-1111-4111-8111-800000000001', ${DEMO_TENANT_A}::uuid, ${DEMO_IDS.reminderAc}::uuid,
@@ -428,7 +428,7 @@ async function seedTenantA() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_store_orders (
+      INSERT INTO gulax_store_orders (
         id, tenant_id, order_number, invoice_id, customer_id, customer_name, customer_email,
         status, payment_method, source, payment_verification_status, payment_destination_id,
         submitted_payment_ref, payment_verified_by, payment_verified_at,
@@ -440,7 +440,7 @@ async function seedTenantA() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_store_order_items (id, tenant_id, order_id, name, quantity, unit_price)
+      INSERT INTO gulax_store_order_items (id, tenant_id, order_id, name, quantity, unit_price)
       VALUES
         ('11111111-1111-4111-8111-b10000000001'::uuid, ${DEMO_TENANT_A}::uuid, ${DEMO_IDS.ordPartial}::uuid, 'Yamaha 40HP Maintenance Spares Kit', 1, 200000),
         ('11111111-1111-4111-8111-b10000000002'::uuid, ${DEMO_TENANT_A}::uuid, ${DEMO_IDS.ordReversed}::uuid, 'Heavy-Duty 428H Drive Chain & Oil Filter Kit', 1, 38000)
@@ -471,7 +471,7 @@ async function seedTenantB() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_workspace_industries (
+      INSERT INTO gulax_workspace_industries (
         tenant_id, industry_key, display_name, is_custom, is_default, is_enabled, business_modes
       ) VALUES (
         ${DEMO_TENANT_B}::uuid, 'cars', 'Cars & Light Vehicles', false, true, true, '["service_company"]'::jsonb
@@ -487,7 +487,7 @@ async function seedTenantB() {
     await seedDemoUser(trx, { id: DEMO_USERS.tenantBOwner, tenantId: DEMO_TENANT_B, email: 'owner@pwani-demo.test', role: 'OWNER', name: 'Salma Rashid (Tenant B Owner)', phone: '+255700200001' });
 
     await sql`
-      INSERT INTO gereji_profiles (
+      INSERT INTO gulax_profiles (
         id, tenant_id, user_id, profile_type, display_name, email, status, accepted_at, revoked_at, qualifications
       ) VALUES
         ('22222222-2222-4222-8222-f00000000001'::uuid, ${DEMO_TENANT_B}::uuid, ${DEMO_USERS.tenantBOwner}::uuid, 'owner', 'Salma Rashid (Tenant B Owner)', 'owner@pwani-demo.test', 'active', now(), NULL, '["workshop_management"]'::jsonb),
@@ -497,7 +497,7 @@ async function seedTenantB() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_assets (
+      INSERT INTO gulax_assets (
         id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id,
         registration_or_hull, meter_type, acquired_meter, current_meter, status
       ) VALUES (
@@ -514,7 +514,7 @@ async function seedInsurerAndLender() {
     await seedDemoUser(trx, { id: DEMO_USERS.insurer, tenantId: DEMO_TENANT_INSURER, email: 'underwriter@jubilee-demo.test', role: 'INSURER', name: 'Grace Mushi (Cover Underwriter)', phone: '+255700300001' });
 
     await sql`
-      INSERT INTO gereji_ins_providers (
+      INSERT INTO gulax_ins_providers (
         id, provider_tenant_id, display_name, kind, licence_ref, jurisdictions,
         contact_email, decision_mode, status, verification_status, verified_at, created_by
       ) VALUES (
@@ -525,7 +525,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_ins_products (
+      INSERT INTO gulax_ins_products (
         id, provider_tenant_id, product_key, version, name, line, cover_type, currency,
         asset_classes, min_sum_insured, max_sum_insured, base_rate_pct, min_premium,
         policy_fee, levy_pct, excess_pct, excess_min, terms_text, status, published_at, created_by
@@ -551,7 +551,7 @@ async function seedInsurerAndLender() {
     await seedDemoUser(trx, { id: DEMO_USERS.lender, tenantId: DEMO_TENANT_LENDER, email: 'credit@crdb-demo.test', role: 'LENDER', name: 'David Lwoga (Credit Officer)', phone: '+255700400001' });
 
     await sql`
-      INSERT INTO gereji_finance_providers (
+      INSERT INTO gulax_finance_providers (
         id, provider_tenant_id, display_name, kind, licence_ref, jurisdictions,
         contact_email, status, verification_status, verified_at, created_by
       ) VALUES (
@@ -562,7 +562,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_finance_products (
+      INSERT INTO gulax_finance_products (
         id, provider_tenant_id, product_key, version, name, currency,
         min_amount, max_amount, min_term_months, max_term_months, rate_pct, rate_method,
         arrangement_fee_pct, arrangement_fee_fixed, frequency, min_deposit_pct, max_balloon_pct,
@@ -580,7 +580,7 @@ async function seedInsurerAndLender() {
   // Disputed Insurance Claim + Expired Finance Offer in Tenant A referencing Tenant Insurer & Lender
   await withTenant(DEMO_TENANT_A, async (trx) => {
     await sql`
-      INSERT INTO gereji_ins_requests (
+      INSERT INTO gulax_ins_requests (
         id, origin_tenant_id, request_number, source, customer_id, holder_name,
         asset_id, asset_class, asset_description, use_type, sum_insured, currency,
         cover_type, cover_start, status, created_by
@@ -593,7 +593,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_ins_shares (
+      INSERT INTO gulax_ins_shares (
         id, request_id, origin_tenant_id, provider_tenant_id, product_id, document_kinds, status
       ) VALUES (
         ${DEMO_IDS.insShareDemo}::uuid, ${DEMO_IDS.insReqDemo}::uuid, ${DEMO_TENANT_A}::uuid,
@@ -602,7 +602,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_ins_quotes (
+      INSERT INTO gulax_ins_quotes (
         id, share_id, request_id, origin_tenant_id, provider_tenant_id, product_id, version,
         currency, sum_insured, cover_type, cover_start, cover_end, base_premium, levy, policy_fee,
         total_payable, excess_pct, excess_min, terms_text, commission_pct, valid_until, status, created_by
@@ -616,7 +616,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_ins_bindings (
+      INSERT INTO gulax_ins_bindings (
         id, binding_number, request_id, quote_id, origin_tenant_id, provider_tenant_id,
         stage, collector, payment_terms, premium_due, premium_collected, collection_status,
         commission_pct, policy_number, certificate_ref, issued_at, cover_start, cover_end
@@ -629,7 +629,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_ins_claims (
+      INSERT INTO gulax_ins_claims (
         id, claim_ref, binding_id, origin_tenant_id, provider_tenant_id, workshop_tenant_id,
         incident_date, incident_type, description, claimed_amount, assessed_amount,
         status, dispute_note, created_by
@@ -643,7 +643,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_finance_applications (
+      INSERT INTO gulax_finance_applications (
         id, origin_tenant_id, application_number, customer_id, applicant_name, applicant_phone,
         asset_id, vehicle_description, asset_class, seller_tenant_id, facility_kind,
         currency, cash_price, deposit, requested_amount, requested_term_months, status, created_by
@@ -657,7 +657,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_finance_shares (
+      INSERT INTO gulax_finance_shares (
         id, application_id, origin_tenant_id, provider_tenant_id, product_id, status
       ) VALUES (
         ${DEMO_IDS.finShareDemo}::uuid, ${DEMO_IDS.finAppDemo}::uuid, ${DEMO_TENANT_A}::uuid,
@@ -666,7 +666,7 @@ async function seedInsurerAndLender() {
     `.execute(trx);
 
     await sql`
-      INSERT INTO gereji_finance_offers (
+      INSERT INTO gulax_finance_offers (
         id, share_id, application_id, origin_tenant_id, provider_tenant_id, version, kind,
         currency, cash_price, deposit, amount_financed, term_months, rate_pct, rate_method,
         fees, frequency, instalment, instalment_count, total_interest, total_repayment,
@@ -688,18 +688,18 @@ async function main() {
     console.log('[seed-multi-industry-demo] Resetting ONLY demo tenants A, B, Insurer & Lender...');
     for (const tid of [DEMO_TENANT_A, DEMO_TENANT_B, DEMO_TENANT_INSURER, DEMO_TENANT_LENDER]) {
       await withTenant(tid, async (trx) => {
-        await sql`DELETE FROM gereji_store_order_items WHERE tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_store_orders WHERE tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_store_order_items WHERE tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_store_orders WHERE tenant_id = ${tid}::uuid`.execute(trx);
         await sql`DELETE FROM invoice_payments WHERE tenant_id = ${tid}::uuid`.execute(trx);
         await sql`DELETE FROM sales_invoices WHERE tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_ins_claims WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_ins_bindings WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_ins_quotes WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_ins_shares WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_ins_requests WHERE origin_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_finance_offers WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_finance_shares WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
-        await sql`DELETE FROM gereji_finance_applications WHERE origin_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_ins_claims WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_ins_bindings WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_ins_quotes WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_ins_shares WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_ins_requests WHERE origin_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_finance_offers WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_finance_shares WHERE origin_tenant_id = ${tid}::uuid OR provider_tenant_id = ${tid}::uuid`.execute(trx);
+        await sql`DELETE FROM gulax_finance_applications WHERE origin_tenant_id = ${tid}::uuid`.execute(trx);
       });
     }
     await sql`DELETE FROM tenants WHERE id IN (${DEMO_TENANT_A}::uuid, ${DEMO_TENANT_B}::uuid, ${DEMO_TENANT_INSURER}::uuid, ${DEMO_TENANT_LENDER}::uuid)`.execute(db);

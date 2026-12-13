@@ -1,5 +1,5 @@
 /**
- * Provenance status from evidence: pure (tests: tests/gereji-provenance.test.ts).
+ * Provenance status from evidence: pure (tests: tests/gulax-provenance.test.ts).
  *
  *   suspect               any suspect report, or any verifying check that failed
  *   remanufactured        a passed remanufacture certificate

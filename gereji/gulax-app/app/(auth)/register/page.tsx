@@ -14,7 +14,7 @@ export default function RegisterPage() {
     <div className="g-auth-page">
       <div className="g-auth-card">
         <div style={{ textAlign: "center", marginBottom: 24 }}>
-          <Image src="/gereji-logo.svg" alt="Gulax" width={120} height={34} style={{ margin: "0 auto 16px" }} />
+          <Image src="/gulax-logo.svg" alt="Gulax" width={120} height={34} style={{ margin: "0 auto 16px" }} />
           <h1 style={{ fontSize: 22, fontWeight: 700, margin: "0 0 6px" }}>Start with Hudumika</h1>
           <p style={{ color: "var(--g-text-muted)", fontSize: 14, margin: 0, lineHeight: 1.55 }}>
             Gulax is part of a Hudumika workspace. Create your business there, then sign in here with the same Ondi account.

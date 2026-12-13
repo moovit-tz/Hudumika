@@ -18,7 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const session = await auth()
   if (!session) redirect("/login")
   const cookieStore = await cookies()
-  const cookieLang = cookieStore.get("gereji-lang")?.value
+  const cookieLang = cookieStore.get("gulax-lang")?.value
   const initialLang: Lang = isLang(cookieLang) ? cookieLang : "en"
 
   let logoUrl: string | null = null
@@ -54,7 +54,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <LanguageProvider initialLang={initialLang}>
       <CurrencyProvider currency={currency}>
         <ModuleProvider modules={modules}>
-          <style data-gereji-skin={branding.theme ?? "classic"} data-gereji-font={branding.headingFont ?? "geist"}>{brandCss}</style>
+          <style data-gulax-skin={branding.theme ?? "classic"} data-gulax-font={branding.headingFont ?? "geist"}>{brandCss}</style>
           <FaviconSync url={faviconUrl} />
           <CustomSelectEnhancer />
           <AppBar logoUrl={logoUrl} companyName={companyName} />

@@ -6,10 +6,10 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import {
   csvToRecords, normaliseRow, findDuplicateKeys, contentHash, MAX_ROWS, ASSET_CLASSES,
   type ImportKind, type ModelRow, type PartRow, type FitmentRow, type RowResult,
-} from '../lib/gereji-catalog-import.js';
+} from '../lib/gulax-catalog-import.js';
 
 /**
- * Gulax reference catalogue (migrations 943 + 949), /v1/gereji/catalog.
+ * Gulax reference catalogue (migrations 943 + 949), /v1/gulax/catalog.
  *
  * Imports are two-step: POST /imports/preview validates and stages rows
  * (nothing written to the catalogue), POST /imports/:id/apply writes them,
@@ -58,9 +58,9 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
   return out;
 }
 
-export async function gerejiCatalogRoutes(server: FastifyInstance) {
+export async function gulaxCatalogRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
   server.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !MANAGE.includes(String(request.user.role))) return reply.status(403).send({ error: 'Changing the catalogue needs a manager or above' });
   });
@@ -87,7 +87,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
       let inserts = 0, updates = 0, unchanged = 0;
       const ok = results.filter(r => r.ok) as Extract<RowResult, { ok: true }>[];
       if (kind === 'models' || kind === 'parts') {
-        const table = kind === 'models' ? 'gereji_model_catalog' : 'gereji_parts_catalog';
+        const table = kind === 'models' ? 'gulax_model_catalog' : 'gulax_parts_catalog';
         const ids = ok.map(r => (r.value as ModelRow | PartRow).source_record_id);
         const existing = new Map<string, string>();
         for (let i = 0; i < ids.length; i += 1000) {
@@ -104,8 +104,8 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
         // Fitment rows must name a part and a model this catalogue already has.
         for (const r of ok) {
           const v = r.value as FitmentRow;
-          const part = await sql<{ id: string }>`select id from gereji_parts_catalog where tenant_id = ${tenantId} and (lower(oem_pn) = lower(${v.part_ref}) or lower(sku) = lower(${v.part_ref})) limit 1`.execute(trx);
-          const model = await sql<{ id: string }>`select id from gereji_model_catalog where tenant_id = ${tenantId} and lower(make) = lower(${v.make}) and lower(model) = lower(${v.model})
+          const part = await sql<{ id: string }>`select id from gulax_parts_catalog where tenant_id = ${tenantId} and (lower(oem_pn) = lower(${v.part_ref}) or lower(sku) = lower(${v.part_ref})) limit 1`.execute(trx);
+          const model = await sql<{ id: string }>`select id from gulax_model_catalog where tenant_id = ${tenantId} and lower(make) = lower(${v.make}) and lower(model) = lower(${v.model})
             and (${v.generation}::text is null or lower(generation) = lower(${v.generation})) and (${v.market}::text is null or lower(market) = lower(${v.market})) limit 1`.execute(trx);
           if (!part.rows[0] || !model.rows[0]) {
             const idx = results.indexOf(r);
@@ -115,7 +115,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
       }
       const good = results.filter(r => r.ok) as Extract<RowResult, { ok: true }>[];
       const bad = results.filter(r => !r.ok) as Extract<RowResult, { ok: false }>[];
-      const batch = await trx.insertInto('gereji_catalog_imports').values({
+      const batch = await trx.insertInto('gulax_catalog_imports').values({
         tenant_id: tenantId, kind, source_name: source.name, license_terms: source.license, license_url: source.license_url ?? null,
         source_url: source.source_url ?? null, territory: source.territory, effective_date: source.effective_date ?? null,
         status: 'preview', mapping: JSON.stringify(mapping), staged_rows: JSON.stringify(good.map(g => ({ row: g.row, hash: g.hash, value: g.value }))),
@@ -175,7 +175,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
   });
 
   server.get('/imports', async (request) => withTenant(T(request), async trx => ({
-    imports: await trx.selectFrom('gereji_catalog_imports')
+    imports: await trx.selectFrom('gulax_catalog_imports')
       .select(['id', 'kind', 'source_name', 'license_terms', 'license_url', 'source_url', 'territory', 'effective_date', 'status', 'rows_total', 'rows_inserted',
         'rows_updated', 'rows_unchanged', 'rows_rejected', 'rows_skipped', 'created_at', 'applied_at', 'rolled_back_at'] as any)
       .where('tenant_id', '=', T(request)).orderBy('created_at', 'desc').limit(100).execute(),
@@ -184,7 +184,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
   server.get('/imports/:id', async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
     return withTenant(T(request), async trx => {
-      const b = await trx.selectFrom('gereji_catalog_imports').selectAll().where('tenant_id', '=', T(request)).where('id', '=', id).executeTakeFirst();
+      const b = await trx.selectFrom('gulax_catalog_imports').selectAll().where('tenant_id', '=', T(request)).where('id', '=', id).executeTakeFirst();
       if (!b) throw new HttpError(404, 'Import not found');
       const staged = Array.isArray((b as any).staged_rows) ? (b as any).staged_rows : [];
       return { ...b, staged_rows: undefined, staged_count: staged.length, sample: staged.slice(0, 20) };
@@ -196,18 +196,18 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const b = await trx.selectFrom('gereji_catalog_imports').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst() as any;
+      const b = await trx.selectFrom('gulax_catalog_imports').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst() as any;
       if (!b) throw new HttpError(404, 'Import not found');
       if (b.status !== 'preview') throw new HttpError(409, `This import is already ${b.status}`);
       const staged: { row: number; hash: string; value: any }[] = b.staged_rows ?? [];
       const log = (entity: string, entityId: string, action: 'insert' | 'update', before: unknown) =>
-        trx.insertInto('gereji_catalog_import_changes').values({ tenant_id: tenantId, batch_id: id, entity, entity_id: entityId, action, before: before == null ? null : JSON.stringify(before) } as any).execute();
+        trx.insertInto('gulax_catalog_import_changes').values({ tenant_id: tenantId, batch_id: id, entity, entity_id: entityId, action, before: before == null ? null : JSON.stringify(before) } as any).execute();
       let inserted = 0, updated = 0, unchanged = 0;
       const provenance = { source_name: b.source_name, source_url: b.source_url, effective_date: b.effective_date };
 
       if (b.kind === 'models') {
         for (const { hash, value: v } of staged as { hash: string; value: ModelRow }[]) {
-          const cur = await sql<any>`select * from gereji_model_catalog where tenant_id = ${tenantId} and source_name = ${b.source_name} and source_record_id = ${v.source_record_id} for update`.execute(trx);
+          const cur = await sql<any>`select * from gulax_model_catalog where tenant_id = ${tenantId} and source_name = ${b.source_name} and source_record_id = ${v.source_record_id} for update`.execute(trx);
           const fields = {
             asset_class: v.asset_class, make: v.make, model: v.model, generation: v.generation, market: v.market, prod_year_from: v.prod_year_from, prod_year_to: v.prod_year_to,
             trim: v.trim, engine_code: v.engine_code, transmission: v.transmission, drivetrain: v.drivetrain, body_type: v.body_type, vin_rule: v.vin_rule,
@@ -215,17 +215,17 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
             effective_from: b.effective_date ?? new Date().toISOString().slice(0, 10),
           };
           if (!cur.rows[0]) {
-            const ins = await trx.insertInto('gereji_model_catalog' as any).values({ tenant_id: tenantId, source_name: b.source_name, source_record_id: v.source_record_id, ...fields }).returning('id' as any).executeTakeFirstOrThrow() as any;
+            const ins = await trx.insertInto('gulax_model_catalog' as any).values({ tenant_id: tenantId, source_name: b.source_name, source_record_id: v.source_record_id, ...fields }).returning('id' as any).executeTakeFirstOrThrow() as any;
             await log('model', ins.id, 'insert', null); inserted++;
           } else if (cur.rows[0].content_hash === hash) unchanged++;
           else {
-            await trx.updateTable('gereji_model_catalog' as any).set({ ...fields, revision: sql`revision + 1`, updated_at: new Date() } as any).where('id', '=', cur.rows[0].id).execute();
+            await trx.updateTable('gulax_model_catalog' as any).set({ ...fields, revision: sql`revision + 1`, updated_at: new Date() } as any).where('id', '=', cur.rows[0].id).execute();
             await log('model', cur.rows[0].id, 'update', cur.rows[0]); updated++;
           }
         }
       } else if (b.kind === 'parts') {
         for (const { hash, value: v } of staged as { hash: string; value: PartRow }[]) {
-          const cur = await sql<any>`select * from gereji_parts_catalog where tenant_id = ${tenantId} and source_name = ${b.source_name} and source_record_id = ${v.source_record_id} for update`.execute(trx);
+          const cur = await sql<any>`select * from gulax_parts_catalog where tenant_id = ${tenantId} and source_name = ${b.source_name} and source_record_id = ${v.source_record_id} for update`.execute(trx);
           const fields = {
             sku: v.sku, oem_pn: v.oem_pn, name: v.name, brand: v.brand, asset_class: v.asset_class, category: v.category, unit: v.unit, pack_size: v.pack_size,
             list_price: v.list_price, currency: v.currency, supersedes_pn: v.supersedes_pn, aftermarket_refs: JSON.stringify(v.aftermarket_refs),
@@ -235,16 +235,16 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
           };
           let partId: string;
           if (!cur.rows[0]) {
-            const ins = await trx.insertInto('gereji_parts_catalog' as any).values({ tenant_id: tenantId, source_name: b.source_name, source_record_id: v.source_record_id, ...fields }).returning('id' as any).executeTakeFirstOrThrow() as any;
+            const ins = await trx.insertInto('gulax_parts_catalog' as any).values({ tenant_id: tenantId, source_name: b.source_name, source_record_id: v.source_record_id, ...fields }).returning('id' as any).executeTakeFirstOrThrow() as any;
             partId = ins.id; await log('part', partId, 'insert', null); inserted++;
           } else if (cur.rows[0].content_hash === hash) { unchanged++; continue; }
           else {
             partId = cur.rows[0].id;
-            await trx.updateTable('gereji_parts_catalog' as any).set({ ...fields, revision: sql`revision + 1`, updated_at: new Date() } as any).where('id', '=', partId).execute();
+            await trx.updateTable('gulax_parts_catalog' as any).set({ ...fields, revision: sql`revision + 1`, updated_at: new Date() } as any).where('id', '=', partId).execute();
             await log('part', partId, 'update', cur.rows[0]); updated++;
           }
           if (v.image_url) {
-            const m = await sql<{ id: string }>`insert into gereji_media_assets (tenant_id, entity_type, entity_id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, import_batch_id)
+            const m = await sql<{ id: string }>`insert into gulax_media_assets (tenant_id, entity_type, entity_id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, import_batch_id)
               values (${tenantId}, 'part', ${partId}, ${v.image_url}, 'general', ${v.image_exact}, ${b.source_name}, ${v.image_rights}, ${v.image_attribution}, ${b.source_url}, ${id})
               on conflict (tenant_id, entity_type, entity_id, url) do nothing returning id`.execute(trx);
             if (m.rows[0]) await log('media', m.rows[0].id, 'insert', null);
@@ -253,30 +253,30 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
         // Supersessions: the part named in supersedes_pn now points at its successor.
         for (const { value: v } of staged as { value: PartRow }[]) {
           if (!v.supersedes_pn) continue;
-          const succ = await sql<{ id: string }>`select id from gereji_parts_catalog where tenant_id = ${tenantId} and source_name = ${b.source_name} and source_record_id = ${v.source_record_id}`.execute(trx);
-          const olds = await sql<any>`select * from gereji_parts_catalog where tenant_id = ${tenantId} and lower(oem_pn) = lower(${v.supersedes_pn}) and id <> ${succ.rows[0].id} and superseded_by_id is distinct from ${succ.rows[0].id} for update`.execute(trx);
+          const succ = await sql<{ id: string }>`select id from gulax_parts_catalog where tenant_id = ${tenantId} and source_name = ${b.source_name} and source_record_id = ${v.source_record_id}`.execute(trx);
+          const olds = await sql<any>`select * from gulax_parts_catalog where tenant_id = ${tenantId} and lower(oem_pn) = lower(${v.supersedes_pn}) and id <> ${succ.rows[0].id} and superseded_by_id is distinct from ${succ.rows[0].id} for update`.execute(trx);
           for (const o of olds.rows) {
-            await sql`update gereji_parts_catalog set superseded_by_id = ${succ.rows[0].id}, updated_at = now() where id = ${o.id}`.execute(trx);
+            await sql`update gulax_parts_catalog set superseded_by_id = ${succ.rows[0].id}, updated_at = now() where id = ${o.id}`.execute(trx);
             await log('part', o.id, 'update', o);
           }
         }
       } else {
         for (const { value: v } of staged as { value: FitmentRow }[]) {
-          const part = await sql<{ id: string }>`select id from gereji_parts_catalog where tenant_id = ${tenantId} and (lower(oem_pn) = lower(${v.part_ref}) or lower(sku) = lower(${v.part_ref})) limit 1`.execute(trx);
-          const model = await sql<{ id: string }>`select id from gereji_model_catalog where tenant_id = ${tenantId} and lower(make) = lower(${v.make}) and lower(model) = lower(${v.model})
+          const part = await sql<{ id: string }>`select id from gulax_parts_catalog where tenant_id = ${tenantId} and (lower(oem_pn) = lower(${v.part_ref}) or lower(sku) = lower(${v.part_ref})) limit 1`.execute(trx);
+          const model = await sql<{ id: string }>`select id from gulax_model_catalog where tenant_id = ${tenantId} and lower(make) = lower(${v.make}) and lower(model) = lower(${v.model})
             and (${v.generation}::text is null or lower(generation) = lower(${v.generation})) and (${v.market}::text is null or lower(market) = lower(${v.market})) limit 1`.execute(trx);
           if (!part.rows[0] || !model.rows[0]) continue;
-          const r = await sql<{ id: string; inserted: boolean }>`insert into gereji_part_fitment (tenant_id, part_id, model_catalog_id, engine_code, year_from, year_to, serial_from, serial_to, fits, evidence_note, evidence_source, import_batch_id)
+          const r = await sql<{ id: string; inserted: boolean }>`insert into gulax_part_fitment (tenant_id, part_id, model_catalog_id, engine_code, year_from, year_to, serial_from, serial_to, fits, evidence_note, evidence_source, import_batch_id)
             values (${tenantId}, ${part.rows[0].id}, ${model.rows[0].id}, ${v.engine_code}, ${v.year_from}, ${v.year_to}, ${v.serial_from}, ${v.serial_to}, ${v.fits}, ${v.evidence}, ${b.source_name}, ${id})
             on conflict (tenant_id, part_id, model_catalog_id, coalesce(engine_code, ''), coalesce(year_from, 0), coalesce(year_to, 0), coalesce(serial_from, ''), coalesce(serial_to, ''))
-            do update set fits = excluded.fits, evidence_note = excluded.evidence_note, evidence_source = excluded.evidence_source, import_batch_id = excluded.import_batch_id, revision = gereji_part_fitment.revision + 1
-            where gereji_part_fitment.fits is distinct from excluded.fits or gereji_part_fitment.evidence_note is distinct from excluded.evidence_note
+            do update set fits = excluded.fits, evidence_note = excluded.evidence_note, evidence_source = excluded.evidence_source, import_batch_id = excluded.import_batch_id, revision = gulax_part_fitment.revision + 1
+            where gulax_part_fitment.fits is distinct from excluded.fits or gulax_part_fitment.evidence_note is distinct from excluded.evidence_note
             returning id, (xmax = 0) as inserted`.execute(trx);
           if (!r.rows[0]) { unchanged++; continue; }
           if (r.rows[0].inserted) { await log('fitment', r.rows[0].id, 'insert', null); inserted++; } else { await log('fitment', r.rows[0].id, 'update', null); updated++; }
         }
       }
-      await trx.updateTable('gereji_catalog_imports').set({ status: 'completed', applied_at: new Date(), rows_inserted: inserted, rows_updated: updated, rows_unchanged: unchanged, staged_rows: null } as any)
+      await trx.updateTable('gulax_catalog_imports').set({ status: 'completed', applied_at: new Date(), rows_inserted: inserted, rows_updated: updated, rows_unchanged: unchanged, staged_rows: null } as any)
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       void provenance;
       return { batch_id: id, status: 'completed', inserted, updated, unchanged, rejected: b.rows_rejected };
@@ -288,17 +288,17 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const b = await trx.selectFrom('gereji_catalog_imports').select(['status']).where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst() as any;
+      const b = await trx.selectFrom('gulax_catalog_imports').select(['status']).where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst() as any;
       if (!b) throw new HttpError(404, 'Import not found');
       if (b.status !== 'completed') throw new HttpError(409, b.status === 'preview' ? 'Nothing to undo: this import was never applied' : `This import is ${b.status}`);
-      const changes = await sql<any>`select * from gereji_catalog_import_changes where tenant_id = ${tenantId} and batch_id = ${id} order by id desc`.execute(trx);
+      const changes = await sql<any>`select * from gulax_catalog_import_changes where tenant_id = ${tenantId} and batch_id = ${id} order by id desc`.execute(trx);
       // A later applied batch that touched the same records must be undone first.
-      const later = await sql<{ batch_id: string }>`select distinct c2.batch_id from gereji_catalog_import_changes c
-        join gereji_catalog_import_changes c2 on c2.tenant_id = c.tenant_id and c2.entity = c.entity and c2.entity_id = c.entity_id and c2.id > c.id and c2.batch_id <> c.batch_id
-        join gereji_catalog_imports i on i.id = c2.batch_id and i.status = 'completed'
+      const later = await sql<{ batch_id: string }>`select distinct c2.batch_id from gulax_catalog_import_changes c
+        join gulax_catalog_import_changes c2 on c2.tenant_id = c.tenant_id and c2.entity = c.entity and c2.entity_id = c.entity_id and c2.id > c.id and c2.batch_id <> c.batch_id
+        join gulax_catalog_imports i on i.id = c2.batch_id and i.status = 'completed'
         where c.tenant_id = ${tenantId} and c.batch_id = ${id}`.execute(trx);
       if (later.rows.length) throw new HttpError(409, `A later import changed the same records; undo it first (${later.rows.map(r => r.batch_id).join(', ')})`);
-      const table: Record<string, string> = { model: 'gereji_model_catalog', part: 'gereji_parts_catalog', fitment: 'gereji_part_fitment', media: 'gereji_media_assets' };
+      const table: Record<string, string> = { model: 'gulax_model_catalog', part: 'gulax_parts_catalog', fitment: 'gulax_part_fitment', media: 'gulax_media_assets' };
       let undone = 0;
       for (const c of changes.rows) {
         if (c.action === 'insert') {
@@ -311,7 +311,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
         }
         undone++;
       }
-      await trx.updateTable('gereji_catalog_imports').set({ status: 'rolled_back', rolled_back_at: new Date(), rolled_back_by: request.user.sub } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await trx.updateTable('gulax_catalog_imports').set({ status: 'rolled_back', rolled_back_at: new Date(), rolled_back_by: request.user.sub } as any).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       return { batch_id: id, status: 'rolled_back', changes_undone: undone };
     });
   });
@@ -321,7 +321,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const { query, limit } = z.object({ query: z.string().trim().min(3).max(120).optional(), limit: z.number().int().min(1).max(6).default(3) }).parse(request.body ?? {});
     const tenantId = T(request);
-    const model = await withTenant(tenantId, trx => sql<any>`select id, make, model, generation from gereji_model_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx));
+    const model = await withTenant(tenantId, trx => sql<any>`select id, make, model, generation from gulax_model_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx));
     if (!model.rows[0]) throw new HttpError(404, 'Model not found');
     const m = model.rows[0];
     const q = query ?? `${m.make} ${m.model}${m.generation ? ` ${m.generation}` : ''}`;
@@ -333,21 +333,21 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
       .slice(0, limit);
     const added: unknown[] = [];
     await withTenant(tenantId, async trx => {
-      const batch = await trx.insertInto('gereji_catalog_imports').values({
+      const batch = await trx.insertInto('gulax_catalog_imports').values({
         tenant_id: tenantId, kind: 'images', source_name: 'Wikimedia Commons', license_terms: 'Per file (recorded on each image)', territory: 'Worldwide',
         source_url: 'https://commons.wikimedia.org/', status: 'completed', applied_at: new Date(), rows_total: pages.length, created_by: request.user.sub,
       } as any).returning('id').executeTakeFirstOrThrow();
       for (const { p, ii, meta } of usable) {
-        const r = await sql<{ id: string }>`insert into gereji_media_assets (tenant_id, entity_type, entity_id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, license_url, width, height, import_batch_id)
+        const r = await sql<{ id: string }>`insert into gulax_media_assets (tenant_id, entity_type, entity_id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, license_url, width, height, import_batch_id)
           values (${tenantId}, 'model', ${id}, ${ii.thumburl ?? ii.url}, 'general', false, 'Wikimedia Commons', ${strip(meta.LicenseShortName?.value)},
             ${strip(meta.Artist?.value).slice(0, 300) || null}, ${ii.descriptionurl}, ${strip(meta.LicenseUrl?.value) || null}, ${ii.thumbwidth ?? ii.width}, ${ii.thumbheight ?? ii.height}, ${batch.id})
           on conflict (tenant_id, entity_type, entity_id, url) do nothing returning id`.execute(trx);
         if (r.rows[0]) {
-          await trx.insertInto('gereji_catalog_import_changes').values({ tenant_id: tenantId, batch_id: batch.id, entity: 'media', entity_id: r.rows[0].id, action: 'insert' } as any).execute();
+          await trx.insertInto('gulax_catalog_import_changes').values({ tenant_id: tenantId, batch_id: batch.id, entity: 'media', entity_id: r.rows[0].id, action: 'insert' } as any).execute();
           added.push({ id: r.rows[0].id, title: p.title, rights: strip(meta.LicenseShortName?.value), attribution: strip(meta.Artist?.value) });
         }
       }
-      await trx.updateTable('gereji_catalog_imports').set({ rows_inserted: added.length, rows_skipped: pages.length - added.length } as any).where('id', '=', batch.id).execute();
+      await trx.updateTable('gulax_catalog_imports').set({ rows_inserted: added.length, rows_skipped: pages.length - added.length } as any).where('id', '=', batch.id).execute();
     });
     reply.status(201);
     return { query: q, candidates: pages.length, added, note: 'Representative photos of the model; they do not show a specific vehicle or part.' };
@@ -363,10 +363,10 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const like = q.q ? `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%` : null;
     return withTenant(tenantId, async trx => {
       const rows = await sql<any>`select m.id, m.asset_class, m.make, m.model, m.generation, m.market, m.prod_year_from, m.prod_year_to, m.trim, m.engine_code, m.source_name,
-          (select count(*)::int from gereji_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id) as image_count,
-          (select count(*)::int from gereji_part_fitment f where f.tenant_id = m.tenant_id and f.model_catalog_id = m.id and f.fits) as fitting_parts,
-          (select url from gereji_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id order by a.created_at limit 1) as thumbnail
-        from gereji_model_catalog m where m.tenant_id = ${tenantId}
+          (select count(*)::int from gulax_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id) as image_count,
+          (select count(*)::int from gulax_part_fitment f where f.tenant_id = m.tenant_id and f.model_catalog_id = m.id and f.fits) as fitting_parts,
+          (select url from gulax_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id order by a.created_at limit 1) as thumbnail
+        from gulax_model_catalog m where m.tenant_id = ${tenantId}
           and (${like}::text is null or (m.make || ' ' || m.model || ' ' || coalesce(m.generation, '')) ilike ${like})
           and (${q.asset_class ?? null}::text is null or m.asset_class = ${q.asset_class ?? null})
           and (${q.market ?? null}::text is null or m.market ilike ${q.market ?? ''})
@@ -380,13 +380,13 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const m = await sql<any>`select * from gereji_model_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      const m = await sql<any>`select * from gulax_model_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       if (!m.rows[0]) throw new HttpError(404, 'Model not found');
-      const images = await sql<any>`select id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, license_url from gereji_media_assets
+      const images = await sql<any>`select id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, license_url from gulax_media_assets
         where tenant_id = ${tenantId} and entity_type = 'model' and entity_id = ${id} order by created_at`.execute(trx);
       const fitment = await sql<any>`select f.id as fitment_id, f.fits, f.engine_code, f.year_from, f.year_to, f.serial_from, f.serial_to, f.evidence_note, f.evidence_source, f.revision,
           p.id, p.sku, p.oem_pn, p.name, p.brand, p.category, p.list_price, p.currency, p.provenance_tier, p.superseded_by_id, p.product_id
-        from gereji_part_fitment f join gereji_parts_catalog p on p.id = f.part_id and p.tenant_id = f.tenant_id
+        from gulax_part_fitment f join gulax_parts_catalog p on p.id = f.part_id and p.tenant_id = f.tenant_id
         where f.tenant_id = ${tenantId} and f.model_catalog_id = ${id} order by f.fits desc, p.category, p.name limit 1000`.execute(trx);
       return { model: m.rows[0], images: images.rows, compatible: fitment.rows.filter((r: any) => r.fits), incompatible: fitment.rows.filter((r: any) => !r.fits) };
     });
@@ -399,15 +399,15 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       if (q.scan) {
-        const exact = await sql<any>`select p.* from gereji_parts_catalog p where p.tenant_id = ${tenantId}
+        const exact = await sql<any>`select p.* from gulax_parts_catalog p where p.tenant_id = ${tenantId}
           and (lower(p.oem_pn) = lower(${q.scan}) or lower(p.sku) = lower(${q.scan}) or p.aftermarket_refs @> ${JSON.stringify([q.scan])}::jsonb) limit 20`.execute(trx);
         return { parts: exact.rows, exact: true };
       }
       const like = q.q ? `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%` : null;
       const rows = await sql<any>`select p.id, p.sku, p.oem_pn, p.name, p.brand, p.category, p.list_price, p.currency, p.provenance_tier, p.superseded_by_id, p.product_id, p.source_name,
-          (select count(*)::int from gereji_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id and f.fits) as fits_models,
-          (select url from gereji_media_assets a where a.tenant_id = p.tenant_id and a.entity_type = 'part' and a.entity_id = p.id order by a.created_at limit 1) as thumbnail
-        from gereji_parts_catalog p where p.tenant_id = ${tenantId}
+          (select count(*)::int from gulax_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id and f.fits) as fits_models,
+          (select url from gulax_media_assets a where a.tenant_id = p.tenant_id and a.entity_type = 'part' and a.entity_id = p.id order by a.created_at limit 1) as thumbnail
+        from gulax_parts_catalog p where p.tenant_id = ${tenantId}
           and (${like}::text is null or p.oem_pn ilike ${like} or p.sku ilike ${like} or p.name ilike ${like} or p.aftermarket_refs::text ilike ${like})
           and (${q.category ?? null}::text is null or p.category = ${q.category ?? null})
         order by p.name limit ${q.limit} offset ${q.offset}`.execute(trx);
@@ -419,15 +419,15 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const p = await sql<any>`select * from gereji_parts_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      const p = await sql<any>`select * from gulax_parts_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       if (!p.rows[0]) throw new HttpError(404, 'Part not found');
       const part = p.rows[0];
       const [images, fitment, successor, predecessors] = await Promise.all([
-        sql<any>`select id, url, view_type, depicts_exact_item, source, rights, attribution, source_url from gereji_media_assets where tenant_id = ${tenantId} and entity_type = 'part' and entity_id = ${id}`.execute(trx),
+        sql<any>`select id, url, view_type, depicts_exact_item, source, rights, attribution, source_url from gulax_media_assets where tenant_id = ${tenantId} and entity_type = 'part' and entity_id = ${id}`.execute(trx),
         sql<any>`select f.fits, f.engine_code, f.year_from, f.year_to, f.serial_from, f.serial_to, f.evidence_note, f.evidence_source, m.id as model_id, m.make, m.model, m.generation, m.market
-          from gereji_part_fitment f join gereji_model_catalog m on m.id = f.model_catalog_id and m.tenant_id = f.tenant_id where f.tenant_id = ${tenantId} and f.part_id = ${id} order by f.fits desc, m.make, m.model`.execute(trx),
-        part.superseded_by_id ? sql<any>`select id, oem_pn, name from gereji_parts_catalog where tenant_id = ${tenantId} and id = ${part.superseded_by_id}`.execute(trx) : Promise.resolve({ rows: [] as any[] }),
-        sql<any>`select id, oem_pn, name from gereji_parts_catalog where tenant_id = ${tenantId} and superseded_by_id = ${id}`.execute(trx),
+          from gulax_part_fitment f join gulax_model_catalog m on m.id = f.model_catalog_id and m.tenant_id = f.tenant_id where f.tenant_id = ${tenantId} and f.part_id = ${id} order by f.fits desc, m.make, m.model`.execute(trx),
+        part.superseded_by_id ? sql<any>`select id, oem_pn, name from gulax_parts_catalog where tenant_id = ${tenantId} and id = ${part.superseded_by_id}`.execute(trx) : Promise.resolve({ rows: [] as any[] }),
+        sql<any>`select id, oem_pn, name from gulax_parts_catalog where tenant_id = ${tenantId} and superseded_by_id = ${id}`.execute(trx),
       ]);
       // What the workshop stocks of it: the linked Hudumika product, by branch/location.
       let stock: unknown[] = [];
@@ -453,7 +453,7 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
         const pr = await sql`select 1 from products where tenant_id = ${tenantId} and id = ${product_id}`.execute(trx);
         if (!pr.rows.length) throw new HttpError(404, 'Product not found');
       }
-      const r = await sql`update gereji_parts_catalog set product_id = ${product_id}, updated_at = now() where tenant_id = ${tenantId} and id = ${id} returning id`.execute(trx);
+      const r = await sql`update gulax_parts_catalog set product_id = ${product_id}, updated_at = now() where tenant_id = ${tenantId} and id = ${id} returning id`.execute(trx);
       if (!r.rows.length) throw new HttpError(404, 'Part not found');
       return { ok: true };
     });
@@ -464,21 +464,21 @@ export async function gerejiCatalogRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const [byClass, byMake, byMarket, byYear, parts, sources] = await Promise.all([
-        sql<any>`select asset_class, count(*)::int as models, count(distinct lower(make))::int as manufacturers from gereji_model_catalog where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
+        sql<any>`select asset_class, count(*)::int as models, count(distinct lower(make))::int as manufacturers from gulax_model_catalog where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
         sql<any>`select make, asset_class, count(*)::int as models, min(prod_year_from) as year_from, max(prod_year_to) as year_to,
-            count(*) filter (where exists (select 1 from gereji_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id))::int as with_images,
-            count(*) filter (where exists (select 1 from gereji_part_fitment f where f.tenant_id = m.tenant_id and f.model_catalog_id = m.id))::int as with_fitment
-          from gereji_model_catalog m where tenant_id = ${tenantId} group by make, asset_class order by models desc limit 200`.execute(trx),
-        sql<any>`select market, count(*)::int as models from gereji_model_catalog where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
-        sql<any>`select y as year, count(*)::int as models from gereji_model_catalog m, generate_series(coalesce(m.prod_year_from, 0), coalesce(m.prod_year_to, m.prod_year_from, 0)) y
+            count(*) filter (where exists (select 1 from gulax_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id))::int as with_images,
+            count(*) filter (where exists (select 1 from gulax_part_fitment f where f.tenant_id = m.tenant_id and f.model_catalog_id = m.id))::int as with_fitment
+          from gulax_model_catalog m where tenant_id = ${tenantId} group by make, asset_class order by models desc limit 200`.execute(trx),
+        sql<any>`select market, count(*)::int as models from gulax_model_catalog where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
+        sql<any>`select y as year, count(*)::int as models from gulax_model_catalog m, generate_series(coalesce(m.prod_year_from, 0), coalesce(m.prod_year_to, m.prod_year_from, 0)) y
           where m.tenant_id = ${tenantId} and m.prod_year_from is not null group by 1 order by 1`.execute(trx),
         sql<any>`select asset_class, count(*)::int as parts, count(*) filter (where provenance_tier = 'verified_genuine')::int as verified_genuine,
-            count(*) filter (where exists (select 1 from gereji_media_assets a where a.tenant_id = p.tenant_id and a.entity_type = 'part' and a.entity_id = p.id))::int as with_images,
-            count(*) filter (where exists (select 1 from gereji_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id))::int as with_fitment,
+            count(*) filter (where exists (select 1 from gulax_media_assets a where a.tenant_id = p.tenant_id and a.entity_type = 'part' and a.entity_id = p.id))::int as with_images,
+            count(*) filter (where exists (select 1 from gulax_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id))::int as with_fitment,
             count(*) filter (where product_id is not null)::int as stocked
-          from gereji_parts_catalog p where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
+          from gulax_parts_catalog p where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
         sql<any>`select source_name, kind, count(*)::int as imports, max(applied_at) as last_applied, sum(rows_inserted)::int as inserted, sum(rows_updated)::int as updated
-          from gereji_catalog_imports where tenant_id = ${tenantId} and status = 'completed' group by 1, 2 order by 4 desc nulls last`.execute(trx),
+          from gulax_catalog_imports where tenant_id = ${tenantId} and status = 'completed' group by 1, 2 order by 4 desc nulls last`.execute(trx),
       ]);
       return { by_class: byClass.rows, by_manufacturer: byMake.rows, by_market: byMarket.rows, by_year: byYear.rows, parts: parts.rows, sources: sources.rows,
         note: 'Coverage is what this workspace has imported. It is not a claim about all vehicles or all spares.' };

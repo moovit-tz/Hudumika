@@ -14,14 +14,14 @@ let a: TestTenant, b: TestTenant;
 let item: string, product: string, locA: string, locB: string, locC: string, recall: string, transitTransfer: string;
 const vehicles: string[] = []; const jobs: string[] = [];
 let custIdentified: string;
-const G = '/v1/gereji';
+const G = '/v1/gulax';
 const call = async (method: any, url: string, payload?: any, token = a.token) =>
   (await getApp()).inject({ method, url, headers: authHeaders(token), ...(payload !== undefined ? { payload } : {}) });
 
 beforeAll(async () => {
   a = await createTestTenant(); b = await createTestTenant();
   for (const t of [a, b]) await withTenant(t.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
   });
   await withTenant(a.tenantId, async trx => {
@@ -52,8 +52,8 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const t of [a, b]) if (t) {
     await withTenant(t.tenantId, async trx => {
-      for (const tbl of ['gereji_recalls', 'inventory_batch_holds', 'gereji_stock_transfers', 'gereji_job_part_issues', 'finance_industry_work_lines', 'finance_job_cards',
-        'finance_industry_work', 'finance_vehicle_records', 'gereji_store_order_items', 'gereji_store_orders']) await sql`delete from ${sql.table(tbl)} where tenant_id = ${t.tenantId}`.execute(trx);
+      for (const tbl of ['gulax_recalls', 'inventory_batch_holds', 'gulax_stock_transfers', 'gulax_job_part_issues', 'finance_industry_work_lines', 'finance_job_cards',
+        'finance_industry_work', 'finance_vehicle_records', 'gulax_store_order_items', 'gulax_store_orders']) await sql`delete from ${sql.table(tbl)} where tenant_id = ${t.tenantId}`.execute(trx);
     });
     await dbPlatform.deleteFrom('customers').where('tenant_id', '=', t.tenantId).execute().catch(() => {});
     await t.cleanup();
@@ -143,7 +143,7 @@ it('quarantine, the transit arrival, outreach, a returned unit and a public noti
 
 it('history is append-only and other workspaces see nothing', async () => {
   let threw = false;
-  try { await withTenant(a.tenantId, trx => sql`update gereji_recall_actions set qty = 0 where tenant_id = ${a.tenantId}`.execute(trx)); } catch { threw = true; }
+  try { await withTenant(a.tenantId, trx => sql`update gulax_recall_actions set qty = 0 where tenant_id = ${a.tenantId}`.execute(trx)); } catch { threw = true; }
   expect(threw).toBe(true);
   expect((await call('GET', `${G}/recalls/${recall}`, undefined, b.token)).statusCode).toBe(404);
   expect((await call('GET', `${G}/provenance?item_id=${item}`, undefined, b.token)).json().batches).toEqual([]);

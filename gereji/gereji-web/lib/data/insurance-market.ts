@@ -5,7 +5,7 @@ import { hudumika } from "@/lib/hudumika/client"
  * Insurance marketplace (Hudumika /v1/gulax/insurance-market). A distributor (dealer, workshop, broker)
  * asks verified insurers for quotes with the customer's consent; the customer accepts one quote
  * version; the insurer binds and issues into its own book; claims run through assessment, the
- * workshop's job card and invoice, and settlement. See docs/gereji/INSURANCE_MARKETPLACE.md.
+ * workshop's job card and invoice, and settlement. See docs/gulax/INSURANCE_MARKETPLACE.md.
  */
 export const ASSET_CLASSES = ["car", "motorcycle", "three_wheeler", "truck", "bus", "trailer", "plant", "generator", "marine", "aircraft", "agricultural", "compressor", "other"] as const
 export const COVER_LABEL: Record<string, string> = { comprehensive: "Comprehensive", tpft: "Third party, fire and theft", tpo: "Third party only", act_only: "Act only" }

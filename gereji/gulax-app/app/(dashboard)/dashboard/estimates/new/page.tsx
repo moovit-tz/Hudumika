@@ -42,8 +42,8 @@ function NewEstimate() {
   useEffect(() => {
     if (sp.get("from") !== "calculator") return
     try {
-      const raw = sessionStorage.getItem("gereji-calc-lines")
-      sessionStorage.removeItem("gereji-calc-lines")
+      const raw = sessionStorage.getItem("gulax-calc-lines")
+      sessionStorage.removeItem("gulax-calc-lines")
       const parsed = raw ? (JSON.parse(raw) as DraftLine[]) : []
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hand-off from sessionStorage on arrival
       if (parsed.length) setLines(parsed.map(l => ({ ...l, key: crypto.randomUUID() })))

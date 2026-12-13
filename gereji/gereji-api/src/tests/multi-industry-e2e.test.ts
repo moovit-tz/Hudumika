@@ -79,7 +79,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     await withTenant(tenantA, async (trx) => {
       await sql`
-        INSERT INTO gereji_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
+        INSERT INTO gulax_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
         VALUES (${tenantA}::uuid, 'cars', 'Cars', true, true)
       `.execute(trx);
       await sql`
@@ -87,11 +87,11 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
         VALUES (${customerIdA}::uuid, ${tenantA}::uuid, 'E2E Customer A', 'cust-a@e2e.test', '+255700000111')
       `.execute(trx);
       await sql`
-        INSERT INTO gereji_profiles (tenant_id, user_id, profile_type, display_name, customer_id, status)
+        INSERT INTO gulax_profiles (tenant_id, user_id, profile_type, display_name, customer_id, status)
         VALUES (${tenantA}::uuid, ${customerUserA}::uuid, 'customer', 'Customer A', ${customerIdA}::uuid, 'active')
       `.execute(trx);
       await sql`
-        INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id, meter_type, acquired_meter, current_meter, last_meter_at, status)
+        INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, industry_key, name, owner_customer_id, meter_type, acquired_meter, current_meter, last_meter_at, status)
         VALUES
           (${assetCarId}::uuid, ${tenantA}::uuid, 'E2E-CAR-1', 'car', 'cars', 'E2E Hilux', ${customerIdA}::uuid, 'km', 10000, 45000, now() - interval '2 days', 'active'),
           (${assetGenId}::uuid, ${tenantA}::uuid, 'E2E-GEN-1', 'generator', 'generators', 'E2E Perkins 60kVA', ${customerIdA}::uuid, 'engine_hours', 0, 1000, now() - interval '90 days', 'active'),
@@ -101,7 +101,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     await withTenant(tenantB, async (trx) => {
       await sql`
-        INSERT INTO gereji_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
+        INSERT INTO gulax_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
         VALUES (${tenantB}::uuid, 'cars', 'Cars', true, true)
       `.execute(trx);
     });
@@ -125,7 +125,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
   it('Journey A: Multi-industry seller enables motorcycles & bajaj, sells 1 compatible part, and idempotent retry deducts stock once', async () => {
     const cfg = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/industries/configure',
+      url: '/v1/gulax/industries/configure',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         industries: [
@@ -138,7 +138,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const createUnit = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/unified-catalog/units',
+      url: '/v1/gulax/unified-catalog/units',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         sku: 'MB-FILTER-01',
@@ -156,7 +156,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     const reqKey = crypto.randomUUID();
     const sale1 = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${unitId}/commit`,
+      url: `/v1/gulax/unified-catalog/units/${unitId}/commit`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { commitment_type: 'sale', quantity: 2, request_key: reqKey },
     });
@@ -166,7 +166,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Retry with same request_key after simulated lost response -> replayed, stock stays 8!
     const saleRetry = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${unitId}/commit`,
+      url: `/v1/gulax/unified-catalog/units/${unitId}/commit`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { commitment_type: 'sale', quantity: 2, request_key: reqKey },
     });
@@ -177,7 +177,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
   it('Journey B: Serialized marine sale_or_rental unit blocks concurrent conflicting sale/rental and releases cleanly', async () => {
     const createMarine = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/unified-catalog/units',
+      url: '/v1/gulax/unified-catalog/units',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         sku: 'MAR-OUT-40',
@@ -195,7 +195,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const reserve = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${unitId}/commit`,
+      url: `/v1/gulax/unified-catalog/units/${unitId}/commit`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { commitment_type: 'rental_reservation', request_key: crypto.randomUUID() },
     });
@@ -204,7 +204,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Concurrent sale while reserved MUST be rejected (409 Conflict)
     const conflictSale = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${unitId}/commit`,
+      url: `/v1/gulax/unified-catalog/units/${unitId}/commit`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { commitment_type: 'sale', request_key: crypto.randomUUID() },
     });
@@ -213,7 +213,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Release on return restores available state
     const rel = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${unitId}/release`,
+      url: `/v1/gulax/unified-catalog/units/${unitId}/release`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { next_state: 'available' },
     });
@@ -224,7 +224,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
   it('Journey C: AC fundi booking -> complete + defer -> issue digital service card -> customer sees card without internal notes & books from reminder', async () => {
     const bk = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         customer_id: customerIdA,
@@ -240,14 +240,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Fundi adds private internal note and signs off
     await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bookingId}/transition`,
+      url: `/v1/gulax/bookings/${bookingId}/transition`,
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { action: 'complete', internal_notes: 'SECRET MARGIN 42%', internal_cost_breakdown: { cost: 40000 } },
     });
 
     const card = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/service-cards',
+      url: '/v1/gulax/service-cards',
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: {
         asset_id: assetAcId,
@@ -264,14 +264,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     const rKey = `manual:ac:${bookingId}`;
     const r1 = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/reminders/manual',
+      url: '/v1/gulax/reminders/manual',
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { asset_id: assetAcId, customer_id: customerIdA, reason: 'Follow-up leak check due', dedupe_key: rKey },
     });
     expect(r1.statusCode).toBe(201);
     const r2 = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/reminders/manual',
+      url: '/v1/gulax/reminders/manual',
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { asset_id: assetAcId, customer_id: customerIdA, reason: 'Follow-up leak check due', dedupe_key: rKey },
     });
@@ -280,7 +280,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Customer opens portal: sees card & reminder, NEVER sees internal_notes
     const portal = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/customer-portal',
+      url: '/v1/gulax/customer-portal',
       headers: { authorization: `Bearer ${tokCustomerA}` },
     });
     expect(portal.statusCode).toBe(200);
@@ -293,7 +293,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
   it('Journey D: Engine swap preserves car odometer & starts independent engine interval', async () => {
     const swap = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/service-plans/assets/${assetCarId}/components/replace`,
+      url: `/v1/gulax/service-plans/assets/${assetCarId}/components/replace`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         component_type: 'engine',
@@ -313,7 +313,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
   it('Journey F: Aviation quarantined & prohibited units are blocked; authorized quality release succeeds', async () => {
     const qUnit = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/unified-catalog/units',
+      url: '/v1/gulax/unified-catalog/units',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         sku: 'AV-Q-01',
@@ -331,7 +331,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Attempting sale while quarantined MUST fail (409)
     const blocked = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${qId}/commit`,
+      url: `/v1/gulax/unified-catalog/units/${qId}/commit`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { commitment_type: 'sale', request_key: crypto.randomUUID() },
     });
@@ -340,7 +340,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Non-quality fundi cannot release quarantine (403)
     const unauthRel = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${qId}/release`,
+      url: `/v1/gulax/unified-catalog/units/${qId}/release`,
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { next_state: 'available', certificate_ref: 'FAA-8130-3-OK' },
     });
@@ -349,7 +349,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Authorized aviation quality user releases with certificate -> succeeds
     const authRel = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/unified-catalog/units/${qId}/release`,
+      url: `/v1/gulax/unified-catalog/units/${qId}/release`,
       headers: { authorization: `Bearer ${tokAvQualityA}` },
       payload: { next_state: 'available', certificate_ref: 'FAA-8130-3-OK' },
     });
@@ -360,7 +360,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
   it('Journey G: Fleet authorization revocation & strict cross-tenant isolation', async () => {
     const grant = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/fleet-authorizations',
+      url: '/v1/gulax/fleet-authorizations',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { fleet_rep_user_id: fleetRepUserA, customer_id: customerIdA, asset_id: assetCarId },
     });
@@ -369,14 +369,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const beforeRevoke = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/customer-portal',
+      url: '/v1/gulax/customer-portal',
       headers: { authorization: `Bearer ${tokFleetRepA}` },
     });
     expect(beforeRevoke.json().assets.map((a: any) => a.id)).toEqual([assetCarId]);
 
     const rev = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/fleet-authorizations/${authId}/revoke`,
+      url: `/v1/gulax/fleet-authorizations/${authId}/revoke`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {},
     });
@@ -384,7 +384,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const afterRevoke = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/customer-portal',
+      url: '/v1/gulax/customer-portal',
       headers: { authorization: `Bearer ${tokFleetRepA}` },
     });
     expect(afterRevoke.json().assets).toEqual([]);
@@ -392,22 +392,22 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Tenant B MUST see zero assets/units from Tenant A
     const tenantBUnits = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/unified-catalog/units',
+      url: '/v1/gulax/unified-catalog/units',
       headers: { authorization: `Bearer ${tokOwnerB}` },
     });
     expect(tenantBUnits.statusCode).toBe(200);
     expect(tenantBUnits.json().units).toEqual([]);
   });
 
-  it('Sign-in: an app token granted read only cannot write; with gereji.write it can; no token is refused', async () => {
+  it('Sign-in: an app token granted read only cannot write; with gulax.write it can; no token is refused', async () => {
     const body = { name: 'Scope Check Cam', zone_label: 'Test zone', mode: 'standby' };
-    const readOnly = await app.inject({ method: 'POST', url: '/v1/gereji/cameras', headers: { authorization: `Bearer test:${ownerA}:${tenantA}:openid gereji.read` }, payload: body });
+    const readOnly = await app.inject({ method: 'POST', url: '/v1/gulax/cameras', headers: { authorization: `Bearer test:${ownerA}:${tenantA}:openid gulax.read` }, payload: body });
     expect(readOnly.statusCode).toBe(403);
-    const readOk = await app.inject({ method: 'GET', url: '/v1/gereji/cameras', headers: { authorization: `Bearer test:${ownerA}:${tenantA}:openid gereji.read` } });
+    const readOk = await app.inject({ method: 'GET', url: '/v1/gulax/cameras', headers: { authorization: `Bearer test:${ownerA}:${tenantA}:openid gulax.read` } });
     expect(readOk.statusCode).toBe(200);
-    const write = await app.inject({ method: 'POST', url: '/v1/gereji/cameras', headers: { authorization: `Bearer test:${ownerA}:${tenantA}:gereji.read gereji.write` }, payload: body });
+    const write = await app.inject({ method: 'POST', url: '/v1/gulax/cameras', headers: { authorization: `Bearer test:${ownerA}:${tenantA}:gulax.read gulax.write` }, payload: body });
     expect(write.statusCode).toBe(201);
-    const none = await app.inject({ method: 'GET', url: '/v1/gereji/cameras' });
+    const none = await app.inject({ method: 'GET', url: '/v1/gulax/cameras' });
     expect(none.statusCode).toBe(401);
   });
 
@@ -424,7 +424,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
         VALUES (${otherCustomerId}::uuid, ${tenantA}::uuid, 'Other Unrelated Cust', 'secret-other@e2e.test', '+255799999999')
       `.execute(trx);
       await sql`
-        INSERT INTO gereji_profiles (tenant_id, user_id, profile_type, display_name, customer_id, status)
+        INSERT INTO gulax_profiles (tenant_id, user_id, profile_type, display_name, customer_id, status)
         VALUES (${tenantA}::uuid, ${otherCustomerUserId}::uuid, 'customer', 'Other Cust A', ${otherCustomerId}::uuid, 'active')
       `.execute(trx);
     });
@@ -434,7 +434,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 1. Staff creates a manual reminder for customerIdA / assetCarId (creates local_comms_capture)
     const manual = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/reminders/manual',
+      url: '/v1/gulax/reminders/manual',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         asset_id: assetCarId,
@@ -449,7 +449,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 2. Unrelated same-tenant customer CANNOT see Cust A's reminders or tenant-wide captures
     const otherRem = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/reminders?customer_id=${customerIdA}`,
+      url: `/v1/gulax/reminders?customer_id=${customerIdA}`,
       headers: { authorization: `Bearer ${tokOtherCust}` },
     });
     expect(otherRem.statusCode).toBe(200);
@@ -459,7 +459,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 3. Unrelated customer CANNOT change Cust A's communication preferences (403)
     const prefDenied = await app.inject({
       method: 'PUT',
-      url: `/v1/gereji/reminders/preferences/${customerIdA}`,
+      url: `/v1/gulax/reminders/preferences/${customerIdA}`,
       headers: { authorization: `Bearer ${tokOtherCust}` },
       payload: { preferred_channel: 'email' },
     });
@@ -468,7 +468,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 4. Customer CANNOT trigger tenant-wide reminder evaluation or manual reminder (403)
     const evalDenied = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/reminders/run-evaluation',
+      url: '/v1/gulax/reminders/run-evaluation',
       headers: { authorization: `Bearer ${tokCustomerA}` },
       payload: {},
     });
@@ -477,7 +477,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 5. Authorized Fleet Rep sees authorized asset reminder with phone/email redacted & zero captures
     const fleetGrant = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/fleet-authorizations',
+      url: '/v1/gulax/fleet-authorizations',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { fleet_rep_user_id: fleetRepUserA, customer_id: customerIdA, asset_id: assetCarId },
     });
@@ -485,7 +485,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const fleetRem = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/reminders',
+      url: '/v1/gulax/reminders',
       headers: { authorization: `Bearer ${tokFleetRepA}` },
     });
     expect(fleetRem.statusCode).toBe(200);
@@ -499,7 +499,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 6. Non-staff cannot list other users' profiles in GET /profiles
     const custProfiles = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/profiles',
+      url: '/v1/gulax/profiles',
       headers: { authorization: `Bearer ${tokCustomerA}` },
     });
     expect(custProfiles.statusCode).toBe(200);
@@ -527,7 +527,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 1. Fresh empty tenant C has default_industry = null (no phantom 'cars' default)
       const emptyRes = await app.inject({
         method: 'GET',
-        url: '/v1/gereji/industries',
+        url: '/v1/gulax/industries',
         headers: { authorization: `Bearer ${tokOwnerC}` },
       });
       expect(emptyRes.statusCode).toBe(200);
@@ -537,7 +537,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 2. Enable motorcycles & marine + custom solar_inverters with distinct business_modes, set solar_inverters default
       const cfg1 = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/industries/configure',
+        url: '/v1/gulax/industries/configure',
         headers: { authorization: `Bearer ${tokOwnerC}` },
         payload: {
           default_industry_key: 'solar_inverters',
@@ -562,7 +562,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // Reload and verify stored custom + built-in industries, modes, and default
       const reload1 = await app.inject({
         method: 'GET',
-        url: '/v1/gereji/industries',
+        url: '/v1/gulax/industries',
         headers: { authorization: `Bearer ${tokOwnerC}` },
       });
       expect(reload1.json().default_industry).toBe('solar_inverters');
@@ -575,7 +575,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 3. Disable custom default -> default shifts to an enabled built-in, custom is_default becomes false
       const disableCustom = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/industries/configure',
+        url: '/v1/gulax/industries/configure',
         headers: { authorization: `Bearer ${tokOwnerC}` },
         payload: {
           industries: [
@@ -592,7 +592,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 4. Disable remaining industries -> disabling the last enabled clears default_industry to null
       const disableRest = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/industries/configure',
+        url: '/v1/gulax/industries/configure',
         headers: { authorization: `Bearer ${tokOwnerC}` },
         payload: {
           industries: [
@@ -608,7 +608,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 5. Permission checks: restricted user blocked on configure/destinations; MANAGER cannot verify; OWNER verifies
       const custCfg = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/industries/configure',
+        url: '/v1/gulax/industries/configure',
         headers: { authorization: `Bearer ${tokCustomerA}` },
         payload: { industries: [{ industry_key: 'cars', is_enabled: true }] },
       });
@@ -616,7 +616,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const mgrUnverified = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/industries/payment-destinations',
+        url: '/v1/gulax/industries/payment-destinations',
         headers: { authorization: `Bearer ${mgrTokenA}` },
         payload: {
           method: 'bank',
@@ -632,7 +632,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const mgrVerifyBlocked = await app.inject({
         method: 'PATCH',
-        url: `/v1/gereji/industries/payment-destinations/${destId}/verify`,
+        url: `/v1/gulax/industries/payment-destinations/${destId}/verify`,
         headers: { authorization: `Bearer ${mgrTokenA}` },
         payload: { is_verified: true },
       });
@@ -640,7 +640,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const ownerVerifyOk = await app.inject({
         method: 'PATCH',
-        url: `/v1/gereji/industries/payment-destinations/${destId}/verify`,
+        url: `/v1/gulax/industries/payment-destinations/${destId}/verify`,
         headers: { authorization: `Bearer ${tokOwnerA}` },
         payload: { is_verified: true },
       });
@@ -655,7 +655,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 1. Apply car service plan to assetCarId (acquired 10k, current 45k)
     const applyPlan = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/service-plans/assets/${assetCarId}/apply-template`,
+      url: `/v1/gulax/service-plans/assets/${assetCarId}/apply-template`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { industry_key: 'cars', baseline_meter: 44000 },
     });
@@ -663,7 +663,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const schedBefore = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/service-plans/assets/${assetCarId}/schedule`,
+      url: `/v1/gulax/service-plans/assets/${assetCarId}/schedule`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
     });
     const baseVer = Number(schedBefore.json().asset.sync_version ?? 1);
@@ -672,7 +672,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     const rkMeter = `mob-m-${crypto.randomUUID()}`;
     const r1 = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/service-plans/assets/${assetCarId}/readings`,
+      url: `/v1/gulax/service-plans/assets/${assetCarId}/readings`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         reading_value: 49500,
@@ -690,7 +690,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 3. Replaying same request_key returns 200 replayed: true with exact single reading in DB
     const r1Replay = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/service-plans/assets/${assetCarId}/readings`,
+      url: `/v1/gulax/service-plans/assets/${assetCarId}/readings`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         reading_value: 49500,
@@ -706,7 +706,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Count readings matching rkMeter -> must be exactly 1
     await withTenant(tenantA, async (trx) => {
       const cnt = await sql<{ n: number }>`
-        SELECT count(*)::int AS n FROM gereji_meter_readings
+        SELECT count(*)::int AS n FROM gulax_meter_readings
         WHERE tenant_id = ${tenantA}::uuid AND asset_id = ${assetCarId}::uuid AND request_key = ${rkMeter}
       `.execute(trx);
       expect(cnt.rows[0].n).toBe(1);
@@ -715,7 +715,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 4. Stale base_version returns 409 VERSION_CONFLICT
     const rStale = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/service-plans/assets/${assetCarId}/readings`,
+      url: `/v1/gulax/service-plans/assets/${assetCarId}/readings`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         reading_value: 50000,
@@ -731,7 +731,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // 5. Offline booking evidence_note transition idempotency + stale base_version conflict
     const bkRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { customer_id: customerIdA, asset_id: assetCarId, industry_key: 'cars', assigned_provider_id: fundiA },
     });
@@ -740,7 +740,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const accRes = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bkId}/transition`,
+      url: `/v1/gulax/bookings/${bkId}/transition`,
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { action: 'accept', request_key: `bk-acc-${crypto.randomUUID()}` },
     });
@@ -750,7 +750,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     const rkEv = `bk-ev-${crypto.randomUUID()}`;
     const ev1 = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bkId}/transition`,
+      url: `/v1/gulax/bookings/${bkId}/transition`,
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { action: 'record_evidence', notes: 'Front tyre pressure 28 PSI', base_version: bkVer, request_key: rkEv },
     });
@@ -759,7 +759,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const evReplay = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bkId}/transition`,
+      url: `/v1/gulax/bookings/${bkId}/transition`,
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { action: 'record_evidence', notes: 'Front tyre pressure 28 PSI', base_version: bkVer, request_key: rkEv },
     });
@@ -768,7 +768,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const evStale = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${bkId}/transition`,
+      url: `/v1/gulax/bookings/${bkId}/transition`,
       headers: { authorization: `Bearer ${tokFundiA}` },
       payload: { action: 'record_evidence', notes: 'Stale write', base_version: bkVer, request_key: `bk-stale-${crypto.randomUUID()}` },
     });
@@ -787,7 +787,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const onboardRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/profiles/fundi-onboard',
+      url: '/v1/gulax/profiles/fundi-onboard',
       headers: { authorization: `Bearer ${tokSelfFundi}` },
       payload: {
         display_name: 'Hassan Master Tech',
@@ -805,7 +805,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const acceptRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/profiles/me/accept',
+      url: '/v1/gulax/profiles/me/accept',
       headers: { authorization: `Bearer ${tokSelfFundi}` },
       payload: { profile_id: onboardProfId },
     });
@@ -814,7 +814,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const affRes = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/profiles/me/affiliations',
+      url: '/v1/gulax/profiles/me/affiliations',
       headers: { authorization: `Bearer ${tokSelfFundi}` },
     });
     expect(affRes.statusCode).toBe(200);
@@ -823,7 +823,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Manager verifies license on the fundi profile
     const verifyProf = await app.inject({
       method: 'PATCH',
-      url: `/v1/gereji/profiles/${onboardProfId}`,
+      url: `/v1/gulax/profiles/${onboardProfId}`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { verified: true },
     });
@@ -840,11 +840,11 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
         ON CONFLICT DO NOTHING
       `.execute(trx);
       await sql`
-        INSERT INTO gereji_profiles (tenant_id, user_id, profile_type, display_name, status)
+        INSERT INTO gulax_profiles (tenant_id, user_id, profile_type, display_name, status)
         VALUES (${tenantA}::uuid, ${unqualFundi}::uuid, 'independent_fundi', 'Unqualified Tech', 'active')
       `.execute(trx);
       await sql`
-        INSERT INTO gereji_assets (
+        INSERT INTO gulax_assets (
           id, tenant_id, permanent_code, asset_class, industry_key, name,
           owner_customer_id, meter_type, acquired_meter, current_meter, status
         ) VALUES (
@@ -858,7 +858,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Booking on aviation asset assigned to unqualified fundi
     const avBkRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/bookings',
+      url: '/v1/gulax/bookings',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         customer_id: customerIdA,
@@ -872,13 +872,13 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${avBkId}/transition`,
+      url: `/v1/gulax/bookings/${avBkId}/transition`,
       headers: { authorization: `Bearer ${tokUnqual}` },
       payload: { action: 'accept' },
     });
     await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${avBkId}/transition`,
+      url: `/v1/gulax/bookings/${avBkId}/transition`,
       headers: { authorization: `Bearer ${tokUnqual}` },
       payload: { action: 'start_work' },
     });
@@ -886,7 +886,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Unqualified fundi CANNOT complete aviation booking or issue aviation card (403)
     const deniedComplete = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${avBkId}/transition`,
+      url: `/v1/gulax/bookings/${avBkId}/transition`,
       headers: { authorization: `Bearer ${tokUnqual}` },
       payload: { action: 'complete' },
     });
@@ -894,7 +894,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const deniedCard = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/service-cards',
+      url: '/v1/gulax/service-cards',
       headers: { authorization: `Bearer ${tokUnqual}` },
       payload: { asset_id: aviationAssetId, booking_id: avBkId, findings: 'Attempted unauthorized release' },
     });
@@ -903,7 +903,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // A workspace owner/admin with no credential of their own is NOT exempt from regulated sign-off.
     const ownerCard = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/service-cards',
+      url: '/v1/gulax/service-cards',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { asset_id: aviationAssetId, booking_id: avBkId, findings: 'Owner attempting release without a licence' },
     });
@@ -912,7 +912,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Qualified fundi WITH explicit sign_off contractor assignment succeeds — once the assignment is ACCEPTED
     const assignRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/assignments',
+      url: '/v1/gulax/assignments',
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: {
         contractor_user_id: selfFundiUser,
@@ -928,14 +928,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     expect(assignRes.json().assignment.status).toBe('pending');
     // Transfer booking assignment to selfFundiUser
     await withTenant(tenantA, (trx) => sql`
-      UPDATE gereji_service_bookings SET assigned_provider_id = ${selfFundiUser}::uuid
+      UPDATE gulax_service_bookings SET assigned_provider_id = ${selfFundiUser}::uuid
       WHERE tenant_id = ${tenantA}::uuid AND id = ${avBkId}::uuid
     `.execute(trx));
 
     // A pending (not yet accepted) sign_off assignment does not authorise completion.
     const pendingComplete = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${avBkId}/transition`,
+      url: `/v1/gulax/bookings/${avBkId}/transition`,
       headers: { authorization: `Bearer ${tokSelfFundi}` },
       payload: { action: 'complete' },
     });
@@ -943,14 +943,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const acceptAssign = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/assignments/${assignmentId}/accept`,
+      url: `/v1/gulax/assignments/${assignmentId}/accept`,
       headers: { authorization: `Bearer ${tokSelfFundi}` },
     });
     expect(acceptAssign.statusCode, acceptAssign.body).toBe(200);
 
     const okComplete = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/bookings/${avBkId}/transition`,
+      url: `/v1/gulax/bookings/${avBkId}/transition`,
       headers: { authorization: `Bearer ${tokSelfFundi}` },
       payload: { action: 'complete', completion_evidence: [{ check: '100h-airframe', ok: true }] },
     });
@@ -959,7 +959,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const cardRes = await app.inject({
       method: 'POST',
-      url: '/v1/gereji/service-cards',
+      url: '/v1/gulax/service-cards',
       headers: { authorization: `Bearer ${tokSelfFundi}` },
       payload: {
         asset_id: aviationAssetId,
@@ -975,14 +975,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Staff see the machine's cards on its service record; a customer is pointed to the portal instead.
     const staffCards = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/assets/${aviationAssetId}/service-cards`,
+      url: `/v1/gulax/assets/${aviationAssetId}/service-cards`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
     });
     expect(staffCards.statusCode, staffCards.body).toBe(200);
     expect(staffCards.json().cards.map((c: any) => c.card_number)).toContain(issuedCard.card_number);
     const customerCards = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/assets/${aviationAssetId}/service-cards`,
+      url: `/v1/gulax/assets/${aviationAssetId}/service-cards`,
       headers: { authorization: `Bearer ${tokCustomerA}` },
     });
     expect(customerCards.statusCode).toBe(403);
@@ -990,14 +990,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Customer sees the signed digital card via customer-portal, and asset passport history holds the permanent link
     const portalRes = await app.inject({
       method: 'GET',
-      url: '/v1/gereji/customer-portal',
+      url: '/v1/gulax/customer-portal',
       headers: { authorization: `Bearer ${tokCustomerA}` },
     });
     expect(portalRes.statusCode, portalRes.body).toBe(200);
     expect(portalRes.json().service_cards.some((c: any) => c.card_number === issuedCard.card_number)).toBe(true);
 
     const histRows = (await withTenant(tenantA, (trx) => sql<any>`
-      SELECT * FROM gereji_asset_history
+      SELECT * FROM gulax_asset_history
       WHERE tenant_id = ${tenantA}::uuid AND asset_id = ${aviationAssetId}::uuid
     `.execute(trx))).rows;
     expect(histRows.some((h: any) => h.to_value === issuedCard.card_number && h.evidence_ref === issuedCard.id)).toBe(true);
@@ -1006,7 +1006,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     const compCycleId = crypto.randomUUID();
     await withTenant(tenantA, async (trx) => {
       await sql`
-        INSERT INTO gereji_asset_components (
+        INSERT INTO gulax_asset_components (
           id, tenant_id, asset_id, serial_number, component_name, component_type,
           component_meter_unit, component_meter
         ) VALUES (
@@ -1015,7 +1015,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
         )
       `.execute(trx);
       await sql`
-        INSERT INTO gereji_asset_service_items (
+        INSERT INTO gulax_asset_service_items (
           tenant_id, asset_id, component_id, task_code, title, rule_mode,
           interval_meter, interval_days, meter_unit, lead_meter, lead_days,
           last_completed_meter, last_completed_at, status
@@ -1028,14 +1028,14 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
     // Advance cycles reading to 105 (overdue >= 100) and evaluate engine-hours + calendar schedule items
     const cycleReadingRes = await app.inject({
       method: 'POST',
-      url: `/v1/gereji/service-plans/assets/${aviationAssetId}/readings`,
+      url: `/v1/gulax/service-plans/assets/${aviationAssetId}/readings`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
       payload: { component_id: compCycleId, reading_value: 105, unit: 'cycles', source: 'manual', request_key: `cyc-${crypto.randomUUID()}` },
     });
     expect(cycleReadingRes.statusCode, cycleReadingRes.body).toBe(201);
     const avSchedRes = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/service-plans/assets/${aviationAssetId}/schedule`,
+      url: `/v1/gulax/service-plans/assets/${aviationAssetId}/schedule`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
     });
     expect(avSchedRes.statusCode).toBe(200);
@@ -1044,7 +1044,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
     const genSchedRes = await app.inject({
       method: 'GET',
-      url: `/v1/gereji/service-plans/assets/${assetGenId}/schedule`,
+      url: `/v1/gulax/service-plans/assets/${assetGenId}/schedule`,
       headers: { authorization: `Bearer ${tokOwnerA}` },
     });
     const genCalItem = genSchedRes.json().schedule.find((s: any) => s.title === 'Calendar Annual Load Bank');
@@ -1119,7 +1119,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // Set SMS consent = true for accepted/quota/timeout tests
       await bridgeApp.inject({
         method: 'PUT',
-        url: `/v1/gereji/reminders/preferences/${customerIdA}`,
+        url: `/v1/gulax/reminders/preferences/${customerIdA}`,
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { consent_sms: true, consent_email: true, consent_in_app: true, consent_whatsapp: false, preferred_channel: 'sms' },
       });
@@ -1128,7 +1128,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       dispatchMode = 'accept';
       const rAccept = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/manual',
+        url: '/v1/gulax/reminders/manual',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { asset_id: aviationAssetId, customer_id: customerIdA, reason: 'Live SMS Reminder', channel: 'sms', dedupe_key: `live-acc-${crypto.randomUUID()}` },
       });
@@ -1140,7 +1140,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       const cbKey = `cb-dlr-${crypto.randomUUID()}`;
       const cb1 = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/callback',
+        url: '/v1/gulax/reminders/callback',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { provider_attempt_id: remAcc.provider_attempt_id, status: 'delivered', callback_dedupe_key: cbKey },
       });
@@ -1150,7 +1150,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const cbDup = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/callback',
+        url: '/v1/gulax/reminders/callback',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { provider_attempt_id: remAcc.provider_attempt_id, status: 'delivered', callback_dedupe_key: cbKey },
       });
@@ -1159,7 +1159,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const cbRegress = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/callback',
+        url: '/v1/gulax/reminders/callback',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { provider_attempt_id: remAcc.provider_attempt_id, status: 'accepted', callback_dedupe_key: `cb-reg-${crypto.randomUUID()}` },
       });
@@ -1170,7 +1170,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       dispatchMode = 'quota';
       const rQuota = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/manual',
+        url: '/v1/gulax/reminders/manual',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { asset_id: aviationAssetId, customer_id: customerIdA, reason: 'Quota Check', channel: 'sms', dedupe_key: `live-quota-${crypto.randomUUID()}` },
       });
@@ -1182,7 +1182,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       dispatchMode = 'no_provider';
       const rNoProv = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/manual',
+        url: '/v1/gulax/reminders/manual',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { asset_id: aviationAssetId, customer_id: customerIdA, reason: 'No Provider', channel: 'sms', dedupe_key: `live-noprov-${crypto.randomUUID()}` },
       });
@@ -1192,7 +1192,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       dispatchMode = 'timeout';
       const rTimeout = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/manual',
+        url: '/v1/gulax/reminders/manual',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { asset_id: aviationAssetId, customer_id: customerIdA, reason: 'Timeout Test', channel: 'sms', dedupe_key: `live-timeout-${crypto.randomUUID()}` },
       });
@@ -1204,7 +1204,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       dispatchMode = 'recover';
       const rRetry = await bridgeApp.inject({
         method: 'POST',
-        url: `/v1/gereji/reminders/${timeoutRemId}/retry`,
+        url: `/v1/gulax/reminders/${timeoutRemId}/retry`,
         headers: { authorization: `Bearer ${liveToken}` },
         payload: {},
       });
@@ -1215,13 +1215,13 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // (e) Opt-out -> suppressed (separate from sent/failed)
       await bridgeApp.inject({
         method: 'PUT',
-        url: `/v1/gereji/reminders/preferences/${customerIdA}`,
+        url: `/v1/gulax/reminders/preferences/${customerIdA}`,
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { consent_sms: false, preferred_channel: 'sms' },
       });
       const rOptOut = await bridgeApp.inject({
         method: 'POST',
-        url: '/v1/gereji/reminders/manual',
+        url: '/v1/gulax/reminders/manual',
         headers: { authorization: `Bearer ${liveToken}` },
         payload: { asset_id: aviationAssetId, customer_id: customerIdA, reason: 'Opt-out Check', channel: 'sms', dedupe_key: `live-optout-${crypto.randomUUID()}` },
       });
@@ -1230,7 +1230,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const summaryBeforeRestart = (await bridgeApp.inject({
         method: 'GET',
-        url: '/v1/gereji/reminders',
+        url: '/v1/gulax/reminders',
         headers: { authorization: `Bearer ${liveToken}` },
       })).json().summary;
 
@@ -1240,7 +1240,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       restartedApp = await buildGulaxApi();
       const summaryAfterRestart = (await restartedApp.inject({
         method: 'GET',
-        url: '/v1/gereji/reminders',
+        url: '/v1/gulax/reminders',
         headers: { authorization: `Bearer ${liveToken}` },
       })).json().summary;
 
@@ -1282,35 +1282,35 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
           ON CONFLICT DO NOTHING
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
+          INSERT INTO gulax_workspace_industries (tenant_id, industry_key, display_name, is_default, is_enabled)
           VALUES (${tenantAnga}::uuid, 'aviation', 'Aviation', true, true)
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_anga_parts (id, tenant_id, pn, pn_normalized, description, serialised, prohibited)
+          INSERT INTO gulax_anga_parts (id, tenant_id, pn, pn_normalized, description, serialised, prohibited)
           VALUES
             (${partNormal}::uuid, ${tenantAnga}::uuid, 'MS-21044-N4', 'MS21044N4', 'Locknut Titanium ANGA', false, false),
             (${partProhib}::uuid, ${tenantAnga}::uuid, 'PROHIB-99X', 'PROHIB99X', 'Suspected Unapproved Part', true, true)
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_anga_stock_units (id, tenant_id, part_id, serial, lot_number, quantity, condition, ownership, availability)
+          INSERT INTO gulax_anga_stock_units (id, tenant_id, part_id, serial, lot_number, quantity, condition, ownership, availability)
           VALUES
             (${unitNormal}::uuid, ${tenantAnga}::uuid, ${partNormal}::uuid, NULL, 'LOT-A88', 5, 'NE', 'OWNED', 'RESERVED'),
             (${unitProhib}::uuid, ${tenantAnga}::uuid, ${partProhib}::uuid, 'SN-BAD-01', NULL, 1, 'US', 'OWNED', 'QUARANTINE')
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_anga_certificates (tenant_id, stock_unit_id, type, form_number)
+          INSERT INTO gulax_anga_certificates (tenant_id, stock_unit_id, type, form_number)
           VALUES (${tenantAnga}::uuid, ${unitNormal}::uuid, 'FAA_8130_3', '8130-TZ-2026-01')
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_anga_hire_reservations (id, tenant_id, stock_unit_id, status, start_date, end_date, notes)
+          INSERT INTO gulax_anga_hire_reservations (id, tenant_id, stock_unit_id, status, start_date, end_date, notes)
           VALUES (${resId}::uuid, ${tenantAnga}::uuid, ${unitNormal}::uuid, 'confirmed', now(), now() + interval '3 days', 'Open ANGA reservation')
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_anga_rfqs (id, tenant_id, number, status)
+          INSERT INTO gulax_anga_rfqs (id, tenant_id, number, status)
           VALUES (${rfqId}::uuid, ${tenantAnga}::uuid, 'RFQ-REH-01', 'quoted')
         `.execute(trx);
         await sql`
-          INSERT INTO gereji_anga_quotes (id, tenant_id, rfq_id, number, status, total_minor)
+          INSERT INTO gulax_anga_quotes (id, tenant_id, rfq_id, number, status, total_minor)
           VALUES (${quoteId}::uuid, ${tenantAnga}::uuid, ${rfqId}::uuid, 'QT-REH-01', 'sent', 450000)
         `.execute(trx);
       });
@@ -1320,7 +1320,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 1. Run ANGA migration into unified tables
       const mig1 = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/unified-catalog/reconcile-anga',
+        url: '/v1/gulax/unified-catalog/reconcile-anga',
         headers: { authorization: `Bearer ${tokAnga}` },
       });
       expect(mig1.statusCode, mig1.body).toBe(200);
@@ -1335,7 +1335,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // Idempotent second run migrates 0 duplicates
       const mig2 = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/unified-catalog/reconcile-anga',
+        url: '/v1/gulax/unified-catalog/reconcile-anga',
         headers: { authorization: `Bearer ${tokAnga}` },
       });
       expect(mig2.statusCode).toBe(200);
@@ -1344,7 +1344,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // Reconcile identifiers, quantities, restrictions, commitments & money
       const recRes = await app.inject({
         method: 'GET',
-        url: '/v1/gereji/unified-catalog/reconciliation',
+        url: '/v1/gulax/unified-catalog/reconciliation',
         headers: { authorization: `Bearer ${tokAnga}` },
       });
       expect(recRes.statusCode).toBe(200);
@@ -1358,7 +1358,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const unitsList = await app.inject({
         method: 'GET',
-        url: '/v1/gereji/unified-catalog/units?industry_key=aviation',
+        url: '/v1/gulax/unified-catalog/units?industry_key=aviation',
         headers: { authorization: `Bearer ${tokAnga}` },
       });
       const migratedProhib = unitsList.json().units.find((u: any) => u.serial_number === 'SN-BAD-01');
@@ -1370,7 +1370,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
       // 2. Rollback rehearsal removes ONLY migrated unified records and leaves legacy source tables 100% intact
       const rbRes = await app.inject({
         method: 'POST',
-        url: '/v1/gereji/unified-catalog/rollback-anga',
+        url: '/v1/gulax/unified-catalog/rollback-anga',
         headers: { authorization: `Bearer ${tokAnga}` },
       });
       expect(rbRes.statusCode, rbRes.body).toBe(200);
@@ -1380,7 +1380,7 @@ describe.skipIf(!DB_AVAILABLE)('Gulax Multi-Industry End-to-End API Integration 
 
       const postRbRec = await app.inject({
         method: 'GET',
-        url: '/v1/gereji/unified-catalog/reconciliation',
+        url: '/v1/gulax/unified-catalog/reconciliation',
         headers: { authorization: `Bearer ${tokAnga}` },
       });
       expect(postRbRec.json().reconciliation.migrated_anga_units_count).toBe(0);

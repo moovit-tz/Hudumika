@@ -6,13 +6,13 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 
 /**
  * Gulax port, Milestone 2 — ANGA PartsOS foundation (catalogue, parties,
- * locations). Ported from the standalone D:\Apps\Gulax\gereji-app's
+ * locations). Ported from the standalone D:\Apps\Gulax\gulax-app's
  * anga_part/anga_customer/anga_aircraft/anga_supplier/anga_location tables,
  * now real RLS-governed Hudumika tables (migration 744) instead of the
  * source app's app-layer-only SQLite scoping.
  *
- * Gated by its own 'gereji.anga' entitlement sub-key, separate from the
- * base 'gereji' key the garage module uses — ANGA is a distinct business
+ * Gated by its own 'gulax.anga' entitlement sub-key, separate from the
+ * base 'gulax' key the garage module uses — ANGA is a distinct business
  * line (aviation parts trading), not every automotive-workshop tenant
  * wants or is licensed for it.
  */
@@ -22,7 +22,7 @@ async function recordAudit(
   entityType: string, entityId: string, action: string,
   before: unknown | null, after: unknown | null, reason?: string,
 ) {
-  await trx.insertInto('gereji_anga_audit_events').values({
+  await trx.insertInto('gulax_anga_audit_events').values({
     tenant_id: tenantId, actor_id: actorId, entity_type: entityType, entity_id: entityId, action,
     before: before !== null ? JSON.stringify(before) : null,
     after: after !== null ? JSON.stringify(after) : null,
@@ -32,9 +32,9 @@ async function recordAudit(
 
 const normalizePn = (pn: string) => pn.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-export async function gerejiAngaRoutes(fastify: FastifyInstance) {
+export async function gulaxAngaRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
-  fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
+  fastify.addHook('preHandler', requireEntitlement('gulax.anga'));
   // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
@@ -78,7 +78,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.get('/parts', async (request) => {
     const { q } = z.object({ q: z.string().optional() }).parse(request.query);
     return withTenant(request.user.tenant_id, async trx => {
-      let query = trx.selectFrom('gereji_anga_parts').selectAll().where('tenant_id', '=', request.user.tenant_id);
+      let query = trx.selectFrom('gulax_anga_parts').selectAll().where('tenant_id', '=', request.user.tenant_id);
       if (q?.trim()) {
         const like = `%${normalizePn(q)}%`;
         query = query.where(eb => eb.or([eb('pn_normalized', 'ilike', like), eb('description', 'ilike', `%${q.trim()}%`)]));
@@ -91,11 +91,11 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.post('/parts', async (request, reply) => {
     const body = partSchema.parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const existing = await trx.selectFrom('gereji_anga_parts').select('id')
+      const existing = await trx.selectFrom('gulax_anga_parts').select('id')
         .where('tenant_id', '=', request.user.tenant_id).where('pn', '=', body.pn).executeTakeFirst();
       if (existing) throw { statusCode: 409, message: `Part ${body.pn} already exists.` };
 
-      const [part] = await trx.insertInto('gereji_anga_parts')
+      const [part] = await trx.insertInto('gulax_anga_parts')
         .values({ ...body, tenant_id: request.user.tenant_id, pn_normalized: normalizePn(body.pn) } as any)
         .returningAll().execute();
       await recordAudit(trx, request.user.tenant_id, request.user.sub, 'anga_part', part.id, 'create', null, part);
@@ -108,14 +108,14 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const body = partSchema.partial().parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const before = await trx.selectFrom('gereji_anga_parts').selectAll()
+      const before = await trx.selectFrom('gulax_anga_parts').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!before) throw { statusCode: 404, message: 'Part not found' };
 
       const patch: Record<string, unknown> = { ...body, updated_at: new Date() };
       if (body.pn) patch.pn_normalized = normalizePn(body.pn);
 
-      const [updated] = await trx.updateTable('gereji_anga_parts').set(patch as any)
+      const [updated] = await trx.updateTable('gulax_anga_parts').set(patch as any)
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id)
         .returningAll().execute();
       await recordAudit(trx, request.user.tenant_id, request.user.sub, 'anga_part', id, 'update', before, updated);
@@ -131,11 +131,11 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
     if (alternate_part_id === id) throw { statusCode: 422, message: 'A part cannot alternate with itself.' };
     return withTenant(request.user.tenant_id, async trx => {
       for (const partId of [id, alternate_part_id]) {
-        const found = await trx.selectFrom('gereji_anga_parts').select('id')
+        const found = await trx.selectFrom('gulax_anga_parts').select('id')
           .where('id', '=', partId).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
         if (!found) throw { statusCode: 404, message: 'Part not found' };
       }
-      const [link] = await trx.insertInto('gereji_anga_part_alternates')
+      const [link] = await trx.insertInto('gulax_anga_part_alternates')
         .values({ tenant_id: request.user.tenant_id, part_id: id, alternate_part_id, relation })
         .returningAll().execute();
       reply.status(201);
@@ -146,8 +146,8 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.get('/parts/:id/alternates', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const rows = await trx.selectFrom('gereji_anga_part_alternates as a')
-        .innerJoin('gereji_anga_parts as p', 'p.id', 'a.alternate_part_id')
+      const rows = await trx.selectFrom('gulax_anga_part_alternates as a')
+        .innerJoin('gulax_anga_parts as p', 'p.id', 'a.alternate_part_id')
         .where('a.tenant_id', '=', request.user.tenant_id).where('a.part_id', '=', id)
         .select(['a.id', 'a.relation', 'p.id as part_id', 'p.pn', 'p.description'])
         .execute();
@@ -176,7 +176,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
 
   fastify.get('/customers', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const customers = await trx.selectFrom('gereji_anga_customers').selectAll()
+      const customers = await trx.selectFrom('gulax_anga_customers').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('name', 'asc').limit(200).execute();
       return { customers };
     });
@@ -185,7 +185,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.post('/customers', async (request, reply) => {
     const body = customerSchema.parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const [customer] = await trx.insertInto('gereji_anga_customers')
+      const [customer] = await trx.insertInto('gulax_anga_customers')
         .values({ ...body, tenant_id: request.user.tenant_id, created_by: request.user.sub } as any)
         .returningAll().execute();
       await recordAudit(trx, request.user.tenant_id, request.user.sub, 'anga_customer', customer.id, 'create', null, customer);
@@ -198,10 +198,10 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const body = customerSchema.partial().parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const before = await trx.selectFrom('gereji_anga_customers').selectAll()
+      const before = await trx.selectFrom('gulax_anga_customers').selectAll()
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!before) throw { statusCode: 404, message: 'Customer not found' };
-      const [updated] = await trx.updateTable('gereji_anga_customers').set({ ...body, updated_at: new Date() } as any)
+      const [updated] = await trx.updateTable('gulax_anga_customers').set({ ...body, updated_at: new Date() } as any)
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id)
         .returningAll().execute();
       await recordAudit(trx, request.user.tenant_id, request.user.sub, 'anga_customer', id, 'update', before, updated);
@@ -216,10 +216,10 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
       msn: z.string().optional(), base: z.string().optional(),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const customer = await trx.selectFrom('gereji_anga_customers').select('id')
+      const customer = await trx.selectFrom('gulax_anga_customers').select('id')
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!customer) throw { statusCode: 404, message: 'Customer not found' };
-      const [aircraft] = await trx.insertInto('gereji_anga_aircraft')
+      const [aircraft] = await trx.insertInto('gulax_anga_aircraft')
         .values({ ...body, tenant_id: request.user.tenant_id, customer_id: id })
         .returningAll().execute();
       reply.status(201);
@@ -230,7 +230,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.get('/customers/:id/aircraft', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const aircraft = await trx.selectFrom('gereji_anga_aircraft').selectAll()
+      const aircraft = await trx.selectFrom('gulax_anga_aircraft').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).where('customer_id', '=', id)
         .orderBy('registration', 'asc').execute();
       return { aircraft };
@@ -247,7 +247,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
 
   fastify.get('/suppliers', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const suppliers = await trx.selectFrom('gereji_anga_suppliers').selectAll()
+      const suppliers = await trx.selectFrom('gulax_anga_suppliers').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).orderBy('name', 'asc').limit(200).execute();
       return { suppliers };
     });
@@ -259,7 +259,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
       contact_phone: z.string().optional(), notes: z.string().optional(),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const [supplier] = await trx.insertInto('gereji_anga_suppliers')
+      const [supplier] = await trx.insertInto('gulax_anga_suppliers')
         .values({ ...body, tenant_id: request.user.tenant_id, created_by: request.user.sub })
         .returningAll().execute();
       await recordAudit(trx, request.user.tenant_id, request.user.sub, 'anga_supplier', supplier.id, 'create', null, supplier);
@@ -276,13 +276,13 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
       approval_expiry: z.string().optional(),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const current = await trx.selectFrom('gereji_anga_suppliers').select('approval_status')
+      const current = await trx.selectFrom('gulax_anga_suppliers').select('approval_status')
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'Supplier not found' };
       if (!APPROVAL_TRANSITIONS[current.approval_status]?.includes(body.approval_status)) {
         throw { statusCode: 422, message: `Cannot move approval status from ${current.approval_status} to ${body.approval_status}` };
       }
-      const [updated] = await trx.updateTable('gereji_anga_suppliers')
+      const [updated] = await trx.updateTable('gulax_anga_suppliers')
         .set({
           approval_status: body.approval_status, approval_scope: body.approval_scope ?? null,
           approval_expiry: body.approval_expiry ? new Date(body.approval_expiry) : null, updated_at: new Date(),
@@ -298,10 +298,10 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const body = z.object({ type: z.string().trim().min(1), reference: z.string().optional(), expiry: z.string().optional() }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const supplier = await trx.selectFrom('gereji_anga_suppliers').select('id')
+      const supplier = await trx.selectFrom('gulax_anga_suppliers').select('id')
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!supplier) throw { statusCode: 404, message: 'Supplier not found' };
-      const [cert] = await trx.insertInto('gereji_anga_supplier_certifications')
+      const [cert] = await trx.insertInto('gulax_anga_supplier_certifications')
         .values({ tenant_id: request.user.tenant_id, supplier_id: id, type: body.type, reference: body.reference ?? null, expiry: body.expiry ? new Date(body.expiry) : null })
         .returningAll().execute();
       reply.status(201);
@@ -312,7 +312,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.get('/suppliers/:id/certifications', async (request) => {
     const { id } = request.params as { id: string };
     return withTenant(request.user.tenant_id, async trx => {
-      const certs = await trx.selectFrom('gereji_anga_supplier_certifications').selectAll()
+      const certs = await trx.selectFrom('gulax_anga_supplier_certifications').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).where('supplier_id', '=', id)
         .orderBy('created_at', 'desc').execute();
       return { certifications: certs };
@@ -325,7 +325,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
 
   fastify.get('/locations', async (request) => {
     return withTenant(request.user.tenant_id, async trx => {
-      const locations = await trx.selectFrom('gereji_anga_locations').selectAll()
+      const locations = await trx.selectFrom('gulax_anga_locations').selectAll()
         .where('tenant_id', '=', request.user.tenant_id).where('is_active', '=', true)
         .orderBy('warehouse', 'asc').execute();
       return { locations };
@@ -339,7 +339,7 @@ export async function gerejiAngaRoutes(fastify: FastifyInstance) {
       customs_zone: z.enum(['DUTY_PAID', 'BONDED', 'FREE_ZONE']).default('DUTY_PAID'),
     }).parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
-      const [location] = await trx.insertInto('gereji_anga_locations')
+      const [location] = await trx.insertInto('gulax_anga_locations')
         .values({ ...body, tenant_id: request.user.tenant_id } as any)
         .returningAll().execute();
       reply.status(201);

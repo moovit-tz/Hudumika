@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { MobileEnvConfig } from '../config/env.js';
 
 export const MOBILE_ONDI_SCOPES =
-  'openid profile email offline_access gereji.read gereji.write customers.read';
+  'openid profile email offline_access gulax.read gulax.write customers.read';
 
 export interface MobileOndiSession {
   accessToken: string;

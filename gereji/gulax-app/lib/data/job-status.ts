@@ -23,7 +23,7 @@ export const STAGE_LABEL: Record<HudumikaStage, string> = {
   quality_check: "Quality check", ready: "Ready", delivered: "Delivered", cancelled: "Cancelled",
 }
 
-/** Next stages Hudumika accepts from each stage (gereji-crud.routes.ts JOB_CARD_TRANSITIONS). */
+/** Next stages Hudumika accepts from each stage (gulax-crud.routes.ts JOB_CARD_TRANSITIONS). */
 export const NEXT_STAGES: Record<HudumikaStage, HudumikaStage[]> = {
   received: ["diagnosing", "cancelled"],
   diagnosing: ["awaiting_parts", "in_progress", "cancelled"],

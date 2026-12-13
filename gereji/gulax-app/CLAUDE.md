@@ -6,12 +6,12 @@ Aviation spare-parts sell/rent/consign module, built inside this app (not a sepa
 
 - `docs/prd/ANGA-PartsOS-PRD.md` — full requirements, modules M1–M14.
 - `docs/impl/ANGA-PartsOS-Implementation-Plan.md` — phasing/sprints, annotated with how each
-  decision was adapted to Gereji's actual stack.
+  decision was adapted to Gulax's actual stack.
 - `docs/domain/glossary.md` — domain language. Use these terms exactly.
 - `docs/domain/state-machines.md` — declared transition tables. Source of truth.
 - `docs/adr/0001-anga-tenancy-and-money.md` — SEAL boundary (N/A), tenancy (`companyId`
   app-layer scoping, no RLS), money (new `anga_*` tables use integer minor units; legacy
-  Gereji tables stay `real`), roles (no new roles — `view:anga`/`manage:anga` permissions
+  Gulax tables stay `real`), roles (no new roles — `view:anga`/`manage:anga` permissions
   on the existing 5 roles).
 
 **Current phase:** Phase 0 (Foundation) and Phase 1 (AOG Desk) done; Phase 2 (The Shop)

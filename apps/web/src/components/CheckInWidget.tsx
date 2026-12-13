@@ -57,7 +57,7 @@ const APP_META: Record<string, { label: string; icon: IconName }> = {
   hudufreight: { label: 'Freight',   icon: 'truck' },
   finops:      { label: 'FinOps',    icon: 'dollarSign' },
   complyos:    { label: 'Custodia',  icon: 'fileText' },
-  gereji:      { label: 'Gulax',    icon: 'tool' },
+  gulax:      { label: 'Gulax',    icon: 'tool' },
   nexushr:     { label: 'Axis',      icon: 'userCheck' },
   projects:    { label: 'Projects',  icon: 'folder' },
 };

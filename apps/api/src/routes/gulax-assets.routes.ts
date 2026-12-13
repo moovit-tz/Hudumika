@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
-import { compareFuelPeriods, computeFuelPeriod, computeLifetimeTco } from '../lib/gereji-lifecycle-engine.js';
+import { compareFuelPeriods, computeFuelPeriod, computeLifetimeTco } from '../lib/gulax-lifecycle-engine.js';
 
 /**
- * Gulax asset passports, fuel and lifetime cost (migrations 943 + 952), /v1/gereji/assets.
+ * Gulax asset passports, fuel and lifetime cost (migrations 943 + 952), /v1/gulax/assets.
  *
  * A passport follows one asset (vehicle, plant, generator, boat…) for life: who holds it, its
  * plates, its meter, which serialised components are fitted, fuel burnt and what it has cost.
@@ -110,9 +110,9 @@ const patchSchema = z.object({
   note: opt(1000),
 }).refine(b => Object.keys(b).some(k => k !== 'note'), 'Nothing to change');
 
-export async function gerejiAssetRoutes(server: FastifyInstance) {
+export async function gulaxAssetRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
   server.setErrorHandler((error: any, _req, reply) => {
     if (error?.name === 'ZodError') return reply.status(400).send({ error: 'Validation failed', details: error.issues });
     if (error?.code === '23505') {
@@ -132,13 +132,13 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
   const managers = async (request: FastifyRequest) => { if (!isManager(request)) throw new HttpError(403, 'This needs a manager or above'); };
 
   async function asset(trx: any, tenantId: string, id: string, lock = false) {
-    const r = await sql<any>`select * from gereji_assets where tenant_id = ${tenantId} and id = ${id} ${lock ? sql`for update` : sql``}`.execute(trx);
+    const r = await sql<any>`select * from gulax_assets where tenant_id = ${tenantId} and id = ${id} ${lock ? sql`for update` : sql``}`.execute(trx);
     if (!r.rows[0]) throw new HttpError(404, 'Asset not found');
     return r.rows[0];
   }
   async function history(trx: any, tenantId: string, assetId: string, actor: string, e: { type: string; from?: unknown; to?: unknown; notes?: string | null; at?: string; evidence?: string | null }) {
     const s = (v: unknown) => (v === undefined || v === null || v === '' ? null : String(v));
-    await sql`insert into gereji_asset_history (tenant_id, asset_id, event_type, effective_at, from_value, to_value, actor_id, actor_name, notes, evidence_ref)
+    await sql`insert into gulax_asset_history (tenant_id, asset_id, event_type, effective_at, from_value, to_value, actor_id, actor_name, notes, evidence_ref)
       values (${tenantId}, ${assetId}, ${e.type}, ${e.at ?? new Date().toISOString()}::timestamptz, ${s(e.from)}, ${s(e.to)}, ${actor},
         (select name from users where id = ${actor}), ${e.notes ?? null}, ${e.evidence ?? null})`.execute(trx);
   }
@@ -206,9 +206,9 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       const like = q.q ? `%${q.q.toLowerCase()}%` : null;
       const r = await sql<any>`
         select a.*, l.name as branch, c.name as owner_name, v.registration as vehicle_registration,
-               (select count(*)::int from gereji_asset_components k where k.tenant_id = a.tenant_id and k.asset_id = a.id and k.removed_at is null) as fitted_components,
-               (select max(f.logged_at) from gereji_fuel_logs f where f.tenant_id = a.tenant_id and f.asset_id = a.id) as last_fuel_at
-          from gereji_assets a
+               (select count(*)::int from gulax_asset_components k where k.tenant_id = a.tenant_id and k.asset_id = a.id and k.removed_at is null) as fitted_components,
+               (select max(f.logged_at) from gulax_fuel_logs f where f.tenant_id = a.tenant_id and f.asset_id = a.id) as last_fuel_at
+          from gulax_assets a
           left join locations l on l.id = a.branch_id and l.tenant_id = a.tenant_id
           left join customers c on c.id = a.owner_customer_id and c.tenant_id = a.tenant_id
           left join finance_vehicle_records v on v.id = a.vehicle_record_id and v.tenant_id = a.tenant_id
@@ -228,13 +228,13 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const q = z.object({ asset_class: z.enum(CLASSES).optional(), branch_id: uuid.optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const assets = (await sql<any>`select a.*, l.name as branch from gereji_assets a left join locations l on l.id = a.branch_id and l.tenant_id = a.tenant_id
+      const assets = (await sql<any>`select a.*, l.name as branch from gulax_assets a left join locations l on l.id = a.branch_id and l.tenant_id = a.tenant_id
         where a.tenant_id = ${tenantId} and (${q.asset_class ?? null}::text is null or a.asset_class = ${q.asset_class ?? null})
           and (${q.branch_id ?? null}::uuid is null or a.branch_id = ${q.branch_id ?? null}) order by a.name limit 500`.execute(trx)).rows;
       if (!assets.length) return { currency: await tenantCurrency(trx, tenantId), rows: [] };
       const ids = assets.map((a: any) => a.id);
-      const costs = (await sql<any>`select * from gereji_asset_costs where tenant_id = ${tenantId} and asset_id in (${sql.join(ids)})`.execute(trx)).rows;
-      const fuel = (await sql<any>`select * from gereji_fuel_logs where tenant_id = ${tenantId} and asset_id in (${sql.join(ids)}) order by logged_at`.execute(trx)).rows;
+      const costs = (await sql<any>`select * from gulax_asset_costs where tenant_id = ${tenantId} and asset_id in (${sql.join(ids)})`.execute(trx)).rows;
+      const fuel = (await sql<any>`select * from gulax_fuel_logs where tenant_id = ${tenantId} and asset_id in (${sql.join(ids)}) order by logged_at`.execute(trx)).rows;
       const spend = await workshopSpend(trx, tenantId, assets.map((a: any) => a.vehicle_record_id).filter(Boolean));
       const rows = assets.map((a: any) => {
         const f = fuel.filter((x: any) => x.asset_id === a.id);
@@ -267,14 +267,14 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
 
       let code = b.permanent_code?.toUpperCase() ?? null;
       if (!code) {
-        await sql`select pg_advisory_xact_lock(hashtext(${'gereji_asset_code:' + tenantId}))`.execute(trx);
+        await sql`select pg_advisory_xact_lock(hashtext(${'gulax_asset_code:' + tenantId}))`.execute(trx);
         const n = await sql<{ n: number }>`select coalesce(max(substring(permanent_code from ${5}::int)::int), 0) + 1 as n
-          from gereji_assets where tenant_id = ${tenantId} and permanent_code ~ '^AST-[0-9]+$'`.execute(trx);
+          from gulax_assets where tenant_id = ${tenantId} and permanent_code ~ '^AST-[0-9]+$'`.execute(trx);
         code = `AST-${String(n.rows[0].n).padStart(5, '0')}`;
       }
       const veh = b.vehicle_id ? (await sql<any>`select registration, vin, make, model, year from finance_vehicle_records where id = ${b.vehicle_id} and tenant_id = ${tenantId}`.execute(trx)).rows[0] : null;
       const ins = await sql<any>`
-        insert into gereji_assets (tenant_id, permanent_code, asset_class, name, vehicle_record_id, owner_customer_id, registration_or_hull, serial_or_vin,
+        insert into gulax_assets (tenant_id, permanent_code, asset_class, name, vehicle_record_id, owner_customer_id, registration_or_hull, serial_or_vin,
           custodian_name, ministry_agency, branch_id, station_name, cost_centre, meter_type, acquired_on, acquired_meter, current_meter, created_by,
           industry_key, make, model, model_year, specialist_meta)
         values (${tenantId}, ${code}, ${b.asset_class}, ${b.name}, ${b.vehicle_id ?? null}, ${b.owner_customer_id ?? null},
@@ -287,7 +287,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       await history(trx, tenantId, a.id, actor, { type: 'acquisition', to: `${b.acquired_meter} ${b.meter_type}`, at: b.acquired_on ? `${b.acquired_on}T00:00:00Z` : undefined });
       if (current > b.acquired_meter) await history(trx, tenantId, a.id, actor, { type: 'meter_reading', from: b.acquired_meter, to: current });
       if (b.acquisition_cost) {
-        await sql`insert into gereji_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, notes, created_by)
+        await sql`insert into gulax_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, notes, created_by)
           values (${tenantId}, ${a.id}, ${b.acquired_on ?? new Date().toISOString().slice(0, 10)}::date, 'acquisition', ${b.acquisition_cost},
             ${b.currency ?? await tenantCurrency(trx, tenantId)}, 'Acquisition', ${actor})`.execute(trx);
       }
@@ -305,20 +305,20 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async trx => {
       const a = (await sql<any>`select a.*, l.name as branch, c.name as owner_name, v.registration as vehicle_registration,
           coalesce(a.make, v.make) as make, coalesce(a.model, v.model) as model, coalesce(a.model_year, v.year) as year
-          from gereji_assets a
+          from gulax_assets a
           left join locations l on l.id = a.branch_id and l.tenant_id = a.tenant_id
           left join customers c on c.id = a.owner_customer_id and c.tenant_id = a.tenant_id
           left join finance_vehicle_records v on v.id = a.vehicle_record_id and v.tenant_id = a.tenant_id
          where a.tenant_id = ${tenantId} and a.id = ${id}`.execute(trx)).rows[0];
       if (!a) throw new HttpError(404, 'Asset not found');
-      const hist = (await sql<any>`select * from gereji_asset_history where tenant_id = ${tenantId} and asset_id = ${id} order by effective_at desc, created_at desc`.execute(trx)).rows;
+      const hist = (await sql<any>`select * from gulax_asset_history where tenant_id = ${tenantId} and asset_id = ${id} order by effective_at desc, created_at desc`.execute(trx)).rows;
       const asOfTs = as_of ? `${as_of}T23:59:59.999Z` : null;
-      const components = (await sql<any>`select * from gereji_asset_components where tenant_id = ${tenantId} and asset_id = ${id}
+      const components = (await sql<any>`select * from gulax_asset_components where tenant_id = ${tenantId} and asset_id = ${id}
           and (${asOfTs}::timestamptz is null or (installed_at <= ${asOfTs}::timestamptz and (removed_at is null or removed_at > ${asOfTs}::timestamptz)))
         order by removed_at is not null, position_code, installed_at desc`.execute(trx)).rows;
-      const costs = (await sql<any>`select k.*, u.name as created_by_name from gereji_asset_costs k left join users u on u.id = k.created_by
+      const costs = (await sql<any>`select k.*, u.name as created_by_name from gulax_asset_costs k left join users u on u.id = k.created_by
         where k.tenant_id = ${tenantId} and k.asset_id = ${id} order by k.cost_date desc, k.created_at desc`.execute(trx)).rows;
-      const fuel = (await sql<any>`select * from gereji_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id} order by logged_at`.execute(trx)).rows;
+      const fuel = (await sql<any>`select * from gulax_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id} order by logged_at`.execute(trx)).rows;
       const spend = a.vehicle_record_id ? (await workshopSpend(trx, tenantId, [a.vehicle_record_id])).get(a.vehicle_record_id) : undefined;
       return {
         asset: a, history: hist, components, costs, fuel, workshop_invoices: spend?.invoices ?? [],
@@ -364,7 +364,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
         if (Object.keys(specs).length > 40) throw new HttpError(400, 'At most 40 specification fields');
         set.specialist_meta = JSON.stringify({ ...meta, specs });
       }
-      const r = await (trx as any).updateTable('gereji_assets').set({ ...set, updated_at: new Date() })
+      const r = await (trx as any).updateTable('gulax_assets').set({ ...set, updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       return { asset: r };
     });
@@ -388,11 +388,11 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
         if (finalOld < cur) throw new HttpError(400, 'The old meter\'s final reading cannot be below its last recorded reading');
         const run = Math.max(0, finalOld - Number(a.acquired_meter));
         await history(trx, tenantId, id, request.user.sub, { type: 'meter_replacement', from: finalOld, to: b.reading, notes: b.note });
-        await sql`update gereji_assets set meter_carried = meter_carried + ${run}, acquired_meter = ${b.reading}, current_meter = ${b.reading}, updated_at = now()
+        await sql`update gulax_assets set meter_carried = meter_carried + ${run}, acquired_meter = ${b.reading}, current_meter = ${b.reading}, updated_at = now()
           where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       } else if (b.reading > cur) {
         await history(trx, tenantId, id, request.user.sub, { type: 'meter_reading', from: cur, to: b.reading, notes: b.note });
-        await sql`update gereji_assets set current_meter = ${b.reading}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+        await sql`update gulax_assets set current_meter = ${b.reading}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       }
       return asset(trx, tenantId, id);
     });
@@ -422,17 +422,17 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       const a = await asset(trx, tenantId, id, true);
       if (a.status === 'disposed') throw new HttpError(409, 'Already disposed of');
       if (b.final_meter !== undefined && b.final_meter < Number(a.current_meter)) throw new HttpError(400, 'The final meter cannot be below the last reading');
-      const fitted = (await sql<any>`select count(*)::int as n from gereji_asset_components where tenant_id = ${tenantId} and asset_id = ${id} and removed_at is null`.execute(trx)).rows[0].n;
+      const fitted = (await sql<any>`select count(*)::int as n from gulax_asset_components where tenant_id = ${tenantId} and asset_id = ${id} and removed_at is null`.execute(trx)).rows[0].n;
       if (fitted > 0) throw new HttpError(409, `Remove the ${fitted} fitted component${fitted > 1 ? 's' : ''} first, so each serial's history stays correct`);
       if (b.final_meter !== undefined && b.final_meter > Number(a.current_meter)) {
         await history(trx, tenantId, id, request.user.sub, { type: 'meter_reading', from: a.current_meter, to: b.final_meter });
       }
       await history(trx, tenantId, id, request.user.sub, { type: 'disposal', notes: b.reason, to: b.proceeds ? String(b.proceeds) : null, at: `${b.disposed_on}T12:00:00Z` });
       if (b.proceeds > 0) {
-        await sql`insert into gereji_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, notes, created_by)
+        await sql`insert into gulax_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, notes, created_by)
           values (${tenantId}, ${id}, ${b.disposed_on}::date, 'disposal', ${b.proceeds}, ${await tenantCurrency(trx, tenantId)}, ${'Disposal proceeds: ' + b.reason}, ${request.user.sub})`.execute(trx);
       }
-      const r = await sql<any>`update gereji_assets set status = 'disposed', disposed_on = ${b.disposed_on}::date,
+      const r = await sql<any>`update gulax_assets set status = 'disposed', disposed_on = ${b.disposed_on}::date,
           current_meter = greatest(current_meter, ${b.final_meter ?? 0}), updated_at = now() where tenant_id = ${tenantId} and id = ${id} returning *`.execute(trx);
       return { asset: r.rows[0] };
     });
@@ -449,7 +449,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       const a = await asset(trx, tenantId, id, true);
       if (a.status === 'disposed') throw new HttpError(409, 'This asset has been disposed of; its passport is closed');
       const at = b.installed_at ? `${b.installed_at}T12:00:00Z` : new Date().toISOString();
-      const ins = await sql<any>`insert into gereji_asset_components (tenant_id, asset_id, serial_number, component_name, position_code, installed_at,
+      const ins = await sql<any>`insert into gulax_asset_components (tenant_id, asset_id, serial_number, component_name, position_code, installed_at,
           hours_since_new, cycles_since_new, hours_since_overhaul, life_limit_hours, installed_by)
         values (${tenantId}, ${id}, ${b.serial_number.toUpperCase()}, ${b.component_name}, ${b.position_code.toUpperCase()}, ${at}::timestamptz,
           ${b.hours_since_new}, ${b.cycles_since_new}, ${b.hours_since_overhaul}, ${b.life_limit_hours ?? null}, ${request.user.sub}) returning *`.execute(trx);
@@ -466,12 +466,12 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       await asset(trx, tenantId, id, true);
-      const c = (await sql<any>`select * from gereji_asset_components where tenant_id = ${tenantId} and asset_id = ${id} and id = ${componentId} for update`.execute(trx)).rows[0];
+      const c = (await sql<any>`select * from gulax_asset_components where tenant_id = ${tenantId} and asset_id = ${id} and id = ${componentId} for update`.execute(trx)).rows[0];
       if (!c) throw new HttpError(404, 'Component not found');
       if (c.removed_at) throw new HttpError(409, 'Already removed');
       const at = b.removed_at ? `${b.removed_at}T12:00:00Z` : new Date().toISOString();
       if (new Date(at) < new Date(c.installed_at)) throw new HttpError(400, 'It cannot come off before it was fitted');
-      const r = await sql<any>`update gereji_asset_components set removed_at = ${at}::timestamptz, status = ${b.status}, removed_reason = ${b.reason}, removed_by = ${request.user.sub}
+      const r = await sql<any>`update gulax_asset_components set removed_at = ${at}::timestamptz, status = ${b.status}, removed_reason = ${b.reason}, removed_by = ${request.user.sub}
         where tenant_id = ${tenantId} and id = ${componentId} returning *`.execute(trx);
       await history(trx, tenantId, id, request.user.sub, { type: 'component_removed', from: `${c.component_name} S/N ${c.serial_number} @ ${c.position_code}`, to: b.status, notes: b.reason, at });
       return { component: r.rows[0] };
@@ -483,7 +483,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const { serial } = z.object({ serial: text(80).min(2) }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => ({
-      installs: (await sql<any>`select k.*, a.permanent_code, a.name as asset_name from gereji_asset_components k join gereji_assets a on a.id = k.asset_id and a.tenant_id = k.tenant_id
+      installs: (await sql<any>`select k.*, a.permanent_code, a.name as asset_name from gulax_asset_components k join gulax_assets a on a.id = k.asset_id and a.tenant_id = k.tenant_id
         where k.tenant_id = ${tenantId} and lower(k.serial_number) = lower(${serial}) order by k.installed_at`.execute(trx)).rows,
     }));
   });
@@ -503,18 +503,18 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       if (at.getTime() > Date.now() + 5 * 60000) throw new HttpError(400, 'A fill cannot be in the future');
       // Readings must climb with time: no fill may sit between two later/earlier readings out of order.
       const near = (await sql<any>`select
-          (select max(meter_reading) from gereji_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id} and logged_at <= ${at.toISOString()}::timestamptz) as before_max,
-          (select min(meter_reading) from gereji_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id} and logged_at > ${at.toISOString()}::timestamptz) as after_min`.execute(trx)).rows[0];
+          (select max(meter_reading) from gulax_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id} and logged_at <= ${at.toISOString()}::timestamptz) as before_max,
+          (select min(meter_reading) from gulax_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id} and logged_at > ${at.toISOString()}::timestamptz) as after_min`.execute(trx)).rows[0];
       if (near.before_max != null && b.meter_reading < Number(near.before_max)) throw new HttpError(409, `An earlier fill already reads ${near.before_max}; check the meter reading`);
       if (near.after_min != null && b.meter_reading > Number(near.after_min)) throw new HttpError(409, `A later fill reads ${near.after_min}; check the meter reading or the time`);
       const total = Math.round(b.litres * b.unit_price * 100) / 100;
-      const ins = await sql<any>`insert into gereji_fuel_logs (tenant_id, asset_id, logged_at, meter_reading, litres, unit_price, total_cost, currency, full_tank,
+      const ins = await sql<any>`insert into gulax_fuel_logs (tenant_id, asset_id, logged_at, meter_reading, litres, unit_price, total_cost, currency, full_tank,
           load_kw, operating_hours_delta, source, external_ref, created_by)
         values (${tenantId}, ${id}, ${at.toISOString()}::timestamptz, ${b.meter_reading}, ${b.litres}, ${b.unit_price}, ${total}, ${await tenantCurrency(trx, tenantId)},
           ${b.full_tank}, ${b.load_kw ?? null}, ${b.operating_hours_delta ?? null}, ${b.source}, ${b.external_ref ?? null}, ${request.user.sub}) returning *`.execute(trx);
       if (b.meter_reading > Number(a.current_meter)) {
         await history(trx, tenantId, id, request.user.sub, { type: 'meter_reading', from: a.current_meter, to: b.meter_reading, notes: 'From a fuel fill', at: at.toISOString() });
-        await sql`update gereji_assets set current_meter = ${b.meter_reading}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+        await sql`update gulax_assets set current_meter = ${b.meter_reading}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       }
       return ins.rows[0];
     });
@@ -533,7 +533,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       const home = await tenantCurrency(trx, tenantId);
       const currency = (b.currency ?? home).toUpperCase();
       if (currency !== home && b.fx_rate === 1) throw new HttpError(400, `Give the rate to ${home} for a ${currency} cost`);
-      const ins = await sql<any>`insert into gereji_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, fx_rate, excludes_from_tco, source_doc_type, source_doc_id, notes, created_by)
+      const ins = await sql<any>`insert into gulax_asset_costs (tenant_id, asset_id, cost_date, category, amount, currency, fx_rate, excludes_from_tco, source_doc_type, source_doc_id, notes, created_by)
         values (${tenantId}, ${id}, ${b.cost_date}::date, ${b.category}, ${b.amount}, ${currency}, ${currency === home ? 1 : b.fx_rate},
           ${b.category === 'deposit' || b.category === 'loan_principal'}, ${b.source_doc_type ?? null}, ${b.source_doc_id ?? null}, ${b.notes ?? null}, ${request.user.sub}) returning *`.execute(trx);
       return ins.rows[0];
@@ -547,7 +547,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const { reason } = z.object({ reason: text(500).min(3) }).parse(request.body);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const r = await sql<any>`update gereji_asset_costs set voided_at = now(), voided_by = ${request.user.sub}, void_reason = ${reason}
+      const r = await sql<any>`update gulax_asset_costs set voided_at = now(), voided_by = ${request.user.sub}, void_reason = ${reason}
         where tenant_id = ${tenantId} and asset_id = ${id} and id = ${costId} and voided_at is null returning *`.execute(trx);
       if (!r.rows[0]) throw new HttpError(404, 'Cost not found or already voided');
       return { cost: r.rows[0] };
@@ -574,11 +574,11 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const row = await withTenant(tenantId, async trx => {
       await asset(trx, tenantId, id, true);
       if (b.is_primary) {
-        await sql`update gereji_asset_identifiers set is_primary = false
+        await sql`update gulax_asset_identifiers set is_primary = false
           where tenant_id = ${tenantId} and asset_id = ${id} and kind = ${b.kind} and retired_at is null`.execute(trx);
       }
       const ins = await sql<any>`
-        insert into gereji_asset_identifiers (
+        insert into gulax_asset_identifiers (
           tenant_id, asset_id, kind, raw_value, normalized_value, jurisdiction, issuer,
           trust_level, evidence_ref, is_primary, created_by
         ) values (
@@ -586,7 +586,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
           ${b.trust_level}, ${b.evidence_ref ?? null}, ${b.is_primary}, ${request.user.sub}
         ) returning *`.execute(trx);
       await sql`
-        insert into gereji_asset_history (
+        insert into gulax_asset_history (
           tenant_id, asset_id, event_type, to_value, notes, evidence_ref, trust_level, data_layer, actor_id
         ) values (
           ${tenantId}, ${id}, 'plate_change', ${`${b.kind}:${normalized}`},
@@ -614,13 +614,13 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       await exists(trx, 'customers', tenantId, b.to_customer_id, 'target customer');
       if (a.owner_customer_id === b.to_customer_id) throw new HttpError(409, 'Asset already belongs to that customer');
 
-      const openDisputes = await sql<any>`select 1 from gereji_asset_disputes where tenant_id = ${tenantId} and asset_id = ${id} and status = 'open' limit 1`.execute(trx);
+      const openDisputes = await sql<any>`select 1 from gulax_asset_disputes where tenant_id = ${tenantId} and asset_id = ${id} and status = 'open' limit 1`.execute(trx);
       if (openDisputes.rows.length) throw new HttpError(409, 'Asset has an unresolved dispute; resolve before transferring ownership');
 
       const activeEncumbrance = await sql<any>`
         select 1
-        from gereji_finance_agreements ag
-        join gereji_finance_applications app on app.id = ag.application_id
+        from gulax_finance_agreements ag
+        join gulax_finance_applications app on app.id = ag.application_id
         where (ag.origin_tenant_id = ${tenantId}::uuid or ag.provider_tenant_id = ${tenantId}::uuid)
           and app.asset_id = ${id}::uuid
           and ag.stage in ('contracted', 'conditions_met', 'disbursed', 'dealer_received', 'handed_over', 'repaying')
@@ -631,7 +631,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       }
 
       const activeHire = await sql<any>`
-        select 1 from gereji_hire_contracts
+        select 1 from gulax_hire_contracts
         where tenant_id = ${tenantId}::uuid and asset_id = ${id}::uuid and status in ('reserved', 'out', 'returned')
         limit 1
       `.execute(trx);
@@ -640,7 +640,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
       }
 
       const ins = await sql<any>`
-        insert into gereji_asset_transfers (
+        insert into gulax_asset_transfers (
           tenant_id, asset_id, from_customer_id, to_customer_id, status, encumbrance_cleared, evidence_ref, notes, initiated_by
         ) values (
           ${tenantId}, ${id}, ${a.owner_customer_id ?? null}, ${b.to_customer_id}, 'initiated', true, ${b.evidence_ref ?? null}, ${b.notes ?? null}, ${request.user.sub}
@@ -656,18 +656,18 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const a = await asset(trx, tenantId, id, true);
-      const t = (await sql<any>`select * from gereji_asset_transfers where tenant_id = ${tenantId} and asset_id = ${id} and id = ${transferId} for update`.execute(trx)).rows[0];
+      const t = (await sql<any>`select * from gulax_asset_transfers where tenant_id = ${tenantId} and asset_id = ${id} and id = ${transferId} for update`.execute(trx)).rows[0];
       if (!t) throw new HttpError(404, 'Transfer request not found');
       if (t.status !== 'initiated') throw new HttpError(409, `Transfer is already ${t.status}`);
 
-      await sql`update gereji_asset_transfers set status = 'accepted', accepted_by = ${request.user.sub}, completed_at = now()
+      await sql`update gulax_asset_transfers set status = 'accepted', accepted_by = ${request.user.sub}, completed_at = now()
         where tenant_id = ${tenantId} and id = ${transferId}`.execute(trx);
-      await sql`update gereji_assets set owner_customer_id = ${t.to_customer_id}, updated_at = now()
+      await sql`update gulax_assets set owner_customer_id = ${t.to_customer_id}, updated_at = now()
         where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
 
       // Append transfer event without placing prior owner PII inside immutable history payload
       await sql`
-        insert into gereji_asset_history (
+        insert into gulax_asset_history (
           tenant_id, asset_id, event_type, from_value, to_value, notes, evidence_ref, trust_level, data_layer, actor_id
         ) values (
           ${tenantId}, ${id}, 'owner_change',
@@ -686,7 +686,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const r = await sql<any>`
-        update gereji_asset_transfers set status = 'cancelled', cancelled_at = now()
+        update gulax_asset_transfers set status = 'cancelled', cancelled_at = now()
         where tenant_id = ${tenantId} and asset_id = ${id} and id = ${transferId} and status = 'initiated'
         returning *`.execute(trx);
       if (!r.rows[0]) throw new HttpError(404, 'Pending transfer not found');
@@ -706,7 +706,7 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const dispute = await withTenant(tenantId, async trx => {
       await asset(trx, tenantId, id);
       const ins = await sql<any>`
-        insert into gereji_asset_disputes (tenant_id, asset_id, history_id, transfer_id, reason, opened_by)
+        insert into gulax_asset_disputes (tenant_id, asset_id, history_id, transfer_id, reason, opened_by)
         values (${tenantId}, ${id}, ${b.history_id ?? null}, ${b.transfer_id ?? null}, ${b.reason}, ${request.user.sub})
         returning *`.execute(trx);
       return ins.rows[0];
@@ -723,15 +723,15 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async trx => {
       const a = await asset(trx, tenantId, id);
       const identifiers = (await sql<any>`select id, kind, normalized_value, jurisdiction, issuer, trust_level, is_primary, retired_at
-        from gereji_asset_identifiers where tenant_id = ${tenantId} and asset_id = ${id} order by is_primary desc, created_at desc`.execute(trx)).rows;
+        from gulax_asset_identifiers where tenant_id = ${tenantId} and asset_id = ${id} order by is_primary desc, created_at desc`.execute(trx)).rows;
       const events = (await sql<any>`select id, event_type, trust_level, data_layer, effective_at, created_at,
           case when ${allowPrivate} or data_layer in ('public_technical', 'eligible_transferable_history') then from_value else '[REDACTED]' end as from_value,
           case when ${allowPrivate} or data_layer in ('public_technical', 'eligible_transferable_history') then to_value else '[REDACTED]' end as to_value,
           case when ${allowPrivate} or data_layer in ('public_technical', 'eligible_transferable_history') then notes else '[REDACTED]' end as notes,
           evidence_ref, provenance_org
-        from gereji_asset_history where tenant_id = ${tenantId} and asset_id = ${id} order by effective_at desc`.execute(trx)).rows;
+        from gulax_asset_history where tenant_id = ${tenantId} and asset_id = ${id} order by effective_at desc`.execute(trx)).rows;
       const components = (await sql<any>`select id, component_name, serial_number, position_code, installed_at, removed_at, status
-        from gereji_asset_components where tenant_id = ${tenantId} and asset_id = ${id} order by installed_at desc`.execute(trx)).rows;
+        from gulax_asset_components where tenant_id = ${tenantId} and asset_id = ${id} order by installed_at desc`.execute(trx)).rows;
       return {
         passport: {
           id: a.id,

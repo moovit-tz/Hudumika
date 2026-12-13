@@ -25,9 +25,9 @@ function splitTitle(title: string): [string, string] {
   return [parts.join(" ") + " ", last]
 }
 
-export function openGerejiSearch() {
+export function openGulaxSearch() {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("gereji:open-search"))
+    window.dispatchEvent(new CustomEvent("gulax:open-search"))
   }
 }
 
@@ -132,7 +132,7 @@ export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBan
           <button
             type="button"
             className="vx-banner-search-btn"
-            onClick={openGerejiSearch}
+            onClick={openGulaxSearch}
             aria-label="Open search"
             title="Search (⌘K or ⌘/)"
           >

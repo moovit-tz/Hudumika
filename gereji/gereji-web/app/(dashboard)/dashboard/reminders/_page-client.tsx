@@ -15,7 +15,7 @@ export default function RemindersPage() {
 
   async function load() {
     setErr("")
-    const res = await fetch("/api/gereji-v2/reminders")
+    const res = await fetch("/api/gulax-v2/reminders")
     if (res.ok) {
       const d = await res.json()
       setReminders(d.reminders ?? [])
@@ -30,7 +30,7 @@ export default function RemindersPage() {
 
   async function runEval() {
     setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/reminders/run-evaluation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
+    const res = await fetch("/api/gulax-v2/reminders/run-evaluation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
     const d = await res.json().catch(() => ({}))
     if (res.ok) {
       setMsg(
@@ -45,7 +45,7 @@ export default function RemindersPage() {
   async function retryReminder(id: string) {
     setMsg(""); setErr(""); setRetryingId(id)
     try {
-      const res = await fetch(`/api/gereji-v2/reminders/${id}/retry`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
+      const res = await fetch(`/api/gulax-v2/reminders/${id}/retry`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
       const d = await res.json().catch(() => ({}))
       if (res.ok) {
         const st = d.reminder?.delivery_state ?? "updated"

@@ -6,7 +6,7 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { checkAppUsageLimit, incrementAppUsage } from '../lib/usage.js';
 import { SmsService } from '../services/sms.service.js';
 import {
-} from '../lib/gereji-lifecycle-engine.js';
+} from '../lib/gulax-lifecycle-engine.js';
 
 class HttpError extends Error {
   constructor(public statusCode: number, message: string) {
@@ -17,18 +17,18 @@ class HttpError extends Error {
 const uuid = z.string().uuid();
 
 /**
- * Full Gulax Lifecycle Platform API (`/v1/gereji/platform/*`):
+ * Full Gulax Lifecycle Platform API (`/v1/gulax/platform/*`):
  * - Real model/parts catalogue & idempotent ingestion + provenance + media
  * - Interactive versioned clickable parts diagrams & hotspot editor (5 asset classes)
  * - Permanent asset passport, custody/plate/meter history & serialized component config
  * - Parking, yard spaces, car wash & unified visit billing with concurrency guards
- * - (batch recalls now live in gereji-recalls.routes.ts)
+ * - (batch recalls now live in gulax-recalls.routes.ts)
  * - Quick cost calculator with immutable quote snapshots
  * - Fuel deterioration, lifetime TCO & offline field sync deduplication
  */
-export async function gerejiPlatformRoutes(server: FastifyInstance) {
+export async function gulaxPlatformRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
 
   server.setErrorHandler((err: any, _req, reply) => {
     const code = err?.statusCode ?? (err?.name === 'ZodError' ? 400 : 500);
@@ -45,7 +45,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        SELECT * FROM gereji_model_catalog
+        SELECT * FROM gulax_model_catalog
         WHERE tenant_id = ${tenantId}::uuid
           AND (${q.asset_class ?? null}::text IS NULL OR asset_class = ${q.asset_class ?? null})
           AND (${q.q ?? null}::text IS NULL OR make ILIKE ${'%' + (q.q ?? '') + '%'} OR model ILIKE ${'%' + (q.q ?? '') + '%'})
@@ -67,21 +67,21 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
       const res = await sql<any>`
         SELECT p.*,
           COALESCE((
-            SELECT json_agg(m.*) FROM gereji_media_assets m
+            SELECT json_agg(m.*) FROM gulax_media_assets m
             WHERE m.tenant_id = ${tenantId}::uuid AND m.entity_type = 'part' AND m.entity_id = p.id
           ), '[]'::json) AS media,
           COALESCE((
-            SELECT SUM(l.quantity_on_hand - l.quantity_reserved) FROM gereji_stock_lots l
+            SELECT SUM(l.quantity_on_hand - l.quantity_reserved) FROM gulax_stock_lots l
             WHERE l.tenant_id = ${tenantId}::uuid AND l.part_id = p.id AND l.status = 'available'
           ), 0)::numeric AS available_stock,
           CASE
             WHEN ${q.model_catalog_id ?? null}::uuid IS NULL THEN NULL
             ELSE EXISTS (
-              SELECT 1 FROM gereji_part_fitment f
+              SELECT 1 FROM gulax_part_fitment f
               WHERE f.tenant_id = ${tenantId}::uuid AND f.part_id = p.id AND f.model_catalog_id = ${q.model_catalog_id ?? null}::uuid
             )
           END AS compatible_with_model
-        FROM gereji_parts_catalog p
+        FROM gulax_parts_catalog p
         WHERE p.tenant_id = ${tenantId}::uuid
           AND (${q.asset_class ?? null}::text IS NULL OR p.asset_class = ${q.asset_class ?? null})
           AND (${q.q ?? null}::text IS NULL OR p.sku ILIKE ${'%' + (q.q ?? '') + '%'} OR p.oem_pn ILIKE ${'%' + (q.q ?? '') + '%'} OR p.name ILIKE ${'%' + (q.q ?? '') + '%'})
@@ -130,7 +130,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
 
     return withTenant(tenantId, async (trx) => {
       const impRes = await sql<any>`
-        INSERT INTO gereji_catalog_imports (tenant_id, source_name, license_terms, territory, rows_total, created_by)
+        INSERT INTO gulax_catalog_imports (tenant_id, source_name, license_terms, territory, rows_total, created_by)
         VALUES (${tenantId}::uuid, ${body.source_name}, ${body.license_terms}, ${body.territory}, ${body.models.length + body.parts.length}, ${actorId}::uuid)
         RETURNING *
       `.execute(trx);
@@ -142,7 +142,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
 
       for (const m of body.models) {
         const existing = await sql<any>`
-          SELECT id FROM gereji_model_catalog
+          SELECT id FROM gulax_model_catalog
           WHERE tenant_id = ${tenantId}::uuid
             AND asset_class = ${m.asset_class}
             AND lower(make) = lower(${m.make})
@@ -157,7 +157,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
           modelIdByKey.set(`${m.make.toLowerCase()}::${m.model.toLowerCase()}`, existing.rows[0].id);
         } else {
           const ins = await sql<any>`
-            INSERT INTO gereji_model_catalog (
+            INSERT INTO gulax_model_catalog (
               tenant_id, asset_class, make, model, generation, market, prod_year_from, prod_year_to,
               engine_code, vin_rule, source_name, source_license, source_territory
             ) VALUES (
@@ -173,7 +173,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
 
       for (const p of body.parts) {
         const existing = await sql<any>`
-          SELECT id FROM gereji_parts_catalog WHERE tenant_id = ${tenantId}::uuid AND lower(sku) = lower(${p.sku}) LIMIT 1
+          SELECT id FROM gulax_parts_catalog WHERE tenant_id = ${tenantId}::uuid AND lower(sku) = lower(${p.sku}) LIMIT 1
         `.execute(trx);
         let partId: string;
         if (existing.rows.length > 0) {
@@ -181,7 +181,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
           partId = existing.rows[0].id;
         } else {
           const ins = await sql<any>`
-            INSERT INTO gereji_parts_catalog (
+            INSERT INTO gulax_parts_catalog (
               tenant_id, sku, oem_pn, name, asset_class, category, list_price, currency,
               provenance_tier, provenance_issuer, source_license, import_batch_id
             ) VALUES (
@@ -194,7 +194,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
           partId = ins.rows[0].id;
           if (p.image_url) {
             await sql`
-              INSERT INTO gereji_media_assets (tenant_id, entity_type, entity_id, url, view_type, depicts_exact_item, source, rights)
+              INSERT INTO gulax_media_assets (tenant_id, entity_type, entity_id, url, view_type, depicts_exact_item, source, rights)
               VALUES (${tenantId}::uuid, 'part', ${partId}::uuid, ${p.image_url}, 'general', true, ${body.source_name}, ${p.image_rights ?? body.license_terms})
             `.execute(trx);
           }
@@ -203,7 +203,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
           const mid = modelIdByKey.get(`${p.model_make.toLowerCase()}::${p.model_name.toLowerCase()}`);
           if (mid) {
             await sql`
-              INSERT INTO gereji_part_fitment (tenant_id, part_id, model_catalog_id, evidence_note)
+              INSERT INTO gulax_part_fitment (tenant_id, part_id, model_catalog_id, evidence_note)
               VALUES (${tenantId}::uuid, ${partId}::uuid, ${mid}::uuid, ${'Imported from ' + body.source_name})
               ON CONFLICT DO NOTHING
             `.execute(trx);
@@ -212,7 +212,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
       }
 
       await sql`
-        UPDATE gereji_catalog_imports
+        UPDATE gulax_catalog_imports
         SET rows_inserted = ${inserted}, rows_skipped = ${skipped}
         WHERE tenant_id = ${tenantId}::uuid AND id = ${batchId}::uuid
       `.execute(trx);
@@ -226,15 +226,15 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async (trx) => {
       const byClass = await sql<any>`
         SELECT asset_class, COUNT(*)::int AS models, COUNT(DISTINCT make)::int AS manufacturers
-        FROM gereji_model_catalog WHERE tenant_id = ${tenantId}::uuid GROUP BY asset_class ORDER BY models DESC
+        FROM gulax_model_catalog WHERE tenant_id = ${tenantId}::uuid GROUP BY asset_class ORDER BY models DESC
       `.execute(trx);
       const partsByClass = await sql<any>`
         SELECT asset_class, COUNT(*)::int AS parts,
           COUNT(*) FILTER (WHERE provenance_tier = 'verified_genuine')::int AS verified_genuine
-        FROM gereji_parts_catalog WHERE tenant_id = ${tenantId}::uuid GROUP BY asset_class ORDER BY parts DESC
+        FROM gulax_parts_catalog WHERE tenant_id = ${tenantId}::uuid GROUP BY asset_class ORDER BY parts DESC
       `.execute(trx);
       const imports = await sql<any>`
-        SELECT * FROM gereji_catalog_imports WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 20
+        SELECT * FROM gulax_catalog_imports WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 20
       `.execute(trx);
       return { models_by_class: byClass.rows, parts_by_class: partsByClass.rows, imports: imports.rows };
     });
@@ -257,11 +257,11 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
                 'part_sku', p.sku, 'part_name', p.name, 'part_price', p.list_price, 'part_currency', p.currency
               ) ORDER BY h.region_key
             )
-            FROM gereji_diagram_hotspots h
-            LEFT JOIN gereji_parts_catalog p ON p.id = h.part_id AND p.tenant_id = ${tenantId}::uuid
+            FROM gulax_diagram_hotspots h
+            LEFT JOIN gulax_parts_catalog p ON p.id = h.part_id AND p.tenant_id = ${tenantId}::uuid
             WHERE h.tenant_id = ${tenantId}::uuid AND h.diagram_id = d.id AND h.revision = d.revision
           ), '[]'::json) AS hotspots
-        FROM gereji_diagrams d
+        FROM gulax_diagrams d
         WHERE d.tenant_id = ${tenantId}::uuid
           AND (${q.asset_class ?? null}::text IS NULL OR d.asset_class = ${q.asset_class ?? null})
         ORDER BY d.asset_class, d.code, d.revision DESC
@@ -293,13 +293,13 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const prev = await sql<any>`
-        SELECT COALESCE(MAX(revision), 0)::int AS rev FROM gereji_diagrams
+        SELECT COALESCE(MAX(revision), 0)::int AS rev FROM gulax_diagrams
         WHERE tenant_id = ${tenantId}::uuid AND lower(code) = lower(${body.code})
       `.execute(trx);
       const nextRev = (prev.rows[0]?.rev ?? 0) + 1;
 
       const ins = await sql<any>`
-        INSERT INTO gereji_diagrams (tenant_id, code, title, asset_class, view_type, is_generic, artwork_svg, rights_label, revision, status)
+        INSERT INTO gulax_diagrams (tenant_id, code, title, asset_class, view_type, is_generic, artwork_svg, rights_label, revision, status)
         VALUES (${tenantId}::uuid, ${body.code}, ${body.title}, ${body.asset_class}, ${body.view_type}, ${body.is_generic}, ${body.artwork_svg}, ${body.rights_label}, ${nextRev}, 'published')
         RETURNING *
       `.execute(trx);
@@ -307,7 +307,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
 
       for (const h of body.hotspots) {
         await sql`
-          INSERT INTO gereji_diagram_hotspots (
+          INSERT INTO gulax_diagram_hotspots (
             tenant_id, diagram_id, revision, region_key, label, assembly_name, shape_type, coords_rel, part_id, fitment_confirmed
           ) VALUES (
             ${tenantId}::uuid, ${diagram.id}::uuid, ${nextRev}, ${h.region_key}, ${h.label}, ${h.assembly_name},
@@ -320,14 +320,14 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
     });
   });
 
-  // Asset passports, fuel and TCO moved to gereji-assets.routes.ts (/v1/gereji/assets, migrations 952–953).
+  // Asset passports, fuel and TCO moved to gulax-assets.routes.ts (/v1/gulax/assets, migrations 952–953).
 
-  // Yard, parking, wash and visits moved to gereji-yard.routes.ts (/v1/gereji/yard, migration 951).
+  // Yard, parking, wash and visits moved to gulax-yard.routes.ts (/v1/gulax/yard, migration 951).
 
-  // Batch recalls moved to gereji-recalls.routes.ts (/v1/gereji/recalls, migration 964): holds enforced in
-  // InventoryService, accounting from real stock movements rather than gereji_stock_lots.
+  // Batch recalls moved to gulax-recalls.routes.ts (/v1/gulax/recalls, migration 964): holds enforced in
+  // InventoryService, accounting from real stock movements rather than gulax_stock_lots.
 
-  // The quick calculator now builds a draft estimate (/v1/gereji/estimates) so its prices are snapshotted once,
+  // The quick calculator now builds a draft estimate (/v1/gulax/estimates) so its prices are snapshotted once,
   // in the same place as every other quote; fuel analytics and offline sync live with the asset routes.
 
   // ── Governed Reminder Dispatch Bridge (In-App + SMS Plan Allowance) ───
@@ -354,13 +354,13 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
         const ins = await trx.insertInto('notifications').values({
           tenant_id: tenantId,
           user_id: body.recipient_user_id!,
-          app: 'gereji',
+          app: 'gulax',
           type: 'reminder',
           title: body.subject.slice(0, 200),
           message: body.message.slice(0, 1000),
           link: body.link ?? '/dashboard/customer-portal',
           metadata: JSON.stringify({ entity_id: body.entity_id ?? null }),
-          entity_type: 'gereji_service_reminder',
+          entity_type: 'gulax_service_reminder',
           entity_id: body.entity_id ?? null,
           channel: 'IN_APP',
         } as any).returning('id').executeTakeFirst();
@@ -410,7 +410,7 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
       const smsRes = await SmsService.sendNow(tenantId, actorId, {
         to: body.recipient_phone,
         body: `Gulax: ${body.message}`,
-        sourceApp: 'gereji',
+        sourceApp: 'gulax',
         contactName: body.recipient_name ?? undefined,
       });
       if (smsRes.success) {

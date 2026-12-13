@@ -57,14 +57,14 @@ const productOf: Record<string, string> = {};
 async function orders(t: TestTenant, channel: string, lines: number) {
   if (!productOf[t.tenantId]) {
     await withTenant(t.tenantId, async trx => {
-      await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+      await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
       await GLService.seedChartOfAccounts(trx, t.tenantId);
     });
-    const p = await app.inject({ method: 'POST', url: '/v1/gereji/store/products', headers: authHeaders(t.token),
+    const p = await app.inject({ method: 'POST', url: '/v1/gulax/store/products', headers: authHeaders(t.token),
       payload: { name: 'FIXTURE brake pad set', code: `FX-${crypto.randomUUID().slice(0, 8)}`, sale_price: 50000, purchase_price: 30000, unit: 'each', status: 'active', opening_stock: 1000 } });
     productOf[t.tenantId] = ok(p, 201).id;
   }
-  const r = await app.inject({ method: 'POST', url: '/v1/gereji/store/orders', headers: authHeaders(t.token), payload: {
+  const r = await app.inject({ method: 'POST', url: '/v1/gulax/store/orders', headers: authHeaders(t.token), payload: {
     request_key: crypto.randomUUID(), source: channel, customer_name: 'Amina Juma', customer_email: 'amina.juma@example.invalid', customer_phone: '+255700000001',
     items: Array.from({ length: lines }, () => ({ product_id: productOf[t.tenantId], quantity: 1 })) } });
   ok(r, 201);
@@ -164,12 +164,12 @@ describe('data control plane and data products', () => {
     const fields = ok(await get('steward', '/v1/staff/data/fields?source=parts_demand')).fields;
     expect(fields.length).toBe(restoreFields.length);
     // A personal field can never be made commercial.
-    const personal = ok(await get('steward', '/v1/staff/data/fields?table=gereji_store_orders&q=customer_phone')).fields[0];
+    const personal = ok(await get('steward', '/v1/staff/data/fields?table=gulax_store_orders&q=customer_phone')).fields[0];
     expect(personal.classification).toBe('personal');
     expect(status(await send('steward', 'PUT', `/v1/staff/data/fields/${personal.id}`, { classification: 'personal', authorized_uses: ['commercial'], commercial_eligible: true }))).toBe(400);
     ok(await send('steward', 'PUT', '/v1/staff/data/fields', { ids: fields.map((f: any) => f.id), patch: { classification: 'internal', authorized_uses: ['operations', 'monitoring', 'commercial'], commercial_eligible: true } }));
     defV1 = ok(await send('analyst', 'POST', '/v1/staff/data/definitions', defBody()), 201).definition;
-    expect(defV1.lineage).toContain('gereji_store_order_items.quantity');
+    expect(defV1.lineage).toContain('gulax_store_order_items.quantity');
   });
 
   it('computes commercial cells from consenting sellers only, with suppression intact', async () => {

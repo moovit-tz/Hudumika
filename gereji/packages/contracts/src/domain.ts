@@ -200,7 +200,7 @@ export interface GulaxEventEnvelope<TPayload = Record<string, unknown>> {
   event_type: GulaxEventType;
   schema_version: '1.0';
   occurred_at_utc: string;
-  producer: 'gereji-api' | 'hudumika-api';
+  producer: 'gulax-api' | 'hudumika-api';
   tenant_id: string;
   relationship_scope?: string[];
   aggregate_type: string;

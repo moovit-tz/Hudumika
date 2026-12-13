@@ -136,7 +136,7 @@ const SLOGANS: Partial<Record<AppId, string>> = {
   tuma:         'Parcel logistics — booking, dispatch, delivery tracking & agent management',
   lexcore:      'Legal practice management — matters, time/billing, trust accounts & conflicts',
   ngao:         'Privacy & data protection compliance — assessments, registers & incident response',
-  gereji:       'Automotive workshop — vehicle records, job cards, estimates, labour & parts',
+  gulax:       'Automotive workshop — vehicle records, job cards, estimates, labour & parts',
   pulse:        'Marketing — audiences, email & SMS campaigns, journeys, social, ads and attribution',
 };
 

@@ -46,8 +46,8 @@
 }
 
 /* ── Classic Dark (Warm Obsidian-Titanium) ─────────────────────────────────── */
-html[data-gereji-skin="classic"][data-theme="dark"] .bl-chr-subnav,
-html[data-gereji-skin="classic"][data-theme="dark"] .bl-chr-shell {
+html[data-gulax-skin="classic"][data-theme="dark"] .bl-chr-subnav,
+html[data-gulax-skin="classic"][data-theme="dark"] .bl-chr-shell {
   --chr-bg-plate: linear-gradient(155deg, #272a23 0%, #1e211b 52%, #171914 100%);
   --chr-bg-hero: linear-gradient(132deg, #2c3027 0%, #20231d 48%, #171a15 84%, #1e211b 100%);
   --chr-bg-recess: linear-gradient(180deg, #131510 0%, #191c16 100%);
@@ -71,8 +71,8 @@ html[data-gereji-skin="classic"][data-theme="dark"] .bl-chr-shell {
 }
 
 /* ── Atmosphere Light (Cool Chalk-Platinum Chromium) ───────────────────────── */
-html[data-gereji-skin="atmosphere"] .bl-chr-subnav,
-html[data-gereji-skin="atmosphere"] .bl-chr-shell {
+html[data-gulax-skin="atmosphere"] .bl-chr-subnav,
+html[data-gulax-skin="atmosphere"] .bl-chr-shell {
   --chr-bg-plate: var(--am-raise-bg, linear-gradient(155deg, #f7f9fb 0%, #edf1f5 100%));
   --chr-bg-hero: linear-gradient(132deg, #ffffff 0%, #f3f6fa 44%, #e5ecf3 84%, #eef2f7 100%);
   --chr-bg-recess: var(--am-well-bg, #e4eaf0);
@@ -99,8 +99,8 @@ html[data-gereji-skin="atmosphere"] .bl-chr-shell {
 }
 
 /* ── Atmosphere Dark (Graphite & Tangerine Chromium) ───────────────────────── */
-html[data-gereji-skin="atmosphere"][data-theme="dark"] .bl-chr-subnav,
-html[data-gereji-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
+html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-subnav,
+html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
   --chr-bg-plate: var(--am-raise-bg, linear-gradient(160deg, #2e343d, #262b33));
   --chr-bg-hero: linear-gradient(132deg, #323944 0%, #262b34 48%, #1d2129 84%, #242932 100%);
   --chr-bg-recess: var(--am-well-bg, #171b21);

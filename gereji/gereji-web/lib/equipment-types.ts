@@ -1,7 +1,7 @@
 /**
  * What each kind of equipment is called and which facts matter for it.
  *
- * Keys are the industry keys from gereji-api lib/industry-templates.ts (the same keys the
+ * Keys are the industry keys from gulax-api lib/industry-templates.ts (the same keys the
  * workspace enables under Industries), so "What are you registering?" offers exactly the
  * industries this workspace works in. Identifier labels, meters, sign-off qualification and
  * service-report fields mirror those templates; the spec fields are the facts a technician
@@ -213,7 +213,7 @@ export const METER_NAME: Record<MeterUnit, string> = {
   km: "Kilometres", miles: "Miles", engine_hours: "Engine / run hours", hydraulic_hours: "Hydraulic hours", flight_hours: "Flight hours", cycles: "Cycles",
 }
 
-/** Industries whose service must be signed off by a licensed person (mirrors gereji-api checkQualifiedSignOff). */
+/** Industries whose service must be signed off by a licensed person (mirrors gulax-api checkQualifiedSignOff). */
 export function needsLicensedSignOff(industryKey: string | null | undefined, assetClass?: string | null, specialistMeta?: unknown): boolean {
   if (industryKey === "aviation") return true
   if (assetClass && ["aircraft", "helicopter", "aviation", "drone", "airframe"].includes(assetClass)) return true

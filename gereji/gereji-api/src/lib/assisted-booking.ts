@@ -43,7 +43,7 @@ export async function recordBookingAudit(
   },
 ) {
   await sql`
-    INSERT INTO gereji_booking_audit_log (
+    INSERT INTO gulax_booking_audit_log (
       tenant_id, booking_id, action, actor_user_id, actor_role, actor_name,
       actor_scope, channel, reason, detail
     ) VALUES (
@@ -85,7 +85,7 @@ export async function reserveBookingUnits(
   for (const item of params.parts) {
     const qty = Math.max(1, Number(item.quantity ?? 1));
     const uRes = await sql<any>`
-      SELECT * FROM gereji_transactable_units
+      SELECT * FROM gulax_transactable_units
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${item.unit_id}::uuid
       FOR UPDATE
     `.execute(trx);
@@ -110,7 +110,7 @@ export async function reserveBookingUnits(
         throw new BookingConflictError(409, `Part ${unit.name} (${unit.serial_number}) is currently ${unit.availability_state}`);
       }
       const cRes = await sql<{ id: string }>`
-        INSERT INTO gereji_unit_commitments (
+        INSERT INTO gulax_unit_commitments (
           tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
           quantity, starts_at, ends_at, notes, committed_by
         ) VALUES (
@@ -123,7 +123,7 @@ export async function reserveBookingUnits(
         RETURNING id
       `.execute(trx);
       await sql`
-        UPDATE gereji_transactable_units SET availability_state = 'reserved', updated_at = now()
+        UPDATE gulax_transactable_units SET availability_state = 'reserved', updated_at = now()
         WHERE tenant_id = ${params.tenantId}::uuid AND id = ${unit.id}::uuid
       `.execute(trx);
       reservedParts.push({
@@ -141,7 +141,7 @@ export async function reserveBookingUnits(
         throw new BookingConflictError(409, `Insufficient stock for ${unit.name}: ${avail} left`);
       }
       const cRes = await sql<{ id: string }>`
-        INSERT INTO gereji_unit_commitments (
+        INSERT INTO gulax_unit_commitments (
           tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
           quantity, starts_at, ends_at, notes, committed_by
         ) VALUES (
@@ -154,7 +154,7 @@ export async function reserveBookingUnits(
         RETURNING id
       `.execute(trx);
       await sql`
-        UPDATE gereji_transactable_units
+        UPDATE gulax_transactable_units
         SET stock_quantity = stock_quantity - ${qty},
             availability_state = CASE WHEN stock_quantity - ${qty} <= 0 THEN 'reserved' ELSE 'available' END,
             updated_at = now()
@@ -174,7 +174,7 @@ export async function reserveBookingUnits(
 
   for (const r of params.rentals) {
     const uRes = await sql<any>`
-      SELECT * FROM gereji_transactable_units
+      SELECT * FROM gulax_transactable_units
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${r.unit_id}::uuid
       FOR UPDATE
     `.execute(trx);
@@ -187,7 +187,7 @@ export async function reserveBookingUnits(
       throw new BookingConflictError(409, `Rental unit ${unit.name} is currently ${unit.availability_state}`);
     }
     const cRes = await sql<{ id: string }>`
-      INSERT INTO gereji_unit_commitments (
+      INSERT INTO gulax_unit_commitments (
         tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
         quantity, starts_at, ends_at, notes, committed_by
       ) VALUES (
@@ -200,7 +200,7 @@ export async function reserveBookingUnits(
       RETURNING id
     `.execute(trx);
     await sql`
-      UPDATE gereji_transactable_units SET availability_state = 'reserved', updated_at = now()
+      UPDATE gulax_transactable_units SET availability_state = 'reserved', updated_at = now()
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${unit.id}::uuid
     `.execute(trx);
     reservedRentals.push({
@@ -224,8 +224,8 @@ export async function releaseBookingUnits(
 ) {
   const commitments = await sql<any>`
     SELECT c.*, u.serial_number
-    FROM gereji_unit_commitments c
-    JOIN gereji_transactable_units u ON u.id = c.unit_id AND u.tenant_id = c.tenant_id
+    FROM gulax_unit_commitments c
+    JOIN gulax_transactable_units u ON u.id = c.unit_id AND u.tenant_id = c.tenant_id
     WHERE c.tenant_id = ${params.tenantId}::uuid
       AND c.reference_id = ${params.bookingId}::uuid
       AND c.status = 'active'
@@ -234,7 +234,7 @@ export async function releaseBookingUnits(
 
   for (const c of commitments.rows) {
     await sql`
-      UPDATE gereji_unit_commitments
+      UPDATE gulax_unit_commitments
       SET status = 'released', released_at = now(),
           notes = COALESCE(notes || ' | ', '') || ${`Cancelled ${params.bookingNumber}: ${params.reason}`}
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${c.id}::uuid
@@ -242,14 +242,14 @@ export async function releaseBookingUnits(
 
     if (c.serial_number || c.commitment_type === 'rental_reservation') {
       await sql`
-        UPDATE gereji_transactable_units
+        UPDATE gulax_transactable_units
         SET availability_state = 'available', updated_at = now()
         WHERE tenant_id = ${params.tenantId}::uuid AND id = ${c.unit_id}::uuid
       `.execute(trx);
     } else {
       const qty = Number(c.quantity ?? 1);
       await sql`
-        UPDATE gereji_transactable_units
+        UPDATE gulax_transactable_units
         SET stock_quantity = stock_quantity + ${qty}, availability_state = 'available', updated_at = now()
         WHERE tenant_id = ${params.tenantId}::uuid AND id = ${c.unit_id}::uuid
       `.execute(trx);
@@ -291,7 +291,7 @@ export async function dispatchBookingNotifications(
   ) => {
     const id = crypto.randomUUID();
     await sql`
-      INSERT INTO gereji_local_comms_capture (id, tenant_id, channel, recipient, subject, body, action_links)
+      INSERT INTO gulax_local_comms_capture (id, tenant_id, channel, recipient, subject, body, action_links)
       VALUES (
         ${id}::uuid, ${params.tenantId}::uuid, ${channel}, ${recipient}, ${subject}, ${body},
         ${JSON.stringify({ booking_id: params.bookingId, booking_number: params.bookingNumber, event: params.eventLabel })}::jsonb
@@ -307,7 +307,7 @@ export async function dispatchBookingNotifications(
         app, entity_type, entity_id, entity_label, created_at
       ) VALUES (
         ${params.tenantId}::uuid, ${userId}::uuid, ${title}, ${msg}, ${type}, 'in_app', false, ${link},
-        'gereji', 'booking', ${params.bookingId}, ${params.bookingNumber}, now()
+        'gulax', 'booking', ${params.bookingId}, ${params.bookingNumber}, now()
       )
     `.execute(trx);
   };

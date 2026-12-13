@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { provenanceStatus, verifies, type Evidence } from '../lib/gereji-provenance.js';
+import { provenanceStatus, verifies, type Evidence } from '../lib/gulax-provenance.js';
 
 const e = (kind: Evidence['kind'], result: Evidence['result'] = 'pass', extra: Partial<Evidence> = {}): Evidence => ({ kind, result, checked_on: '2027-01-10', ...extra });
 

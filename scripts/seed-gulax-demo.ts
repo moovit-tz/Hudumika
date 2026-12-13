@@ -1,9 +1,9 @@
 /**
- * Idempotent full-stack demo seeder for Gereji (Moovit Mobility Limited).
+ * Idempotent full-stack demo seeder for Gulax (Moovit Mobility Limited).
  * Calls the real live Hudumika API (http://localhost:3001/v1/*) so every record
  * passes validation, creates real FinOps/inventory/audit links, and is 100% editable.
  *
- * Run: npx tsx scripts/seed-gereji-demo.ts
+ * Run: npx tsx scripts/seed-gulax-demo.ts
  */
 import crypto from "crypto"
 import path from "path"
@@ -69,7 +69,7 @@ function logSection(title: string) {
 
 async function main() {
   // 0. Health check
-  const me = await api("GET", "/v1/gereji/me")
+  const me = await api("GET", "/v1/gulax/me")
   if (!me.ok) {
     throw new Error(`API unreachable or auth failed (${me.status}): ${JSON.stringify(me.data)}`)
   }
@@ -110,7 +110,7 @@ async function main() {
 
   // 2. Vehicles
   logSection("2. Vehicles")
-  const vehList = await api("GET", "/v1/gereji/vehicles?limit=200")
+  const vehList = await api("GET", "/v1/gulax/vehicles?limit=200")
   const existingVehs: any[] = vehList.data?.vehicles ?? []
   const vehByPlate = new Map(existingVehs.map((v: any) => [String(v.registration).toUpperCase(), v]))
 
@@ -130,7 +130,7 @@ async function main() {
     if (found) {
       vehicles.push(found)
     } else {
-      const r = await api("POST", "/v1/gereji/vehicles", v)
+      const r = await api("POST", "/v1/gulax/vehicles", v)
       if (r.ok) {
         const created = r.data?.vehicle ?? r.data
         vehicles.push(created)
@@ -142,9 +142,9 @@ async function main() {
   }
   console.log(`  Vehicles ready: ${vehicles.length}`)
 
-  // 3. Store Categories & Products (both gereji_parts & gereji_store)
+  // 3. Store Categories & Products (both gulax_parts & gulax_store)
   logSection("3. Store Categories & Workshop Parts")
-  const catList = await api("GET", "/v1/gereji/store/categories")
+  const catList = await api("GET", "/v1/gulax/store/categories")
   const existingCats: any[] = catList.data?.categories ?? []
   const catByName = new Map(existingCats.map((c: any) => [String(c.name).toLowerCase(), c]))
 
@@ -158,27 +158,27 @@ async function main() {
   ]
   for (const cat of desiredCats) {
     if (!catByName.has(cat.name.toLowerCase())) {
-      const r = await api("POST", "/v1/gereji/store/categories", cat)
+      const r = await api("POST", "/v1/gulax/store/categories", cat)
       if (r.ok) console.log(`  + Category: ${cat.name}`)
       else console.log(`  ! Category failed (${cat.name}): ${r.status} ${JSON.stringify(r.data)}`)
     }
   }
 
-  const prodList = await api("GET", "/v1/gereji/store/products?limit=200")
+  const prodList = await api("GET", "/v1/gulax/store/products?limit=200")
   const existingProds: any[] = prodList.data?.products ?? []
   const prodByCode = new Map(existingProds.map((p: any) => [String(p.code).toUpperCase(), p]))
 
   const desiredProducts = [
-    { code: "TOY-90915-YZZD4", name: "Toyota Genuine Oil Filter (1VD-FTV / 1GD)", brand: "Toyota Genuine", category: "Engine & Filters", unit: "piece", purchase_price: 28000, sale_price: 45000, low_stock_threshold: 10, opening_stock: 42, status: "active", channels: ["gereji_parts", "gereji_store"], description: "OEM spin-on oil filter for Land Cruiser 79, Hilux GD-6 and Prado 150." },
-    { code: "TOY-04465-60320", name: "Front Ceramic Brake Pad Set (LC79 / Prado)", brand: "Advics OEM", category: "Brakes & Suspension", unit: "set", purchase_price: 135000, sale_price: 215000, low_stock_threshold: 6, opening_stock: 18, status: "active", channels: ["gereji_parts", "gereji_store"], description: "Low-dust ceramic compound front axle brake pads with shims." },
-    { code: "TOY-23390-0L070", name: "Diesel Fuel Filter Element (Hilux / Prado 2.8)", brand: "Denso", category: "Engine & Filters", unit: "piece", purchase_price: 48000, sale_price: 78000, low_stock_threshold: 8, opening_stock: 4, status: "active", channels: ["gereji_parts", "gereji_store"], description: "High-efficiency water-separating common rail diesel filter (low stock)." },
-    { code: "CAS-5W30-4L", name: "Castrol EDGE 5W-30 Full Synthetic (4L)", brand: "Castrol", category: "Fluids & Lubricants", unit: "bottle", purchase_price: 92000, sale_price: 145000, low_stock_threshold: 12, opening_stock: 36, status: "active", channels: ["gereji_parts", "gereji_store"], description: "API SP / ACEA C3 synthetic engine oil for modern petrol & DPF diesel engines." },
-    { code: "BOS-AGM-95AH", name: "Bosch S5 AGM 95Ah 850CCA Battery", brand: "Bosch", category: "Electrical & Batteries", unit: "piece", purchase_price: 390000, sale_price: 540000, low_stock_threshold: 4, opening_stock: 9, status: "active", channels: ["gereji_parts", "gereji_store"], description: "Heavy-duty start-stop AGM battery with 24-month East Africa warranty." },
-    { code: "OLD-OME-60008", name: "Old Man Emu Nitrocharger Sport Shock (Front)", brand: "ARB / OME", category: "Brakes & Suspension", unit: "piece", purchase_price: 295000, sale_price: 420000, low_stock_threshold: 4, opening_stock: 2, status: "active", channels: ["gereji_parts", "gereji_store"], description: "Heavy-load safari suspension damper for Toyota Land Cruiser 70 series (low stock)." },
-    { code: "MB-A4711800009", name: "Mercedes Actros OM471 Oil Filter Kit", brand: "Mann-Filter", category: "Heavy Commercial & Fleet", unit: "kit", purchase_price: 85000, sale_price: 135000, low_stock_threshold: 5, opening_stock: 15, status: "active", channels: ["gereji_parts", "gereji_store"], description: "OEM cartridge oil filter + O-rings for Actros MP4/MP5." },
-    { code: "DEN-23670-0E020", name: "Common Rail Piezo Fuel Injector (1GD-FTV)", brand: "Denso", category: "Engine & Filters", unit: "piece", purchase_price: 780000, sale_price: 1050000, low_stock_threshold: 4, opening_stock: 6, status: "active", channels: ["gereji_parts", "gereji_store"], description: "Calibrated OEM injector with QR compensation code." },
-    { code: "NGK-ILKAR7B11", name: "NGK Laser Iridium Spark Plug (Set of 4)", brand: "NGK", category: "Electrical & Batteries", unit: "set", purchase_price: 95000, sale_price: 150000, low_stock_threshold: 6, opening_stock: 22, status: "active", channels: ["gereji_parts", "gereji_store"], description: "Long-life iridium plugs for Subaru Forester & Toyota petrol engines." },
-    { code: "SAC-3400700402", name: "Sachs Heavy-Duty Clutch Kit (Hino 500)", brand: "ZF Sachs", category: "Heavy Commercial & Fleet", unit: "kit", purchase_price: 920000, sale_price: 1280000, low_stock_threshold: 2, opening_stock: 5, status: "active", channels: ["gereji_parts", "gereji_store"], description: "Complete pressure plate, friction disc and release bearing." },
+    { code: "TOY-90915-YZZD4", name: "Toyota Genuine Oil Filter (1VD-FTV / 1GD)", brand: "Toyota Genuine", category: "Engine & Filters", unit: "piece", purchase_price: 28000, sale_price: 45000, low_stock_threshold: 10, opening_stock: 42, status: "active", channels: ["gulax_parts", "gulax_store"], description: "OEM spin-on oil filter for Land Cruiser 79, Hilux GD-6 and Prado 150." },
+    { code: "TOY-04465-60320", name: "Front Ceramic Brake Pad Set (LC79 / Prado)", brand: "Advics OEM", category: "Brakes & Suspension", unit: "set", purchase_price: 135000, sale_price: 215000, low_stock_threshold: 6, opening_stock: 18, status: "active", channels: ["gulax_parts", "gulax_store"], description: "Low-dust ceramic compound front axle brake pads with shims." },
+    { code: "TOY-23390-0L070", name: "Diesel Fuel Filter Element (Hilux / Prado 2.8)", brand: "Denso", category: "Engine & Filters", unit: "piece", purchase_price: 48000, sale_price: 78000, low_stock_threshold: 8, opening_stock: 4, status: "active", channels: ["gulax_parts", "gulax_store"], description: "High-efficiency water-separating common rail diesel filter (low stock)." },
+    { code: "CAS-5W30-4L", name: "Castrol EDGE 5W-30 Full Synthetic (4L)", brand: "Castrol", category: "Fluids & Lubricants", unit: "bottle", purchase_price: 92000, sale_price: 145000, low_stock_threshold: 12, opening_stock: 36, status: "active", channels: ["gulax_parts", "gulax_store"], description: "API SP / ACEA C3 synthetic engine oil for modern petrol & DPF diesel engines." },
+    { code: "BOS-AGM-95AH", name: "Bosch S5 AGM 95Ah 850CCA Battery", brand: "Bosch", category: "Electrical & Batteries", unit: "piece", purchase_price: 390000, sale_price: 540000, low_stock_threshold: 4, opening_stock: 9, status: "active", channels: ["gulax_parts", "gulax_store"], description: "Heavy-duty start-stop AGM battery with 24-month East Africa warranty." },
+    { code: "OLD-OME-60008", name: "Old Man Emu Nitrocharger Sport Shock (Front)", brand: "ARB / OME", category: "Brakes & Suspension", unit: "piece", purchase_price: 295000, sale_price: 420000, low_stock_threshold: 4, opening_stock: 2, status: "active", channels: ["gulax_parts", "gulax_store"], description: "Heavy-load safari suspension damper for Toyota Land Cruiser 70 series (low stock)." },
+    { code: "MB-A4711800009", name: "Mercedes Actros OM471 Oil Filter Kit", brand: "Mann-Filter", category: "Heavy Commercial & Fleet", unit: "kit", purchase_price: 85000, sale_price: 135000, low_stock_threshold: 5, opening_stock: 15, status: "active", channels: ["gulax_parts", "gulax_store"], description: "OEM cartridge oil filter + O-rings for Actros MP4/MP5." },
+    { code: "DEN-23670-0E020", name: "Common Rail Piezo Fuel Injector (1GD-FTV)", brand: "Denso", category: "Engine & Filters", unit: "piece", purchase_price: 780000, sale_price: 1050000, low_stock_threshold: 4, opening_stock: 6, status: "active", channels: ["gulax_parts", "gulax_store"], description: "Calibrated OEM injector with QR compensation code." },
+    { code: "NGK-ILKAR7B11", name: "NGK Laser Iridium Spark Plug (Set of 4)", brand: "NGK", category: "Electrical & Batteries", unit: "set", purchase_price: 95000, sale_price: 150000, low_stock_threshold: 6, opening_stock: 22, status: "active", channels: ["gulax_parts", "gulax_store"], description: "Long-life iridium plugs for Subaru Forester & Toyota petrol engines." },
+    { code: "SAC-3400700402", name: "Sachs Heavy-Duty Clutch Kit (Hino 500)", brand: "ZF Sachs", category: "Heavy Commercial & Fleet", unit: "kit", purchase_price: 920000, sale_price: 1280000, low_stock_threshold: 2, opening_stock: 5, status: "active", channels: ["gulax_parts", "gulax_store"], description: "Complete pressure plate, friction disc and release bearing." },
   ]
   const products: any[] = []
   for (const p of desiredProducts) {
@@ -186,7 +186,7 @@ async function main() {
     if (found) {
       products.push(found)
     } else {
-      const r = await api("POST", "/v1/gereji/store/products", p)
+      const r = await api("POST", "/v1/gulax/store/products", p)
       if (r.ok) {
         const created = r.data?.product ?? r.data
         products.push(created)
@@ -200,7 +200,7 @@ async function main() {
 
   // 4. Store Orders
   logSection("4. Store Orders")
-  const ordList = await api("GET", "/v1/gereji/store/orders?limit=50")
+  const ordList = await api("GET", "/v1/gulax/store/orders?limit=50")
   const existingOrders: any[] = ordList.data?.orders ?? []
   if (existingOrders.length < 3 && products.length >= 4) {
     const orderSpecs = [
@@ -209,7 +209,7 @@ async function main() {
       { customer_id: customers[5]?.id, customer_name: customers[5]?.name ?? "Amina Bakari", customer_phone: "+255 713 884 510", notes: "Counter pickup", items: [{ product_id: products[3].id, quantity: 1 }, { product_id: products[8]?.id ?? products[0].id, quantity: 1 }] },
     ]
     for (const o of orderSpecs) {
-      const r = await api("POST", "/v1/gereji/store/orders", { ...o, request_key: crypto.randomUUID() })
+      const r = await api("POST", "/v1/gulax/store/orders", { ...o, request_key: crypto.randomUUID() })
       if (r.ok) console.log(`  + Store Order: ${r.data?.order?.order_number ?? r.data?.id ?? "created"}`)
       else console.log(`  ! Store Order failed: ${r.status} ${JSON.stringify(r.data)}`)
     }
@@ -219,7 +219,7 @@ async function main() {
 
   // 5. Job Cards + Line Items + Invoices
   logSection("5. Job Cards & Invoices")
-  const jcList = await api("GET", "/v1/gereji/job-cards?limit=100")
+  const jcList = await api("GET", "/v1/gulax/job-cards?limit=100")
   const existingJcs: any[] = jcList.data?.jobCards ?? []
   const jobCards: any[] = [...existingJcs]
 
@@ -299,7 +299,7 @@ async function main() {
     ]
 
     for (const spec of jcSpecs) {
-      const r = await api("POST", "/v1/gereji/job-cards", {
+      const r = await api("POST", "/v1/gulax/job-cards", {
         vehicle_id: spec.vehicle_id,
         customer_id: spec.customer_id,
         priority: spec.priority,
@@ -317,13 +317,13 @@ async function main() {
       jobCards.push(jc)
       console.log(`  + Job Card: ${jc.number ?? jc.id}`)
       for (const item of spec.items) {
-        await api("POST", `/v1/gereji/job-cards/${jc.id}/items`, item)
+        await api("POST", `/v1/gulax/job-cards/${jc.id}/items`, item)
       }
       if (spec.targetStatus && spec.targetStatus !== "received") {
-        await api("PATCH", `/v1/gereji/job-cards/${jc.id}`, { status: spec.targetStatus })
+        await api("PATCH", `/v1/gulax/job-cards/${jc.id}`, { status: spec.targetStatus })
       }
       if (spec.invoice) {
-        const inv = await api("POST", `/v1/gereji/job-cards/${jc.id}/invoice`, {})
+        const inv = await api("POST", `/v1/gulax/job-cards/${jc.id}/invoice`, {})
         if (inv.ok) console.log(`    ↳ Invoice generated for ${jc.number ?? jc.id}`)
       }
     }
@@ -333,7 +333,7 @@ async function main() {
 
   // 6. Estimates
   logSection("6. Estimates")
-  const estList = await api("GET", "/v1/gereji/estimates?limit=50")
+  const estList = await api("GET", "/v1/gulax/estimates?limit=50")
   const existingEsts: any[] = estList.data?.estimates ?? []
   if (existingEsts.length < 3 && vehicles.length >= 4) {
     const estSpecs = [
@@ -370,7 +370,7 @@ async function main() {
       },
     ]
     for (const e of estSpecs) {
-      const r = await api("POST", "/v1/gereji/estimates", {
+      const r = await api("POST", "/v1/gulax/estimates", {
         vehicle_id: e.vehicle_id,
         customer_id: e.customer_id,
         notes: e.notes,
@@ -379,9 +379,9 @@ async function main() {
       if (r.ok) {
         const est = r.data
         console.log(`  + Estimate: ${est.estimate_number ?? est.id}`)
-        if (e.send) await api("PATCH", `/v1/gereji/estimates/${est.id}/status`, { status: "sent" })
+        if (e.send) await api("PATCH", `/v1/gulax/estimates/${est.id}/status`, { status: "sent" })
         if (e.approve) {
-          await api("POST", `/v1/gereji/estimates/${est.id}/decision`, {
+          await api("POST", `/v1/gulax/estimates/${est.id}/decision`, {
             approve_all: true,
             approved_by_name: "Fleet Manager",
             approval_channel: "whatsapp",
@@ -398,7 +398,7 @@ async function main() {
 
   // 7. Motor Insurance Policies & Claims
   logSection("7. Insurance Policies & Claims")
-  const polList = await api("GET", "/v1/gereji/insurance/policies?limit=50")
+  const polList = await api("GET", "/v1/gulax/insurance/policies?limit=50")
   const existingPols: any[] = polList.data?.policies ?? []
   const policies: any[] = [...existingPols]
 
@@ -410,7 +410,7 @@ async function main() {
       { vehicle_id: vehicles[5].id, customer_id: vehicles[5].customer_id, policy_number: "HRT-TZ-2026-55310", insurer_name: "Heritage Insurance Tanzania", cover_type: "tpft", sum_insured: 22000000, premium_amount: 680000, coverage_start: "2026-08-10", coverage_end: "2027-08-09", addons: ["Fire & Theft"], underwriter_notes: "Urban commuter cover" },
     ]
     for (const p of polSpecs) {
-      const r = await api("POST", "/v1/gereji/insurance/policies", p)
+      const r = await api("POST", "/v1/gulax/insurance/policies", p)
       if (r.ok) {
         policies.push(r.data?.policy ?? r.data)
         console.log(`  + Policy: ${p.policy_number} (${p.insurer_name})`)
@@ -422,7 +422,7 @@ async function main() {
     console.log(`  Policies already present: ${existingPols.length}`)
   }
 
-  const clmList = await api("GET", "/v1/gereji/insurance/claims?limit=50")
+  const clmList = await api("GET", "/v1/gulax/insurance/claims?limit=50")
   const existingClms: any[] = clmList.data?.claims ?? []
   if (existingClms.length < 3 && policies.length >= 2) {
     const clmSpecs = [
@@ -431,7 +431,7 @@ async function main() {
       { policy_id: policies[2]?.id ?? policies[0].id, vehicle_id: policies[2]?.vehicle_id ?? vehicles[3]?.id, incident_date: "2026-12-03", incident_type: "accident", description: "Rear bumper scuff in shopping centre parking bay", claim_amount: 890000, adjuster_name: "Pending assignment" },
     ]
     for (const c of clmSpecs) {
-      const r = await api("POST", "/v1/gereji/insurance/claims", {
+      const r = await api("POST", "/v1/gulax/insurance/claims", {
         policy_id: c.policy_id,
         vehicle_id: c.vehicle_id,
         job_card_id: c.job_card_id,
@@ -445,7 +445,7 @@ async function main() {
         const clmId = r.data?.id ?? r.data?.claim?.id
         console.log(`  + Claim: ${c.description.slice(0, 48)}...`)
         if (clmId && c.reviewStatus) {
-          await api("PATCH", `/v1/gereji/insurance/claims/${clmId}/review`, {
+          await api("PATCH", `/v1/gulax/insurance/claims/${clmId}/review`, {
             status: c.reviewStatus,
             ...(c.approved_amount ? { approved_amount: c.approved_amount } : {}),
             adjuster_name: c.adjuster_name,
@@ -461,7 +461,7 @@ async function main() {
 
   // 8. ANGA PartsOS Aviation Module
   logSection("8. ANGA PartsOS Aviation")
-  const angaPartRes = await api("GET", "/v1/gereji/anga/parts?limit=50")
+  const angaPartRes = await api("GET", "/v1/gulax/anga/parts?limit=50")
   const existingAngaParts: any[] = angaPartRes.data?.parts ?? angaPartRes.data?.data ?? []
   const angaParts: any[] = [...existingAngaParts]
   if (existingAngaParts.length < 4) {
@@ -473,7 +473,7 @@ async function main() {
       { pn: "RG-380E/44L", description: "24V Sealed Lead Acid Main Aircraft Battery", manufacturer: "Concorde Battery", cageCode: "63017", ataChapter: "24", uom: "EA", serialised: true, rotable: false, shelfLifeControlled: true, hazmatClass: "Class 8", certificateRequired: true, hsCode: "8507.20.00", leadTimeDays: 7 },
     ]
     for (const p of aParts) {
-      const r = await api("POST", "/v1/gereji/anga/parts", p)
+      const r = await api("POST", "/v1/gulax/anga/parts", p)
       if (r.ok) {
         angaParts.push(r.data?.part ?? r.data)
         console.log(`  + ANGA Part: ${p.pn}`)
@@ -485,7 +485,7 @@ async function main() {
     console.log(`  ANGA parts already present: ${existingAngaParts.length}`)
   }
 
-  const angaCustRes = await api("GET", "/v1/gereji/anga/customers?limit=50")
+  const angaCustRes = await api("GET", "/v1/gulax/anga/customers?limit=50")
   const existingAngaCusts: any[] = angaCustRes.data?.customers ?? angaCustRes.data?.data ?? []
   const angaCusts: any[] = [...existingAngaCusts]
   if (existingAngaCusts.length < 3) {
@@ -496,13 +496,13 @@ async function main() {
     ]
     for (const c of aCusts) {
       const { aircraft, ...payload } = c
-      const r = await api("POST", "/v1/gereji/anga/customers", payload)
+      const r = await api("POST", "/v1/gulax/anga/customers", payload)
       if (r.ok) {
         const created = r.data?.customer ?? r.data
         angaCusts.push(created)
         console.log(`  + ANGA Customer: ${c.name}`)
         if (created?.id) {
-          await api("POST", `/v1/gereji/anga/customers/${created.id}/aircraft`, aircraft)
+          await api("POST", `/v1/gulax/anga/customers/${created.id}/aircraft`, aircraft)
         }
       } else {
         console.log(`  ! ANGA Customer failed (${c.name}): ${r.status} ${JSON.stringify(r.data)}`)
@@ -512,7 +512,7 @@ async function main() {
     console.log(`  ANGA customers already present: ${existingAngaCusts.length}`)
   }
 
-  const angaSupRes = await api("GET", "/v1/gereji/anga/suppliers?limit=50")
+  const angaSupRes = await api("GET", "/v1/gulax/anga/suppliers?limit=50")
   const existingAngaSups: any[] = angaSupRes.data?.suppliers ?? angaSupRes.data?.data ?? []
   if (existingAngaSups.length < 3) {
     const aSups = [
@@ -521,7 +521,7 @@ async function main() {
       { name: "AAR Corp Airframe & Engines", contactEmail: "sales@aarcorp.com", contactPhone: "+1 630 227 2000", approvalStatus: "approved", approvalScope: "PT6A & Landing Gear Overhaul Exchange", notes: "FAA 145 & EASA 145 dual release" },
     ]
     for (const s of aSups) {
-      const r = await api("POST", "/v1/gereji/anga/suppliers", s)
+      const r = await api("POST", "/v1/gulax/anga/suppliers", s)
       if (r.ok) console.log(`  + ANGA Supplier: ${s.name}`)
       else console.log(`  ! ANGA Supplier failed (${s.name}): ${r.status} ${JSON.stringify(r.data)}`)
     }
@@ -529,7 +529,7 @@ async function main() {
     console.log(`  ANGA suppliers already present: ${existingAngaSups.length}`)
   }
 
-  const angaLocRes = await api("GET", "/v1/gereji/anga/locations?limit=50")
+  const angaLocRes = await api("GET", "/v1/gulax/anga/locations?limit=50")
   const existingAngaLocs: any[] = angaLocRes.data?.locations ?? angaLocRes.data?.data ?? []
   if (existingAngaLocs.length < 3) {
     const locs = [
@@ -538,12 +538,12 @@ async function main() {
       { warehouse: "JRO-HGR", zone: "Q", rack: "Q01", shelf: "S1", bin: "B01", customsZone: "BONDED" },
     ]
     for (const l of locs) {
-      const r = await api("POST", "/v1/gereji/anga/locations", l)
+      const r = await api("POST", "/v1/gulax/anga/locations", l)
       if (r.ok) console.log(`  + ANGA Location: ${l.warehouse}/${l.zone}-${l.rack}`)
     }
   }
 
-  const angaRfqRes = await api("GET", "/v1/gereji/anga/rfqs?limit=50")
+  const angaRfqRes = await api("GET", "/v1/gulax/anga/rfqs?limit=50")
   const existingRfqs: any[] = angaRfqRes.data?.rfqs ?? angaRfqRes.data?.data ?? []
   if (existingRfqs.length < 2 && angaCusts.length >= 2 && angaParts.length >= 2) {
     const rfqs = [
@@ -551,13 +551,13 @@ async function main() {
       { customer_id: angaCusts[1].id, source: "phone", aircraft_reg: "5H-AUR", aog_flag: false, notes: "Routine 100-hr inspection consumables", items: [{ part_id: angaParts[1].id, pn_free_text: angaParts[1].pn, quantity: 6, condition_acceptable: "NE" }, { part_id: angaParts[2]?.id ?? angaParts[0].id, pn_free_text: angaParts[2]?.pn ?? "10-381550-4", quantity: 2, condition_acceptable: "NE" }] },
     ]
     for (const q of rfqs) {
-      const r = await api("POST", "/v1/gereji/anga/rfqs", q)
+      const r = await api("POST", "/v1/gulax/anga/rfqs", q)
       if (r.ok) console.log(`  + ANGA RFQ: ${r.data?.rfq?.number ?? r.data?.number ?? "created"}`)
       else console.log(`  ! ANGA RFQ failed: ${r.status} ${JSON.stringify(r.data)}`)
     }
   }
 
-  const angaAogRes = await api("GET", "/v1/gereji/anga/aog-cases?limit=50")
+  const angaAogRes = await api("GET", "/v1/gulax/anga/aog-cases?limit=50")
   const existingAogs: any[] = angaAogRes.data?.cases ?? angaAogRes.data?.data ?? []
   if (existingAogs.length < 2 && angaCusts.length >= 1) {
     const aogs = [
@@ -565,15 +565,15 @@ async function main() {
       { customer_id: angaCusts[2]?.id ?? angaCusts[0].id, aircraft_reg: "5H-PWC", aircraft_type: "ATR 72-500", operator: "Precision Air", station: "HTDA (Dar es Salaam)", pn_required: "RG-380E/44L", criticality: "high", notes: "Main battery failed pre-flight voltage check" },
     ]
     for (const a of aogs) {
-      const r = await api("POST", "/v1/gereji/anga/aog-cases", a)
+      const r = await api("POST", "/v1/gulax/anga/aog-cases", a)
       if (r.ok) console.log(`  + ANGA AOG Case: ${a.aircraft_reg} (${a.pn_required})`)
       else console.log(`  ! ANGA AOG failed: ${r.status} ${JSON.stringify(r.data)}`)
     }
   }
 
-  // 9. Gereji Lifecycle Platform (Postgres tables from migration 943)
+  // 9. Gulax Lifecycle Platform (Postgres tables from migration 943)
   logSection("9. Asset Passports, Catalog, Diagrams, TCO & Fuel (Postgres)")
-  const catImp = await api("POST", "/v1/gereji/platform/catalog/import", {
+  const catImp = await api("POST", "/v1/gulax/platform/catalog/import", {
     source_name: "Hudumika East Africa Baseline Feed",
     license_terms: "Internal workspace seed",
     territory: "East & Central Africa",
@@ -595,14 +595,14 @@ async function main() {
   if (catImp.ok) console.log(`  + Platform Catalog Import: inserted=${catImp.data.rows_inserted}, skipped=${catImp.data.rows_skipped}`)
 
   await withTenant(TENANT_ID, async (trx) => {
-    const existingAssets = await sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM gereji_assets WHERE tenant_id = ${TENANT_ID}`.execute(trx)
+    const existingAssets = await sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM gulax_assets WHERE tenant_id = ${TENANT_ID}`.execute(trx)
     if ((existingAssets.rows[0]?.n ?? 0) === 0) {
       const a1 = crypto.randomUUID()
       const a2 = crypto.randomUUID()
       const a3 = crypto.randomUUID()
       const a4 = crypto.randomUUID()
       await sql`
-        INSERT INTO gereji_assets (id, tenant_id, permanent_code, asset_class, name, registration_or_hull, serial_or_vin, owner_customer_id, custodian_name, branch_name, station_name)
+        INSERT INTO gulax_assets (id, tenant_id, permanent_code, asset_class, name, registration_or_hull, serial_or_vin, owner_customer_id, custodian_name, branch_name, station_name)
         VALUES
           (${a1}, ${TENANT_ID}, 'AST-TZ-LC79-001', 'car',          'Toyota Land Cruiser 79 V8',     'T 482 DQR',   'JTEBV71J604018291',  ${customers[1]?.id ?? null}, 'Arusha Safari Depot',     'Dar Main Workshop', 'Arusha Yard'),
           (${a2}, ${TENANT_ID}, 'AST-TZ-YCT-002',  'marine',       'Azimut 55 Flybridge Yacht',     'TZ-DAR-55M',  'IT-AZI55094G121',    ${customers[3]?.id ?? null}, 'Msasani Slipway Marina',  'Dar Main Workshop', 'Msasani Berth 4'),
@@ -611,7 +611,7 @@ async function main() {
       `.execute(trx)
 
       await sql`
-        INSERT INTO gereji_asset_costs (id, tenant_id, asset_id, cost_date, category, amount, currency, excludes_from_tco, notes)
+        INSERT INTO gulax_asset_costs (id, tenant_id, asset_id, cost_date, category, amount, currency, excludes_from_tco, notes)
         VALUES
           (${crypto.randomUUID()}, ${TENANT_ID}, ${a1}, CURRENT_DATE - 12, 'parts',     1845000,  'TZS', false, '80k km Major Service & OME Front Shocks'),
           (${crypto.randomUUID()}, ${TENANT_ID}, ${a1}, CURRENT_DATE - 5,  'fuel',      478500,   'TZS', false, 'Diesel Refill — Arusha Shell (145L)'),
@@ -620,7 +620,7 @@ async function main() {
       `.execute(trx)
 
       await sql`
-        INSERT INTO gereji_fuel_logs (id, tenant_id, asset_id, logged_at, meter_reading, litres, unit_price, total_cost, full_tank, source)
+        INSERT INTO gulax_fuel_logs (id, tenant_id, asset_id, logged_at, meter_reading, litres, unit_price, total_cost, full_tank, source)
         VALUES
           (${crypto.randomUUID()}, ${TENANT_ID}, ${a1}, NOW() - INTERVAL '30 days', 74400, 120, 3250, 390000, true, 'receipt'),
           (${crypto.randomUUID()}, ${TENANT_ID}, ${a1}, NOW() - INTERVAL '18 days', 76400, 210, 3280, 688800, true, 'receipt'),
@@ -632,11 +632,11 @@ async function main() {
     }
   })
 
-  // 10. SQLite Asset Financing Loans (gereji/gereji-app/gereji.db)
+  // 10. SQLite Asset Financing Loans (gulax/gulax-app/gereji.db)
   logSection("10. Asset Financing Loans (SQLite)")
-  const req = createRequire(path.join(process.cwd(), "gereji", "gereji-app", "package.json"))
+  const req = createRequire(path.join(process.cwd(), "gulax", "gulax-app", "package.json"))
   const Database = req("better-sqlite3")
-  const sqlite = new Database(path.join(process.cwd(), "gereji", "gereji-app", "gereji.db"))
+  const sqlite = new Database(path.join(process.cwd(), "gulax", "gulax-app", "gereji.db"))
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS finance_loan (
       id TEXT PRIMARY KEY,
@@ -681,7 +681,7 @@ async function main() {
   }
   sqlite.close()
 
-  console.log("\n✅ All Gereji demo data seeded cleanly via live APIs & DB!")
+  console.log("\n✅ All Gulax demo data seeded cleanly via live APIs & DB!")
   process.exit(0)
 }
 

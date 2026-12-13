@@ -4,9 +4,9 @@ import { hudumika } from "@/lib/hudumika/client"
 /**
  * Vehicle-finance marketplace (Hudumika /v1/gulax/finance-market). The dealer originates an application with the
  * customer's consent; verified lenders it is authorised with review it and make offers; one accepted offer becomes an
- * agreement that the lender pays out from its own lending ledger. See docs/gereji/FINANCE_MARKETPLACE.md.
+ * agreement that the lender pays out from its own lending ledger. See docs/gulax/FINANCE_MARKETPLACE.md.
  */
-export const CONSENT_TEXT_VERSION = "gereji-finance-consent-2026-12"
+export const CONSENT_TEXT_VERSION = "gulax-finance-consent-2026-12"
 export const ASSET_CLASSES = ["car", "motorcycle", "three_wheeler", "truck", "bus", "trailer", "plant", "generator", "marine", "aircraft", "agricultural", "compressor", "other"] as const
 export const DOC_KINDS = ["national_id", "driving_licence", "payslip", "bank_statement", "proforma_invoice", "guarantor_id", "insurance_certificate", "deposit_receipt", "other"] as const
 export const DOC_LABEL: Record<string, string> = {

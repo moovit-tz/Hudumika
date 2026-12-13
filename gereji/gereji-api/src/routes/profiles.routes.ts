@@ -19,13 +19,13 @@ export async function profilesRoutes(server: FastifyInstance) {
       profile_type: z.enum(PROFILE_TYPES).optional(),
       status: z.enum(['invited', 'active', 'suspended', 'revoked']).optional(),
     }).parse(request.query);
-    const tenantId = request.gerejiUser.tenant_id;
-    const callerId = request.gerejiUser.sub;
-    const callerIsStaff = isStaff(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const callerId = request.gulaxUser.sub;
+    const callerIsStaff = isStaff(request.gulaxUser);
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT p.*, u.email AS user_email
-        FROM gereji_profiles p
+        FROM gulax_profiles p
         LEFT JOIN users u ON u.id = p.user_id
         WHERE p.tenant_id = ${tenantId}::uuid
           AND (${callerIsStaff} OR p.user_id = ${callerId}::uuid)
@@ -39,7 +39,7 @@ export async function profilesRoutes(server: FastifyInstance) {
 
   // Create / invite a profile
   server.post('/profiles', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to invite or create profiles' });
     }
     const body = z.object({
@@ -57,15 +57,15 @@ export async function profilesRoutes(server: FastifyInstance) {
       status: z.enum(['invited', 'active']).default('active'),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const created = await withTenant(tenantId, async (trx) => {
       if (body.customer_id) {
         const c = await sql<any>`SELECT id FROM customers WHERE tenant_id = ${tenantId}::uuid AND id = ${body.customer_id}::uuid`.execute(trx);
         if (!c.rows[0]) throw Object.assign(new Error('Customer not found in this workspace'), { statusCode: 400 });
       }
       const res = await sql<any>`
-        INSERT INTO gereji_profiles (
+        INSERT INTO gulax_profiles (
           tenant_id, user_id, profile_type, display_name, phone, email,
           trade_specialties, qualifications, license_number, license_expires_at,
           verified_by, verified_at, customer_id, status, invited_by, accepted_at
@@ -98,13 +98,13 @@ export async function profilesRoutes(server: FastifyInstance) {
       license_expires_at: z.string().datetime({ offset: true }).optional().nullable(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const manager = isManager(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const manager = isManager(request.gulaxUser);
 
     const profile = await withTenant(tenantId, async (trx) => {
       const existing = await sql<any>`
-        SELECT * FROM gereji_profiles
+        SELECT * FROM gulax_profiles
         WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
           AND profile_type = 'independent_fundi'
         ORDER BY created_at DESC LIMIT 1
@@ -116,7 +116,7 @@ export async function profilesRoutes(server: FastifyInstance) {
           throw Object.assign(new Error(`Your fundi profile in this workspace is ${cur.status}`), { statusCode: 403 });
         }
         const upd = await sql<any>`
-          UPDATE gereji_profiles SET
+          UPDATE gulax_profiles SET
             display_name = ${body.display_name},
             phone = COALESCE(${body.phone ?? null}, phone),
             email = COALESCE(${body.email ?? null}, email),
@@ -133,13 +133,13 @@ export async function profilesRoutes(server: FastifyInstance) {
 
       const initialStatus = manager ? 'active' : 'invited';
       const ins = await sql<any>`
-        INSERT INTO gereji_profiles (
+        INSERT INTO gulax_profiles (
           tenant_id, user_id, profile_type, display_name, phone, email,
           trade_specialties, qualifications, license_number, license_expires_at,
           status, invited_by, accepted_at
         ) VALUES (
           ${tenantId}::uuid, ${userId}::uuid, 'independent_fundi', ${body.display_name},
-          ${body.phone ?? null}, ${body.email ?? request.gerejiUser.email ?? null},
+          ${body.phone ?? null}, ${body.email ?? request.gulaxUser.email ?? null},
           ${JSON.stringify(body.trade_specialties)}::jsonb,
           ${JSON.stringify(body.qualifications)}::jsonb,
           ${body.license_number ?? null}, ${body.license_expires_at ?? null}::timestamptz,
@@ -155,20 +155,20 @@ export async function profilesRoutes(server: FastifyInstance) {
 
   // List the current user's profiles & contractor affiliations across the active workspace
   server.get('/profiles/me/affiliations', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
     return withTenant(tenantId, async (trx) => {
       const profiles = await sql<any>`
         SELECT p.*, t.name AS workspace_name
-        FROM gereji_profiles p
+        FROM gulax_profiles p
         JOIN tenants t ON t.id = p.tenant_id
         WHERE p.tenant_id = ${tenantId}::uuid AND p.user_id = ${userId}::uuid
         ORDER BY p.created_at DESC
       `.execute(trx);
       const assignments = await sql<any>`
         SELECT a.*, ast.name AS asset_name, ast.permanent_code
-        FROM gereji_contractor_assignments a
-        LEFT JOIN gereji_assets ast ON ast.id = a.asset_id AND ast.tenant_id = a.tenant_id
+        FROM gulax_contractor_assignments a
+        LEFT JOIN gulax_assets ast ON ast.id = a.asset_id AND ast.tenant_id = a.tenant_id
         WHERE a.tenant_id = ${tenantId}::uuid AND a.contractor_user_id = ${userId}::uuid
         ORDER BY a.created_at DESC
       `.execute(trx);
@@ -179,11 +179,11 @@ export async function profilesRoutes(server: FastifyInstance) {
   // Independent fundi/technician accepts an invited affiliation in the active workspace
   server.post('/profiles/me/accept', async (request, reply) => {
     const body = z.object({ profile_id: uuid }).parse(request.body);
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
     const updated = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        UPDATE gereji_profiles
+        UPDATE gulax_profiles
         SET status = 'active', accepted_at = COALESCE(accepted_at, now()), updated_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND id = ${body.profile_id}::uuid
           AND user_id = ${userId}::uuid AND status = 'invited'
@@ -197,7 +197,7 @@ export async function profilesRoutes(server: FastifyInstance) {
 
   // Update profile status (accept, suspend, revoke, role change)
   server.patch('/profiles/:id', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to update profiles' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
@@ -211,11 +211,11 @@ export async function profilesRoutes(server: FastifyInstance) {
       verified: z.boolean().optional(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const updated = await withTenant(tenantId, async (trx) => {
       const existing = await sql<any>`
-        SELECT * FROM gereji_profiles WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
+        SELECT * FROM gulax_profiles WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
       `.execute(trx);
       if (!existing.rows[0]) return null;
       const cur = existing.rows[0];
@@ -223,7 +223,7 @@ export async function profilesRoutes(server: FastifyInstance) {
       const verifiedBy = body.verified === true ? actorId : body.verified === false ? null : cur.verified_by;
       const verifiedAt = body.verified === true ? new Date().toISOString() : body.verified === false ? null : cur.verified_at;
       const res = await sql<any>`
-        UPDATE gereji_profiles SET
+        UPDATE gulax_profiles SET
           profile_type = ${body.profile_type ?? cur.profile_type},
           status = ${nextStatus},
           trade_specialties = ${JSON.stringify(body.trade_specialties ?? cur.trade_specialties)}::jsonb,
@@ -247,16 +247,16 @@ export async function profilesRoutes(server: FastifyInstance) {
 
   // ── Explicit Third-Party Contractor / Fundi Assignments ─────────────────────
   server.get('/assignments', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const manager = isManager(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const manager = isManager(request.gulaxUser);
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT a.*, u.name AS contractor_name, u.email AS contractor_email,
                ast.name AS asset_name, ast.permanent_code
-        FROM gereji_contractor_assignments a
+        FROM gulax_contractor_assignments a
         LEFT JOIN users u ON u.id = a.contractor_user_id
-        LEFT JOIN gereji_assets ast ON ast.id = a.asset_id AND ast.tenant_id = a.tenant_id
+        LEFT JOIN gulax_assets ast ON ast.id = a.asset_id AND ast.tenant_id = a.tenant_id
         WHERE a.tenant_id = ${tenantId}::uuid
           AND (${manager}::boolean = true OR a.contractor_user_id = ${userId}::uuid)
         ORDER BY a.created_at DESC
@@ -266,7 +266,7 @@ export async function profilesRoutes(server: FastifyInstance) {
   });
 
   server.post('/assignments', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to assign contractors' });
     }
     const body = z.object({
@@ -280,15 +280,15 @@ export async function profilesRoutes(server: FastifyInstance) {
       ends_at: z.string().datetime({ offset: true }),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const created = await withTenant(tenantId, async (trx) => {
       if (body.asset_id) {
-        const a = await sql<any>`SELECT id FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
+        const a = await sql<any>`SELECT id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
         if (!a.rows[0]) throw Object.assign(new Error('Asset not found in this workspace'), { statusCode: 400 });
       }
       const res = await sql<any>`
-        INSERT INTO gereji_contractor_assignments (
+        INSERT INTO gulax_contractor_assignments (
           tenant_id, contractor_user_id, contractor_profile_id, job_card_id, booking_id,
           asset_id, scope, starts_at, ends_at, status, created_by
         ) VALUES (
@@ -307,11 +307,11 @@ export async function profilesRoutes(server: FastifyInstance) {
 
   server.post('/assignments/:id/accept', async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
     const updated = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        UPDATE gereji_contractor_assignments
+        UPDATE gulax_contractor_assignments
         SET status = 'accepted', accepted_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
           AND contractor_user_id = ${userId}::uuid
@@ -325,16 +325,16 @@ export async function profilesRoutes(server: FastifyInstance) {
   });
 
   server.post('/assignments/:id/revoke', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to revoke contractor assignments' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
     const body = z.object({ reason: z.string().trim().max(300).optional() }).parse(request.body ?? {});
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const updated = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        UPDATE gereji_contractor_assignments
+        UPDATE gulax_contractor_assignments
         SET status = 'revoked', revoked_at = now(), revoked_by = ${actorId}::uuid,
             revocation_reason = ${body.reason ?? 'Revoked by workspace manager'}
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid AND status IN ('pending','accepted')
@@ -348,14 +348,14 @@ export async function profilesRoutes(server: FastifyInstance) {
 
   // ── Explicit Fleet Representative Asset Authorizations ────────────────────
   server.get('/fleet-authorizations', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
-    const userId = request.gerejiUser.sub;
-    const manager = isManager(request.gerejiUser);
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const manager = isManager(request.gulaxUser);
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT f.*, ast.name AS asset_name, ast.permanent_code, u.name AS fleet_rep_name
-        FROM gereji_fleet_authorizations f
-        JOIN gereji_assets ast ON ast.id = f.asset_id AND ast.tenant_id = f.tenant_id
+        FROM gulax_fleet_authorizations f
+        JOIN gulax_assets ast ON ast.id = f.asset_id AND ast.tenant_id = f.tenant_id
         LEFT JOIN users u ON u.id = f.fleet_rep_user_id
         WHERE f.tenant_id = ${tenantId}::uuid
           AND (${manager}::boolean = true OR f.fleet_rep_user_id = ${userId}::uuid)
@@ -366,7 +366,7 @@ export async function profilesRoutes(server: FastifyInstance) {
   });
 
   server.post('/fleet-authorizations', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to authorize fleet representatives' });
     }
     const body = z.object({
@@ -379,13 +379,13 @@ export async function profilesRoutes(server: FastifyInstance) {
       expires_at: z.string().datetime({ offset: true }).optional().nullable(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const created = await withTenant(tenantId, async (trx) => {
-      const a = await sql<any>`SELECT id FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
+      const a = await sql<any>`SELECT id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid`.execute(trx);
       if (!a.rows[0]) throw Object.assign(new Error('Asset not found in this workspace'), { statusCode: 400 });
       const res = await sql<any>`
-        INSERT INTO gereji_fleet_authorizations (
+        INSERT INTO gulax_fleet_authorizations (
           tenant_id, fleet_rep_user_id, customer_id, asset_id,
           can_view_history, can_approve_estimates, can_book_service, expires_at, status, created_by
         ) VALUES (
@@ -401,15 +401,15 @@ export async function profilesRoutes(server: FastifyInstance) {
   });
 
   server.post('/fleet-authorizations/:id/revoke', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to revoke fleet authorizations' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const updated = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        UPDATE gereji_fleet_authorizations
+        UPDATE gulax_fleet_authorizations
         SET status = 'revoked', revoked_at = now(), revoked_by = ${actorId}::uuid
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid AND status = 'active'
         RETURNING *

@@ -26,8 +26,8 @@ export function oauthResourceForPath(path: string): string | null {
     ['/v1/shipments', 'orders'],
     ['/v1/documents', 'documents'],
     // The standalone Gulax app's whole backend (migration 940), including
-    // /v1/gereji/anga.
-    ['/v1/gereji', 'gereji'],
+    // /v1/gulax/anga.
+    ['/v1/gulax', 'gulax'],
   ];
   return mappings.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.[1] ?? null;
 }

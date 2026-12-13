@@ -8,7 +8,7 @@
 import type { UserRole } from '@hudumika/types';
 import { ALL_STAFF, FIN_ROLES } from '../../../web/src/lib/permissions';
 
-export type ProductId = 'hub' | 'signin' | 'customer' | 'console' | 'finops' | 'clearos' | 'nexushr' | 'bliss' | 'cloud' | 'complyos' | 'seal' | 'email' | 'crm' | 'contacts' | 'store' | 'ondi' | 'tracking' | 'cargotracker' | 'cms' | 'studio' | 'onsite' | 'hudubi' | 'petti' | 'sms' | 'developer' | 'travel' | 'tuma' | 'lexcore' | 'ngao' | 'gereji' | 'zentra' | 'pulse' | 'calendar' | 'tasks' | 'projects' | 'notes' | 'sign' | 'lens' | 'design-system';
+export type ProductId = 'hub' | 'signin' | 'customer' | 'console' | 'finops' | 'clearos' | 'nexushr' | 'bliss' | 'cloud' | 'complyos' | 'seal' | 'email' | 'crm' | 'contacts' | 'store' | 'ondi' | 'tracking' | 'cargotracker' | 'cms' | 'studio' | 'onsite' | 'hudubi' | 'petti' | 'sms' | 'developer' | 'travel' | 'tuma' | 'lexcore' | 'ngao' | 'gulax' | 'zentra' | 'pulse' | 'calendar' | 'tasks' | 'projects' | 'notes' | 'sign' | 'lens' | 'design-system';
 
 export interface Product { prefixes: string[]; roles?: readonly UserRole[]; exclude?: string[] }
 
@@ -49,7 +49,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   'tuma': { prefixes: ['/tuma'] },
   'lexcore': { prefixes: ['/lexcore'] },
   'ngao': { prefixes: ['/ngao'] },
-  'gereji': { prefixes: ['/gulax', '/gereji'] },
+  'gulax': { prefixes: ['/gulax', '/gereji'] },
   'zentra': { prefixes: ['/zentra'] },
   'pulse': { prefixes: ['/pulse'] },
   'calendar': { prefixes: ['/calendar'] },

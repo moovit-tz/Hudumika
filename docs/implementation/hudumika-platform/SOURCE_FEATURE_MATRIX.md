@@ -202,7 +202,7 @@
 | `tuma` | tuma-web + tuma-api | Parcel logistics platform | Logistics |
 | `lexcore` | LexCore | Law firm ERP (matters, billing, trust, court diary) | Legal |
 | `ngao` | Ngao (shared backend with LexCore) | PDPC privacy/data-protection compliance | Privacy/Compliance |
-| `gereji` | New (from strategy doc) | Automotive workshop & garage management | Automotive |
+| `gulax` | New (from strategy doc) | Automotive workshop & garage management | Automotive |
 | `retail` | New (from strategy doc) | Retail/POS management | Retail |
 
 ---

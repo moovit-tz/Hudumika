@@ -84,7 +84,7 @@ export async function buildGulaxApi(options: BuildOptions = {}) {
   });
 
   const registerGulaxDomain = async (scoped: FastifyInstance) => {
-    // authenticate also enforces the Gulax entitlement: Hudumika refuses /v1/gereji/me (403)
+    // authenticate also enforces the Gulax entitlement: Hudumika refuses /v1/gulax/me (403)
     // for a workspace that isn't entitled, using its full plan/add-on/override rules.
     scoped.addHook('preHandler', server.authenticate);
     await scoped.register(industriesRoutes, { prefix: '/industries' });
@@ -98,8 +98,9 @@ export async function buildGulaxApi(options: BuildOptions = {}) {
   };
 
   // Primary + legacy compatibility prefix (GULAX_BUILD_PROMPT §5.0)
-  await server.register(registerGulaxDomain, { prefix: '/v1/gereji' });
   await server.register(registerGulaxDomain, { prefix: '/v1/gulax' });
+  // Legacy prefix from before the rename; same routes.
+  await server.register(registerGulaxDomain, { prefix: '/v1/gereji' });
 
   return server;
 }

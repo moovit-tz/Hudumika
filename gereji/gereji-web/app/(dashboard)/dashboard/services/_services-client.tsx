@@ -157,7 +157,7 @@ export default function ServicesPageClient() {
   const load = useCallback(async (industryKey = activeIndustry) => {
     try {
       const qs = industryKey && industryKey !== "all" ? `?industry_key=${encodeURIComponent(industryKey)}` : ""
-      const res = await fetch(`/api/gereji-v2/services${qs}`)
+      const res = await fetch(`/api/gulax-v2/services${qs}`)
       const data = (await res.json().catch(() => ({}))) as Partial<CatalogResponse> & { error?: string }
       if (!res.ok) throw new Error(data.error || `Failed to load service catalog (${res.status})`)
       setServices(data.services ?? [])
@@ -173,7 +173,7 @@ export default function ServicesPageClient() {
   useEffect(() => {
     let cancelled = false
     const qs = activeIndustry && activeIndustry !== "all" ? `?industry_key=${encodeURIComponent(activeIndustry)}` : ""
-    fetch(`/api/gereji-v2/services${qs}`)
+    fetch(`/api/gulax-v2/services${qs}`)
       .then(async res => {
         const data = (await res.json().catch(() => ({}))) as Partial<CatalogResponse> & { error?: string }
         if (!res.ok) throw new Error(data.error || `Failed to load service catalog (${res.status})`)
@@ -280,12 +280,12 @@ export default function ServicesPageClient() {
         is_active: fActive,
       }
       const res = editing
-        ? await fetch(`/api/gereji-v2/services/${editing.id}`, {
+        ? await fetch(`/api/gulax-v2/services/${editing.id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           })
-        : await fetch("/api/gereji-v2/services", {
+        : await fetch("/api/gulax-v2/services", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
@@ -306,7 +306,7 @@ export default function ServicesPageClient() {
   async function toggleActive(item: ServiceCatalogItem) {
     setBusy(true)
     try {
-      const res = await fetch(`/api/gereji-v2/services/${item.id}`, {
+      const res = await fetch(`/api/gulax-v2/services/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: !item.is_active }),
@@ -326,7 +326,7 @@ export default function ServicesPageClient() {
     if (!confirm(`Delete "${item.name}" from the catalog?`)) return false
     setBusy(true)
     try {
-      const res = await fetch(`/api/gereji-v2/services/${item.id}`, { method: "DELETE" })
+      const res = await fetch(`/api/gulax-v2/services/${item.id}`, { method: "DELETE" })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || "Could not remove service")
       notify(`Removed "${item.name}".`)
@@ -344,7 +344,7 @@ export default function ServicesPageClient() {
   async function seedPacks() {
     setBusy(true)
     try {
-      const res = await fetch("/api/gereji-v2/services/seed", {
+      const res = await fetch("/api/gulax-v2/services/seed", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

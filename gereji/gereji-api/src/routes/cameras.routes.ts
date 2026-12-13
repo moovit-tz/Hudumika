@@ -14,7 +14,7 @@ const DEFAULT_CAMERAS = [
 
 /**
  * Operational CCTV Camera & Log API (Postgres-backed, tenant-isolated).
- * Replaces local `.gereji-cameras.json` file storage and removes fabricated live activity.
+ * Replaces local `.gulax-cameras.json` file storage and removes fabricated live activity.
  * Genuine operational logs are stored with explicit `source`; any migrated ambiguous entries
  * are preserved with `is_ambiguous = true` and `source = 'migrated_ambiguous'`.
  */
@@ -22,24 +22,24 @@ export async function camerasRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
 
   server.get('/', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     return withTenant(tenantId, async (trx) => {
       let cams = (await sql<any>`
-        SELECT * FROM gereji_cameras
+        SELECT * FROM gulax_cameras
         WHERE tenant_id = ${tenantId}::uuid AND is_active = true
         ORDER BY camera_code ASC
       `.execute(trx)).rows;
 
       // Ensure 3 configurable standby camera slots exist (NO fabricated logs, NO fake LIVE state)
       const everHad = cams.length > 0 || (await sql<any>`
-        SELECT 1 FROM gereji_cameras WHERE tenant_id = ${tenantId}::uuid LIMIT 1
+        SELECT 1 FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid LIMIT 1
       `.execute(trx)).rows.length > 0;
       if (!everHad) {
         for (const def of DEFAULT_CAMERAS) {
           await sql`
-            INSERT INTO gereji_cameras (
+            INSERT INTO gulax_cameras (
               tenant_id, camera_code, name, zone_label, mode, auto_log_motion, created_by
             ) VALUES (
               ${tenantId}::uuid, ${def.camera_code}, ${def.name}, ${def.zone_label},
@@ -49,14 +49,14 @@ export async function camerasRoutes(server: FastifyInstance) {
           `.execute(trx);
         }
         cams = (await sql<any>`
-          SELECT * FROM gereji_cameras
+          SELECT * FROM gulax_cameras
           WHERE tenant_id = ${tenantId}::uuid AND is_active = true
           ORDER BY camera_code ASC
         `.execute(trx)).rows;
       }
 
       const logs = (await sql<any>`
-        SELECT * FROM gereji_camera_logs
+        SELECT * FROM gulax_camera_logs
         WHERE tenant_id = ${tenantId}::uuid
         ORDER BY captured_at DESC
         LIMIT 100
@@ -76,12 +76,12 @@ export async function camerasRoutes(server: FastifyInstance) {
       auto_log_motion: z.boolean().optional(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     const updated = await withTenant(tenantId, async (trx) => {
-      const cur = (await sql<any>`SELECT * FROM gereji_cameras WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid`.execute(trx)).rows[0];
+      const cur = (await sql<any>`SELECT * FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid`.execute(trx)).rows[0];
       if (!cur) return null;
       const res = await sql<any>`
-        UPDATE gereji_cameras SET
+        UPDATE gulax_cameras SET
           name = ${body.name ?? cur.name},
           zone_label = ${body.zone_label ?? cur.zone_label},
           mode = ${body.mode ?? cur.mode},
@@ -99,7 +99,7 @@ export async function camerasRoutes(server: FastifyInstance) {
 
   // Settings ▸ CCTV Cameras: add a camera. Codes continue past removed cameras, so one is never reused.
   server.post('/', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to add cameras' });
     }
     const body = z.object({
@@ -110,21 +110,21 @@ export async function camerasRoutes(server: FastifyInstance) {
       auto_log_motion: z.boolean().default(false),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const created = await withTenant(tenantId, async (trx) => {
       const active = (await sql<any>`
-        SELECT count(*)::int AS n FROM gereji_cameras WHERE tenant_id = ${tenantId}::uuid AND is_active = true
+        SELECT count(*)::int AS n FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid AND is_active = true
       `.execute(trx)).rows[0].n;
       if (active >= 12) throw Object.assign(new Error('A workspace can have up to 12 cameras'), { statusCode: 409 });
       const next = (await sql<any>`
         SELECT COALESCE(MAX(NULLIF(regexp_replace(camera_code, '[^0-9]', '', 'g'), '')::int), 0) + 1 AS n
-        FROM gereji_cameras WHERE tenant_id = ${tenantId}::uuid
+        FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid
       `.execute(trx)).rows[0].n;
       const code = 'CAM-' + String(next).padStart(2, '0');
       const url = body.mode === 'standby' || body.mode === 'webcam' ? null : (body.stream_url ?? null);
       const res = await sql<any>`
-        INSERT INTO gereji_cameras (
+        INSERT INTO gulax_cameras (
           tenant_id, camera_code, name, zone_label, mode, stream_url, auto_log_motion, created_by
         ) VALUES (
           ${tenantId}::uuid, ${code}, ${body.name}, ${body.zone_label}, ${body.mode}, ${url},
@@ -139,13 +139,13 @@ export async function camerasRoutes(server: FastifyInstance) {
 
   // Settings ▸ CCTV Cameras: remove a camera. Soft removal (is_active = false) keeps its logs.
   server.delete('/:id', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Manager role required to remove cameras' });
     }
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     const removed = await withTenant(tenantId, async (trx) => (await sql<any>`
-      UPDATE gereji_cameras SET is_active = false, updated_at = now()
+      UPDATE gulax_cameras SET is_active = false, updated_at = now()
       WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid AND is_active = true
       RETURNING id
     `.execute(trx)).rows[0]);
@@ -163,12 +163,12 @@ export async function camerasRoutes(server: FastifyInstance) {
       is_ambiguous: z.boolean().default(false),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     const created = await withTenant(tenantId, async (trx) => {
       const cam = (await sql<any>`
-        SELECT id, mode, stream_url FROM gereji_cameras
+        SELECT id, mode, stream_url FROM gulax_cameras
         WHERE tenant_id = ${tenantId}::uuid AND camera_code = ${body.camera_code}
       `.execute(trx)).rows[0];
 
@@ -178,7 +178,7 @@ export async function camerasRoutes(server: FastifyInstance) {
       }
 
       const res = await sql<any>`
-        INSERT INTO gereji_camera_logs (
+        INSERT INTO gulax_camera_logs (
           tenant_id, camera_id, camera_code, event_type, plate_number, message,
           source, is_ambiguous, created_by
         ) VALUES (

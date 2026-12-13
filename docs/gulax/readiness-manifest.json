@@ -4,17 +4,17 @@
   "baselineCommit": "5717e2fd",
   "classification": "READY_FOR_STAGING",
   "monorepoPackages": [
-    "gereji/packages/contracts",
-    "gereji/gereji-web",
-    "gereji/gereji-api",
-    "gereji/gereji-mobile"
+    "gulax/packages/contracts",
+    "gulax/gulax-web",
+    "gulax/gulax-api",
+    "gulax/gulax-mobile"
   ],
   "weightedScore": 88.5,
   "targetThreshold": 99.0,
   "verificationCounts": {
-    "gerejiApi": { "filesPassed": 4, "testsPassed": 37, "skipped": 0, "failed": 0 },
-    "gerejiWeb": { "filesPassed": 12, "testsPassed": 252, "skipped": 0, "failed": 0 },
-    "gerejiMobile": { "filesPassed": 2, "testsPassed": 9, "skipped": 0, "failed": 0 },
+    "gulaxApi": { "filesPassed": 4, "testsPassed": 37, "skipped": 0, "failed": 0 },
+    "gulaxWeb": { "filesPassed": 12, "testsPassed": 252, "skipped": 0, "failed": 0 },
+    "gulaxMobile": { "filesPassed": 2, "testsPassed": 9, "skipped": 0, "failed": 0 },
     "appsApiGulaxAndXapp": { "filesPassed": 13, "testsPassed": 89, "skipped": 0, "failed": 0 },
     "playwrightOndiPersonasPassed": 7,
     "dockerStagingLocalChecks": "passed"
@@ -73,7 +73,7 @@
       "verifiedPoints": 8.5,
       "verifiedRatio": 0.85,
       "criteria": [
-        { "name": "gereji-web Vitest (252/252), Next 16 standalone build & npm run verify clean", "max": 4.0, "earned": 4.0 },
+        { "name": "gulax-web Vitest (252/252), Next 16 standalone build & npm run verify clean", "max": 4.0, "earned": 4.0 },
         { "name": "Playwright 1440px/390px zero overflow, Classic/Atmosphere Light/Dark, keyboard Tab & 503 Retry recovery", "max": 4.5, "earned": 4.5 },
         { "name": "Physical Android/iOS mobile device UX verification", "max": 1.5, "earned": 0.0, "blocker": "No physical mobile device / Android emulator / iOS Simulator on Windows host" }
       ]

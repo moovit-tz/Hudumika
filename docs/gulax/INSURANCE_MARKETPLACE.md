@@ -1,13 +1,13 @@
-# Gereji insurance marketplace (brief §6)
+# Gulax insurance marketplace (brief §6)
 
-Insurance sold through Gereji workspaces, quoted by several insurers, bound and issued by the
+Insurance sold through Gulax workspaces, quoted by several insurers, bound and issued by the
 insurer, and followed through claims, repair, settlement, cancellation and renewal.
 
-- API: `apps/api/src/routes/gereji-insurance-market.routes.ts`, mounted at
-  `/v1/gereji/insurance-market` (workspace) and `/v1/platform/gereji-insurance` (platform verification).
-- Schema: migrations `994_gereji_insurance_marketplace.sql` and `995_gereji_ins_claim_policy_snapshot.sql`.
-- Tests: `apps/api/src/tests/gereji-insurance-market.test.ts` (9) and
-  `apps/api/src/tests/gereji-finance-insurance-journey.test.ts` (3, the combined §7 journey).
+- API: `apps/api/src/routes/gulax-insurance-market.routes.ts`, mounted at
+  `/v1/gulax/insurance-market` (workspace) and `/v1/platform/gulax-insurance` (platform verification).
+- Schema: migrations `994_gulax_insurance_marketplace.sql` and `995_gulax_ins_claim_policy_snapshot.sql`.
+- Tests: `apps/api/src/tests/gulax-insurance-market.test.ts` (9) and
+  `apps/api/src/tests/gulax-finance-insurance-journey.test.ts` (3, the combined §7 journey).
 
 ## Parties
 
@@ -52,7 +52,7 @@ claim (issued policy, incident in cover) ─► evidence ─► assess (insurer 
   decision (`recorded_by_hand: true` in the timeline), issuance and claim decision with a note. Nothing is
   decided automatically, and there is no simulated insurer.
 - **Issuance and callbacks.** `issue` and `issuance-failed` accept an optional `callback_id`. Each callback
-  is stored once per insurer (`gereji_ins_callbacks`), so a replayed callback returns `replayed: true` and
+  is stored once per insurer (`gulax_ins_callbacks`), so a replayed callback returns `replayed: true` and
   changes nothing. Concurrent issue calls queue on the binding row. The policy is written to the insurer's
   own book (`createPolicy` → `finance_insurance_policies`, then `active`), keyed by the policy number. A
   retry finds the policy instead of creating a second one.
@@ -62,7 +62,7 @@ claim (issued policy, incident in cover) ─► evidence ─► assess (insurer 
 ## Money
 
 Money is never inferred. The workspace that moved money records it with its bank or mobile-money
-reference. Each movement is one append-only `gereji_ins_money` row, keyed by `(recorded_by_tenant,
+reference. Each movement is one append-only `gulax_ins_money` row, keyed by `(recorded_by_tenant,
 request_key)` so a replay is a no-op, and it posts once to that workspace's general ledger.
 
 | Movement | Recorded by | Posting |
@@ -132,5 +132,5 @@ the lender, and the purchase is funded and handed over.
 - Claim payment goes to the workshop in one transfer. Partial interim payments to the workshop are not
   modelled.
 - The repair job card is linked, not created. The service-card view (§5, Antigravity) should show
-  `gereji_ins_claims.job_card_id`.
+  `gulax_ins_claims.job_card_id`.
 - Documents are references (`file_ref`) to Hudumika's document vault; there is no upload pipeline here.

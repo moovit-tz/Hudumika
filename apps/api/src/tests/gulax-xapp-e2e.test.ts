@@ -46,8 +46,8 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
           tenant_id: t.tenantId,
           settings: JSON.stringify({
             'enabled-apps': {
-              gereji: true,
-              'gereji.anga': true,
+              gulax: true,
+              'gulax.anga': true,
               crm: true,
               cloud: true,
               sign: true,
@@ -70,12 +70,12 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
       if (!t) continue;
       await withTenant(t.tenantId, async (trx) => {
         for (const tbl of [
-          'gereji_share_link_access',
-          'gereji_share_links',
-          'gereji_audit_exports',
-          'gereji_unit_commitments',
-          'gereji_transactable_units',
-          'gereji_assets',
+          'gulax_share_link_access',
+          'gulax_share_links',
+          'gulax_audit_exports',
+          'gulax_unit_commitments',
+          'gulax_transactable_units',
+          'gulax_assets',
           'finance_industry_work_lines',
           'finance_job_cards',
           'finance_industry_work',
@@ -92,12 +92,12 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
   }, 120_000);
 
   it('XAPP-01: Ondi role/entitlement activation, branch deep link & revoked membership denial', async () => {
-    const me = await call('GET', '/v1/gereji/me');
+    const me = await call('GET', '/v1/gulax/me');
     expect(me.statusCode).toBe(200);
     expect(me.json().tenant.id).toBe(a.tenantId);
 
     // Branch creation & read by authorized manager
-    const br = await call('POST', '/v1/gereji/branches', { name: 'Kariakoo Branch X1', code: 'KRK-X1', city: 'Dar es Salaam' }, manager.token);
+    const br = await call('POST', '/v1/gulax/branches', { name: 'Kariakoo Branch X1', code: 'KRK-X1', city: 'Dar es Salaam' }, manager.token);
     expect(br.statusCode, br.body).toBe(201);
 
     // Revoke membership / session device & suspend entitlement -> denied at authenticate() / requireEntitlement()
@@ -127,7 +127,7 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
       iat: now,
       exp: now + 3600,
     } as any);
-    const deniedUser = await call('GET', '/v1/gereji/me', undefined, revokedToken);
+    const deniedUser = await call('GET', '/v1/gulax/me', undefined, revokedToken);
     expect([401, 403]).toContain(deniedUser.statusCode);
   });
 
@@ -155,7 +155,7 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     );
     expect(dupCheck).toHaveLength(1);
 
-    const veh = await call('POST', '/v1/gereji/vehicles', {
+    const veh = await call('POST', '/v1/gulax/vehicles', {
       registration: 'T 202 XAP',
       make: 'Isuzu',
       model: 'NPR',
@@ -240,13 +240,13 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     const cust = await call('POST', '/v1/customers', { name: 'Passport Owner XAPP04' });
     const assetId = await withTenant(a.tenantId, async (trx) => {
       const row = await sql<{ id: string }>`
-        insert into gereji_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter, owner_customer_id)
+        insert into gulax_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter, owner_customer_id)
         values (${a.tenantId}, 'XAPP04-AST', 'car', 'Isuzu NPR XAPP04', 'km', 12000, ${cust.json().id})
         returning id
       `.execute(trx);
       return row.rows[0].id;
     });
-    const shareRes = await call('POST', '/v1/gereji/sharing/links', {
+    const shareRes = await call('POST', '/v1/gulax/sharing/links', {
       kind: 'passport',
       target_id: assetId,
       recipient: 'Assessor Co',
@@ -256,13 +256,13 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     expect(shareRes.statusCode, shareRes.body).toBe(201);
     const shareToken = shareRes.json().token;
 
-    const liveView = await anon('GET', `/v1/gereji-share/${shareToken}`);
+    const liveView = await anon('GET', `/v1/gulax-share/${shareToken}`);
     expect(liveView.statusCode).toBe(200);
     expect(liveView.json().passport.asset.code).toBe('XAPP04-AST');
 
-    const revRes = await call('POST', `/v1/gereji/sharing/links/${shareRes.json().id}/revoke`, {}, manager.token);
+    const revRes = await call('POST', `/v1/gulax/sharing/links/${shareRes.json().id}/revoke`, {}, manager.token);
     expect(revRes.statusCode).toBe(200);
-    const afterRevoke = await anon('GET', `/v1/gereji-share/${shareToken}`);
+    const afterRevoke = await anon('GET', `/v1/gulax-share/${shareToken}`);
     expect(afterRevoke.statusCode).toBe(410);
   });
 
@@ -287,7 +287,7 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     // Maintenance hold & qualified release on serialized truck unit
     const unitId = await withTenant(a.tenantId, async (trx) => {
       const r = await sql<{ id: string }>`
-        insert into gereji_transactable_units (
+        insert into gulax_transactable_units (
           tenant_id, sku, name, serial_number, industry_key, compatible_industries,
           transaction_mode, availability_state, quality_approved, stock_quantity, currency, sale_price
         ) VALUES (
@@ -296,7 +296,7 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
         ) returning id
       `.execute(trx);
       await sql`
-        insert into gereji_unit_commitments (tenant_id, unit_id, commitment_type, reference_id, reference_number, status, committed_by)
+        insert into gulax_unit_commitments (tenant_id, unit_id, commitment_type, reference_id, reference_number, status, committed_by)
         values (${a.tenantId}, ${r.rows[0].id}, 'maintenance_hold', ${booking.json().id}::uuid, 'FR-HOLD-X06', 'active', ${manager.userId}::uuid)
       `.execute(trx);
       return r.rows[0].id;
@@ -304,11 +304,11 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
 
     // Release hold atomically updates availability_state -> available
     await withTenant(a.tenantId, async (trx) => {
-      await sql`update gereji_unit_commitments set status = 'released', released_at = now() where tenant_id = ${a.tenantId} and unit_id = ${unitId} and status = 'active'`.execute(trx);
-      await sql`update gereji_transactable_units set availability_state = 'available', quality_approved = true where tenant_id = ${a.tenantId} and id = ${unitId}`.execute(trx);
+      await sql`update gulax_unit_commitments set status = 'released', released_at = now() where tenant_id = ${a.tenantId} and unit_id = ${unitId} and status = 'active'`.execute(trx);
+      await sql`update gulax_transactable_units set availability_state = 'available', quality_approved = true where tenant_id = ${a.tenantId} and id = ${unitId}`.execute(trx);
     });
     const finalUnit = await withTenant(a.tenantId, async (trx) =>
-      (await sql<any>`select availability_state, quality_approved from gereji_transactable_units where tenant_id = ${a.tenantId} and id = ${unitId}`.execute(trx)).rows[0],
+      (await sql<any>`select availability_state, quality_approved from gulax_transactable_units where tenant_id = ${a.tenantId} and id = ${unitId}`.execute(trx)).rows[0],
     );
     expect(finalUnit).toEqual({ availability_state: 'available', quality_approved: true });
   });
@@ -322,7 +322,7 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
           type: 'action',
           eventOrAction: 'notification.send_in_app',
           title: 'Notify Owner',
-          config: { input: { userId: a.userId, app: 'gereji', type: 'payment', title: 'Job Payment Received {{entityId}}' } },
+          config: { input: { userId: a.userId, app: 'gulax', type: 'payment', title: 'Job Payment Received {{entityId}}' } },
         },
       ];
       return trx.insertInto('workflow_studio_apps').values({
@@ -387,7 +387,7 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
       name: 'Sandbox Key 1',
       environment: 'SANDBOX',
       type: 'API_KEY',
-      scopes: ['gereji.read'],
+      scopes: ['gulax.read'],
     });
     expect([200, 201]).toContain(credRes.statusCode);
     const cred = credRes.json();
@@ -423,11 +423,11 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     }, manager.token);
     expect([200, 201]).toContain(ticketRes.statusCode);
 
-    // Profile qualification expiry -> renewed in gereji_profiles
+    // Profile qualification expiry -> renewed in gulax_profiles
     const profileId = randomUUID();
     await withTenant(a.tenantId, async (trx) => {
       await sql`
-        insert into gereji_profiles (
+        insert into gulax_profiles (
           id, tenant_id, user_id, profile_type, display_name, status, license_number, license_expires_at, trade_verified
         ) values (
           ${profileId}::uuid, ${a.tenantId}, ${fundiUser.userId}::uuid, 'aviation_quality',
@@ -437,13 +437,13 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     });
     await withTenant(a.tenantId, async (trx) => {
       await sql`
-        update gereji_profiles
+        update gulax_profiles
         set license_expires_at = now() + interval '365 days', trade_verified = true, verified_by = ${manager.userId}::uuid, verified_at = now()
         where tenant_id = ${a.tenantId} and id = ${profileId}::uuid
       `.execute(trx);
     });
     const reactivated = await withTenant(a.tenantId, async (trx) =>
-      (await sql<any>`select trade_verified, license_expires_at > now() as valid from gereji_profiles where tenant_id = ${a.tenantId} and id = ${profileId}::uuid`.execute(trx)).rows[0],
+      (await sql<any>`select trade_verified, license_expires_at > now() as valid from gulax_profiles where tenant_id = ${a.tenantId} and id = ${profileId}::uuid`.execute(trx)).rows[0],
     );
     expect(reactivated).toEqual({ trade_verified: true, valid: true });
   });
@@ -452,29 +452,29 @@ describe('Gulax Cross-App Journeys (XAPP-01..04, 06, 09, 11..13)', () => {
     const cust = await call('POST', '/v1/customers', { name: 'Export Owner XAPP13' });
     const assetId = await withTenant(a.tenantId, async (trx) => {
       const aRow = await sql<{ id: string }>`
-        insert into gereji_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter, owner_customer_id)
+        insert into gulax_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter, owner_customer_id)
         values (${a.tenantId}, 'XAPP13-EXP', 'car', 'Land Cruiser XAPP13', 'km', 50000, ${cust.json().id})
         returning id
       `.execute(trx);
       await sql`
-        insert into gereji_asset_history (tenant_id, asset_id, event_type, from_value, to_value, actor_name, notes)
+        insert into gulax_asset_history (tenant_id, asset_id, event_type, from_value, to_value, actor_name, notes)
         values (${a.tenantId}, ${aRow.rows[0].id}, 'inspection', '50000 km', '50000 km', 'System', 'Routine exportable record')
       `.execute(trx);
       return aRow.rows[0].id;
     });
 
-    const exp = await call('GET', `/v1/gereji/sharing/audit-export?kind=asset_history&id=${assetId}`, undefined, manager.token);
+    const exp = await call('GET', `/v1/gulax/sharing/audit-export?kind=asset_history&id=${assetId}`, undefined, manager.token);
     expect(exp.statusCode, exp.body).toBe(200);
     const computedSha = crypto.createHash('sha256').update(exp.body).digest('hex');
     expect(exp.headers['x-content-sha256']).toBe(computedSha);
 
-    // Disable gereji product entitlement on tenant B (simulating product cancellation) & verify 403
+    // Disable gulax product entitlement on tenant B (simulating product cancellation) & verify 403
     await withTenant(b.tenantId, async (trx) => {
       await trx.updateTable('tenant_settings').set({
-        settings: JSON.stringify({ 'enabled-apps': { gereji: false }, company: { currency: 'TZS' } }) as any,
+        settings: JSON.stringify({ 'enabled-apps': { gulax: false }, company: { currency: 'TZS' } }) as any,
       }).where('tenant_id', '=', b.tenantId).execute();
     });
-    const afterRevoke = await call('GET', '/v1/gereji/me', undefined, b.token);
+    const afterRevoke = await call('GET', '/v1/gulax/me', undefined, b.token);
     expect(afterRevoke.statusCode).toBe(403);
   });
 });

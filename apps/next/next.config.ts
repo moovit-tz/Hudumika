@@ -60,6 +60,9 @@ const config: NextConfig = {
       { source: '/custodia/:path*', destination: '/complyos/:path*', permanent: false },
       { source: '/source', destination: '/lens', permanent: false },
       { source: '/source/:path*', destination: '/lens/:path*', permanent: false },
+      // Gulax was Gereji: old links and bookmarks.
+      { source: '/gereji', destination: '/gulax', permanent: false },
+      { source: '/gereji/:path*', destination: '/gulax/:path*', permanent: false },
       // App.tsx's signed-in redirect; the ClearOS route would otherwise take it.
       { source: '/clearos/trade-wizard', destination: '/clearos/compliance/advanced', permanent: false },
     ];

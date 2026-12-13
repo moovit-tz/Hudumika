@@ -12,9 +12,9 @@ import { Icon } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -29,7 +29,7 @@ interface Customer {
 }
 interface Aircraft { id: string; registration: string; aircraft_type: string | null; msn: string | null; base: string | null }
 
-export function GerejiAngaCustomers() {
+export function GulaxAngaCustomers() {
   const [rows, setRows] = useState<Customer[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -129,7 +129,7 @@ export function GerejiAngaCustomers() {
   const totalDemoTails = rows.reduce((s, r) => s + (r.aircraft?.length ?? 0), 0);
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Customers"
@@ -138,9 +138,9 @@ export function GerejiAngaCustomers() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New Customer</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="airline operators & aircraft fleets" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="airline operators & aircraft fleets" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Operators', value: rows.length, icon: 'users', tone: 'teal', sub: 'Synced to Hudumika parties', delta: 'Active', deltaTone: 'pos' },
           { label: 'Credit Facility', value: fmtMinor(totalCredit, 'USD'), icon: 'invoice', tone: 'blue', sub: 'Approved operator limits', delta: 'Managed', deltaTone: 'neutral' },
@@ -158,7 +158,7 @@ export function GerejiAngaCustomers() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="users"
               title="No matching operators"
               description="Add an airline or charter operator to manage their credit terms and aircraft fleet."

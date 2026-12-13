@@ -7,13 +7,13 @@ import { createTestTenant, getApp, authHeaders, type TestTenant } from './helper
 
 // Journey G: an automotive warranty replacement; an offline Deere field job replayed twice; a
 // yacht haul-out with port/starboard engine work; a generator load test (the replacement-unit
-// hire itself is covered in gereji-hire.test.ts); an ANGA component job blocked and then properly
+// hire itself is covered in gulax-hire.test.ts); an ANGA component job blocked and then properly
 // released. Disposable tenant, "FIXTURE" records.
 
 let a: TestTenant;
 let manager: { userId: string; token: string }, tech: { userId: string; token: string }, certifier: { userId: string; token: string };
 let customer: string, product: string;
-const G = '/v1/gereji';
+const G = '/v1/gulax';
 const call = async (method: any, url: string, payload?: any, token = a.token) =>
   (await getApp()).inject({ method, url, headers: authHeaders(token), ...(payload !== undefined ? { payload } : {}) });
 const iso = (s: string) => new Date(s).toISOString();
@@ -26,7 +26,7 @@ async function vehicleAndJob(reg: string, make = 'Toyota', model = 'Hilux') {
   return { vehicle: v.json().id as string, job: j.json().id as string };
 }
 async function passport(vehicle: string, cls: string, name: string, meter: string, current = 0) {
-  return withTenant(a.tenantId, async trx => (await sql<{ id: string }>`insert into gereji_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter, vehicle_record_id)
+  return withTenant(a.tenantId, async trx => (await sql<{ id: string }>`insert into gulax_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter, vehicle_record_id)
     values (${a.tenantId}, ${`FX-${randomUUID().slice(0, 6)}`}, ${cls}, ${name}, ${meter}, ${current}, ${vehicle}) returning id`.execute(trx)).rows[0].id);
 }
 async function invoiceLines(job: string) {
@@ -38,7 +38,7 @@ beforeAll(async () => {
   a = await createTestTenant();
   manager = await a.addUser('MANAGER'); tech = await a.addUser('SENIOR'); certifier = await a.addUser('SENIOR');
   await withTenant(a.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true, 'gereji.anga': true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true, 'gulax.anga': true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, a.tenantId);
     customer = (await trx.insertInto('customers').values({ tenant_id: a.tenantId, name: 'FIXTURE Owner Ltd', phone: '+255700000010' } as any).returning('id').executeTakeFirstOrThrow()).id;
   });
@@ -49,10 +49,10 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!a) return;
   await withTenant(a.tenantId, async trx => {
-    for (const t of ['gereji_offline_sync_queue', 'gereji_anga_component_jobs', 'gereji_anga_certifying_staff', 'gereji_anga_certificates', 'gereji_anga_stock_units', 'gereji_anga_parts',
-      'gereji_space_reservations', 'gereji_yard_spaces', 'gereji_job_line_meta', 'gereji_job_part_issues', 'gereji_warranty_claims', 'finance_industry_work_lines', 'finance_job_cards',
-      'gereji_assets', 'finance_vehicle_records', 'gereji_store_order_items', 'gereji_store_orders']) await sql`delete from ${sql.table(t)} where tenant_id = ${a.tenantId}`.execute(trx);
-    await sql`delete from gereji_anga_audit_events where tenant_id = ${a.tenantId}`.execute(trx).catch(() => {});
+    for (const t of ['gulax_offline_sync_queue', 'gulax_anga_component_jobs', 'gulax_anga_certifying_staff', 'gulax_anga_certificates', 'gulax_anga_stock_units', 'gulax_anga_parts',
+      'gulax_space_reservations', 'gulax_yard_spaces', 'gulax_job_line_meta', 'gulax_job_part_issues', 'gulax_warranty_claims', 'finance_industry_work_lines', 'finance_job_cards',
+      'gulax_assets', 'finance_vehicle_records', 'gulax_store_order_items', 'gulax_store_orders']) await sql`delete from ${sql.table(t)} where tenant_id = ${a.tenantId}`.execute(trx);
+    await sql`delete from gulax_anga_audit_events where tenant_id = ${a.tenantId}`.execute(trx).catch(() => {});
   }).catch(e => console.log('cleanup (tables):', (e as Error).message));
   await withTenant(a.tenantId, trx => sql`delete from sales_invoice_lines where invoice_id in (select id from sales_invoices where tenant_id = ${a.tenantId})`.execute(trx)).catch(() => {});
   await withTenant(a.tenantId, trx => sql`delete from finance_industry_work where tenant_id = ${a.tenantId}`.execute(trx)).catch(e => console.log('cleanup (work):', (e as Error).message));
@@ -177,9 +177,9 @@ it('generator load test: load %, fuel per hour and per kWh, compared only at sim
 
 it('ANGA component job: blocked while findings are open, for the technician, for an uncovered form; released by an authorised certifier', async () => {
   const unit = await withTenant(a.tenantId, async trx => {
-    const part = (await sql<{ id: string }>`insert into gereji_anga_parts (tenant_id, pn, pn_normalized, description, ata_chapter, certificate_required)
+    const part = (await sql<{ id: string }>`insert into gulax_anga_parts (tenant_id, pn, pn_normalized, description, ata_chapter, certificate_required)
       values (${a.tenantId}, 'FX-2311-04', 'FX231104', 'FIXTURE brake assembly', '32', true) returning id`.execute(trx)).rows[0].id;
-    return (await sql<{ id: string }>`insert into gereji_anga_stock_units (tenant_id, part_id, serial, condition, availability) values (${a.tenantId}, ${part}, 'FX-SN-7781', 'US', 'IN_REPAIR') returning id`.execute(trx)).rows[0].id;
+    return (await sql<{ id: string }>`insert into gulax_anga_stock_units (tenant_id, part_id, serial, condition, availability) values (${a.tenantId}, ${part}, 'FX-SN-7781', 'US', 'IN_REPAIR') returning id`.execute(trx)).rows[0].id;
   });
   const cj = await call('POST', `${G}/anga/component-jobs`, { stock_unit_id: unit, work_type: 'repair', work_scope: 'FIXTURE replace worn rotor stack per CMM 32-42-11' }, tech.token);
   expect(cj.statusCode, cj.body).toBe(201); const job = cj.json().job.id;
@@ -203,7 +203,7 @@ it('ANGA component job: blocked while findings are open, for the technician, for
   const d = (await call('GET', `${G}/anga/component-jobs/${job}`)).json();
   expect(d.job.status).toBe('released'); expect(d.job.condition).toBe('RP');
   expect(d.release_attempts.map((x: any) => x.outcome)).toEqual(['blocked', 'blocked', 'blocked', 'released']);
-  const certs = await withTenant(a.tenantId, async trx => (await sql<any>`select type, issuing_org_approval_ref from gereji_anga_certificates where stock_unit_id = ${unit}`.execute(trx)).rows);
+  const certs = await withTenant(a.tenantId, async trx => (await sql<any>`select type, issuing_org_approval_ref from gulax_anga_certificates where stock_unit_id = ${unit}`.execute(trx)).rows);
   expect(certs).toEqual([{ type: 'EASA_FORM_1', issuing_org_approval_ref: 'FX-CS-01' }]);
   expect((await release(certifier.token)).json().reasons[0]).toMatch(/already been released/);
 });

@@ -60,7 +60,7 @@ export function CartDrawer({ currency, buyerName }: { currency: string; buyerNam
 
   useEffect(() => {
     if (!open || destLoaded) return
-    fetch("/api/gereji-v2/industries/payment-destinations")
+    fetch("/api/gulax-v2/industries/payment-destinations")
       .then((r) => (r.ok ? r.json() : { destinations: [] }))
       .then((d) => setDestinations(Array.isArray(d.destinations) ? d.destinations : []))
       .catch(() => setDestinations([]))

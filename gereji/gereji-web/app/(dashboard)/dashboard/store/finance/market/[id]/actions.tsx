@@ -8,7 +8,7 @@ import { fm } from "../_call"
 import { NumberInput } from "@/components/ui/number-input"
 
 /** The exact wording the customer agrees to; its version is recorded with the consent. */
-const CONSENT_TEXT_VERSION = "gereji-finance-consent-2026-12"
+const CONSENT_TEXT_VERSION = "gulax-finance-consent-2026-12"
 const CONSENT_TEXT = "I agree that this dealer may send my application, and only the documents ticked for each lender, to the lenders listed. Each lender may use them only to decide on this purchase and to service a loan I take from it."
 const DOCS: [string, string][] = [["national_id", "National ID"], ["driving_licence", "Driving licence"], ["payslip", "Payslip"], ["bank_statement", "Bank statement"], ["proforma_invoice", "Proforma invoice"],
   ["guarantor_id", "Guarantor's ID"], ["insurance_certificate", "Insurance certificate"], ["deposit_receipt", "Deposit receipt"], ["other", "Other"]]

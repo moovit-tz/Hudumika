@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useParams } from "next/navigation"
 import { ArrowLeft, Boxes, FileText, Image as ImageIcon, Package, Plus, Save, Search, Star, Tags, Trash2, Upload, Wallet, X } from "lucide-react"
-import { openGerejiSearch, PageCrumbs } from "@/components/layout/header"
+import { openGulaxSearch, PageCrumbs } from "@/components/layout/header"
 import { Glyph } from "@/components/ui/glyph"
 import { useCurrency } from "@/lib/currency-context"
 import { equipmentType } from "@/lib/equipment-types"
@@ -78,7 +78,7 @@ export default function EditProductPage() {
 
   useEffect(() => {
     fetch("/api/ec/categories").then(r => (r.ok ? r.json() : { categories: [] })).then(d => setCategories(d.categories ?? [])).catch(() => {})
-    fetch("/api/gereji-v2/industries").then(r => (r.ok ? r.json() : null)).then(d => {
+    fetch("/api/gulax-v2/industries").then(r => (r.ok ? r.json() : null)).then(d => {
       const ws: { industry_key: string; display_name: string; is_enabled: boolean }[] = d?.workspace_industries ?? []
       setIndustries(ws.filter(w => w.is_enabled).map(w => ({ key: w.industry_key, name: w.display_name })))
     }).catch(() => {})
@@ -224,7 +224,7 @@ export default function EditProductPage() {
               <button
                 type="button"
                 className="vx-banner-search-btn spd-search-btn"
-                onClick={openGerejiSearch}
+                onClick={openGulaxSearch}
                 aria-label="Open search"
                 title="Search (⌘K or ⌘/)"
               >

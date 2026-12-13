@@ -4,14 +4,14 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { CalendarPlus } from "lucide-react"
 
-/** Applies the industry's standard service plan to a machine (gereji-api apply-template). */
+/** Applies the industry's standard service plan to a machine (gulax-api apply-template). */
 export function StartServicePlan({ assetId, industryKey }: { assetId: string; industryKey: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
   async function start() {
     setBusy(true); setErr("")
-    const res = await fetch(`/api/gereji-v2/service-plans/assets/${assetId}/apply-template`, {
+    const res = await fetch(`/api/gulax-v2/service-plans/assets/${assetId}/apply-template`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ industry_key: industryKey }),
     }).catch(() => null)
     setBusy(false)

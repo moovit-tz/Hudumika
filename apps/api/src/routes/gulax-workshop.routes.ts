@@ -7,21 +7,21 @@ import { requireRole } from '../middleware/rbac.js';
 import { defaultTaxCode } from '../services/tax-code.service.js';
 import { checkLocationLimit } from '../lib/plan-limits.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
-import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
+import { lineMetaSchema, applyLineMeta } from '../lib/gulax-job-line-meta.js';
 import {
   commitUnitInTrx,
   transitionUnitByReferenceInTrx,
   UnitCommitmentError,
-} from '../services/gereji-unit-commitment.service.js';
+} from '../services/gulax-unit-commitment.service.js';
 
 /**
  * The reads and edits the standalone Gulax app's workshop screens need
- * (gereji/gereji-app; it has no database of its own since migration 940).
+ * (gulax/gulax-app; it has no database of its own since migration 940).
  * Vehicles and job cards live in finance_vehicle_records / finance_job_cards;
  * a job card's labour and parts are finance_industry_work_lines on its work
- * order, the lines POST /job-cards/:id/bill (gereji-crud.routes.ts) invoices.
+ * order, the lines POST /job-cards/:id/bill (gulax-crud.routes.ts) invoices.
  *
- * GET /vehicles and GET /job-cards moved here from gereji.routes.ts with
+ * GET /vehicles and GET /job-cards moved here from gulax.routes.ts with
  * their response keys unchanged ({ vehicles }, { jobCards }); the rows gained
  * fields, so the apps/web Gulax pages keep working.
  */
@@ -136,15 +136,15 @@ function contrastRatio(a: string, b: string) {
 
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v as Record<string, unknown> : typeof v === 'string' ? JSON.parse(v) : {});
 
-export async function gerejiWorkshopRoutes(server: FastifyInstance) {
+export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
 
   // ── Workspace settings ─────────────────────────────────────────────────
   server.get('/settings', async (request) => {
     const tenantId = request.user.tenant_id;
     const [row, taxCode] = await withTenant(tenantId, trx => Promise.all([
-      trx.selectFrom('gereji_workspace_settings').select(['modules', 'prefs', 'branding', 'updated_at']).where('tenant_id', '=', tenantId).executeTakeFirst(),
+      trx.selectFrom('gulax_workspace_settings').select(['modules', 'prefs', 'branding', 'updated_at']).where('tenant_id', '=', tenantId).executeTakeFirst(),
       defaultTaxCode(trx, tenantId, 'SALES'),
     ]));
     return {
@@ -165,14 +165,14 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
     }
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
-      const cur = await trx.selectFrom('gereji_workspace_settings').select(['modules', 'prefs', 'branding'])
+      const cur = await trx.selectFrom('gulax_workspace_settings').select(['modules', 'prefs', 'branding'])
         .where('tenant_id', '=', tenantId).forUpdate().executeTakeFirst();
       const next = {
         modules: JSON.stringify({ ...asObj(cur?.modules), ...(body.modules ?? {}) }),
         prefs: JSON.stringify({ ...asObj(cur?.prefs), ...(body.prefs ?? {}) }),
         branding: JSON.stringify({ ...asObj(cur?.branding), ...(body.branding ?? {}) }),
       };
-      await trx.insertInto('gereji_workspace_settings')
+      await trx.insertInto('gulax_workspace_settings')
         .values({ tenant_id: tenantId, ...next, updated_by: request.user.sub })
         .onConflict(oc => oc.column('tenant_id').doUpdateSet({ ...next, updated_by: request.user.sub, updated_at: sql`now()` }))
         .execute();
@@ -288,6 +288,99 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
       return {
         monthly: monthly.rows, job_status: jobStatus, invoice_status: invoiceStatus, technicians,
         customers, avg_invoice_value: avg.rows[0]?.avg ?? 0, invoice_count: avg.rows[0]?.n ?? 0, time_zone: q.tz,
+      };
+    });
+  });
+
+  /**
+   * In-depth analytics for the same period as /analytics: what the work earned and cost by line
+   * type, the best-earning services, parts, customers and makes, how long jobs take, which weekdays
+   * are busiest, what each technician billed, money still owed (aged by due date) and store sales.
+   * Real records only; workshop (automotive) work and its FinOps invoices.
+   */
+  server.get('/analytics/deep', async (request) => {
+    const q = z.object({
+      months: z.coerce.number().int().min(1).max(24).default(6),
+      tz: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/).default('Africa/Dar_es_Salaam'),
+    }).parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const since = sql`(date_trunc('month', now() at time zone ${q.tz}) - make_interval(months => ${q.months}::int - 1)) at time zone ${q.tz}`;
+      const lines = sql`
+        select l.kind, l.description, (l.quantity * l.rate)::float8 as billed, (l.quantity * l.cost_rate)::float8 as cost, l.quantity::float8 as qty,
+               w.customer_id, j.technician_id, v.make
+        from finance_industry_work_lines l
+        join finance_industry_work w on w.id = l.work_id and w.tenant_id = l.tenant_id and w.industry = 'automotive'
+        left join finance_job_cards j on j.work_id = w.id and j.tenant_id = w.tenant_id
+        left join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = w.tenant_id
+        where l.tenant_id = ${tenantId} and l.billable and l.created_at >= ${since}`;
+
+      const [mix, services, parts, customers, makes, turnaround, weekdays, techs, receivables, store] = await Promise.all([
+        sql<{ kind: string; billed: number; cost: number; lines: number }>`
+          select x.kind, sum(x.billed)::float8 as billed, sum(x.cost)::float8 as cost, count(*)::int as lines from (${lines}) x group by x.kind order by 2 desc`.execute(trx),
+        sql<{ name: string; billed: number; cost: number; times: number }>`
+          select x.description as name, sum(x.billed)::float8 as billed, sum(x.cost)::float8 as cost, count(*)::int as times
+          from (${lines}) x where x.kind in ('time', 'service') group by x.description order by 2 desc limit 10`.execute(trx),
+        sql<{ name: string; billed: number; cost: number; qty: number }>`
+          select x.description as name, sum(x.billed)::float8 as billed, sum(x.cost)::float8 as cost, sum(x.qty)::float8 as qty
+          from (${lines}) x where x.kind = 'material' group by x.description order by 2 desc limit 10`.execute(trx),
+        sql<{ id: string; name: string; billed: number; jobs: number }>`
+          select c.id, c.name, sum(x.billed)::float8 as billed,
+                 (select count(*) from finance_job_cards j2 join finance_industry_work w2 on w2.id = j2.work_id
+                  where j2.tenant_id = ${tenantId} and w2.customer_id = c.id and j2.received_at >= ${since})::int as jobs
+          from (${lines}) x join customers c on c.id = x.customer_id and c.tenant_id = ${tenantId}
+          group by c.id, c.name order by 3 desc limit 10`.execute(trx),
+        sql<{ make: string; jobs: number }>`
+          select coalesce(nullif(trim(v.make), ''), 'Unknown') as make, count(*)::int as jobs
+          from finance_job_cards j join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = j.tenant_id
+          where j.tenant_id = ${tenantId} and j.received_at >= ${since} group by 1 order by 2 desc limit 8`.execute(trx),
+        sql<{ done: number; avg_h: number | null; median_h: number | null; p90_h: number | null; open: number; open_avg_age_h: number | null }>`
+          select count(*) filter (where j.completed_at is not null)::int as done,
+                 avg(extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as avg_h,
+                 percentile_cont(0.5) within group (order by extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as median_h,
+                 percentile_cont(0.9) within group (order by extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as p90_h,
+                 count(*) filter (where j.status not in ('ready', 'delivered', 'cancelled'))::int as open,
+                 avg(extract(epoch from (now() - j.received_at)) / 3600) filter (where j.status not in ('ready', 'delivered', 'cancelled'))::float8 as open_avg_age_h
+          from finance_job_cards j where j.tenant_id = ${tenantId} and (j.received_at >= ${since} or j.status not in ('ready', 'delivered', 'cancelled'))`.execute(trx),
+        sql<{ dow: number; jobs: number }>`
+          select extract(isodow from j.received_at at time zone ${q.tz})::int as dow, count(*)::int as jobs
+          from finance_job_cards j where j.tenant_id = ${tenantId} and j.received_at >= ${since} group by 1 order by 1`.execute(trx),
+        sql<{ id: string; name: string | null; billed: number; jobs: number; done: number; avg_h: number | null }>`
+          select u.id, u.name,
+                 coalesce((select sum(x.billed) from (${lines}) x where x.technician_id = u.id), 0)::float8 as billed,
+                 count(j.*)::int as jobs,
+                 count(j.*) filter (where j.status in ('ready', 'delivered'))::int as done,
+                 avg(extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as avg_h
+          from finance_job_cards j join users u on u.id = j.technician_id and u.tenant_id = j.tenant_id
+          where j.tenant_id = ${tenantId} and j.received_at >= ${since}
+          group by u.id, u.name order by 3 desc limit 20`.execute(trx),
+        sql<{ bucket: string; owed: number; invoices: number }>`
+          with inv as (
+            select si.id, si.due_date, si.received::float8 as received,
+                   (select sum(l.qty * l.rate * (1 + coalesce(l.tax_pct, 0) / 100)) from sales_invoice_lines l where l.invoice_id = si.id)::float8 as total
+            from sales_invoices si
+            join finance_industry_work w on w.invoice_id = si.id and w.tenant_id = si.tenant_id and w.industry = 'automotive'
+            where si.tenant_id = ${tenantId} and si.status in ('Unpaid', 'Partial', 'Overdue')
+          )
+          select case
+                   when due_date is null or due_date >= current_date then 'current'
+                   when current_date - due_date <= 30 then '1-30'
+                   when current_date - due_date <= 60 then '31-60'
+                   when current_date - due_date <= 90 then '61-90'
+                   else '90+' end as bucket,
+                 sum(greatest(coalesce(total, 0) - coalesce(received, 0), 0))::float8 as owed, count(*)::int as invoices
+          from inv group by 1`.execute(trx),
+        sql<{ month: string; revenue: number; orders: number }>`
+          select to_char(o.created_at at time zone ${q.tz}, 'YYYY-MM') as month,
+                 sum(oi.quantity * oi.unit_price)::float8 as revenue, count(distinct o.id)::int as orders
+          from gulax_store_orders o join gulax_store_order_items oi on oi.order_id = o.id and oi.tenant_id = o.tenant_id
+          where o.tenant_id = ${tenantId} and o.status <> 'cancelled' and o.created_at >= ${since} group by 1 order by 1`.execute(trx),
+      ]);
+      return {
+        months: q.months, time_zone: q.tz,
+        mix: mix.rows, services: services.rows, parts: parts.rows, customers: customers.rows, makes: makes.rows,
+        turnaround: turnaround.rows[0] ?? null, weekdays: weekdays.rows, technicians: techs.rows,
+        receivables: receivables.rows, store: store.rows,
       };
     });
   });

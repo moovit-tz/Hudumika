@@ -95,7 +95,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// Settings ▸ CCTV Cameras: add a camera (gereji-api enforces the manager role).
+// Settings ▸ CCTV Cameras: add a camera (gulax-api enforces the manager role).
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Record<string, unknown>;

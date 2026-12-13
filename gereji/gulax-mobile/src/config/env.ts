@@ -9,7 +9,7 @@ export interface MobileEnvConfig {
 export function loadMobileEnv(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): MobileEnvConfig {
   const appEnv = (env.EXPO_PUBLIC_APP_ENV as MobileEnvConfig['appEnv']) || 'development';
   const hudumikaApiUrl = (env.EXPO_PUBLIC_HUDUMIKA_API_URL ?? '').trim().replace(/\/+$/, '');
-  const gulaxApiUrl = (env.EXPO_PUBLIC_GULAX_API_URL ?? env.EXPO_PUBLIC_GEREJI_API_URL ?? '').trim().replace(/\/+$/, '');
+  const gulaxApiUrl = (env.EXPO_PUBLIC_GULAX_API_URL ?? env.EXPO_PUBLIC_GULAX_API_URL ?? '').trim().replace(/\/+$/, '');
   const ondiIssuer = (env.EXPO_PUBLIC_ONDI_ISSUER ?? '').trim().replace(/\/+$/, '');
   const ondiClientId = (env.EXPO_PUBLIC_ONDI_CLIENT_ID ?? 'hudumika-gereji').trim();
 

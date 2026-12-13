@@ -1,7 +1,7 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
-  // A self-contained server for the deploy image (deploy/contabo/Dockerfile, target gereji).
+  // A self-contained server for the deploy image (deploy/contabo/Dockerfile, target gulax).
   output: "standalone",
   // Tenant logos come from Hudumika as API-relative paths (/v1/public/tenant-logo/…); proxy them so they load on Gulax's own origin.
   async rewrites() {

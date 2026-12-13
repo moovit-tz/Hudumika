@@ -20,11 +20,11 @@ export const metadata: Metadata = {
   description: "Garage Management System & Car Servicing Intelligence Platform",
   icons: {
     icon: [
-      { url: "/gereji-icon.svg", type: "image/svg+xml" },
-      { url: "/gereji-icon.svg", sizes: "512x512", type: "image/svg+xml" },
+      { url: "/gulax-icon.svg", type: "image/svg+xml" },
+      { url: "/gulax-icon.svg", sizes: "512x512", type: "image/svg+xml" },
     ],
-    apple: { url: "/gereji-icon.svg", sizes: "512x512", type: "image/svg+xml" },
-    shortcut: "/gereji-icon.svg",
+    apple: { url: "/gulax-icon.svg", sizes: "512x512", type: "image/svg+xml" },
+    shortcut: "/gulax-icon.svg",
   },
 }
 

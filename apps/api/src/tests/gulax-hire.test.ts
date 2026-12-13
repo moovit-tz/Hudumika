@@ -12,7 +12,7 @@ import { createTestTenant, getApp, authHeaders, type TestTenant } from './helper
 let a: TestTenant, b: TestTenant;
 let manager: { userId: string; token: string }, junior: { userId: string; token: string };
 let customer: string, generator: string, compressor: string;
-const H = '/v1/gereji/hire';
+const H = '/v1/gulax/hire';
 const call = async (method: any, url: string, payload?: any, token = a.token, headers: Record<string, string> = {}) =>
   (await getApp()).inject({ method, url, headers: { ...authHeaders(token), ...headers }, ...(payload !== undefined ? { payload } : {}) });
 const iso = (s: string) => new Date(s).toISOString();
@@ -22,7 +22,7 @@ async function ledger(tenantId: string, contractId: string) {
     select a.code, sum(l.debit - l.credit)::text as net from journal_lines l join journal_entries e on e.id = l.journal_entry_id
       join chart_of_accounts a on a.id = l.account_id
      where e.tenant_id = ${tenantId} and (l.dimensions ->> 'hire_contract_id' = ${contractId}
-        or e.source_id::text in (select invoice_id::text from gereji_hire_contracts where id = ${contractId} and invoice_id is not null))
+        or e.source_id::text in (select invoice_id::text from gulax_hire_contracts where id = ${contractId} and invoice_id is not null))
      group by a.code`.execute(trx));
   return Object.fromEntries(rows.rows.map(r => [r.code, Number(r.net)]));
 }
@@ -31,14 +31,14 @@ beforeAll(async () => {
   a = await createTestTenant(); b = await createTestTenant();
   manager = await a.addUser('MANAGER'); junior = await a.addUser('JUNIOR');
   for (const t of [a, b]) await withTenant(t.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
   });
   await withTenant(a.tenantId, async trx => {
     customer = (await trx.insertInto('customers').values({ tenant_id: a.tenantId, name: 'FIXTURE Hirer Ltd' } as any).returning('id').executeTakeFirstOrThrow()).id;
-    generator = (await sql<{ id: string }>`insert into gereji_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter)
+    generator = (await sql<{ id: string }>`insert into gulax_assets (tenant_id, permanent_code, asset_class, name, meter_type, current_meter)
       values (${a.tenantId}, 'FX-GEN-1', 'generator', 'FIXTURE 60 kVA replacement generator', 'engine_hours', 1520) returning id`.execute(trx)).rows[0].id;
-    compressor = (await sql<{ id: string }>`insert into gereji_assets (tenant_id, permanent_code, asset_class, name, meter_type)
+    compressor = (await sql<{ id: string }>`insert into gulax_assets (tenant_id, permanent_code, asset_class, name, meter_type)
       values (${a.tenantId}, 'FX-CMP-1', 'plant', 'FIXTURE air compressor', 'km') returning id`.execute(trx)).rows[0].id;
   });
   const rates = [
@@ -53,9 +53,9 @@ afterAll(async () => {
   for (const t of [a, b]) if (t) {
     // Events and damage are append-only; they go with their contracts through the cascade.
     await withTenant(t.tenantId, async trx => {
-      await sql`delete from gereji_hire_contracts where tenant_id = ${t.tenantId}`.execute(trx);
-      await sql`delete from gereji_hire_rates where tenant_id = ${t.tenantId}`.execute(trx);
-      await sql`delete from gereji_assets where tenant_id = ${t.tenantId}`.execute(trx);
+      await sql`delete from gulax_hire_contracts where tenant_id = ${t.tenantId}`.execute(trx);
+      await sql`delete from gulax_hire_rates where tenant_id = ${t.tenantId}`.execute(trx);
+      await sql`delete from gulax_assets where tenant_id = ${t.tenantId}`.execute(trx);
     });
     await dbPlatform.deleteFrom('invoice_payments' as any).where('tenant_id', '=', t.tenantId).execute().catch(() => {});
     await dbPlatform.deleteFrom('customers').where('tenant_id', '=', t.tenantId).execute().catch(() => {});
@@ -146,7 +146,7 @@ it('a reserved hire can be cancelled and its deposit comes back in full', async 
 
 it('history is append-only and other workspaces see nothing', async () => {
   let threw = false;
-  try { await withTenant(a.tenantId, trx => sql`update gereji_hire_events set amount = 0 where tenant_id = ${a.tenantId}`.execute(trx)); } catch { threw = true; }
+  try { await withTenant(a.tenantId, trx => sql`update gulax_hire_events set amount = 0 where tenant_id = ${a.tenantId}`.execute(trx)); } catch { threw = true; }
   expect(threw).toBe(true);
   expect((await call('GET', `${H}/contracts/${daily}`, undefined, b.token)).statusCode).toBe(404);
   expect((await call('GET', `${H}/contracts`, undefined, b.token)).json().contracts).toEqual([]);

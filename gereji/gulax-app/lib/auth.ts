@@ -14,13 +14,13 @@ import type { UserRole } from "@/lib/permissions"
 type OndiProfile = { sub: string; tenant_id: string; role: string; name?: string; email?: string }
 
 /** The API scopes Gulax's backend needs (Hudumika migrations 940, 942). */
-export const ONDI_SCOPES = "openid profile email gereji.read gereji.write gereji.delete gereji.export customers.read customers.write"
+export const ONDI_SCOPES = "openid profile email gulax.read gulax.write gulax.delete gulax.export customers.read customers.write"
 
 /**
  * Hudumika role → Gulax role (lib/permissions.ts). Roles with no workshop
  * meaning (CUSTOMER, ORG, GUEST) get null and are refused at sign-in.
  */
-export function gerejiRoleFor(hudumikaRole: string | undefined): UserRole | null {
+export function gulaxRoleFor(hudumikaRole: string | undefined): UserRole | null {
   switch ((hudumikaRole ?? "").toUpperCase()) {
     case "SUPER_ADMIN":
     case "TENANT_ADMIN":
@@ -111,11 +111,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     /**
      * Anyone with a workshop role in a Hudumika workspace that has Gulax may
      * sign in. Whether the workspace has Gulax is Hudumika's answer
-     * (requireEntitlement('gereji') on /v1/gulax/me), not a list kept here.
+     * (requireEntitlement('gulax') on /v1/gulax/me), not a list kept here.
      */
     async signIn({ account, profile }) {
       if (account?.provider !== "ondi") return false
-      if (!gerejiRoleFor((profile as OndiProfile | undefined)?.role)) return "/access-denied?reason=role"
+      if (!gulaxRoleFor((profile as OndiProfile | undefined)?.role)) return "/access-denied?reason=role"
       if (!account.access_token) return "/access-denied?reason=unavailable"
       const ws = await fetchWorkspace(account.access_token).catch(() => ({ ok: false as const, status: 503 }))
       if (!ws.ok) return `/access-denied?reason=${ws.status === 403 ? "not-enabled" : "unavailable"}`
@@ -125,7 +125,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account && profile) {
         const p = profile as OndiProfile
         token.sub = p.sub
-        token.role = gerejiRoleFor(p.role) ?? "mechanic"
+        token.role = gulaxRoleFor(p.role) ?? "mechanic"
         token.hudumikaRole = p.role
         token.companyId = p.tenant_id
         token.accessToken = account.access_token

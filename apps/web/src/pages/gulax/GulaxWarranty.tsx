@@ -17,10 +17,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -42,7 +42,7 @@ const WC_BADGE: Record<string, 'info' | 'warning' | 'success' | 'brand' | 'error
   partially_approved: 'brand', rejected: 'error', settled: 'gray',
 };
 
-export function GerejiWarranty() {
+export function GulaxWarranty() {
   const [rows, setRows] = useState<Claim[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [isDemo, setIsDemo] = useState(false);
@@ -139,7 +139,7 @@ export function GerejiWarranty() {
   const recoveryPct = totalClaimed > 0 ? Math.round((totalApproved / totalClaimed) * 100) : 0;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'After-Sales']}
         titlePlain="Warranty"
@@ -148,9 +148,9 @@ export function GerejiWarranty() {
         actions={<Button onClick={() => setShowNew(true)}><Icon name="plus" size={14} /> New Claim</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="warranty claims" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="warranty claims" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Active Claims', value: openCount, icon: 'shield', tone: 'teal', sub: `${rows.length} total filed`, delta: 'Tracked', deltaTone: 'neutral' },
           { label: 'Total Claimed', value: fmtTzs(totalClaimed), icon: 'fileText', tone: 'blue', sub: 'OEM parts & labour', delta: 'Current cycle', deltaTone: 'neutral' },
@@ -160,7 +160,7 @@ export function GerejiWarranty() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -179,7 +179,7 @@ export function GerejiWarranty() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="shield"
               title="No matching warranty claims"
               description="File a new parts or labour warranty claim to track supplier approval and recovery."

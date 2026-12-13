@@ -34,7 +34,7 @@ it('keeps lazy per-user drives and transit defaults safe under concurrent reads'
  expect(workItems.statusCode).toBe(200);
  expect(staff.statusCode).toBe(200);
  expect(JSON.parse(staff.body).some((row: { id: string }) => row.id === tenant.userId)).toBe(true);
- expect(JSON.parse(workItems.body).apps).not.toContain('gereji');
+ expect(JSON.parse(workItems.body).apps).not.toContain('gulax');
  expect(new Set(driveReads.map(response=>response.body)).size).toBe(1);
  expect(new Set(routeReads.map(response=>response.body).map(body=>JSON.parse(body).data.length)).size).toBe(1);
 },60000);

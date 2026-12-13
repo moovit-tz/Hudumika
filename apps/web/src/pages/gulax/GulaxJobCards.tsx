@@ -16,10 +16,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -38,13 +38,13 @@ const JC_BADGE: Record<string, 'info' | 'warning' | 'brand' | 'success' | 'gray'
   in_progress: 'brand', quality_check: 'brand', ready: 'success', delivered: 'success',
 };
 
-// Mirrors JOB_CARD_TRANSITIONS in apps/api/src/routes/gereji-crud.routes.ts.
+// Mirrors JOB_CARD_TRANSITIONS in apps/api/src/routes/gulax-crud.routes.ts.
 const TRANSITIONS: Record<string, string[]> = {
   received: ['diagnosing'], diagnosing: ['awaiting_parts', 'in_progress'], awaiting_parts: ['in_progress'],
   in_progress: ['quality_check'], quality_check: ['ready', 'in_progress'], ready: ['delivered'], delivered: [],
 };
 
-export function GerejiJobCards() {
+export function GulaxJobCards() {
   const [rows, setRows] = useState<JobCard[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [isDemo, setIsDemo] = useState(false);
@@ -144,7 +144,7 @@ export function GerejiJobCards() {
   const totalHours = rows.reduce((s, r) => s + Number(r.estimated_hours ?? 0), 0);
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'Workshop']}
         titlePlain="Job"
@@ -153,9 +153,9 @@ export function GerejiJobCards() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New Job Card</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="workshop job cards" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="workshop job cards" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Active Jobs', value: activeCount, icon: 'clipboard', tone: 'teal', sub: 'Currently on workshop floor', delta: `${rows.length} total`, deltaTone: 'neutral' },
           { label: 'Awaiting Parts', value: awaitingPartsCount, icon: 'package', tone: 'gold', sub: 'Blocked on spares', delta: awaitingPartsCount > 0 ? 'Follow up' : 'Clear', deltaTone: awaitingPartsCount > 0 ? 'warn' : 'pos' },
@@ -165,7 +165,7 @@ export function GerejiJobCards() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -184,7 +184,7 @@ export function GerejiJobCards() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="clipboard"
               title="No matching job cards"
               description="Adjust your search or status filter, or open a new job card for an incoming vehicle."

@@ -23,7 +23,7 @@ const SENSITIVE = /(password|token|secret|national_id|id_number|tax_id|social_se
 const PERSONAL = /(^name$|_name$|^holder|phone|email|address|contact|vin|registration|serial|identifier|plate|hull|guarantor|applicant|latitude|longitude|^lat$|^lng$|ip_address|birth|custodian|avatar)/i;
 const MONEYISH = /(amount|price|premium|cost|rate|charge|total|balance|deposit|fee|commission|payable|settled|collected|remitted|refunded|instalment|interest|principal)/i;
 
-const ownerOf = (table: string) => table.startsWith('gereji_') ? 'gereji' : table.startsWith('finance_') || table === 'subscription_invoices' ? 'finops'
+const ownerOf = (table: string) => table.startsWith('gulax_') ? 'gulax' : table.startsWith('finance_') || table === 'subscription_invoices' ? 'finops'
   : table.startsWith('inventory_') ? 'inventory' : 'platform';
 
 export function suggestClassification(column: string): { classification: 'personal' | 'sensitive' | 'unreviewed'; note: string } {
@@ -64,17 +64,17 @@ export async function syncFieldInventory(): Promise<{ tables: number; added: num
 // ── Investigation subjects ──────────────────────────────────────────────────
 export interface Subject { key: string; label: string; table: string; columns: string[]; order: string }
 export const SUBJECTS: Record<string, Subject> = {
-  assets: { key: 'assets', label: 'Assets and vehicles', table: 'gereji_assets', columns: ['id', 'permanent_code', 'asset_class', 'make', 'model', 'model_year', 'registration_or_hull', 'serial_or_vin', 'custodian_name', 'status', 'current_meter', 'meter_type', 'created_at'], order: 'created_at' },
+  assets: { key: 'assets', label: 'Assets and vehicles', table: 'gulax_assets', columns: ['id', 'permanent_code', 'asset_class', 'make', 'model', 'model_year', 'registration_or_hull', 'serial_or_vin', 'custodian_name', 'status', 'current_meter', 'meter_type', 'created_at'], order: 'created_at' },
   customers: { key: 'customers', label: 'Customers', table: 'customers', columns: ['id', 'name', 'contact_name', 'email', 'phone', 'category', 'city', 'country', 'account_status', 'created_at'], order: 'created_at' },
   job_cards: { key: 'job_cards', label: 'Job cards', table: 'finance_job_cards', columns: ['id', 'status', 'priority', 'received_at', 'completed_at', 'delivered_at', 'reported_fault', 'actual_hours', 'insurance_company', 'insurance_policy_no', 'created_at'], order: 'created_at' },
-  orders: { key: 'orders', label: 'Store orders', table: 'gereji_store_orders', columns: ['id', 'order_number', 'status', 'customer_name', 'customer_email', 'customer_phone', 'payment_method', 'payment_verification_status', 'created_at'], order: 'created_at' },
-  hire: { key: 'hire', label: 'Hire contracts', table: 'gereji_hire_contracts', columns: ['id', 'contract_number', 'status', 'basis', 'rate', 'currency', 'agreed_start', 'agreed_end', 'out_at', 'returned_at', 'charge_total', 'created_at'], order: 'created_at' },
-  policies: { key: 'policies', label: 'Insurance requests (as distributor)', table: 'gereji_ins_requests', columns: ['id', 'request_number', 'status', 'holder_name', 'holder_phone', 'holder_email', 'asset_class', 'asset_identifier', 'sum_insured', 'currency', 'cover_type', 'created_at'], order: 'created_at' },
-  loans: { key: 'loans', label: 'Finance applications (as dealer)', table: 'gereji_finance_applications', columns: ['id', 'application_number', 'status', 'applicant_name', 'applicant_phone', 'vehicle_identifier', 'asset_class', 'requested_amount', 'currency', 'created_at'], order: 'created_at' },
+  orders: { key: 'orders', label: 'Store orders', table: 'gulax_store_orders', columns: ['id', 'order_number', 'status', 'customer_name', 'customer_email', 'customer_phone', 'payment_method', 'payment_verification_status', 'created_at'], order: 'created_at' },
+  hire: { key: 'hire', label: 'Hire contracts', table: 'gulax_hire_contracts', columns: ['id', 'contract_number', 'status', 'basis', 'rate', 'currency', 'agreed_start', 'agreed_end', 'out_at', 'returned_at', 'charge_total', 'created_at'], order: 'created_at' },
+  policies: { key: 'policies', label: 'Insurance requests (as distributor)', table: 'gulax_ins_requests', columns: ['id', 'request_number', 'status', 'holder_name', 'holder_phone', 'holder_email', 'asset_class', 'asset_identifier', 'sum_insured', 'currency', 'cover_type', 'created_at'], order: 'created_at' },
+  loans: { key: 'loans', label: 'Finance applications (as dealer)', table: 'gulax_finance_applications', columns: ['id', 'application_number', 'status', 'applicant_name', 'applicant_phone', 'vehicle_identifier', 'asset_class', 'requested_amount', 'currency', 'created_at'], order: 'created_at' },
   loan_repayments: { key: 'loan_repayments', label: 'Loan repayments', table: 'finance_loan_repayments', columns: ['id', 'loan_id', 'amount', 'payment_date', 'payment_method', 'reference', 'reversed_at', 'created_at'], order: 'created_at' },
 };
 /** Column holding the owning tenant, per table. */
-const TENANT_COL: Record<string, string> = { gereji_ins_requests: 'origin_tenant_id', gereji_finance_applications: 'origin_tenant_id' };
+const TENANT_COL: Record<string, string> = { gulax_ins_requests: 'origin_tenant_id', gulax_finance_applications: 'origin_tenant_id' };
 
 export function mask(v: unknown): unknown {
   if (v == null) return v;

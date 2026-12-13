@@ -116,9 +116,9 @@ function NewEstimate() {
 
   useEffect(() => {
     if (!fromCalculator) return
-    const raw = sessionStorage.getItem("gereji-calc-lines")
+    const raw = sessionStorage.getItem("gulax-calc-lines")
     if (!raw) return
-    sessionStorage.removeItem("gereji-calc-lines")
+    sessionStorage.removeItem("gulax-calc-lines")
     Promise.resolve().then(() => {
       try {
         const parsed = JSON.parse(raw) as DraftLine[]
@@ -152,7 +152,7 @@ function NewEstimate() {
 
   useEffect(() => {
     if (!serviceId) return
-    fetch("/api/gereji-v2/services?active_only=true")
+    fetch("/api/gulax-v2/services?active_only=true")
       .then(r => (r.ok ? r.json() : { services: [] }))
       .then((d: { services?: ServiceHit[] }) => {
         const svc = (d.services ?? []).find(x => x.id === serviceId)

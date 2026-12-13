@@ -1,34 +1,34 @@
-# Gereji Multi-Industry Local Startup, Architecture & Demo Guide
+# Gulax Multi-Industry Local Startup, Architecture & Demo Guide
 
 ## 1. Separated Project Architecture
 
 | Service | Directory | Port | Health Check | Responsibility |
 |---|---|---|---|---|
-| **Gereji Web** | `gereji/gereji-web` | `3000` | `GET http://127.0.0.1:3000/api/health` | Next.js 16 + React 19 UI, Auth.js v5 Ondi OIDC (tokens kept server-side), server proxy routes |
-| **Gereji API** | `gereji/gereji-api` | `3003` | `GET http://127.0.0.1:3003/health`, `GET http://127.0.0.1:3003/ready` | Standalone Fastify + Kysely domain API (industries, profiles/RBAC, unified catalogue/commitments, service plans/templates, fundi bookings, digital service cards, reminders, CCTV cameras) |
-| **Hudumika Core API** | `apps/api` | `3001` | `GET http://127.0.0.1:3001/health` | Ondi identity, FinOps invoices/GL/deposits/payments, Customers, Notifications, Documents, legacy `/v1/gereji/*` compatibility |
-| **Hudumika Web** | `apps/web` | `5173` | `http://localhost:5173` | Platform launcher tile (`LauncherApps.tsx` → `${GEREJI_URL}/auth/ondi?next=/dashboard`) |
+| **Gulax Web** | `gulax/gulax-web` | `3000` | `GET http://127.0.0.1:3000/api/health` | Next.js 16 + React 19 UI, Auth.js v5 Ondi OIDC (tokens kept server-side), server proxy routes |
+| **Gulax API** | `gulax/gulax-api` | `3003` | `GET http://127.0.0.1:3003/health`, `GET http://127.0.0.1:3003/ready` | Standalone Fastify + Kysely domain API (industries, profiles/RBAC, unified catalogue/commitments, service plans/templates, fundi bookings, digital service cards, reminders, CCTV cameras) |
+| **Hudumika Core API** | `apps/api` | `3001` | `GET http://127.0.0.1:3001/health` | Ondi identity, FinOps invoices/GL/deposits/payments, Customers, Notifications, Documents, legacy `/v1/gulax/*` compatibility |
+| **Hudumika Web** | `apps/web` | `5173` | `http://localhost:5173` | Platform launcher tile (`LauncherApps.tsx` → `${GULAX_URL}/auth/ondi?next=/dashboard`) |
 
 ---
 
 ## 2. Environment Variables
 
-### `gereji/gereji-api/.env`
-Copy from `gereji/gereji-api/.env.example`:
+### `gulax/gulax-api/.env`
+Copy from `gulax/gulax-api/.env.example`:
 - `PORT=3003`
 - `DATABASE_URL=postgresql://hudumika_app:hudumika_app_dev@127.0.0.1:5433/clearos`
 - `HUDUMIKA_API_URL=http://127.0.0.1:3001`
 - `JWT_SECRET=<matches Hudumika API JWT_SECRET>`
 - `CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173`
 
-### `gereji/gereji-web/.env.local`
-Copy from `gereji/gereji-web/.env.example`:
+### `gulax/gulax-web/.env.local`
+Copy from `gulax/gulax-web/.env.example`:
 - `PORT=3000`
 - `NEXTAUTH_URL=http://localhost:3000`
-- `GEREJI_API_URL=http://127.0.0.1:3003`
+- `GULAX_API_URL=http://127.0.0.1:3003`
 - `HUDUMIKA_API_URL=http://127.0.0.1:3001`
 - `ONDI_ISSUER=http://127.0.0.1:3001/v1/oauth`
-- `ONDI_CLIENT_ID=gereji-web`
+- `ONDI_CLIENT_ID=gulax-web`
 - `ONDI_CLIENT_SECRET=<your Ondi client secret>`
 
 ---
@@ -40,12 +40,12 @@ Copy from `gereji/gereji-web/.env.example`:
 npm run db:migrate
 
 # 2. Seed deterministic multi-industry demo workspaces (safe to re-run)
-npm --prefix gereji/gereji-api run seed:demo
+npm --prefix gulax/gulax-api run seed:demo
 
-# 3. Start independently (or together via `npm run dev:gereji`)
+# 3. Start independently (or together via `npm run dev:gulax`)
 npm run dev:api          # Hudumika Core API on :3001
-npm run dev:gereji:api   # Gereji Domain API on :3003
-npm run dev:gereji:web   # Gereji Web on :3000
+npm run dev:gulax:api   # Gulax Domain API on :3003
+npm run dev:gulax:web   # Gulax Web on :3000
 npm run dev:web          # Hudumika Web launcher on :5173
 ```
 
@@ -60,5 +60,5 @@ npm run dev:web          # Hudumika Web launcher on :5173
 
 To reset ONLY the demo tenants without affecting real workspaces:
 ```powershell
-npx tsx gereji/gereji-api/src/scripts/seed-multi-industry-demo.ts --reset
+npx tsx gulax/gulax-api/src/scripts/seed-multi-industry-demo.ts --reset
 ```

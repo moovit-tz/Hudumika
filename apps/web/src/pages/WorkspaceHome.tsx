@@ -78,7 +78,7 @@ const APP_META: Record<string, Pick<HudumikaApp, 'desc' | 'category'>> = {
   lexcore:      { desc: 'Legal practice management — matters, time/billing, trust accounts & conflicts', category: 'Legal' },
   ngao:         { desc: 'Privacy & data protection compliance — assessments, registers & incident response', category: 'Compliance' },
   stride:       { desc: 'Race operations, live telemetry and ticketing', category: 'Sports' },
-  gereji:       { desc: 'Automotive workshop — vehicle records, job cards, estimates, labour & parts', category: 'Automotive' },
+  gulax:       { desc: 'Automotive workshop — vehicle records, job cards, estimates, labour & parts', category: 'Automotive' },
   pulse:        { desc: 'Marketing — audiences, email & SMS campaigns, journeys, social, ads and attribution', category: 'Sales' },
   'design-system': { desc: 'Foundations, atomic components, interaction patterns, app configurator & quality governance', category: 'System' },
 };

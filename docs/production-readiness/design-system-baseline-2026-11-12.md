@@ -151,7 +151,7 @@ and phone width before the next starts. Within an app, in this order:
 
 | App | Step 1 | Steps 2–5 |
 | --- | --- | --- |
-| Gereji (`pages/gereji/`, 14 files, 16 buttons) | done, browser-verified | not started |
+| Gulax (`pages/gulax/`, 14 files, 16 buttons) | done, browser-verified | not started |
 | Every other app — busy labels already on a shared `Button` (81 buttons, 59 files) | done; one page browser-verified | not started |
 | Every other app — busy labels on a native `<button>` (about 265) | blocked on step 3 | not started |
 
@@ -190,7 +190,7 @@ hardcoded Tailwind teal instead of `--primary`.
 
 Verified in a browser: keyboard open/arrow/Enter picks a day, the calendar
 stays inside the viewport at 390px, Clear is a 26px target
-(`/gereji/insurance`); an empty required picker blocks submit and a filled
+(`/gulax/insurance`); an empty required picker blocks submit and a filled
 one posts its value through `FormData`; `min` disables earlier days. The
 Tuma parcel dialog renders its four converted pickers at both widths with no
 native select left.
@@ -217,7 +217,7 @@ Second verification: on `/seal/item-warehouses` (Create Warehouse,
 disabled while the form is empty, enabled once filled, then Enter, Enter and
 a click during a held request sent one POST. Intercepted; no row written.
 
-Gereji verification: on `/gereji/anga/locations` at 1440px and 390px, three
+Gulax verification: on `/gulax/anga/locations` at 1440px and 390px, three
 activations of the Create button during a held request (Enter, Enter, click)
 sent one POST; the button reported `aria-busy`, showed the spinner and kept
 keyboard focus; no horizontal scroll, no page errors. The request was

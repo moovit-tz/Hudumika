@@ -7,7 +7,7 @@
    by hairlines instead of gaps.
 
    Specificity: the skins style .njw-step / .njw-step-body with
-   `html[data-gereji-skin] :is(...)` + !important, so these rules carry an
+   `html[data-gulax-skin] :is(...)` + !important, so these rules carry an
    extra `:not(#\#)` to win without fighting each skin individually.
    ========================================================================== */
 

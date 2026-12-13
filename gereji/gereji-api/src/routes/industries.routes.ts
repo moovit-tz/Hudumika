@@ -15,10 +15,10 @@ export async function industriesRoutes(server: FastifyInstance) {
 
   // List available built-in industry catalog + enabled workspace industries
   server.get('/', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const enabled = await sql<any>`
-        SELECT * FROM gereji_workspace_industries
+        SELECT * FROM gulax_workspace_industries
         WHERE tenant_id = ${tenantId}::uuid
         ORDER BY is_default DESC, display_name ASC
       `.execute(trx);
@@ -26,7 +26,7 @@ export async function industriesRoutes(server: FastifyInstance) {
       const destinations = await sql<any>`
         SELECT id, method, provider_name, account_name, account_number, branch_or_instructions,
                is_verified, is_active, verified_at, created_at
-        FROM gereji_payment_destinations
+        FROM gulax_payment_destinations
         WHERE tenant_id = ${tenantId}::uuid AND is_active = true
         ORDER BY is_verified DESC, method ASC
       `.execute(trx);
@@ -54,7 +54,7 @@ export async function industriesRoutes(server: FastifyInstance) {
 
   // Enable / configure one or more industries (including custom industries) and set default
   server.post('/configure', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only workspace owners or managers can configure industries' });
     }
     const body = z.object({
@@ -82,13 +82,13 @@ export async function industriesRoutes(server: FastifyInstance) {
       return reply.status(400).send({ error: 'Provide at least one industry or default_industry_key' });
     }
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     const out = await withTenant(tenantId, async (trx) => {
       if (body.default_industry_key) {
         await sql`
-          UPDATE gereji_workspace_industries
+          UPDATE gulax_workspace_industries
           SET is_default = false, updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid
         `.execute(trx);
@@ -97,7 +97,7 @@ export async function industriesRoutes(server: FastifyInstance) {
       for (const item of body.industries) {
         const builtIn = BUILT_IN_INDUSTRIES[item.industry_key as BuiltInIndustryKey];
         const existingRow = await sql<any>`
-          SELECT * FROM gereji_workspace_industries
+          SELECT * FROM gulax_workspace_industries
           WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${item.industry_key}
         `.execute(trx);
         const existing = existingRow.rows[0];
@@ -120,7 +120,7 @@ export async function industriesRoutes(server: FastifyInstance) {
               : Boolean(existing?.is_default);
 
         await sql<any>`
-          INSERT INTO gereji_workspace_industries (
+          INSERT INTO gulax_workspace_industries (
             tenant_id, industry_key, display_name, is_custom, is_default, is_enabled,
             business_modes, terminology, asset_identifier_label, meter_types, custom_attributes, created_by
           ) VALUES (
@@ -147,14 +147,14 @@ export async function industriesRoutes(server: FastifyInstance) {
 
       if (body.default_industry_key) {
         const target = await sql<any>`
-          SELECT industry_key, is_enabled FROM gereji_workspace_industries
+          SELECT industry_key, is_enabled FROM gulax_workspace_industries
           WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${body.default_industry_key}
         `.execute(trx);
         if (!target.rows[0] || !target.rows[0].is_enabled) {
           return { errorStatus: 400 as const, errorMsg: `Industry ${body.default_industry_key} must be enabled before setting it as default` };
         }
         await sql`
-          UPDATE gereji_workspace_industries
+          UPDATE gulax_workspace_industries
           SET is_default = (industry_key = ${body.default_industry_key}), updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid
         `.execute(trx);
@@ -162,13 +162,13 @@ export async function industriesRoutes(server: FastifyInstance) {
 
       // Disabled rows can never remain marked default
       await sql`
-        UPDATE gereji_workspace_industries
+        UPDATE gulax_workspace_industries
         SET is_default = false, updated_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND is_enabled = false AND is_default = true
       `.execute(trx);
 
       const allRowsRes = await sql<any>`
-        SELECT * FROM gereji_workspace_industries
+        SELECT * FROM gulax_workspace_industries
         WHERE tenant_id = ${tenantId}::uuid
         ORDER BY is_default DESC, display_name ASC
       `.execute(trx);
@@ -179,12 +179,12 @@ export async function industriesRoutes(server: FastifyInstance) {
       const currentDefault = enabledRows.find((r: any) => r.is_default);
       if (enabledRows.length > 0 && !currentDefault) {
         await sql`
-          UPDATE gereji_workspace_industries
+          UPDATE gulax_workspace_industries
           SET is_default = true, updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid AND id = ${enabledRows[0].id}::uuid
         `.execute(trx);
         rows = (await sql<any>`
-          SELECT * FROM gereji_workspace_industries
+          SELECT * FROM gulax_workspace_industries
           WHERE tenant_id = ${tenantId}::uuid
           ORDER BY is_default DESC, display_name ASC
         `.execute(trx)).rows;
@@ -202,12 +202,12 @@ export async function industriesRoutes(server: FastifyInstance) {
 
   // Verified Workspace Payment Destinations (replaces hard-coded checkout payment numbers)
   server.get('/payment-destinations', async (request) => {
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT id, method, provider_name, account_name, account_number, branch_or_instructions,
                is_verified, is_active, verified_by, verified_at, created_at
-        FROM gereji_payment_destinations
+        FROM gulax_payment_destinations
         WHERE tenant_id = ${tenantId}::uuid AND is_active = true
         ORDER BY is_verified DESC, method ASC
       `.execute(trx);
@@ -216,7 +216,7 @@ export async function industriesRoutes(server: FastifyInstance) {
   });
 
   server.post('/payment-destinations', async (request, reply) => {
-    if (!isManager(request.gerejiUser)) {
+    if (!isManager(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only workspace owners or managers can manage payment destinations' });
     }
     const body = z.object({
@@ -228,15 +228,15 @@ export async function industriesRoutes(server: FastifyInstance) {
       is_verified: z.boolean().default(false),
     }).parse(request.body);
 
-    if (body.is_verified && !canVerifyDestination(request.gerejiUser)) {
+    if (body.is_verified && !canVerifyDestination(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only Owners, Admins, or Finance officers can create a pre-verified payment destination' });
     }
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const created = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        INSERT INTO gereji_payment_destinations (
+        INSERT INTO gulax_payment_destinations (
           tenant_id, method, provider_name, account_name, account_number,
           branch_or_instructions, is_verified, verified_by, verified_at, created_by
         ) VALUES (
@@ -254,17 +254,17 @@ export async function industriesRoutes(server: FastifyInstance) {
   });
 
   server.patch('/payment-destinations/:id/verify', async (request, reply) => {
-    if (!canVerifyDestination(request.gerejiUser)) {
+    if (!canVerifyDestination(request.gulaxUser)) {
       return reply.status(403).send({ error: 'Only Owners, Admins, or Finance officers can verify payment destinations' });
     }
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     const { is_verified } = z.object({ is_verified: z.boolean() }).parse(request.body);
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     const updated = await withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
-        UPDATE gereji_payment_destinations
+        UPDATE gulax_payment_destinations
         SET is_verified = ${is_verified},
             verified_by = ${is_verified ? actorId : null}::uuid,
             verified_at = ${is_verified ? new Date().toISOString() : null}::timestamptz

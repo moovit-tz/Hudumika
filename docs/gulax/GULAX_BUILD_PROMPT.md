@@ -3,15 +3,15 @@
 Paste this whole file to the agent that will build. It is the single source for what Gulax is,
 what already exists, what is missing, how to build it, how to test it and what demo data to load.
 
-Repository: `D:\Apps\Hudumika`. Read `CLAUDE.md`, `AGENTS.md`, `docs/gereji/COORDINATION.md` and
-`docs/gereji/MULTI_INDUSTRY_REDESIGN_AUDIT.md` before writing code. Where this prompt and an older
+Repository: `D:\Apps\Hudumika`. Read `CLAUDE.md`, `AGENTS.md`, `docs/gulax/COORDINATION.md` and
+`docs/gulax/MULTI_INDUSTRY_REDESIGN_AUDIT.md` before writing code. Where this prompt and an older
 document disagree, this prompt wins.
 
 ---
 
 ## 1. What Gulax is
 
-Gulax (formerly Gereji) is a multi-industry spares and servicing platform that runs on Hudumika.
+Gulax (formerly Gulax) is a multi-industry spares and servicing platform that runs on Hudumika.
 
 - **Spares marketplace.** An autospares shop (or any parts business) opens its own storefront
   inside the Gulax marketplace and sells there.
@@ -51,8 +51,8 @@ records move into the shared catalogue (§5.4).
 
 The product is **Gulax** everywhere a person sees it. That covers the UI, page titles, emails,
 SMS sender text, the Hudumika app tile, the Ondi client display name, docs and the domain
-(`gulax.<domain>`). The code still lives under `gereji/` until the rename workstream (§5.0) moves
-it, so paths in this prompt still say `gereji`.
+(`gulax.<domain>`). The code still lives under `gulax/` until the rename workstream (§5.0) moves
+it, so paths in this prompt still say `gulax`.
 
 ## 2. Non-negotiable rules
 
@@ -77,7 +77,7 @@ it, so paths in this prompt still say `gereji`.
    - Edit shared files line by line and don't overwrite the other agent's work.
    - Don't restart a server another agent started.
 6. **Irreversible steps need the user's approval:** deleting data, retiring routes, cutting over
-   from gereji-app.
+   from gulax-app.
 7. **Money** goes through Hudumika FinOps (GL, invoices, payments, deposits, loans). No second
    ledger.
 8. **Before calling anything done**, run `npm run verify` at the repo root, plus each Gulax
@@ -91,14 +91,14 @@ Follow `tuma/tuma-api` + `tuma/tuma-web`:
 - identity comes from Ondi.
 
 ```
-browser ─► gereji/gereji-web  (Next.js, port 3000; Auth.js + Ondi OIDC; tokens stay server-side)
+browser ─► gulax/gulax-web  (Next.js, port 3000; Auth.js + Ondi OIDC; tokens stay server-side)
               │  HTTP + the user's Ondi access token
-              ├─► gereji/gereji-api  (Fastify + Kysely, port 3003)  — Gulax domain
+              ├─► gulax/gulax-api  (Fastify + Kysely, port 3003)  — Gulax domain
               └─► Hudumika API       (apps/api, port 3001)           — shared platform services
-gereji-api ─► Hudumika API (service calls for customers, invoices, notifications, documents …)
+gulax-api ─► Hudumika API (service calls for customers, invoices, notifications, documents …)
 ```
 
-**gereji-api owns:**
+**gulax-api owns:**
 - industries and industry packs, workspace profiles and roles, provider (fundi) accounts and
   assignments;
 - the unified catalogue, compatibility, sale and hire modes, unit commitments and hire contracts;
@@ -116,10 +116,10 @@ gereji-api ─► Hudumika API (service calls for customers, invoices, notificat
 - the insurance and finance marketplaces (§6, §7);
 - the staff console and data products (§8).
 
-**gereji-web** reads and writes only through those two APIs. It has no database driver. Its
+**gulax-web** reads and writes only through those two APIs. It has no database driver. Its
 `lib/data/*` modules are typed clients.
 
-**gereji-app** (legacy) is frozen. It is retired only after parity is proven and the user
+**gulax-app** (legacy) is frozen. It is retired only after parity is proven and the user
 approves.
 
 ## 4. Review: what exists today (2026-12-08)
@@ -134,41 +134,41 @@ Status key:
 
 | Area | Status | Evidence | What's wrong or missing |
 |---|---|---|---|
-| gereji-web / gereji-api split | Partial | `gereji/gereji-web`, `gereji/gereji-api` (7 route files, ~2,300 lines) | Only **6 web pages** call gereji-api (`industries`, `fundi`, `customer-portal`, `reminders`, `unified-catalogue`, the cart drawer) plus cameras. ~27 `lib/data/*` modules still call `apps/api /v1/gereji/*`. Decide per domain where it lives and move it. |
-| **gereji-api authentication** | **Fixed 2026-12-08** (identity now resolved by Hudumika; see `COORDINATION.md`). Was Broken: | `gereji-api/src/index.ts:31`, `middleware/auth.ts` | Ondi access tokens are **RS256** (`apps/api/src/lib/oidc.ts`). gereji-api verifies an **HS256 shared secret** (`JWT_SECRET`, with a public default). Real sign-ins are therefore rejected. Tests pass only because they sign their own HS256 tokens. Fix: verify against Ondi's JWKS like `tuma-web/src/server/adapters/ondi.ts`, with no fallback secret. Also check the user is active, the session isn't revoked and the current role (`apps/api/src/middleware/auth.ts` from line 167). Map Ondi roles to Gulax roles. Ondi tokens carry no `customer_id`; resolve it server-side. |
-| Entitlement gate | **Fixed 2026-12-08** (Hudumika enforces it on `/v1/gereji/me`). Was Broken: | `requireGerejiEntitlement` | Fails open on DB error. A workspace with the entitlement off still gets in if it ever configured industries. |
-| gereji-api running in dev | Missing | `/health` on 3003 doesn't answer | Add it to the dev startup docs and scripts, and to deploy (Contabo nginx, Dockerfile target). |
+| gulax-web / gulax-api split | Partial | `gulax/gulax-web`, `gulax/gulax-api` (7 route files, ~2,300 lines) | Only **6 web pages** call gulax-api (`industries`, `fundi`, `customer-portal`, `reminders`, `unified-catalogue`, the cart drawer) plus cameras. ~27 `lib/data/*` modules still call `apps/api /v1/gulax/*`. Decide per domain where it lives and move it. |
+| **gulax-api authentication** | **Fixed 2026-12-08** (identity now resolved by Hudumika; see `COORDINATION.md`). Was Broken: | `gulax-api/src/index.ts:31`, `middleware/auth.ts` | Ondi access tokens are **RS256** (`apps/api/src/lib/oidc.ts`). gulax-api verifies an **HS256 shared secret** (`JWT_SECRET`, with a public default). Real sign-ins are therefore rejected. Tests pass only because they sign their own HS256 tokens. Fix: verify against Ondi's JWKS like `tuma-web/src/server/adapters/ondi.ts`, with no fallback secret. Also check the user is active, the session isn't revoked and the current role (`apps/api/src/middleware/auth.ts` from line 167). Map Ondi roles to Gulax roles. Ondi tokens carry no `customer_id`; resolve it server-side. |
+| Entitlement gate | **Fixed 2026-12-08** (Hudumika enforces it on `/v1/gulax/me`). Was Broken: | `requireGulaxEntitlement` | Fails open on DB error. A workspace with the entitlement off still gets in if it ever configured industries. |
+| gulax-api running in dev | Missing | `/health` on 3003 doesn't answer | Add it to the dev startup docs and scripts, and to deploy (Contabo nginx, Dockerfile target). |
 | Hudumika app integration | Partial | Customers and FinOps used via `apps/api` | Reminders, bookings and cards don't use Notifications, Calendar, Tasks, Drive or Workflow Studio. See §5.10. |
 
 ### 4.2 Accounts, industries and spares
 
 | Area | Status | Evidence | What's wrong or missing |
 |---|---|---|---|
-| Industry selection and packs | Partial | `gereji-api/src/lib/industry-templates.ts` (cars, motorcycles, bajaj, marine, generators, aviation, compressors, ac, custom); `routes/industries.routes.ts`; migration 968 | Packs carry terminology, meters, tasks and report fields. Missing: catalogue attribute sets and compatibility schema per industry; an onboarding wizard that sets the environment; per-industry UI adaptation across the app. |
+| Industry selection and packs | Partial | `gulax-api/src/lib/industry-templates.ts` (cars, motorcycles, bajaj, marine, generators, aviation, compressors, ac, custom); `routes/industries.routes.ts`; migration 968 | Packs carry terminology, meters, tasks and report fields. Missing: catalogue attribute sets and compatibility schema per industry; an onboarding wizard that sets the environment; per-industry UI adaptation across the app. |
 | Profiles, roles, fundis, fleets | Partial | `routes/profiles.routes.ts` (profiles, contractor assignments, fleet authorisations) | No self-service sign-up for an independent fundi or a spares seller (each needs an own workspace, via Ondi). No invitation flow into Ondi. Role names don't match Ondi's. |
-| Unified catalogue, sale/hire modes | Partial | `routes/catalog-unified.routes.ts` (units, commit/release, reconciliation); hire in `apps/api gereji-hire.routes.ts` (migration 962); store in `gereji-store.routes.ts` | Sale vs hire mode per item/unit exists only on "transactable units". Store, hire and catalogue are three surfaces, not one. Store payment verification goes nowhere (no route confirms a mobile-money or bank payment). |
-| ANGA | To retire | 5 route files `apps/api/src/routes/gereji-anga*.ts`, `/dashboard/anga/*`, `anga_*` tables | UI already de-branded (home card and switcher removed; Operations ▸ Aviation link). Its data and rules aren't yet in the unified catalogue / aviation pack. |
+| Unified catalogue, sale/hire modes | Partial | `routes/catalog-unified.routes.ts` (units, commit/release, reconciliation); hire in `apps/api gulax-hire.routes.ts` (migration 962); store in `gulax-store.routes.ts` | Sale vs hire mode per item/unit exists only on "transactable units". Store, hire and catalogue are three surfaces, not one. Store payment verification goes nowhere (no route confirms a mobile-money or bank payment). |
+| ANGA | To retire | 5 route files `apps/api/src/routes/gulax-anga*.ts`, `/dashboard/anga/*`, `anga_*` tables | UI already de-branded (home card and switcher removed; Operations ▸ Aviation link). Its data and rules aren't yet in the unified catalogue / aviation pack. |
 
 ### 4.3 Servicing and reminders
 
 | Area | Status | Evidence | What's wrong or missing |
 |---|---|---|---|
-| Assets, components, meters | Partial | `apps/api gereji-assets.routes.ts` (migrations 943, 952, 953); `service-plans.routes.ts` (readings, component replace, tyre rotation) | Good base: engine swap keeps the odometer, tyre positions exist. Missing: one registry UI per customer across industries; meter readings from customers and fundis; stale-meter handling in the UI. |
+| Assets, components, meters | Partial | `apps/api gulax-assets.routes.ts` (migrations 943, 952, 953); `service-plans.routes.ts` (readings, component replace, tyre rotation) | Good base: engine swap keeps the odometer, tyre positions exist. Missing: one registry UI per customer across industries; meter readings from customers and fundis; stale-meter handling in the UI. |
 | Service templates and schedule engine | Partial | `service-plans.routes.ts` (templates, apply, schedule, record); `lib/service-schedule-engine.ts` + tests; migration 969 | Templates cover the user's list well (see §6). Missing: tenant-editable versioned templates in the UI; per-component plans visible to customers; overdue/due-soon dashboards. |
 | Bookings, sign-off, digital service card | Partial | `bookings.routes.ts` (bookings, transitions, service cards, amend, customer portal) | Missing: inspection checklist, estimate → customer approval, work, sign-off; link to job cards and FinOps invoices; a printable/shareable service report; the card shown to customers in their own login. |
 | Reminders | Partial | `reminders.routes.ts` (list, preferences, `run-evaluation`, manual), `local_comms_capture` | **Nothing is ever sent.** No scheduled evaluation job; `run-evaluation` is manual. No call to Hudumika Notifications/Email/SMS/WhatsApp. Insurance renewal and loan-instalment reminders are not wired. |
-| Customer portal | Partial | `customer-portal/page.tsx`; route `/customer-portal` | Ondi blocks the `CUSTOMER` role from Gulax (`gerejiRoleFor`). The fleet-rep login path isn't proven end to end. |
+| Customer portal | Partial | `customer-portal/page.tsx`; route `/customer-portal` | Ondi blocks the `CUSTOMER` role from Gulax (`gulaxRoleFor`). The fleet-rep login path isn't proven end to end. |
 
 ### 4.4 Marketplaces, data layer, cameras, tests
 
 | Area | Status | Evidence | What's wrong or missing |
 |---|---|---|---|
-| Insurance marketplace (§6) | Done, with gaps | `apps/api gereji-insurance-market.routes.ts`, migrations 994–995, `docs/gereji/INSURANCE_MARKETPLACE.md`, screens `insurance/market` | Gaps (from the doc): no insurer API adapter (manual decision only, honestly); no expiry/lapse sweep or renewal reminders; no commission clawback; the claim → service card link isn't shown; documents are references only. |
-| Financing marketplace (§7) | Done, with gaps | `gereji-finance-market.routes.ts`, migrations 990–993, `FINANCE_MARKETPLACE.md`, screens `store/finance/market` | Lender decisions are manual (no lender API). Instalment reminders aren't wired to the reminder engine. Only vehicles are tested; equipment classes are not. |
-| SuperAdmin data layer (§8) | Done, with gaps | migration 996, `/v1/staff/data`, `/v1/data-products`, console `/console/data`, `DATA_PRODUCTS.md` | Not yet fed by gereji-api domains: service history, component failures, spares demand, hire utilisation. No real buyers or prices yet (placeholders). Browser check incomplete. |
-| Cameras | Partial | gereji-api `cameras.routes.ts` (now add/remove + Settings ▸ CCTV Cameras) | gereji-web's rail reads camelCase but gereji-api returns snake_case. HLS needs `hls.js` (pending user approval). RTSP needs go2rtc. |
-| Demo data | Partial | `gereji-api/src/scripts/seed-multi-industry-demo.ts` | **Thin:** 14 inserts — 2 customers, 2 assets, 1 booking, 1 card, 1 reminder. No demo for spares sellers, fundis, insurers, lenders, policies, loans, hire, data products or cameras. |
-| Tests | Partial | 13 cases in `gereji-api/src/tests` (journeys A–G); apps/api tests for §6–§8 | gereji-api journeys use fake HS256 tokens. No browser test of any journey. |
+| Insurance marketplace (§6) | Done, with gaps | `apps/api gulax-insurance-market.routes.ts`, migrations 994–995, `docs/gulax/INSURANCE_MARKETPLACE.md`, screens `insurance/market` | Gaps (from the doc): no insurer API adapter (manual decision only, honestly); no expiry/lapse sweep or renewal reminders; no commission clawback; the claim → service card link isn't shown; documents are references only. |
+| Financing marketplace (§7) | Done, with gaps | `gulax-finance-market.routes.ts`, migrations 990–993, `FINANCE_MARKETPLACE.md`, screens `store/finance/market` | Lender decisions are manual (no lender API). Instalment reminders aren't wired to the reminder engine. Only vehicles are tested; equipment classes are not. |
+| SuperAdmin data layer (§8) | Done, with gaps | migration 996, `/v1/staff/data`, `/v1/data-products`, console `/console/data`, `DATA_PRODUCTS.md` | Not yet fed by gulax-api domains: service history, component failures, spares demand, hire utilisation. No real buyers or prices yet (placeholders). Browser check incomplete. |
+| Cameras | Partial | gulax-api `cameras.routes.ts` (now add/remove + Settings ▸ CCTV Cameras) | gulax-web's rail reads camelCase but gulax-api returns snake_case. HLS needs `hls.js` (pending user approval). RTSP needs go2rtc. |
+| Demo data | Partial | `gulax-api/src/scripts/seed-multi-industry-demo.ts` | **Thin:** 14 inserts — 2 customers, 2 assets, 1 booking, 1 card, 1 reminder. No demo for spares sellers, fundis, insurers, lenders, policies, loans, hire, data products or cameras. |
+| Tests | Partial | 13 cases in `gulax-api/src/tests` (journeys A–G); apps/api tests for §6–§8 | gulax-api journeys use fake HS256 tokens. No browser test of any journey. |
 
 ## 5. What to build (workstreams, in order)
 
@@ -178,24 +178,24 @@ one until the one before passes.
 ### 5.0 Rename to Gulax
 
 **User-facing (do first, low risk).**
-- Every visible "Gereji" becomes "Gulax": UI strings in all 4 languages, page titles, metadata
+- Every visible "Gulax" becomes "Gulax": UI strings in all 4 languages, page titles, metadata
   and favicon text.
 - Also: email and SMS templates, the Hudumika app tile and nav entry, the Ondi client
   `display_name`, the Settings ▸ Modules labels, the docs.
 
 **Code.**
-- Rename `gereji/gereji-web` → `gulax/gulax-web` and `gereji/gereji-api` → `gulax/gulax-api`
+- Rename `gulax/gulax-web` → `gulax/gulax-web` and `gulax/gulax-api` → `gulax/gulax-api`
   (package names, Docker targets, nginx server block, env var names with the old ones still read
   as fallbacks).
 - Do it in one commit-sized step with `npm run verify` green before and after.
 - Coordinate first: the other agent's open work moves too.
 
 **API paths.**
-- New `/v1/gulax/*`. Keep `/v1/gereji/*` as an alias until every caller has moved. Remove the
+- New `/v1/gulax/*`. Keep `/v1/gulax/*` as an alias until every caller has moved. Remove the
   alias only with the user's approval.
 
 **Database.**
-- Tables keep their `gereji_*` prefix. Applied migrations must never be renamed, and renaming
+- Tables keep their `gulax_*` prefix. Applied migrations must never be renamed, and renaming
   live tables buys nothing.
 - Record this in `AGENTS.md` so nobody "fixes" it later.
 
@@ -205,18 +205,18 @@ one until the one before passes.
 
 ### 5.1 Platform fixes (blockers, first)
 
-1. gereji-api verifies Ondi access tokens against Ondi's JWKS.
+1. gulax-api verifies Ondi access tokens against Ondi's JWKS.
    - Check issuer, audience and expiry.
    - Refuse to start in production without configuration; remove the HS256 secret path.
    - Then re-check the user, session and role against Hudumika, or call Hudumika's
-     introspection/`/v1/gereji/me`.
+     introspection/`/v1/gulax/me`.
    - Map Ondi roles to Gulax roles in one table. Resolve `customer_id` and fundi or fleet
      membership server-side.
 2. The entitlement gate denies on error, and the Gulax entitlement is the only switch.
-3. Rewrite the gereji-api tests to use real RS256 tokens from a test key set, the same path
+3. Rewrite the gulax-api tests to use real RS256 tokens from a test key set, the same path
    production uses.
-4. Start gereji-api in the dev scripts and add it to the deploy config (prepared, not deployed).
-5. Decide and document, per domain, which API owns it (table in §3). Move the gereji-web data
+4. Start gulax-api in the dev scripts and add it to the deploy config (prepared, not deployed).
+5. Decide and document, per domain, which API owns it (table in §3). Move the gulax-web data
    modules accordingly, one domain at a time, keeping the old path working until the new one is
    verified.
 
@@ -264,7 +264,7 @@ Account types:
   record shown.
 - **Compliance packs** (opt-in): aviation (certificates such as ATA 106 / Form 1 / 8130-3,
   trace chain, quarantine, prohibited parts, licensed sign-off, AOG urgency). Reuse ANGA's tested
-  state machines from `gereji/gereji-app/docs/domain/state-machines.md`; don't rewrite them.
+  state machines from `gulax/gulax-app/docs/domain/state-machines.md`; don't rewrite them.
 
 ### 5.4 Spares: one catalogue, sale and hire
 
@@ -287,7 +287,7 @@ Account types:
 
 **Hire.**
 - Quote → contract → deposit (GL 2180) → handover → return → damage assessment → settlement.
-  This flow already exists in `gereji-hire`; fold it into the catalogue UI.
+  This flow already exists in `gulax-hire`; fold it into the catalogue UI.
 
 **Gulax marketplace (multi-seller).**
 - **Storefronts.**
@@ -321,7 +321,7 @@ Account types:
   mapping is in the audit's disposition matrix (§2).
 - Write it as an idempotent migration with a reconciliation report: counts and totals per table,
   old vs new, which must match.
-- Point `/dashboard/anga/*` and `/v1/gereji/anga/*` at the shared screens and API (redirects and
+- Point `/dashboard/anga/*` and `/v1/gulax/anga/*` at the shared screens and API (redirects and
   aliases).
 - **Ask the user for approval** before dropping the `anga_*` tables or the old routes. Until then
   they stay, read-only.
@@ -446,7 +446,7 @@ enforced, every export logged):
 - residual-value curves for lenders;
 - reliability indices for manufacturers.
 
-Reuse §8's engine, definitions, runs, exports and billing; add Gulax datasets from gereji-api
+Reuse §8's engine, definitions, runs, exports and billing; add Gulax datasets from gulax-api
 through an API that only Hudumika staff can call.
 
 ### 5.10 Use the other Hudumika apps (all over the API)
@@ -466,7 +466,7 @@ through an API that only Hudumika staff can call.
 
 ## 6. Service catalogue per industry (check the templates against this)
 
-`gereji-api/src/lib/industry-templates.ts` already has most of this. Verify each line exists as a
+`gulax-api/src/lib/industry-templates.ts` already has most of this. Verify each line exists as a
 template task with the right interval basis, and add what is missing.
 
 **Cars** (distance or calendar time, whichever first)
@@ -563,7 +563,7 @@ never in chat.
 **Data layer:** consented demo tenants feed one published dataset and one sample data product.
 
 The seed's guide lists every demo login and what to click to see each journey
-(`docs/gereji/LOCAL_STARTUP_AND_DEMO_GUIDE.md`).
+(`docs/gulax/LOCAL_STARTUP_AND_DEMO_GUIDE.md`).
 
 ## 8. Testing and checks
 
@@ -591,17 +591,17 @@ The seed's guide lists every demo login and what to click to see each journey
     block on the migrated records.
 13. Garage cover: a quote from the garage's profile → policy on the workspace → custody claim
     against the garage's policy.
-14. Rename: `/v1/gereji/*` aliases still answer the same as `/v1/gulax/*`; no "Gereji" left in
+14. Rename: `/v1/gulax/*` aliases still answer the same as `/v1/gulax/*`; no "Gulax" left in
     user-visible text (search the built output).
 
 **Browser checks:** as each actor (owner, fundi, customer, fleet rep, insurer, lender, staff), at
 390 px and 1440 px, light and dark, in both Gulax skins.
 
-**Workflow matrix (§11)** in `docs/gereji/`: for every journey, list
+**Workflow matrix (§11)** in `docs/gulax/`: for every journey, list
 `UI → web adapter → API route → tables → Hudumika app used → test → browser check`, each marked
 pass/fail with the evidence.
 
-**Run:** `npm run verify` at the root; typecheck, lint and test in `gereji-api` and `gereji-web`.
+**Run:** `npm run verify` at the root; typecheck, lint and test in `gulax-api` and `gulax-web`.
 
 ## 9. Order of work
 
@@ -613,7 +613,7 @@ pass/fail with the evidence.
 5. §5.7 insurance and §5.8 financing gaps.
 6. §5.9 data layer extension.
 7. §7 demo data, then §8 full matrix.
-8. Retire gereji-app, with the user's approval.
+8. Retire gulax-app, with the user's approval.
 
 ## 10. Decisions (recorded 2026-12-08)
 

@@ -84,7 +84,7 @@ export const ACCEPTED_REGISTRY_INDUSTRIES: OnboardingIndustry[] = [
   { key: 'consulting', name: 'Consulting', description: 'Client engagements, expenses and project profitability.', core_apps: ['projects', 'timesheet', 'finance'], recommended_package_code: 'starter-tzs' },
   { key: 'construction', name: 'Construction', description: 'BOQ, progress certificates, subcontracted work.', core_apps: ['projects', 'procurement', 'finance'], recommended_package_code: 'scale-tzs' },
   { key: 'property', name: 'Property & Rentals', description: 'Lease management, tenant billing and maintenance.', core_apps: ['property', 'billing', 'finance'], recommended_package_code: 'business-tzs' },
-  { key: 'automotive', name: 'Automotive & Workshop', description: 'Vehicle service jobs, parts and labour billing.', core_apps: ['gereji', 'inventory', 'fleet'], recommended_package_code: 'business-tzs' },
+  { key: 'automotive', name: 'Automotive & Workshop', description: 'Vehicle service jobs, parts and labour billing.', core_apps: ['gulax', 'inventory', 'fleet'], recommended_package_code: 'business-tzs' },
   { key: 'hospitality', name: 'Hospitality', description: 'Reservations, guest folios and front-desk operations.', core_apps: ['pos', 'hospitality', 'finance'], recommended_package_code: 'business-tzs' },
   { key: 'restaurant', name: 'Restaurant & Food Service', description: 'Table orders, kitchen tickets, menu costing.', core_apps: ['pos', 'inventory', 'procurement'], recommended_package_code: 'starter-tzs' },
   { key: 'education', name: 'Education', description: 'Student enrolment, fee structures, term billing.', core_apps: ['education', 'billing', 'finance'], recommended_package_code: 'business-tzs' },

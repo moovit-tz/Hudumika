@@ -1,10 +1,10 @@
 /**
- * Idempotent production-grade seeder for Gereji Asset Finance (/v1/gereji/financing).
+ * Idempotent production-grade seeder for Gulax Asset Finance (/v1/gulax/financing).
  * Creates real FinOps lending records (finance_industry_work + finance_loans),
  * enforces real separation-of-duties approval (Viden R authors -> Baraka Ndlovu approves),
  * disburses approved loans with real GL journal entries, and records real repayments.
  *
- * Run: npx tsx scripts/seed-gereji-financing.ts
+ * Run: npx tsx scripts/seed-gulax-financing.ts
  */
 import crypto from "crypto"
 import { env } from "../apps/api/src/config/env.js"
@@ -57,9 +57,9 @@ async function api<T = any>(token: string, method: string, p: string, body?: unk
 
 async function main() {
   // 1. Check existing loans
-  const existingRes = await api(TOKEN_AUTHOR, "GET", "/v1/gereji/financing")
+  const existingRes = await api(TOKEN_AUTHOR, "GET", "/v1/gulax/financing")
   if (!existingRes.ok) {
-    throw new Error(`GET /v1/gereji/financing failed (${existingRes.status}): ${JSON.stringify(existingRes.data)}`)
+    throw new Error(`GET /v1/gulax/financing failed (${existingRes.status}): ${JSON.stringify(existingRes.data)}`)
   }
   const existingLoans: any[] = existingRes.data.loans ?? []
   if (existingLoans.length >= 4) {
@@ -75,13 +75,13 @@ async function main() {
 
   const assets = await withTenant(TENANT_ID, async (trx) => {
     const r = await sql<{ id: string; permanent_code: string; name: string }>`
-      SELECT id, permanent_code, name FROM gereji_assets WHERE tenant_id = ${TENANT_ID}
+      SELECT id, permanent_code, name FROM gulax_assets WHERE tenant_id = ${TENANT_ID}
     `.execute(trx)
     return r.rows
   })
   const assetByCode = (code: string) => assets.find(a => a.permanent_code === code)?.id ?? null
 
-  const acctRes = await api(TOKEN_AUTHOR, "GET", "/v1/gereji/financing/money-accounts")
+  const acctRes = await api(TOKEN_AUTHOR, "GET", "/v1/gulax/financing/money-accounts")
   const accounts: { code: string; name: string }[] = acctRes.data?.accounts ?? []
   const bankCode = accounts[0]?.code
   console.log(`Money accounts available: ${accounts.map(a => `${a.code} ${a.name}`).join(", ") || "none"}`)
@@ -160,7 +160,7 @@ async function main() {
   ]
 
   for (const s of specs) {
-    const createRes = await api(TOKEN_AUTHOR, "POST", "/v1/gereji/financing", {
+    const createRes = await api(TOKEN_AUTHOR, "POST", "/v1/gulax/financing", {
       customer_id: s.customer_id,
       asset_id: s.asset_id,
       item_description: s.item_description,
@@ -182,14 +182,14 @@ async function main() {
     console.log(`  + Application created: ${loanId} (${s.item_description})`)
 
     if (s.stage === "approved" || s.stage === "disbursed" || s.stage === "repaid_2") {
-      const appRes = await api(TOKEN_APPROVER, "POST", `/v1/gereji/financing/${loanId}/approve`, {})
+      const appRes = await api(TOKEN_APPROVER, "POST", `/v1/gulax/financing/${loanId}/approve`, {})
       if (appRes.ok) console.log(`    ↳ Approved by ${APPROVER_USER.name}`)
       else console.log(`    ! Approve failed: ${appRes.status} ${JSON.stringify(appRes.data)}`)
     }
 
     if ((s.stage === "disbursed" || s.stage === "repaid_2") && bankCode) {
       const disbDate = s.stage === "repaid_2" ? "2026-09-15" : "2026-11-10"
-      const disbRes = await api(TOKEN_APPROVER, "POST", `/v1/gereji/financing/${loanId}/disburse`, {
+      const disbRes = await api(TOKEN_APPROVER, "POST", `/v1/gulax/financing/${loanId}/disburse`, {
         paid_from: bankCode,
         disbursed_on: disbDate,
         reference: `EFT-AF-${loanId.slice(0, 8).toUpperCase()}`,
@@ -202,7 +202,7 @@ async function main() {
 
       if (s.stage === "repaid_2" && disbRes.ok) {
         for (const [idx, payDate] of ["2026-10-15", "2026-11-15"].entries()) {
-          const repRes = await api(TOKEN_APPROVER, "POST", `/v1/gereji/financing/${loanId}/repayments`, {
+          const repRes = await api(TOKEN_APPROVER, "POST", `/v1/gulax/financing/${loanId}/repayments`, {
             amount: 4_718_000,
             payment_date: payDate,
             payment_method: "bank_transfer",

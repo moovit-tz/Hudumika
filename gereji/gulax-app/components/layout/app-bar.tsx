@@ -116,7 +116,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
   const openSearch = useCallback(() => {
     setQuery(""); setResults(null); setSearchLoading(false)
-    try { setRecent(JSON.parse(localStorage.getItem("gereji-searches") ?? "[]")) } catch { /* empty */ }
+    try { setRecent(JSON.parse(localStorage.getItem("gulax-searches") ?? "[]")) } catch { /* empty */ }
     setSearchOpen(true)
   }, [])
 
@@ -138,16 +138,16 @@ export function AppBar({ logoUrl, companyName }: Props) {
       openSearch()
     }
     window.addEventListener("keydown", onKey)
-    window.addEventListener("gereji:open-search", onOpenEvent)
+    window.addEventListener("gulax:open-search", onOpenEvent)
     return () => {
       window.removeEventListener("keydown", onKey)
-      window.removeEventListener("gereji:open-search", onOpenEvent)
+      window.removeEventListener("gulax:open-search", onOpenEvent)
     }
   }, [openSearch])
 
   function applyPageFilter(term: string) {
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("gereji:filter-query", { detail: term }))
+      window.dispatchEvent(new CustomEvent("gulax:filter-query", { detail: term }))
     }
   }
 
@@ -210,7 +210,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
   function saveSearch(term: string) {
     const updated = [term, ...recent.filter(r => r !== term)].slice(0, 5)
     setRecent(updated)
-    localStorage.setItem("gereji-searches", JSON.stringify(updated))
+    localStorage.setItem("gulax-searches", JSON.stringify(updated))
   }
 
   // ── Derived ────────────────────────────────────────────────────────
@@ -423,7 +423,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
               ) : (
                 <>
                   <span className="vx-brand-mark" aria-hidden="true">
-                    <Image src="/gereji-icon.svg" alt="Gulax" width={24} height={24} priority unoptimized />
+                    <Image src="/gulax-icon.svg" alt="Gulax" width={24} height={24} priority unoptimized />
                   </span>
                   <span className="g-topbar-name">{companyName ?? "Gulax"}</span>
                 </>

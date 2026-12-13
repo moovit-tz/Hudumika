@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react"
 import Link from "next/link"
 import { ArrowLeft, Search } from "lucide-react"
-import { PageCrumbs, openGerejiSearch } from "@/components/layout/header"
+import { PageCrumbs, openGulaxSearch } from "@/components/layout/header"
 import "./entity-profile.css"
 
 export type ProfileStatusTone = "green" | "amber" | "red" | "blue" | "muted"
@@ -86,7 +86,7 @@ export function ProfileHero({
             <button
               type="button"
               className="g-prof-strip-search"
-              onClick={openGerejiSearch}
+              onClick={openGulaxSearch}
               aria-label="Open search"
               title="Search (⌘K or ⌘/)"
             >

@@ -113,7 +113,7 @@ const TravelShell = React.lazy(() => import('./shells/TravelShell.js').then(m =>
 const TumaShell = React.lazy(() => import('./shells/TumaShell.js').then(m => ({ default: m.TumaShell })));
 const LexCoreShell = React.lazy(() => import('./shells/LexCoreShell.js').then(m => ({ default: m.LexCoreShell })));
 const NgaoShell = React.lazy(() => import('./shells/NgaoShell.js').then(m => ({ default: m.NgaoShell })));
-const GerejiShell = React.lazy(() => import('./shells/GerejiShell.js').then(m => ({ default: m.GerejiShell })));
+const GulaxShell = React.lazy(() => import('./shells/GulaxShell.js').then(m => ({ default: m.GulaxShell })));
 const ZentraShell = React.lazy(() => import('./shells/ZentraShell.js').then(m => ({ default: m.ZentraShell })));
 const PulseShell = React.lazy(() => import('./shells/PulseShell.js').then(m => ({ default: m.PulseShell })));
 
@@ -390,8 +390,9 @@ const AppContentBody: React.FC = () => {
             <Route path="/tuma/*"      element={<TumaShell />} />
             <Route path="/lexcore/*"   element={<LexCoreShell />} />
             <Route path="/ngao/*"      element={<NgaoShell />} />
-            <Route path="/gulax/*" element={<GerejiShell />} />
-            <Route path="/gereji/*"    element={<GerejiShell />} />
+            {/* Pre-rename path (Gereji); same shell. */}
+            <Route path="/gereji/*" element={<GulaxShell />} />
+            <Route path="/gulax/*"    element={<GulaxShell />} />
             <Route path="/zentra/*"    element={<ZentraShell />} />
             <Route path="/pulse/*"     element={<PulseShell />} />
             <Route path="/dev/*"       element={<Navigate to="/developer" replace />} />

@@ -37,7 +37,7 @@
 | `tuma` | Tuma (parcel logistics) | professional+ / business-tzs+ |
 | `lexcore` | LexCore (legal) | professional+ / business-tzs+ |
 | `ngao` | Ngao (privacy) | professional+ / business-tzs+ |
-| `gereji` | Gereji (automotive) | professional+ / business-tzs+ |
+| `gulax` | Gulax (automotive) | professional+ / business-tzs+ |
 
 ### Sub-feature keys (advanced capabilities)
 
@@ -49,7 +49,7 @@
 | `lexcore.conflicts` | Conflict screening & KYC | scale+ / scale-tzs |
 | `ngao.dpia` | Data protection impact assessments | scale+ / scale-tzs |
 | `ngao.incidents` | Incident & breach management | scale+ / scale-tzs |
-| `gereji.warranty` | Warranty claim tracking | scale+ / scale-tzs |
+| `gulax.warranty` | Warranty claim tracking | scale+ / scale-tzs |
 
 ## Entitlement resolution
 
@@ -78,7 +78,7 @@ The `default_package_code` column on `industry_registry` (migration 663) links e
 | Legal Services | LexCore, FinOps | Ngao, Sign, Contacts, Calendar, Drive, Tasks |
 | Privacy & Data Protection | Ngao | ComplyOS, Sign, Contacts, Drive |
 | Logistics & Courier | Tuma | CargoTracker, FinOps, Contacts, SMS |
-| Automotive | Gereji | FinOps, Inventory, Contacts |
+| Automotive | Gulax | FinOps, Inventory, Contacts |
 
 ## Commercial rules applied
 

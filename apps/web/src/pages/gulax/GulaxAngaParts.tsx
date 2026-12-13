@@ -13,10 +13,10 @@ import { Icon } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -28,7 +28,7 @@ interface Part {
   rotable: boolean; hazmat_class: string | null; export_controlled: boolean; prohibited: boolean; certificate_required: boolean;
 }
 
-export function GerejiAngaParts() {
+export function GulaxAngaParts() {
   const [rows, setRows] = useState<Part[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -103,7 +103,7 @@ export function GerejiAngaParts() {
   const exportCount = rows.filter((p) => p.export_controlled).length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Parts"
@@ -112,9 +112,9 @@ export function GerejiAngaParts() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New Part</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="aviation catalogue parts" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="aviation catalogue parts" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Catalogue PNs', value: rows.length, icon: 'package', tone: 'teal', sub: 'Normalised part numbers', delta: 'Master', deltaTone: 'neutral' },
           { label: 'Rotable Assemblies', value: rotableCount, icon: 'refresh', tone: 'blue', sub: 'Serial-tracked exchangeables', delta: `${rows.length - rotableCount} expendable`, deltaTone: 'neutral' },
@@ -124,7 +124,7 @@ export function GerejiAngaParts() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={flagFilter}
           onChange={setFlagFilter}
           options={[
@@ -142,7 +142,7 @@ export function GerejiAngaParts() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="package"
               title="No matching catalogue parts"
               description="Add an aviation part number with manufacturer, ATA chapter and certification flags."

@@ -20,7 +20,7 @@ export function NewReminderForm({ assets }: { assets: Option[] }) {
     e.preventDefault()
     if (!asset) return setErr("Choose the asset")
     setBusy(true); setErr("")
-    const res = await fetch("/api/gereji-v2/reminders/manual", {
+    const res = await fetch("/api/gulax-v2/reminders/manual", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ asset_id: asset.id, customer_id: asset.customer_id, reason: reason.trim(), channel, dedupe_key: `manual:${asset.id}:${new Date().toISOString().slice(0, 10)}:${reason.trim().slice(0, 40)}` }),
     })

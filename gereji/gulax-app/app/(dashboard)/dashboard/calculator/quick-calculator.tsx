@@ -15,7 +15,7 @@ export function QuickCalculator({ taxPct, taxCode }: { taxPct: number | null; ta
   function toEstimate() {
     setError("")
     if (filled.length === 0) return setError("Add at least one line")
-    try { sessionStorage.setItem("gereji-calc-lines", JSON.stringify(filled)) } catch { return setError("Your browser blocked the hand-off; build the estimate directly instead") }
+    try { sessionStorage.setItem("gulax-calc-lines", JSON.stringify(filled)) } catch { return setError("Your browser blocked the hand-off; build the estimate directly instead") }
     router.push("/dashboard/estimates/new?from=calculator")
   }
 

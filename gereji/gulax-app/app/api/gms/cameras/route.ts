@@ -37,7 +37,7 @@ type CameraStore = {
   logs: CameraLogRow[]
 }
 
-const STORE_PATH = path.join(process.cwd(), ".gereji-cameras.json")
+const STORE_PATH = path.join(process.cwd(), ".gulax-cameras.json")
 
 export function readCameraStore(): CameraStore {
   try {

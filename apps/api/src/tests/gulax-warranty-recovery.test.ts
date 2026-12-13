@@ -10,7 +10,7 @@ import { createTestTenant, getApp, authHeaders, type TestTenant } from './helper
 let a: TestTenant;
 let manager: { userId: string; token: string }, junior: { userId: string; token: string };
 let vehicle: string, passport: string, claim: string;
-const G = '/v1/gereji';
+const G = '/v1/gulax';
 const call = async (method: any, url: string, payload?: any, token = a.token) =>
   (await getApp()).inject({ method, url, headers: authHeaders(token), ...(payload !== undefined ? { payload } : {}) });
 
@@ -18,10 +18,10 @@ beforeAll(async () => {
   a = await createTestTenant();
   manager = await a.addUser('MANAGER'); junior = await a.addUser('JUNIOR');
   await withTenant(a.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, a.tenantId);
     vehicle = (await sql<{ id: string }>`insert into finance_vehicle_records (tenant_id, registration) values (${a.tenantId}, 'T 100 FIX') returning id`.execute(trx)).rows[0].id;
-    passport = (await sql<{ id: string }>`insert into gereji_assets (tenant_id, permanent_code, asset_class, name, meter_type, vehicle_record_id)
+    passport = (await sql<{ id: string }>`insert into gulax_assets (tenant_id, permanent_code, asset_class, name, meter_type, vehicle_record_id)
       values (${a.tenantId}, 'FX-TRK-1', 'truck', 'FIXTURE fleet truck', 'km', ${vehicle}) returning id`.execute(trx)).rows[0].id;
   });
 }, 120000);
@@ -29,9 +29,9 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!a) return;
   await withTenant(a.tenantId, async trx => {
-    await sql`delete from gereji_warranty_claims where tenant_id = ${a.tenantId}`.execute(trx);
+    await sql`delete from gulax_warranty_claims where tenant_id = ${a.tenantId}`.execute(trx);
     // Asset costs are append-only; they go with their passport through the FK cascade.
-    await sql`delete from gereji_assets where tenant_id = ${a.tenantId}`.execute(trx);
+    await sql`delete from gulax_assets where tenant_id = ${a.tenantId}`.execute(trx);
     await sql`delete from finance_vehicle_records where tenant_id = ${a.tenantId}`.execute(trx);
   });
   await dbPlatform.deleteFrom('customers').where('tenant_id', '=', a.tenantId).execute().catch(() => {});

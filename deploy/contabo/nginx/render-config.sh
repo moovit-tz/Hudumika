@@ -8,8 +8,8 @@
 #                        same app in single-app mode (custodia.hudumika.com …);
 #                        add one only after its DNS points at this server
 #   ADMIN_DOMAIN         optional staff console host, with ADMIN_ALLOWED_CIDRS
-#   GEREJI_DOMAIN        optional Gereji app host (gereji.hudumika.com), proxied to
-#                        the gereji container (compose profile "gereji")
+#   GULAX_DOMAIN        optional Gulax app host (gulax.hudumika.com), proxied to
+#                        the gulax container (compose profile "gulax")
 #   HSTS_MAX_AGE         optional; seconds browsers must use HTTPS for these
 #                        hosts (Strict-Transport-Security). Off when unset or
 #                        not a number. Start small (300), then 31536000 once
@@ -103,18 +103,18 @@ SERVER
     echo "}"
   fi
 
-  if [ -n "${GEREJI_DOMAIN:-}" ]; then
-    if [ -f "$live/${GEREJI_DOMAIN}/fullchain.pem" ]; then
+  if [ -n "${GULAX_DOMAIN:-}" ]; then
+    if [ -f "$live/${GULAX_DOMAIN}/fullchain.pem" ]; then
       # The upstream is looked up per request (Docker's resolver), so the gateway still
-      # starts when the optional gereji container isn't running; requests then get 502.
-      cat <<GEREJI
+      # starts when the optional gulax container isn't running; requests then get 502.
+      cat <<GULAX
 
 server {
   listen 443 ssl;
   http2 on;
-  server_name ${GEREJI_DOMAIN};
-  ssl_certificate     $live/${GEREJI_DOMAIN}/fullchain.pem;
-  ssl_certificate_key $live/${GEREJI_DOMAIN}/privkey.pem;
+  server_name ${GULAX_DOMAIN};
+  ssl_certificate     $live/${GULAX_DOMAIN}/fullchain.pem;
+  ssl_certificate_key $live/${GULAX_DOMAIN}/privkey.pem;
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
 $hsts
@@ -126,28 +126,28 @@ $hsts
     add_header Referrer-Policy no-referrer always;
     add_header X-Robots-Tag "noindex, nofollow" always;
     resolver 127.0.0.11 valid=30s ipv6=off;
-    set \$gereji_upstream gereji:3000;
-    proxy_pass http://\$gereji_upstream;
+    set \$gulax_upstream gulax:3000;
+    proxy_pass http://\$gulax_upstream;
     include /etc/nginx/hudumika/proxy-headers.conf;
   }
   # Mobile/API proxy path to separated Gulax domain API container
   location ^~ /v1/gulax/ {
     resolver 127.0.0.11 valid=30s ipv6=off;
-    set \$gereji_api_upstream gereji-api:3003;
-    rewrite ^/v1/gulax/(.*)$ /v1/gereji/$1 break;
-    proxy_pass http://\$gereji_api_upstream;
+    set \$gulax_api_upstream gulax-api:3003;
+    rewrite ^/v1/gulax/(.*)$ /v1/gulax/$1 break;
+    proxy_pass http://\$gulax_api_upstream;
     include /etc/nginx/hudumika/proxy-headers.conf;
   }
   location / {
     resolver 127.0.0.11 valid=30s ipv6=off;
-    set \$gereji_upstream gereji:3000;
-    proxy_pass http://\$gereji_upstream;
+    set \$gulax_upstream gulax:3000;
+    proxy_pass http://\$gulax_upstream;
     include /etc/nginx/hudumika/proxy-headers.conf;
   }
 }
-GEREJI
+GULAX
     else
-      echo "# ${GEREJI_DOMAIN}: no certificate yet"
+      echo "# ${GULAX_DOMAIN}: no certificate yet"
     fi
   fi
 } > "$out.tmp"

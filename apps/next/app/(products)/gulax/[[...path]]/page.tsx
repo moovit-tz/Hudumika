@@ -1,6 +1,6 @@
 import { productMetadata, renderProduct } from '../../load';
 
-// Generated from app/(products)/products.ts: the 'gereji' product at /gulax/….
+// Generated from app/(products)/products.ts: the 'gulax' product at /gulax/….
 // Per visitor (reads the session cookie), so rendered per request.
 export const dynamic = 'force-dynamic';
 
@@ -13,5 +13,5 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function Page({ params }: Props) {
   const { path = [] } = await params;
-  return renderProduct('gereji', ['gulax', ...path]);
+  return renderProduct('gulax', ['gulax', ...path]);
 }

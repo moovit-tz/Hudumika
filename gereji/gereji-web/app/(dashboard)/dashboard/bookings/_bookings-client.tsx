@@ -162,7 +162,7 @@ export default function BookingsClient() {
   const fit = useFitRows()
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/gereji-v2/bookings")
+    const res = await fetch("/api/gulax-v2/bookings")
     const d = await res.json().catch(() => ({}))
     if (!res.ok) { setLoadErr(d.error || "Could not load bookings"); setBookings(prev => prev ?? []); return }
     setLoadErr(""); setBookings(d.bookings ?? [])
@@ -369,7 +369,7 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
 
   useEffect(() => {
     if (view !== "history" || audit) return
-    fetch(`/api/gereji-v2/bookings/${b.id}/audit`).then(async r => {
+    fetch(`/api/gulax-v2/bookings/${b.id}/audit`).then(async r => {
       const d = await r.json().catch(() => ({}))
       if (r.ok) setAudit(d.audit ?? []); else { setAudit([]); setErr(d.error || "Could not load the history") }
     })
@@ -377,7 +377,7 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
 
   useEffect(() => {
     if (panel !== "assign" || providers) return
-    fetch(`/api/gereji-v2/bookings/assisted-context?customer_id=${encodeURIComponent(b.customer_id)}`).then(async r => {
+    fetch(`/api/gulax-v2/bookings/assisted-context?customer_id=${encodeURIComponent(b.customer_id)}`).then(async r => {
       const d = await r.json().catch(() => ({}))
       setProviders(r.ok ? (d.providers ?? []) : [])
       if (!r.ok) setErr(d.error || "Could not load technicians")
@@ -386,7 +386,7 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
 
   async function act(action: string, extra: Record<string, unknown>, done: string) {
     setBusy(true); setErr("")
-    const res = await fetch(`/api/gereji-v2/bookings/${b.id}/transition`, {
+    const res = await fetch(`/api/gulax-v2/bookings/${b.id}/transition`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }),
     })
     const d = await res.json().catch(() => ({}))
@@ -608,7 +608,7 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
     if (serviceItemId) params.set("service_item_id", serviceItemId)
     if (reminderId) params.set("reminder_id", reminderId)
     const t = setTimeout(() => {
-      fetch(`/api/gereji-v2/bookings/assisted-context?${params.toString()}`).then(async res => {
+      fetch(`/api/gulax-v2/bookings/assisted-context?${params.toString()}`).then(async res => {
         const d = (await res.json().catch(() => ({}))) as AssistedContext & { error?: string }
         if (!active) return
         if (!res.ok) { setErr(d.error || "Could not load customers"); return }
@@ -658,7 +658,7 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
     const start = new Date(slotStart)
     const end = new Date(start.getTime() + (Number(durationMins) || 60) * 60_000)
     setBusy(true); setErr("")
-    const res = await fetch("/api/gereji-v2/bookings", {
+    const res = await fetch("/api/gulax-v2/bookings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

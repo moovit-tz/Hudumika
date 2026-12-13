@@ -56,35 +56,35 @@ import { tumaRoutes } from './routes/tuma.routes.js';
 import { lexcoreRoutes } from './routes/lexcore.routes.js';
 import { registerLegalRoutes } from './routes/legal.routes.js';
 import { ngaoRoutes } from './routes/ngao.routes.js';
-import { gerejiRoutes } from './routes/gereji.routes.js';
+import { gulaxRoutes } from './routes/gulax.routes.js';
 import { tumaParcelsRoutes } from './routes/tuma-parcels.routes.js';
 import { ngaoCrudRoutes } from './routes/ngao-crud.routes.js';
-import { gerejiCrudRoutes } from './routes/gereji-crud.routes.js';
-import { gerejiWorkshopRoutes } from './routes/gereji-workshop.routes.js';
-import { gerejiStoreRoutes } from './routes/gereji-store.routes.js';
-import { gerejiPlatformRoutes } from './routes/gereji-platform.routes.js';
-import { gerejiAngaExtraRoutes } from './routes/gereji-anga-extra.routes.js';
-import { gerejiCatalogRoutes } from './routes/gereji-catalog.routes.js';
-import { gerejiDiagramsRoutes } from './routes/gereji-diagrams.routes.js';
-import { gerejiYardRoutes, gerejiPublicBookingRoutes } from './routes/gereji-yard.routes.js';
-import { gerejiAssetRoutes } from './routes/gereji-assets.routes.js';
+import { gulaxCrudRoutes } from './routes/gulax-crud.routes.js';
+import { gulaxWorkshopRoutes } from './routes/gulax-workshop.routes.js';
+import { gulaxStoreRoutes } from './routes/gulax-store.routes.js';
+import { gulaxPlatformRoutes } from './routes/gulax-platform.routes.js';
+import { gulaxAngaExtraRoutes } from './routes/gulax-anga-extra.routes.js';
+import { gulaxCatalogRoutes } from './routes/gulax-catalog.routes.js';
+import { gulaxDiagramsRoutes } from './routes/gulax-diagrams.routes.js';
+import { gulaxYardRoutes, gulaxPublicBookingRoutes } from './routes/gulax-yard.routes.js';
+import { gulaxAssetRoutes } from './routes/gulax-assets.routes.js';
 import { sealDockRoutes } from './routes/seal-dock.routes.js';
 import { sealSlottingRoutes } from './routes/seal-slotting.routes.js';
 import { dockScheduleRoutes } from './routes/dock-schedule.routes.js';
 import { dispatchRoutes, driverItineraryRoutes } from './routes/dispatch.routes.js';
 import { opsExceptionRoutes } from './routes/ops-exceptions.routes.js';
-import { gerejiFinancingRoutes } from './routes/gereji-financing.routes.js';
-import { gerejiSupplierPortalRoutes, gerejiSupplierLinkRoutes } from './routes/gereji-supplier-portal.routes.js';
-import { gerejiHireRoutes } from './routes/gereji-hire.routes.js';
-import { gerejiRecallRoutes } from './routes/gereji-recalls.routes.js';
-import { gerejiSpecialistRoutes } from './routes/gereji-specialist.routes.js';
-import { gerejiSharingRoutes, gerejiShareLinkRoutes } from './routes/gereji-sharing.routes.js';
-import { gerejiFinanceMarketRoutes, gerejiFinanceProviderAdminRoutes } from './routes/gereji-finance-market.routes.js';
-import { gerejiInsuranceMarketRoutes, gerejiInsuranceProviderAdminRoutes } from './routes/gereji-insurance-market.routes.js';
-import { gerejiAngaRoutes } from './routes/gereji-anga.routes.js';
-import { gerejiAngaQuotesRoutes } from './routes/gereji-anga-quotes.routes.js';
-import { gerejiAngaAogRoutes } from './routes/gereji-anga-aog.routes.js';
-import { gerejiAngaInventoryRoutes } from './routes/gereji-anga-inventory.routes.js';
+import { gulaxFinancingRoutes } from './routes/gulax-financing.routes.js';
+import { gulaxSupplierPortalRoutes, gulaxSupplierLinkRoutes } from './routes/gulax-supplier-portal.routes.js';
+import { gulaxHireRoutes } from './routes/gulax-hire.routes.js';
+import { gulaxRecallRoutes } from './routes/gulax-recalls.routes.js';
+import { gulaxSpecialistRoutes } from './routes/gulax-specialist.routes.js';
+import { gulaxSharingRoutes, gulaxShareLinkRoutes } from './routes/gulax-sharing.routes.js';
+import { gulaxFinanceMarketRoutes, gulaxFinanceProviderAdminRoutes } from './routes/gulax-finance-market.routes.js';
+import { gulaxInsuranceMarketRoutes, gulaxInsuranceProviderAdminRoutes } from './routes/gulax-insurance-market.routes.js';
+import { gulaxAngaRoutes } from './routes/gulax-anga.routes.js';
+import { gulaxAngaQuotesRoutes } from './routes/gulax-anga-quotes.routes.js';
+import { gulaxAngaAogRoutes } from './routes/gulax-anga-aog.routes.js';
+import { gulaxAngaInventoryRoutes } from './routes/gulax-anga-inventory.routes.js';
 import { notesRoutes } from './routes/notes.routes.js';
 import { analyticsRoutes } from './routes/analytics.routes.js';
 import { notificationRoutes } from './routes/notifications.routes.js';
@@ -347,7 +347,7 @@ installOutboundTimeout();
 
 const server = fastify({
   // Route both product names through the existing entitlement, OAuth and audit hooks.
-  rewriteUrl: req => (req.url ?? '/').replace(/^\/v1\/gulax(?=\/|\?|$|-(?:booking|share|supplier-link)(?:\/|\?|$))/, '/v1/gereji'),
+  rewriteUrl: req => (req.url ?? '/').replace(/^\/v1\/gereji(?=\/|\?|$|-(?:booking|share|supplier-link)(?:\/|\?|$))/, '/v1/gulax'),
   logger: {
     level: env.LOG_LEVEL,
     redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-api-key"]', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]'],
@@ -692,36 +692,36 @@ export async function registerApp() {
     await server.register(registerLegalRoutes, { prefix: '/v1/legal' });
     await server.register(ngaoRoutes, { prefix: '/v1/ngao' });
     await server.register(ngaoCrudRoutes, { prefix: '/v1/ngao' });
-    await server.register(gerejiRoutes, { prefix: '/v1/gereji' });
-    await server.register(gerejiCrudRoutes, { prefix: '/v1/gereji' });
-    await server.register(gerejiWorkshopRoutes, { prefix: '/v1/gereji' });
-    await server.register(gerejiStoreRoutes, { prefix: '/v1/gereji/store' });
-    await server.register(gerejiPlatformRoutes, { prefix: '/v1/gereji/platform' });
-    await server.register(gerejiCatalogRoutes, { prefix: '/v1/gereji/catalog' });
-    await server.register(gerejiDiagramsRoutes, { prefix: '/v1/gereji/diagrams' });
-    await server.register(gerejiYardRoutes, { prefix: '/v1/gereji/yard' });
-    await server.register(gerejiAssetRoutes, { prefix: '/v1/gereji/assets' });
-    await server.register(gerejiFinancingRoutes, { prefix: '/v1/gereji/financing' });
-    await server.register(gerejiSupplierPortalRoutes, { prefix: '/v1/gereji/supplier-portal' });
-    await server.register(gerejiHireRoutes, { prefix: '/v1/gereji/hire' });
-    await server.register(gerejiRecallRoutes, { prefix: '/v1/gereji' });
-    await server.register(gerejiSpecialistRoutes, { prefix: '/v1/gereji' });
-    await server.register(gerejiSharingRoutes, { prefix: '/v1/gereji/sharing' });
-    await server.register(gerejiFinanceMarketRoutes, { prefix: '/v1/gereji/finance-market' });
-    await server.register(gerejiFinanceProviderAdminRoutes, { prefix: '/v1/platform/gereji-finance' });
-    await server.register(gerejiInsuranceMarketRoutes, { prefix: '/v1/gereji/insurance-market' });
-    await server.register(gerejiInsuranceProviderAdminRoutes, { prefix: '/v1/platform/gereji-insurance' });
-    // Public: shared passports and contractor job links (token-scoped). See gereji-sharing.routes.ts.
-    await server.register(gerejiShareLinkRoutes, { prefix: '/v1/gereji-share' });
-    // Public: the supplier's private link (no login; token-scoped). See gereji-supplier-portal.routes.ts.
-    await server.register(gerejiSupplierLinkRoutes, { prefix: '/v1/gereji-supplier-link' });
-    // Public: customer self-booking for hourly wash bays & parking (no login; token-scoped). See gereji-yard.routes.ts.
-    await server.register(gerejiPublicBookingRoutes, { prefix: '/v1/gereji-booking' });
-    await server.register(gerejiAngaRoutes, { prefix: '/v1/gereji/anga' });
-    await server.register(gerejiAngaQuotesRoutes, { prefix: '/v1/gereji/anga' });
-    await server.register(gerejiAngaAogRoutes, { prefix: '/v1/gereji/anga' });
-    await server.register(gerejiAngaInventoryRoutes, { prefix: '/v1/gereji/anga' });
-    await server.register(gerejiAngaExtraRoutes, { prefix: '/v1/gereji/anga' });
+    await server.register(gulaxRoutes, { prefix: '/v1/gulax' });
+    await server.register(gulaxCrudRoutes, { prefix: '/v1/gulax' });
+    await server.register(gulaxWorkshopRoutes, { prefix: '/v1/gulax' });
+    await server.register(gulaxStoreRoutes, { prefix: '/v1/gulax/store' });
+    await server.register(gulaxPlatformRoutes, { prefix: '/v1/gulax/platform' });
+    await server.register(gulaxCatalogRoutes, { prefix: '/v1/gulax/catalog' });
+    await server.register(gulaxDiagramsRoutes, { prefix: '/v1/gulax/diagrams' });
+    await server.register(gulaxYardRoutes, { prefix: '/v1/gulax/yard' });
+    await server.register(gulaxAssetRoutes, { prefix: '/v1/gulax/assets' });
+    await server.register(gulaxFinancingRoutes, { prefix: '/v1/gulax/financing' });
+    await server.register(gulaxSupplierPortalRoutes, { prefix: '/v1/gulax/supplier-portal' });
+    await server.register(gulaxHireRoutes, { prefix: '/v1/gulax/hire' });
+    await server.register(gulaxRecallRoutes, { prefix: '/v1/gulax' });
+    await server.register(gulaxSpecialistRoutes, { prefix: '/v1/gulax' });
+    await server.register(gulaxSharingRoutes, { prefix: '/v1/gulax/sharing' });
+    await server.register(gulaxFinanceMarketRoutes, { prefix: '/v1/gulax/finance-market' });
+    await server.register(gulaxFinanceProviderAdminRoutes, { prefix: '/v1/platform/gulax-finance' });
+    await server.register(gulaxInsuranceMarketRoutes, { prefix: '/v1/gulax/insurance-market' });
+    await server.register(gulaxInsuranceProviderAdminRoutes, { prefix: '/v1/platform/gulax-insurance' });
+    // Public: shared passports and contractor job links (token-scoped). See gulax-sharing.routes.ts.
+    await server.register(gulaxShareLinkRoutes, { prefix: '/v1/gulax-share' });
+    // Public: the supplier's private link (no login; token-scoped). See gulax-supplier-portal.routes.ts.
+    await server.register(gulaxSupplierLinkRoutes, { prefix: '/v1/gulax-supplier-link' });
+    // Public: customer self-booking for hourly wash bays & parking (no login; token-scoped). See gulax-yard.routes.ts.
+    await server.register(gulaxPublicBookingRoutes, { prefix: '/v1/gulax-booking' });
+    await server.register(gulaxAngaRoutes, { prefix: '/v1/gulax/anga' });
+    await server.register(gulaxAngaQuotesRoutes, { prefix: '/v1/gulax/anga' });
+    await server.register(gulaxAngaAogRoutes, { prefix: '/v1/gulax/anga' });
+    await server.register(gulaxAngaInventoryRoutes, { prefix: '/v1/gulax/anga' });
+    await server.register(gulaxAngaExtraRoutes, { prefix: '/v1/gulax/anga' });
     await server.register(notesRoutes, { prefix: '/v1/notes' });
     await server.register(analyticsRoutes, { prefix: '/v1/analytics' });
     await server.register(notificationRoutes, { prefix: '/v1/notifications' });

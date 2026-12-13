@@ -82,8 +82,8 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
       const q = String((e as CustomEvent).detail ?? "")
       setSearch(q)
     }
-    window.addEventListener("gereji:filter-query", onFilter)
-    return () => window.removeEventListener("gereji:filter-query", onFilter)
+    window.addEventListener("gulax:filter-query", onFilter)
+    return () => window.removeEventListener("gulax:filter-query", onFilter)
   }, [])
 
   const makes = useMemo(() => Array.from(new Set(vehicles.map(v => v.make))).sort(), [vehicles])

@@ -30,7 +30,7 @@ export async function applyLineMeta(trx: Transaction<Database>, tenantId: string
   const job = (await sql<{ vehicle_id: string }>`select vehicle_id from finance_job_cards where tenant_id = ${tenantId} and id = ${jobCardId}`.execute(trx)).rows[0];
   if (!job) throw new MetaError(404, 'Job card not found');
   if (m.warranty_claim_id) {
-    const claim = (await sql<{ vehicle_id: string; status: string }>`select vehicle_id, status from gereji_warranty_claims where tenant_id = ${tenantId} and id = ${m.warranty_claim_id}`.execute(trx)).rows[0];
+    const claim = (await sql<{ vehicle_id: string; status: string }>`select vehicle_id, status from gulax_warranty_claims where tenant_id = ${tenantId} and id = ${m.warranty_claim_id}`.execute(trx)).rows[0];
     if (!claim) throw new MetaError(404, 'Warranty claim not found');
     if (claim.vehicle_id !== job.vehicle_id) throw new MetaError(409, 'That warranty claim is for a different vehicle');
     if (claim.status === 'rejected') throw new MetaError(409, 'That warranty claim was rejected; charge the line to the customer or as goodwill');
@@ -38,7 +38,7 @@ export async function applyLineMeta(trx: Transaction<Database>, tenantId: string
   let position: string | null = null;
   if (m.component_id) {
     const c = (await sql<{ position_code: string; status: string; vehicle_record_id: string | null }>`select c.position_code, c.status, a.vehicle_record_id
-      from gereji_asset_components c join gereji_assets a on a.id = c.asset_id and a.tenant_id = c.tenant_id
+      from gulax_asset_components c join gulax_assets a on a.id = c.asset_id and a.tenant_id = c.tenant_id
       where c.tenant_id = ${tenantId} and c.id = ${m.component_id}`.execute(trx)).rows[0];
     if (!c) throw new MetaError(404, 'Component not found');
     if (c.vehicle_record_id !== job.vehicle_id) throw new MetaError(409, 'That component is not fitted to this job card\'s vehicle or vessel');
@@ -47,7 +47,7 @@ export async function applyLineMeta(trx: Transaction<Database>, tenantId: string
   if (chargeTo !== 'customer') {
     await sql`update finance_industry_work_lines set billable = false where tenant_id = ${tenantId} and id = ${lineId}`.execute(trx);
   }
-  await sql`insert into gereji_job_line_meta (work_line_id, tenant_id, charge_to, warranty_claim_id, component_id, position_code)
+  await sql`insert into gulax_job_line_meta (work_line_id, tenant_id, charge_to, warranty_claim_id, component_id, position_code)
     values (${lineId}, ${tenantId}, ${chargeTo}, ${m.warranty_claim_id ?? null}, ${m.component_id ?? null}, ${position})`.execute(trx);
   return { charge_to: chargeTo, warranty_claim_id: m.warranty_claim_id ?? null, component_id: m.component_id ?? null, position_code: position };
 }

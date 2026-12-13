@@ -1339,7 +1339,7 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
         case 'reversed': {
           // Keep linked store order verification status synchronized when net received falls to 0.
           if (outcome.received <= 0) {
-            await trx.updateTable('gereji_store_orders')
+            await trx.updateTable('gulax_store_orders')
               .set({
                 payment_verification_status: 'reversed',
                 payment_reversed_at: new Date(),

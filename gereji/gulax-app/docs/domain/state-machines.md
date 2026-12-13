@@ -4,7 +4,7 @@ Source of truth for every state transition in ANGA. Code implements these tables
 not invent transitions. Any transition not listed here must throw.
 
 The "Permitted by" column names the PRD **persona** (`docs/domain/glossary.md` §Personas),
-not a Gereji user role — per `docs/adr/0001-anga-tenancy-and-money.md` decision 4, personas
+not a Gulax user role — per `docs/adr/0001-anga-tenancy-and-money.md` decision 4, personas
 map onto fine-grained *permissions* as each module is built, not onto new user-role values.
 None of the entities below exist in code yet except where noted; this document is written
 ahead of implementation, per the implementation plan's own "Prompt 2."

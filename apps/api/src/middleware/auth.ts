@@ -263,10 +263,13 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
       // and the token's one-hour expiry.
       const grant = await withTenant(claims.tenant_id, trx => trx.selectFrom('ondi_oauth_consents')
         .select('scopes').where('user_id', '=', claims.sub).where('client_id', '=', claims.aud).executeTakeFirst());
-      const tokenScopes = String(claims.scope ?? '').split(' ').filter(Boolean);
-      const grantedScopes: string[] = grant
+      // Gulax was Gereji (migration 1014): a token or consent from before the rename still
+      // carries gereji.* scopes; read them as the gulax.* scopes they became.
+      const renamedScope = (s: string) => (s.startsWith('gereji.') ? `gulax.${s.slice(7)}` : s);
+      const tokenScopes = String(claims.scope ?? '').split(' ').filter(Boolean).map(renamedScope);
+      const grantedScopes: string[] = (grant
         ? (Array.isArray(grant.scopes) ? grant.scopes : JSON.parse(String(grant.scopes ?? '[]')))
-        : [];
+        : []).map(renamedScope);
       if (!grant || tokenScopes.some(scope => !grantedScopes.includes(scope))) {
         return reply.status(401).send({ error: 'Unauthorized: Ondi app access has not been granted or has been revoked' });
       }

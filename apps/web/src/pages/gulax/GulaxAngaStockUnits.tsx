@@ -13,10 +13,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -41,7 +41,7 @@ const AVAILABILITY_BADGE: Record<string, 'success' | 'info' | 'brand' | 'warning
 };
 const CERT_TYPES = ['FAA_8130_3', 'EASA_FORM_1', 'UK_CAA_FORM_1', 'TCCA_FORM_ONE', 'CASA_FORM_1', 'ANAC_F100', 'COFC', 'ATA_106', 'TEARDOWN_REPORT', 'NON_INCIDENT_STATEMENT'];
 
-export function GerejiAngaStockUnits() {
+export function GulaxAngaStockUnits() {
   const [rows, setRows] = useState<StockUnit[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -127,7 +127,7 @@ export function GerejiAngaStockUnits() {
   const quarantineCount = rows.filter((r) => r.availability === 'QUARANTINE').length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Stock"
@@ -135,9 +135,9 @@ export function GerejiAngaStockUnits() {
         subtitle="Serialised and lotted aviation inventory — 9-state condition, 8-state availability, FAA/EASA certs and trace chain."
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="serialised aviation stock units" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="serialised aviation stock units" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Total Stock Units', value: rows.length, icon: 'layers', tone: 'teal', sub: 'Serial & lot tracked', delta: 'Controlled', deltaTone: 'neutral' },
           { label: 'Available Now', value: availCount, icon: 'checkCircle', tone: 'green', sub: 'Ready for AOG dispatch', delta: 'Serviceable', deltaTone: 'pos' },
@@ -147,7 +147,7 @@ export function GerejiAngaStockUnits() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={availabilityFilter}
           onChange={setAvailabilityFilter}
           options={[
@@ -163,7 +163,7 @@ export function GerejiAngaStockUnits() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="layers"
               title="No matching stock units"
               description="Receive parts under Goods Receipts to automatically create tracked stock units."

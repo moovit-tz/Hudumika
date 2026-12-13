@@ -83,7 +83,7 @@ const APP_ICONS: Record<ShellAppId, IconName> = {
   tuma:      'truck',
   lexcore:   'scale',
   ngao:      'shield',
-  gereji:    'tool',
+  gulax:    'tool',
   zentra:    'shield',
   pulse:     'activity',
 };

@@ -2,21 +2,21 @@ import type { FastifyInstance } from 'fastify';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 
-export async function gerejiRoutes(server: FastifyInstance) {
-  // Was missing entirely — every Gulax route (this file and gereji-crud)
+export async function gulaxRoutes(server: FastifyInstance) {
+  // Was missing entirely — every Gulax route (this file and gulax-crud)
   // has returned 401 for everyone, always, since request.user was never
   // set before requireEntitlement() checked it. Same bug class found and
   // fixed in ngao-crud/tuma-parcels/legal/crm-tasks this session.
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
 
-  // GET /vehicles and /job-cards live in gereji-workshop.routes.ts (enriched
+  // GET /vehicles and /job-cards live in gulax-workshop.routes.ts (enriched
   // for the standalone Gulax app; same response keys).
 
   /**
    * Who and where: the standalone Gulax app's shell (workspace switcher,
    * user menu) reads this instead of keeping its own users/companies tables.
-   * Under the gereji resource so the app needs no broader Ondi scope.
+   * Under the gulax resource so the app needs no broader Ondi scope.
    */
   server.get('/me', async (request) => {
     return withTenant(request.user.tenant_id, async (trx) => {
@@ -37,11 +37,11 @@ export async function gerejiRoutes(server: FastifyInstance) {
     });
   });
 
-  // GET /estimates lives in gereji-crud.routes.ts (filters, vehicle and customer, revisions).
+  // GET /estimates lives in gulax-crud.routes.ts (filters, vehicle and customer, revisions).
 
   server.get('/warranty', async (request) => {
     return withTenant(request.user.tenant_id, async (trx) => {
-      const rows = await trx.selectFrom('gereji_warranty_claims')
+      const rows = await trx.selectFrom('gulax_warranty_claims')
         .selectAll()
         .where('tenant_id', '=', request.user.tenant_id)
         .orderBy('created_at', 'desc')
@@ -51,6 +51,6 @@ export async function gerejiRoutes(server: FastifyInstance) {
     });
   });
 
-  // GET /insurance/policies and /insurance/claims live in gereji-workshop.routes.ts
+  // GET /insurance/policies and /insurance/claims live in gulax-workshop.routes.ts
   // (enriched with vehicle, customer and claim links; same response keys).
 }

@@ -12,10 +12,10 @@ COPY . .
 # The web app ships as Next.js (apps/next renders apps/web/src); the Vite
 # bundle is no longer built for production (docs/NEXT_MIGRATION.md).
 ENV NEXT_TELEMETRY_DISABLED=1
-# Where the Gereji tile sends people (apps/web/src/lib/gereji-app.ts). Empty = the
-# older in-Hudumika Gereji pages. Inlined at build time, so it is a build argument.
-ARG NEXT_PUBLIC_GEREJI_URL=""
-ENV NEXT_PUBLIC_GEREJI_URL=$NEXT_PUBLIC_GEREJI_URL
+# Where the Gulax tile sends people (apps/web/src/lib/gulax-app.ts). Empty = the
+# older in-Hudumika Gulax pages. Inlined at build time, so it is a build argument.
+ARG NEXT_PUBLIC_GULAX_URL=""
+ENV NEXT_PUBLIC_GULAX_URL=$NEXT_PUBLIC_GULAX_URL
 RUN npm run build -w packages/types && npm run build -w packages/ui && npm run build -w apps/api && npm run build -w apps/next
 
 FROM build AS production-dependencies
@@ -49,47 +49,47 @@ USER node
 EXPOSE 3000
 CMD ["node", "apps/next/server.js"]
 
-# Gulax domain API (gereji/gereji-api, port 3003). Opt-in: compose profile "gereji".
-FROM node:24-bookworm-slim AS gereji-api-build
+# Gulax domain API (gulax/gulax-api, port 3003). Opt-in: compose profile "gulax".
+FROM node:24-bookworm-slim AS gulax-api-build
 WORKDIR /app
 COPY --from=build /app/packages/types ./packages/types
-COPY gereji/packages/contracts ./gereji/packages/contracts
-COPY gereji/gereji-api/package.json ./gereji/gereji-api/package.json
-WORKDIR /app/gereji/gereji-api
+COPY gulax/packages/contracts ./gulax/packages/contracts
+COPY gulax/gulax-api/package.json ./gulax/gulax-api/package.json
+WORKDIR /app/gulax/gulax-api
 RUN npm install --no-audit --no-fund
-COPY gereji/gereji-api/ ./
+COPY gulax/gulax-api/ ./
 RUN npm run build
 
-FROM node:24-bookworm-slim AS gereji-api
-WORKDIR /app/gereji/gereji-api
+FROM node:24-bookworm-slim AS gulax-api
+WORKDIR /app/gulax/gulax-api
 ENV NODE_ENV=production PORT=3003 HOST=0.0.0.0
-COPY --from=gereji-api-build /app/packages/types /app/packages/types
-COPY --from=gereji-api-build /app/gereji/packages/contracts /app/gereji/packages/contracts
-COPY --from=gereji-api-build /app/gereji/gereji-api/package.json ./package.json
-COPY --from=gereji-api-build /app/gereji/gereji-api/node_modules ./node_modules
-COPY --from=gereji-api-build /app/gereji/gereji-api/dist ./dist
+COPY --from=gulax-api-build /app/packages/types /app/packages/types
+COPY --from=gulax-api-build /app/gulax/packages/contracts /app/gulax/packages/contracts
+COPY --from=gulax-api-build /app/gulax/gulax-api/package.json ./package.json
+COPY --from=gulax-api-build /app/gulax/gulax-api/node_modules ./node_modules
+COPY --from=gulax-api-build /app/gulax/gulax-api/dist ./dist
 USER node
 EXPOSE 3003
 CMD ["node", "dist/index.js"]
 
-# Gulax web (gereji/gereji-web): its own Next.js 16 app with its own lockfile, outside
+# Gulax web (gulax/gulax-web): its own Next.js 16 app with its own lockfile, outside
 # the root npm workspaces. Calls Hudumika API (:3001) + Gulax domain API (:3003).
-# Opt-in: compose profile "gereji".
-FROM node:24-bookworm-slim AS gereji-build
-WORKDIR /app/gereji-web
-COPY gereji/gereji-web/package.json gereji/gereji-web/package-lock.json ./
+# Opt-in: compose profile "gulax".
+FROM node:24-bookworm-slim AS gulax-build
+WORKDIR /app/gulax-web
+COPY gulax/gulax-web/package.json gulax/gulax-web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY gereji/packages/contracts /app/packages/contracts
-COPY gereji/gereji-web/ ./
+COPY gulax/packages/contracts /app/packages/contracts
+COPY gulax/gulax-web/ ./
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:24-bookworm-slim AS gereji
+FROM node:24-bookworm-slim AS gulax
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
-COPY --from=gereji-build --chown=node:node /app/gereji-web/.next/standalone ./
-COPY --from=gereji-build --chown=node:node /app/gereji-web/.next/static ./.next/static
-COPY --from=gereji-build --chown=node:node /app/gereji-web/public ./public
+COPY --from=gulax-build --chown=node:node /app/gulax-web/.next/standalone ./
+COPY --from=gulax-build --chown=node:node /app/gulax-web/.next/static ./.next/static
+COPY --from=gulax-build --chown=node:node /app/gulax-web/public ./public
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

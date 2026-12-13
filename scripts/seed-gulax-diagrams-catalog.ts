@@ -1,9 +1,9 @@
 /**
- * Idempotent seeder for Gereji Model Catalogue, Parts Catalogue, Fitment,
+ * Idempotent seeder for Gulax Model Catalogue, Parts Catalogue, Fitment,
  * and Interactive Diagram Hotspot → Part mappings across all 6 diagrams
  * (Car Exterior, Car Engine Bay, Generator, Tractor, Yacht, Aircraft).
  *
- * Run: npx tsx scripts/seed-gereji-diagrams-catalog.ts
+ * Run: npx tsx scripts/seed-gulax-diagrams-catalog.ts
  */
 import crypto from "crypto"
 import { withTenant } from "../apps/api/src/db/client.js"
@@ -28,7 +28,7 @@ async function main() {
     const modelIds = new Map<string, string>()
     for (const m of modelSpecs) {
       const existing = await sql<{ id: string }>`
-        SELECT id FROM gereji_model_catalog
+        SELECT id FROM gulax_model_catalog
         WHERE tenant_id = ${TENANT_ID}::uuid AND lower(make) = lower(${m.make}) AND lower(model) = lower(${m.model})
         LIMIT 1
       `.execute(trx)
@@ -37,7 +37,7 @@ async function main() {
       } else {
         const id = crypto.randomUUID()
         await sql`
-          INSERT INTO gereji_model_catalog (
+          INSERT INTO gulax_model_catalog (
             id, tenant_id, asset_class, make, model, generation, market,
             prod_year_from, prod_year_to, engine_code, transmission, drivetrain,
             source_name, source_license, source_territory
@@ -95,8 +95,8 @@ async function main() {
     // Lookup all hotspots by (diagram.code, region_key)
     const hsRes = await sql<{ id: string; code: string; region_key: string }>`
       SELECT h.id, d.code, h.region_key
-      FROM gereji_diagram_hotspots h
-      JOIN gereji_diagrams d ON d.id = h.diagram_id
+      FROM gulax_diagram_hotspots h
+      JOIN gulax_diagrams d ON d.id = h.diagram_id
       WHERE h.tenant_id = ${TENANT_ID}::uuid
     `.execute(trx)
     const hsByKey = new Map(hsRes.rows.map(r => [`${r.code}::${r.region_key}`, r.id]))
@@ -104,7 +104,7 @@ async function main() {
     let mappedCount = 0
     for (const p of partSpecs) {
       const existing = await sql<{ id: string }>`
-        SELECT id FROM gereji_parts_catalog
+        SELECT id FROM gulax_parts_catalog
         WHERE tenant_id = ${TENANT_ID}::uuid AND lower(sku) = lower(${p.sku})
         LIMIT 1
       `.execute(trx)
@@ -113,7 +113,7 @@ async function main() {
       if (!partId) {
         partId = crypto.randomUUID()
         await sql`
-          INSERT INTO gereji_parts_catalog (
+          INSERT INTO gulax_parts_catalog (
             id, tenant_id, sku, oem_pn, name, asset_class, category, brand,
             list_price, currency, provenance_tier, source_name, source_license, product_id
           ) VALUES (
@@ -130,13 +130,13 @@ async function main() {
         const mid = modelIds.get(mk)
         if (!mid) continue
         const fitExists = await sql<{ id: string }>`
-          SELECT id FROM gereji_part_fitment
+          SELECT id FROM gulax_part_fitment
           WHERE tenant_id = ${TENANT_ID}::uuid AND part_id = ${partId}::uuid AND model_catalog_id = ${mid}::uuid
           LIMIT 1
         `.execute(trx)
         if (!fitExists.rows[0]) {
           await sql`
-            INSERT INTO gereji_part_fitment (id, tenant_id, part_id, model_catalog_id, fits, evidence_note, evidence_source)
+            INSERT INTO gulax_part_fitment (id, tenant_id, part_id, model_catalog_id, fits, evidence_note, evidence_source)
             VALUES (${crypto.randomUUID()}::uuid, ${TENANT_ID}::uuid, ${partId}::uuid, ${mid}::uuid, true, 'Verified OEM fitment for East Africa spec', 'OEM EPC')
           `.execute(trx)
         }
@@ -147,13 +147,13 @@ async function main() {
         const hsId = hsByKey.get(`${dCode}::${rKey}`)
         if (!hsId) continue
         const linkExists = await sql<{ id: string }>`
-          SELECT id FROM gereji_diagram_hotspot_parts
+          SELECT id FROM gulax_diagram_hotspot_parts
           WHERE tenant_id = ${TENANT_ID}::uuid AND hotspot_id = ${hsId}::uuid AND part_id = ${partId}::uuid
           LIMIT 1
         `.execute(trx)
         if (!linkExists.rows[0]) {
           await sql`
-            INSERT INTO gereji_diagram_hotspot_parts (id, tenant_id, hotspot_id, part_id, quantity, sort_order)
+            INSERT INTO gulax_diagram_hotspot_parts (id, tenant_id, hotspot_id, part_id, quantity, sort_order)
             VALUES (${crypto.randomUUID()}::uuid, ${TENANT_ID}::uuid, ${hsId}::uuid, ${partId}::uuid, 1, 0)
           `.execute(trx)
           mappedCount++

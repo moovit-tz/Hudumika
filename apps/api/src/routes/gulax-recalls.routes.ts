@@ -4,10 +4,10 @@ import { sql, type Transaction } from 'kysely';
 import { withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { InventoryService, InvalidMovement } from '../services/inventory.service.js';
-import { provenanceStatus, PROVENANCE_LABEL, type Evidence } from '../lib/gereji-provenance.js';
+import { provenanceStatus, PROVENANCE_LABEL, type Evidence } from '../lib/gulax-provenance.js';
 
 /**
- * Gulax recalls, provenance and branch transfers (migration 964), under /v1/gereji.
+ * Gulax recalls, provenance and branch transfers (migration 964), under /v1/gulax.
  *
  *   /stock-transfers  dispatch moves stock into a transit location (not pickable, so nothing can be
  *                     sold from it); receive moves it on to the destination.
@@ -47,7 +47,7 @@ async function location(trx: Trx, tenantId: string, id: string) {
   return l;
 }
 
-async function nextNumber(trx: Trx, tenantId: string, table: 'gereji_recalls' | 'gereji_stock_transfers', column: 'recall_number' | 'transfer_number', prefix: string) {
+async function nextNumber(trx: Trx, tenantId: string, table: 'gulax_recalls' | 'gulax_stock_transfers', column: 'recall_number' | 'transfer_number', prefix: string) {
   await sql`select pg_advisory_xact_lock(hashtext(${`${table}:${tenantId}`}))`.execute(trx);
   const n = (await sql<{ n: number }>`select coalesce(max(substring(${sql.ref(column)} from ${prefix.length + 2}::int)::int), 0) + 1 as n
     from ${sql.table(table)} where tenant_id = ${tenantId} and ${sql.ref(column)} ~ ${`^${prefix}-[0-9]+$`}`.execute(trx)).rows[0].n;
@@ -62,11 +62,11 @@ export async function recallAccounting(trx: Trx, tenantId: string, itemId: strin
   const ids = moves.map((m: any) => m.id);
   const storeLinks = ids.length ? (await sql<any>`select oi.issue_movement_id::text as mid, oi.return_movement_id::text as rid, o.id as order_id, o.order_number, o.source,
       o.customer_id, o.customer_name, o.customer_phone, o.status
-    from gereji_store_order_items oi join gereji_store_orders o on o.id = oi.order_id and o.tenant_id = oi.tenant_id
+    from gulax_store_order_items oi join gulax_store_orders o on o.id = oi.order_id and o.tenant_id = oi.tenant_id
     where oi.tenant_id = ${tenantId} and (oi.issue_movement_id::text = any(${ids}::text[]) or oi.return_movement_id::text = any(${ids}::text[]))`.execute(trx)).rows : [];
   const jobLinks = ids.length ? (await sql<any>`select pi.issue_movement_id::text as mid, pi.return_movement_id::text as rid, pi.job_card_id, w.reference as job_reference,
       v.id as vehicle_id, v.registration, v.make, v.model, coalesce(v.customer_id, w.customer_id) as customer_id, c.name as customer_name, c.phone as customer_phone
-    from gereji_job_part_issues pi join finance_job_cards j on j.id = pi.job_card_id and j.tenant_id = pi.tenant_id
+    from gulax_job_part_issues pi join finance_job_cards j on j.id = pi.job_card_id and j.tenant_id = pi.tenant_id
     join finance_industry_work w on w.id = pi.work_id and w.tenant_id = pi.tenant_id
     left join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = j.tenant_id
     left join customers c on c.id = coalesce(v.customer_id, w.customer_id) and c.tenant_id = pi.tenant_id
@@ -81,7 +81,7 @@ export async function recallAccounting(trx: Trx, tenantId: string, itemId: strin
   const stock = (await sql<any>`select s.location_id, s.batch_no, s.qty_on_hand::float8 as qty from inventory_stock_levels s
     where s.tenant_id = ${tenantId} and s.item_id = ${itemId} and s.batch_no = any(${batches}::text[]) and s.qty_on_hand <> 0`.execute(trx)).rows;
   const transfers = (await sql<any>`select t.id, t.transfer_number, t.batch_no, t.qty::float8 as qty, t.transit_location_id, tl.name as to_name, t.dispatched_at
-    from gereji_stock_transfers t join inventory_locations tl on tl.id = t.to_location_id where t.tenant_id = ${tenantId} and t.item_id = ${itemId}
+    from gulax_stock_transfers t join inventory_locations tl on tl.id = t.to_location_id where t.tenant_id = ${tenantId} and t.item_id = ${itemId}
       and t.batch_no = any(${batches}::text[]) and t.status = 'in_transit'`.execute(trx)).rows;
 
   const byMid = new Map<string, any>(); const byRid = new Map<string, any>();
@@ -144,9 +144,9 @@ export async function recallAccounting(trx: Trx, tenantId: string, itemId: strin
   };
 }
 
-export async function gerejiRecallRoutes(server: FastifyInstance) {
+export async function gulaxRecallRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
   server.setErrorHandler((error: any, _req, reply) => {
     if (error?.name === 'ZodError') return reply.status(400).send({ error: error.issues?.[0]?.message ?? 'Validation failed' });
     if (error instanceof InvalidMovement) return reply.status(409).send({ error: error.message });
@@ -188,7 +188,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
         where s.tenant_id = ${tenantId} and s.item_id = ${q.item_id} and s.qty_on_hand <> 0 order by s.batch_no, w.name`.execute(trx)).rows;
       const known = (await sql<any>`select distinct batch_no from inventory_movements where tenant_id = ${tenantId} and item_id = ${q.item_id}`.execute(trx)).rows.map((r: any) => r.batch_no);
       const holds = await trx.selectFrom('inventory_batch_holds').select(['batch_no', 'reason']).where('tenant_id', '=', tenantId).where('item_id', '=', q.item_id).where('status', '=', 'active').execute();
-      const ev = await trx.selectFrom('gereji_provenance_evidence').selectAll().where('tenant_id', '=', tenantId).where('item_id', '=', q.item_id).execute();
+      const ev = await trx.selectFrom('gulax_provenance_evidence').selectAll().where('tenant_id', '=', tenantId).where('item_id', '=', q.item_id).execute();
       return {
         batches: [...new Set([...known, ...levels.map((l: any) => l.batch_no)])].map(bn => {
           const st = provenanceStatus(ev.filter(e => e.batch_no === bn).map(e => ({ ...e, checked_on: String(e.checked_on).slice(0, 10) })) as Evidence[]);
@@ -206,7 +206,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async trx => ({
       transfers: (await sql<any>`select t.id, t.transfer_number, t.batch_no, t.qty::float8 as qty, t.status, t.dispatched_at, t.received_at, t.return_reason, i.name as item_name, i.sku,
           fl.name as from_name, tl.name as to_name
-        from gereji_stock_transfers t join inventory_items i on i.id = t.item_id join inventory_locations fl on fl.id = t.from_location_id join inventory_locations tl on tl.id = t.to_location_id
+        from gulax_stock_transfers t join inventory_items i on i.id = t.item_id join inventory_locations fl on fl.id = t.from_location_id join inventory_locations tl on tl.id = t.to_location_id
         where t.tenant_id = ${tenantId} and (${q.status ?? null}::text is null or t.status = ${q.status ?? null}) order by t.dispatched_at desc limit 300`.execute(trx)).rows,
     }));
   });
@@ -216,7 +216,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       request_key: z.string().uuid() }).parse(request.body);
     const tenantId = T(request);
     const out = await withTenant(tenantId, async trx => {
-      const again = await trx.selectFrom('gereji_stock_transfers').select(['id', 'transfer_number']).where('tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst();
+      const again = await trx.selectFrom('gulax_stock_transfers').select(['id', 'transfer_number']).where('tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst();
       if (again) return { ...again, replayed: true };
       if (b.from_location_id === b.to_location_id) throw new HttpError(400, 'Choose a different destination');
       const from = await location(trx, tenantId, b.from_location_id), to = await location(trx, tenantId, b.to_location_id);
@@ -224,10 +224,10 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       if (!item) throw new HttpError(404, 'Item not found');
       if (item.is_batch_tracked && !b.batch_no) throw new HttpError(400, 'Say which batch is being sent');
       const transit = await specialLocation(trx, tenantId, to.warehouse_id, 'transit', `In transit to ${to.warehouse_name}`);
-      const number = await nextNumber(trx, tenantId, 'gereji_stock_transfers', 'transfer_number', 'TR');
+      const number = await nextNumber(trx, tenantId, 'gulax_stock_transfers', 'transfer_number', 'TR');
       const m = await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'transfer', itemId: item.id, fromLocationId: from.id,
         toLocationId: transit, enteredQty: b.qty, enteredUom: item.base_uom, batchNo: b.batch_no ?? null, reasonCode: 'BRANCH_TRANSFER', reference: number });
-      const t = await trx.insertInto('gereji_stock_transfers').values({ tenant_id: tenantId, transfer_number: number, item_id: item.id, batch_no: b.batch_no ?? '', qty: b.qty,
+      const t = await trx.insertInto('gulax_stock_transfers').values({ tenant_id: tenantId, transfer_number: number, item_id: item.id, batch_no: b.batch_no ?? '', qty: b.qty,
         from_location_id: from.id, to_location_id: to.id, transit_location_id: transit, dispatch_movement_id: String(m.id), dispatched_by: request.user.sub, request_key: b.request_key })
         .returning(['id', 'transfer_number']).executeTakeFirstOrThrow();
       return { ...t, replayed: false };
@@ -240,14 +240,14 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const t = await trx.selectFrom('gereji_stock_transfers').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const t = await trx.selectFrom('gulax_stock_transfers').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!t) throw new HttpError(404, 'Transfer not found');
       if (t.status === 'received') return { status: 'received', replayed: true };
       if (t.status === 'returned') throw new HttpError(409, 'This transfer was called back to the sending branch');
       const item = await trx.selectFrom('inventory_items').select(['base_uom']).where('tenant_id', '=', tenantId).where('id', '=', t.item_id).executeTakeFirstOrThrow();
       const m = await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'transfer', itemId: t.item_id, fromLocationId: t.transit_location_id,
         toLocationId: t.to_location_id, enteredQty: Number(t.qty), enteredUom: item.base_uom, batchNo: t.batch_no || null, reasonCode: 'BRANCH_TRANSFER', reference: t.transfer_number });
-      await trx.updateTable('gereji_stock_transfers').set({ status: 'received', receive_movement_id: String(m.id), received_by: request.user.sub, received_at: new Date() })
+      await trx.updateTable('gulax_stock_transfers').set({ status: 'received', receive_movement_id: String(m.id), received_by: request.user.sub, received_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       return { status: 'received', replayed: false };
     });
@@ -259,14 +259,14 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(request.body ?? {});
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const t = await trx.selectFrom('gereji_stock_transfers').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const t = await trx.selectFrom('gulax_stock_transfers').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!t) throw new HttpError(404, 'Transfer not found');
       if (t.status === 'returned') return { status: 'returned', replayed: true };
       if (t.status !== 'in_transit') throw new HttpError(409, 'It has already been received; send it back as a new transfer');
       const item = await trx.selectFrom('inventory_items').select(['base_uom']).where('tenant_id', '=', tenantId).where('id', '=', t.item_id).executeTakeFirstOrThrow();
       const m = await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'transfer', itemId: t.item_id, fromLocationId: t.transit_location_id,
         toLocationId: t.from_location_id, enteredQty: Number(t.qty), enteredUom: item.base_uom, batchNo: t.batch_no || null, reasonCode: 'BRANCH_TRANSFER', reference: `${t.transfer_number} returned` });
-      await trx.updateTable('gereji_stock_transfers').set({ status: 'returned', return_reason: reason, return_movement_id: String(m.id) })
+      await trx.updateTable('gulax_stock_transfers').set({ status: 'returned', return_reason: reason, return_movement_id: String(m.id) })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       return { status: 'returned', replayed: false };
     });
@@ -277,7 +277,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const q = z.object({ item_id: uuid, batch_no: z.string().max(100).optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      let s = trx.selectFrom('gereji_provenance_evidence').selectAll().where('tenant_id', '=', tenantId).where('item_id', '=', q.item_id);
+      let s = trx.selectFrom('gulax_provenance_evidence').selectAll().where('tenant_id', '=', tenantId).where('item_id', '=', q.item_id);
       if (q.batch_no !== undefined) s = s.where('batch_no', '=', q.batch_no);
       const rows = await s.orderBy('checked_on').orderBy('created_at').execute();
       const batches = [...new Set(rows.map(r => r.batch_no))];
@@ -306,7 +306,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       const item = await trx.selectFrom('inventory_items').select('id').where('tenant_id', '=', tenantId).where('id', '=', b.item_id).executeTakeFirst();
       if (!item) throw new HttpError(404, 'Item not found');
       const me = await trx.selectFrom('users').select(['name', 'email']).where('id', '=', request.user.sub).executeTakeFirst();
-      return trx.insertInto('gereji_provenance_evidence').values({ tenant_id: tenantId, item_id: b.item_id, batch_no: b.batch_no, kind: b.kind, issuer: b.issuer ?? null,
+      return trx.insertInto('gulax_provenance_evidence').values({ tenant_id: tenantId, item_id: b.item_id, batch_no: b.batch_no, kind: b.kind, issuer: b.issuer ?? null,
         // The person recording it is the verifier; that is who stands behind a check.
         verifier_id: request.user.sub, verifier_name: me?.name || me?.email || null, method: b.method, checked_on: b.checked_on, result: b.result,
         document_ref: b.document_ref ?? null, notes: b.notes ?? null }).returningAll().executeTakeFirstOrThrow();
@@ -320,7 +320,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     return withTenant(tenantId, async trx => ({
       recalls: (await sql<any>`select r.id, r.recall_number, r.batch_nos, r.issuer, r.issuer_reference, r.reason, r.severity, r.status, r.opened_at, i.name as item_name, i.sku
-        from gereji_recalls r join inventory_items i on i.id = r.item_id where r.tenant_id = ${tenantId} order by r.opened_at desc limit 200`.execute(trx)).rows,
+        from gulax_recalls r join inventory_items i on i.id = r.item_id where r.tenant_id = ${tenantId} order by r.opened_at desc limit 200`.execute(trx)).rows,
     }));
   });
 
@@ -334,14 +334,14 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       const item = await trx.selectFrom('inventory_items').select(['id', 'name']).where('tenant_id', '=', tenantId).where('id', '=', b.item_id).executeTakeFirst();
       if (!item) throw new HttpError(404, 'Item not found');
       const batches = [...new Set(b.batch_nos)];
-      const number = await nextNumber(trx, tenantId, 'gereji_recalls', 'recall_number', 'RC');
-      const r = await trx.insertInto('gereji_recalls').values({ tenant_id: tenantId, recall_number: number, item_id: item.id, batch_nos: batches, issuer: b.issuer,
+      const number = await nextNumber(trx, tenantId, 'gulax_recalls', 'recall_number', 'RC');
+      const r = await trx.insertInto('gulax_recalls').values({ tenant_id: tenantId, recall_number: number, item_id: item.id, batch_nos: batches, issuer: b.issuer,
         issuer_reference: b.issuer_reference ?? null, reason: b.reason, severity: b.severity, remedy: b.remedy ?? null, opened_by: request.user.sub }).returningAll().executeTakeFirstOrThrow();
       for (const bn of batches) {
         await trx.insertInto('inventory_batch_holds').values({ tenant_id: tenantId, item_id: item.id, batch_no: bn, reason: `Recall ${number}: ${b.reason}`.slice(0, 500),
           source: 'recall', source_id: r.id, held_by: request.user.sub }).onConflict(oc => oc.columns(['tenant_id', 'item_id', 'batch_no']).where('status', '=', 'active').doNothing()).execute();
       }
-      await trx.insertInto('gereji_recall_actions').values({ tenant_id: tenantId, recall_id: r.id, kind: 'opened', detail: JSON.stringify({ batches, issuer: b.issuer }), actor_id: request.user.sub }).execute();
+      await trx.insertInto('gulax_recall_actions').values({ tenant_id: tenantId, recall_id: r.id, kind: 'opened', detail: JSON.stringify({ batches, issuer: b.issuer }), actor_id: request.user.sub }).execute();
       return r;
     });
     reply.status(201);
@@ -352,14 +352,14 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const r = await trx.selectFrom('gereji_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+      const r = await trx.selectFrom('gulax_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
       if (!r) throw new HttpError(404, 'Recall not found');
       const item = await trx.selectFrom('inventory_items').select(['id', 'name', 'sku', 'base_uom']).where('tenant_id', '=', tenantId).where('id', '=', r.item_id).executeTakeFirstOrThrow();
       const accounting = await recallAccounting(trx, tenantId, r.item_id, r.batch_nos);
       const actions = (await sql<any>`select a.kind, a.target_type, a.target_id, a.qty::float8 as qty, a.detail, a.created_at, u.name as actor_name
-        from gereji_recall_actions a left join users u on u.id = a.actor_id where a.tenant_id = ${tenantId} and a.recall_id = ${id} order by a.created_at`.execute(trx)).rows;
+        from gulax_recall_actions a left join users u on u.id = a.actor_id where a.tenant_id = ${tenantId} and a.recall_id = ${id} order by a.created_at`.execute(trx)).rows;
       const holds = await trx.selectFrom('inventory_batch_holds').select(['batch_no', 'status', 'held_at']).where('tenant_id', '=', tenantId).where('source_id', '=', id).execute();
-      const prov = await trx.selectFrom('gereji_provenance_evidence').selectAll().where('tenant_id', '=', tenantId).where('item_id', '=', r.item_id).where('batch_no', 'in', r.batch_nos).execute();
+      const prov = await trx.selectFrom('gulax_provenance_evidence').selectAll().where('tenant_id', '=', tenantId).where('item_id', '=', r.item_id).where('batch_no', 'in', r.batch_nos).execute();
       const provenance = r.batch_nos.map(bn => {
         const st = provenanceStatus(prov.filter(p => p.batch_no === bn).map(p => ({ ...p, checked_on: String(p.checked_on).slice(0, 10) })) as Evidence[]);
         return { batch_no: bn, status: st.status, label: PROVENANCE_LABEL[st.status], because: st.because };
@@ -380,7 +380,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const r = await trx.selectFrom('gereji_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const r = await trx.selectFrom('gulax_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!r) throw new HttpError(404, 'Recall not found');
       const item = await trx.selectFrom('inventory_items').select(['base_uom']).where('tenant_id', '=', tenantId).where('id', '=', r.item_id).executeTakeFirstOrThrow();
       const shelves = (await sql<any>`select s.location_id, s.batch_no, s.qty_on_hand::float8 as qty, l.warehouse_id, w.name as warehouse_name, l.name
@@ -391,7 +391,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
         const q = await specialLocation(trx, tenantId, s.warehouse_id, 'quarantine', `Quarantine · ${s.warehouse_name}`);
         await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'transfer', itemId: r.item_id, fromLocationId: s.location_id, toLocationId: q,
           enteredQty: Number(s.qty), enteredUom: item.base_uom, batchNo: s.batch_no || null, reasonCode: 'RECALL_QUARANTINE', reference: r.recall_number });
-        await trx.insertInto('gereji_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'quarantined', target_type: 'location', target_id: s.location_id, qty: s.qty,
+        await trx.insertInto('gulax_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'quarantined', target_type: 'location', target_id: s.location_id, qty: s.qty,
           detail: JSON.stringify({ from: `${s.warehouse_name} · ${s.name}`, batch_no: s.batch_no }), actor_id: request.user.sub }).execute();
         moved.push({ from: `${s.warehouse_name} · ${s.name}`, batch_no: s.batch_no, qty: s.qty });
       }
@@ -408,7 +408,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       return_location_id: uuid.optional(), batch_no: z.string().trim().max(100).optional() }).parse(request.body);
     const tenantId = T(request);
     const out = await withTenant(tenantId, async trx => {
-      const r = await trx.selectFrom('gereji_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const r = await trx.selectFrom('gulax_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!r) throw new HttpError(404, 'Recall not found');
       if (r.status === 'closed') throw new HttpError(409, 'This recall is closed');
       // A unit brought back goes into quarantine stock, so the accounting shows it back in hand.
@@ -421,7 +421,7 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
         await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'return', itemId: r.item_id, toLocationId: q, enteredQty: b.qty,
           enteredUom: item.base_uom, batchNo: b.batch_no, reasonCode: 'RECALL_RETURN', reference: `${r.recall_number}${b.target_id ? ` ${b.target_type}:${b.target_id}` : ''}` });
       }
-      return trx.insertInto('gereji_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: b.kind, target_type: b.target_type ?? (b.kind === 'public_notice' ? 'anonymous' : null),
+      return trx.insertInto('gulax_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: b.kind, target_type: b.target_type ?? (b.kind === 'public_notice' ? 'anonymous' : null),
         target_id: b.target_id ?? null, qty: b.qty ?? null, detail: JSON.stringify({ note: b.note, channel: b.channel ?? null, batch_no: b.batch_no ?? null }), actor_id: request.user.sub })
         .returningAll().executeTakeFirstOrThrow();
     });
@@ -438,13 +438,13 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       remedy: z.string().trim().max(2000).nullable().optional() }).parse(request.body);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const r = await trx.selectFrom('gereji_recalls').select(['id', 'status']).where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const r = await trx.selectFrom('gulax_recalls').select(['id', 'status']).where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!r) throw new HttpError(404, 'Recall not found');
       if (r.status === 'closed') throw new HttpError(409, 'A closed recall is kept as it was closed');
       const changes = Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined));
       if (Object.keys(changes).length === 0) return { recall: r };
-      const out = await trx.updateTable('gereji_recalls').set(changes as any).where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
-      await trx.insertInto('gereji_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'note', detail: JSON.stringify({ edited: Object.keys(changes) }), actor_id: request.user.sub }).execute();
+      const out = await trx.updateTable('gulax_recalls').set(changes as any).where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
+      await trx.insertInto('gulax_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'note', detail: JSON.stringify({ edited: Object.keys(changes) }), actor_id: request.user.sub }).execute();
       return { recall: out };
     });
   });
@@ -455,15 +455,15 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
     const b = z.object({ note: z.string().trim().min(5).max(2000) }).parse(request.body);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const r = await trx.selectFrom('gereji_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      const r = await trx.selectFrom('gulax_recalls').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!r) throw new HttpError(404, 'Recall not found');
       if (r.status === 'closed') return { status: 'closed', replayed: true };
       const acc = await recallAccounting(trx, tenantId, r.item_id, r.batch_nos);
       if (acc.totals.on_shelf > 0) throw new HttpError(409, `${acc.totals.on_shelf} unit(s) are still on sale shelves; quarantine them first`);
       if (acc.totals.unaccounted !== 0) throw new HttpError(409, `${acc.totals.unaccounted} unit(s) are unaccounted for`);
       // The holds stay: recalled stock must never be sold again, even after the recall is closed.
-      await trx.updateTable('gereji_recalls').set({ status: 'closed', closed_by: request.user.sub, closed_at: new Date(), close_note: b.note }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
-      await trx.insertInto('gereji_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'closed', detail: JSON.stringify({ note: b.note }), actor_id: request.user.sub }).execute();
+      await trx.updateTable('gulax_recalls').set({ status: 'closed', closed_by: request.user.sub, closed_at: new Date(), close_note: b.note }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await trx.insertInto('gulax_recall_actions').values({ tenant_id: tenantId, recall_id: id, kind: 'closed', detail: JSON.stringify({ note: b.note }), actor_id: request.user.sub }).execute();
       return { status: 'closed', replayed: false };
     });
   });

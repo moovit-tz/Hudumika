@@ -3,7 +3,7 @@ import { cache } from "react"
 import { hudumika } from "@/lib/hudumika/client"
 
 /** Gulax workspace settings (Hudumika /v1/gulax/settings, migration 945). */
-export type GerejiSettings = {
+export type GulaxSettings = {
   modules: { marketplace: boolean; insurance: boolean; finance: boolean; anga: boolean }
   prefs: {
     invoicePrefix: string; quotePrefix: string; jobCardPrefix: string; invoiceDueDays: number
@@ -18,13 +18,13 @@ export type GerejiSettings = {
   sales_tax?: { code: string; rate: number } | null
 }
 
-export const getSettings = cache(() => hudumika.get<GerejiSettings>("/v1/gulax/settings"))
+export const getSettings = cache(() => hudumika.get<GulaxSettings>("/v1/gulax/settings"))
 
-export const updateSettings = (patch: Partial<{ modules: Partial<GerejiSettings["modules"]>; prefs: Partial<GerejiSettings["prefs"]>; branding: Partial<GerejiSettings["branding"]> }>) =>
-  hudumika.patch<GerejiSettings>("/v1/gulax/settings", patch)
+export const updateSettings = (patch: Partial<{ modules: Partial<GulaxSettings["modules"]>; prefs: Partial<GulaxSettings["prefs"]>; branding: Partial<GulaxSettings["branding"]> }>) =>
+  hudumika.patch<GulaxSettings>("/v1/gulax/settings", patch)
 
 /** The settings page still speaks the standalone app's flat "meta" shape. */
-export function toMeta(s: GerejiSettings) {
+export function toMeta(s: GulaxSettings) {
   return {
     ...s.prefs,
     enableMarketplace: s.modules.marketplace, enableInsurance: s.modules.insurance,

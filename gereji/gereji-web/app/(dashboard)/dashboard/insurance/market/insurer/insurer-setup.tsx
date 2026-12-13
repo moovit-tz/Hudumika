@@ -9,7 +9,7 @@ const CLASSES = ["car", "truck", "bus", "motorcycle", "three_wheeler", "trailer"
 
 export function ProviderForm({ provider }: { provider: Provider }) {
   return (
-    <Action label={provider ? "Edit insurer profile" : "Set up as an insurer"} icon={<Save size={15} />} variant={provider ? "outline" : "primary"} submitLabel="Save"
+    <Action modal size="sm" label={provider ? "Edit profile" : "Set up as an insurer"} icon={<Save size={15} />} variant={provider ? "outline" : "primary"} submitLabel="Save"
       hint="A new or changed licence goes to the platform for verification before you appear in the marketplace."
       run={f => im("PUT", "provider", { display_name: str(f, "name"), kind: str(f, "kind"), licence_ref: optional(f, "licence"), contact_email: optional(f, "email"), contact_phone: optional(f, "phone"),
         jurisdictions: str(f, "jur").split(",").map(x => x.trim().toUpperCase()).filter(Boolean) })}>
@@ -25,8 +25,8 @@ export function ProviderForm({ provider }: { provider: Provider }) {
 
 export function PublishToggle({ published }: { published: boolean }) {
   return published
-    ? <Action label="Hide from marketplace" icon={<EyeOff size={15} />} variant="ghost" submitLabel="Hide" run={() => im("POST", "provider/publish", { publish: false })} />
-    : <Action label="Show in marketplace" icon={<Globe size={15} />} variant="primary" submitLabel="Publish" run={() => im("POST", "provider/publish", { publish: true })} />
+    ? <Action modal size="sm" label="Hide from marketplace" icon={<EyeOff size={15} />} variant="ghost" submitLabel="Hide" hint="Distributors stop seeing your products. Quotes and policies already given are not affected." run={() => im("POST", "provider/publish", { publish: false })} />
+    : <Action modal size="sm" label="Show in marketplace" icon={<Globe size={15} />} variant="primary" submitLabel="Publish" hint="Authorised distributors can quote your published products." run={() => im("POST", "provider/publish", { publish: true })} />
 }
 
 /** "key | label | rate% | flat" per line, e.g. "pvt | Political violence | 0.25 |". */
@@ -42,7 +42,7 @@ function parseLimits(text: string) {
 
 export function NewProduct() {
   return (
-    <Action label="New product or version" icon={<Plus size={15} />} variant="primary" submitLabel="Save as draft"
+    <Action size="sm" label="New product or version" icon={<Plus size={15} />} variant="primary" submitLabel="Save as draft"
       hint="Using an existing key makes a new version; publishing it withdraws the previous one. Quotes already given keep their own terms."
       run={f => im("POST", "products", {
         product_key: str(f, "key"), name: str(f, "name"), line: str(f, "line"), cover_type: str(f, "cover"), currency: str(f, "currency").toUpperCase(),
@@ -51,43 +51,55 @@ export function NewProduct() {
         excess_pct: numOf(f, "excess_pct"), excess_min: numOf(f, "excess_min"), term_months: numOf(f, "term"), quote_valid_days: numOf(f, "valid"),
         addons: parseAddons(str(f, "addons")), limits: parseLimits(str(f, "limits")), exclusions: str(f, "exclusions").split("\n").map(x => x.trim()).filter(Boolean),
         required_documents: ["national_id", "logbook"], terms_text: str(f, "terms"),
-      })}>
-      <Field label="Product key (lower-case, stable across versions)" name="key" pattern="[a-z0-9-]{3,60}" required />
-      <Field label="Name" name="name" required minLength={3} maxLength={200} />
-      <Select label="Line" name="line" options={[["motor", "Motor"], ["plant", "Plant & machinery"], ["marine", "Marine"], ["aviation", "Aviation"], ["goods_in_transit", "Goods in transit"], ["other", "Other"]]} />
-      <Select label="Cover" name="cover" options={[["comprehensive", "Comprehensive"], ["tpft", "Third party, fire and theft"], ["tpo", "Third party only"], ["act_only", "Act only"]]} />
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", gap: 10, flexWrap: "wrap" }}><legend className="g-label">Covers</legend>
-        {CLASSES.map(c => <label key={c} style={{ display: "flex", gap: 4 }}><input type="checkbox" name={`class_${c}`} defaultChecked={c === "car"} /> {c.replace("_", " ")}</label>)}</fieldset>
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
-        <Field label="Currency" name="currency" defaultValue="TZS" minLength={3} maxLength={3} required />
-        <Field label="Min sum insured" name="min" type="number" min={0} defaultValue={0} required />
-        <Field label="Max sum insured" name="max" type="number" min={1} required />
-        <Field label="Rate % of sum insured" name="rate" type="number" step="0.0001" min={0} max={100} required />
-        <Field label="Minimum premium" name="min_premium" type="number" min={0} defaultValue={0} />
-        <Field label="Policy fee" name="fee" type="number" min={0} defaultValue={0} />
-        <Field label="Levy %" name="levy" type="number" step="0.001" min={0} max={20} defaultValue={0} />
-        <Field label="Excess %" name="excess_pct" type="number" step="0.001" min={0} max={100} defaultValue={0} />
-        <Field label="Minimum excess" name="excess_min" type="number" min={0} defaultValue={0} />
-        <Field label="Term (months)" name="term" type="number" min={1} max={36} defaultValue={12} />
-        <Field label="Quotes valid (days)" name="valid" type="number" min={1} max={90} defaultValue={14} />
-      </div>
-      <Text label="Add-ons, one per line: key | label | rate % | flat amount" name="addons" placeholder={"pvt | Political violence | 0.25 |\nglass | Windscreen | | 50000"} />
-      <Text label="Limits, one per line: label | amount" name="limits" placeholder="Third-party property | 10000000" />
-      <Text label="Exclusions, one per line" name="exclusions" />
-      <Text label="Policy wording (bound into every quote of this version)" name="terms" required minLength={20} maxLength={20000} />
-    </Action>
+      })}
+      steps={[
+        { label: "What it covers", content: <>
+          <div className="afm-grid">
+            <Field label="Product key (lower-case, stable across versions)" name="key" pattern="[a-z0-9-]{3,60}" required />
+            <Field label="Name" name="name" required minLength={3} maxLength={200} />
+            <Select label="Line" name="line" options={[["motor", "Motor"], ["plant", "Plant & machinery"], ["marine", "Marine"], ["aviation", "Aviation"], ["goods_in_transit", "Goods in transit"], ["other", "Other"]]} />
+            <Select label="Cover" name="cover" options={[["comprehensive", "Comprehensive"], ["tpft", "Third party, fire and theft"], ["tpo", "Third party only"], ["act_only", "Act only"]]} />
+          </div>
+          <fieldset className="afm-checks"><legend className="g-label">Asset classes it covers</legend>
+            {CLASSES.map(c => <label key={c} className="afm-check"><input type="checkbox" name={`class_${c}`} defaultChecked={c === "car"} /> {c.replace("_", " ")}</label>)}
+          </fieldset>
+        </> },
+        { label: "Pricing", content: (
+          <div className="afm-grid">
+            <Field label="Currency" name="currency" defaultValue="TZS" minLength={3} maxLength={3} required />
+            <Field label="Min sum insured" name="min" type="number" min={0} defaultValue={0} required />
+            <Field label="Max sum insured" name="max" type="number" min={1} required />
+            <Field label="Rate % of sum insured" name="rate" type="number" step="0.0001" min={0} max={100} required />
+            <Field label="Minimum premium" name="min_premium" type="number" min={0} defaultValue={0} />
+            <Field label="Policy fee" name="fee" type="number" min={0} defaultValue={0} />
+            <Field label="Levy %" name="levy" type="number" step="0.001" min={0} max={20} defaultValue={0} />
+            <Field label="Excess %" name="excess_pct" type="number" step="0.001" min={0} max={100} defaultValue={0} />
+            <Field label="Minimum excess" name="excess_min" type="number" min={0} defaultValue={0} />
+            <Field label="Term (months)" name="term" type="number" min={1} max={36} defaultValue={12} />
+            <Field label="Quotes valid (days)" name="valid" type="number" min={1} max={90} defaultValue={14} />
+          </div>
+        ) },
+        { label: "Add-ons, limits & wording", content: <>
+          <div className="afm-grid">
+            <Text label="Add-ons: key | label | rate % | flat amount" name="addons" placeholder={"pvt | Political violence | 0.25 |\nglass | Windscreen | | 50000"} />
+            <Text label="Limits: label | amount" name="limits" placeholder="Third-party property | 10000000" />
+          </div>
+          <Text label="Exclusions, one per line" name="exclusions" />
+          <Text label="Policy wording (bound into every quote of this version)" name="terms" required minLength={20} maxLength={20000} />
+        </> },
+      ]} />
   )
 }
 
 export function ProductAction({ id, action }: { id: string; action: "publish" | "withdraw" }) {
   return action === "publish"
-    ? <Action label="Publish" icon={<Upload size={15} />} submitLabel="Publish" run={() => im("POST", `products/${id}/publish`, {})} />
-    : <Action label="Withdraw" icon={<Archive size={15} />} variant="ghost" submitLabel="Withdraw" hint="Stops new quotes; quotes already given stay valid until they expire." run={() => im("POST", `products/${id}/withdraw`, {})} />
+    ? <Action modal size="sm" label="Publish" icon={<Upload size={14} />} submitLabel="Publish" hint="Distributors can quote it from now on. A previous version with the same key is withdrawn." run={() => im("POST", `products/${id}/publish`, {})} />
+    : <Action modal size="sm" label="Withdraw" icon={<Archive size={14} />} variant="ghost" submitLabel="Withdraw" hint="Stops new quotes; quotes already given stay valid until they expire." run={() => im("POST", `products/${id}/withdraw`, {})} />
 }
 
 export function AuthoriseDistributor() {
   return (
-    <Action label="Authorise a distributor" icon={<UserPlus size={15} />} submitLabel="Save"
+    <Action modal size="sm" label="Authorise a distributor" icon={<UserPlus size={15} />} variant="primary" submitLabel="Save"
       run={f => im("POST", "distributors", { distributor_workspace: str(f, "slug"), role: str(f, "role"), commission_pct: numOf(f, "commission"), may_collect_premium: f.get("collect") === "on", status: str(f, "status") })}>
       <Field label="Their workspace address" name="slug" required minLength={2} maxLength={100} />
       <Select label="Role" name="role" options={[["referrer", "Referrer"], ["agent", "Agent"], ["broker", "Broker"]]} />

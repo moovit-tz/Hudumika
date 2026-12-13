@@ -1,14 +1,15 @@
+import "./legacy-storage"
 // Skin = visual preset (Classic / Atmosphere), independent of light/dark.
 // HeadingFont = display/heading typeface, applied across every theme.
 // Resolution order: this device's choice (localStorage) → the workspace default
-// set in Settings ▸ Branding (rendered server-side on <style data-gereji-skin>).
+// set in Settings ▸ Branding (rendered server-side on <style data-gulax-skin>).
 export type Skin = "classic" | "atmosphere"
 export type HeadingFont = "geist" | "mattone" | "glf-cikutra" | "peace-sans"
 
-export const SKIN_KEY = "gereji-skin"
-export const SKIN_EVENT = "gereji:skin-change"
-export const FONT_KEY = "gereji-heading-font"
-export const FONT_EVENT = "gereji:font-change"
+export const SKIN_KEY = "gulax-skin"
+export const SKIN_EVENT = "gulax:skin-change"
+export const FONT_KEY = "gulax-heading-font"
+export const FONT_EVENT = "gulax:font-change"
 
 export const HEADING_FONT_OPTIONS: Array<{
   id: HeadingFont
@@ -28,7 +29,7 @@ const isFont = (v: unknown): v is HeadingFont =>
   v === "geist" || v === "mattone" || v === "glf-cikutra" || v === "peace-sans"
 
 export function workspaceSkin(): Skin {
-  const v = document.querySelector<HTMLElement>("style[data-gereji-skin]")?.dataset.gerejiSkin
+  const v = document.querySelector<HTMLElement>("style[data-gulax-skin]")?.dataset.gulaxSkin
   return isSkin(v) ? v : "classic"
 }
 
@@ -41,7 +42,7 @@ export function resolveSkin(): Skin {
 }
 
 export function applySkin(skin: Skin) {
-  document.documentElement.dataset.gerejiSkin = skin
+  document.documentElement.dataset.gulaxSkin = skin
   window.dispatchEvent(new CustomEvent<Skin>(SKIN_EVENT, { detail: skin }))
 }
 
@@ -55,7 +56,7 @@ export function setDeviceSkin(skin: Skin | null) {
 }
 
 export function workspaceFont(): HeadingFont {
-  const v = document.querySelector<HTMLElement>("style[data-gereji-skin]")?.dataset.gerejiFont
+  const v = document.querySelector<HTMLElement>("style[data-gulax-skin]")?.dataset.gulaxFont
   return isFont(v) ? v : "geist"
 }
 
@@ -68,7 +69,7 @@ export function resolveFont(): HeadingFont {
 }
 
 export function applyFont(font: HeadingFont) {
-  document.documentElement.dataset.gerejiFont = font
+  document.documentElement.dataset.gulaxFont = font
   window.dispatchEvent(new CustomEvent<HeadingFont>(FONT_EVENT, { detail: font }))
 }
 

@@ -21,7 +21,7 @@ import { useCurrency } from "@/lib/currency-context"
 import "./job-card-workspace.css"
 import { JobSteps, type StepAction } from "./job-steps"
 import { useJobWorkflow } from "./use-job-workflow"
-import { LineStatus, LineProof, PartsStatus, QualityPanel, ActivityTimeline } from "./job-tabs"
+import { LineStatus, LineProof, PartsStatus, QualityPanel, ActivityTimeline, BodyDamagePanel, summarizeMpi } from "./job-tabs"
 import "./job-tabs.css"
 import "./job-steps.css"
 import { NumberInput } from "@/components/ui/number-input"
@@ -201,7 +201,9 @@ export function JobCardWorkspace(p: WorkspaceProps) {
 
   let checklist: [string, boolean][] = []
   try { checklist = job.checkinItems ? Object.entries(JSON.parse(job.checkinItems) as Record<string, boolean>) : [] } catch { checklist = [] }
-  const hasInspection = checklist.length > 0 || job.fuelLevel !== null || Boolean(job.scratchMap)
+  const checklistOk = checklist.filter(([, ok]) => ok).length
+  const mpiSummary = summarizeMpi(job.inspection)
+  const hasInspection = checklist.length > 0 || job.fuelLevel !== null || Boolean(job.scratchMap) || mpiSummary.total > 0
 
   const tabs: { id: Tab; label: string; icon: ReactNode; count?: number }[] = [
     { id: "step", label: "This step", icon: <ListChecks size={14} /> },
@@ -429,40 +431,83 @@ export function JobCardWorkspace(p: WorkspaceProps) {
 
         {tab === "inspection" && (
           <div className="jcx-inspect">
-              {!hasInspection && (
-                <div className="jcx-panel">
-                  <div className="jcx-panel-head"><span><ClipboardCheck size={14} /> Check-in</span></div>
-                  <p className="g-td-muted" style={{ margin: 0 }}>No check-in inspection was recorded for this job.</p>
+            {/* Column 1: Structured Check-In Checklist + Fuel & Multi-Point Strip */}
+            <div className="jcx-inspect-left">
+              <div className="jcx-panel jcx-checklist-panel">
+                <div className="jcx-panel-head">
+                  <span><ClipboardCheck size={14} /> Check-in checklist</span>
+                  <span className={`jtb-qc-badge${checklist.length > 0 && checklistOk === checklist.length ? " is-done" : ""}`}>
+                    {checklist.length > 0 ? `${checklistOk} / ${checklist.length} OK` : "Not recorded"}
+                  </span>
                 </div>
-              )}
-              {checklist.length > 0 && (
-                <div className="jcx-panel">
-                  <div className="jcx-panel-head"><span><ClipboardCheck size={14} /> Check-in checklist</span><span className="g-td-muted">{checklist.filter(([, ok]) => ok).length} / {checklist.length} OK</span></div>
-                  <div className="jcx-pills">
+                {checklist.length > 0 ? (
+                  <div className="jcx-chk-grid">
                     {checklist.map(([name, ok]) => (
-                      <span key={name} className={`jcx-pill${ok ? "" : " is-fail"}`}>{ok ? <Check size={12} /> : <X size={12} />} {name}</span>
+                      <div key={name} className={`jcx-chk-item${ok ? "" : " is-fail"}`}>
+                        <span className="jcx-chk-ic" aria-hidden="true">
+                          {ok ? <Check size={11} /> : <X size={11} />}
+                        </span>
+                        <span className="jcx-chk-lbl" title={name}>{name}</span>
+                      </div>
                     ))}
                   </div>
-                </div>
-              )}
-              {job.fuelLevel !== null && (
-                <div className="jcx-panel">
-                  <div className="jcx-panel-head"><span><Fuel size={14} /> Fuel at check-in</span></div>
-                  <div className="jcx-fuel-val">{job.fuelLevel}%</div>
-                  <div className="jcx-fuel-track" role="meter" aria-valuenow={job.fuelLevel} aria-valuemin={0} aria-valuemax={100} aria-label="Fuel level">
-                    <div className={`jcx-fuel-fill${job.fuelLevel > 50 ? " is-ok" : job.fuelLevel > 25 ? " is-mid" : " is-low"}`} style={{ width: `${job.fuelLevel}%` }} />
+                ) : (
+                  <p className="g-td-muted" style={{ margin: 0, fontSize: 13 }}>
+                    No intake checklist items recorded yet.{" "}
+                    {!closed && canEdit && <Link href={`${jobUrl}/edit`} className="jtb-map-link">Record check-in</Link>}
+                  </p>
+                )}
+              </div>
+
+              <div className="jcx-intake-strip">
+                <div className="jcx-panel jcx-compact-panel">
+                  <div className="jcx-panel-head">
+                    <span><Fuel size={13} /> Fuel at check-in</span>
+                    <span className="jcx-fuel-inline-val">{job.fuelLevel !== null ? `${job.fuelLevel}%` : "—"}</span>
+                  </div>
+                  <div
+                    className="jcx-fuel-track"
+                    role="meter"
+                    aria-valuenow={job.fuelLevel ?? 0}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Fuel level"
+                  >
+                    <div
+                      className={`jcx-fuel-fill${job.fuelLevel == null ? "" : job.fuelLevel > 50 ? " is-ok" : job.fuelLevel > 25 ? " is-mid" : " is-low"}`}
+                      style={{ width: `${job.fuelLevel ?? 0}%` }}
+                    />
                   </div>
                   <div className="jcx-fuel-scale"><span>E</span><span>¼</span><span>½</span><span>¾</span><span>F</span></div>
                 </div>
-              )}
-              {job.scratchMap && (
-                <div className="jcx-panel is-map">
-                  <div className="jcx-panel-head"><span>Dents &amp; scratches</span><span className="g-td-muted"><span style={{ color: "var(--st-red, #dc2626)" }}>●</span> dent · <span style={{ color: "var(--g-brand)" }}>—</span> scratch</span></div>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={job.scratchMap} alt="Damage marked at check-in" className="jcx-map" />
+
+                <div className="jcx-panel jcx-compact-panel">
+                  <div className="jcx-panel-head">
+                    <span><Wrench size={13} /> Multi-point</span>
+                    {!closed && canEdit && (
+                      <Link href={`${jobUrl}/edit`} className="jtb-map-link">
+                        {mpiSummary.total > 0 ? "Edit" : "Inspect"}
+                      </Link>
+                    )}
+                  </div>
+                  {mpiSummary.total > 0 ? (
+                    <div className="jcx-mpi-pills">
+                      <span className="jcx-mpi-pill is-ok">{mpiSummary.ok} OK</span>
+                      {mpiSummary.attention > 0 && <span className="jcx-mpi-pill is-attn">{mpiSummary.attention} Attention</span>}
+                      {mpiSummary.critical > 0 && <span className="jcx-mpi-pill is-crit">{mpiSummary.critical} Critical</span>}
+                    </div>
+                  ) : (
+                    <p className="jtb-proof-empty">No under-hood, tire, or brake findings logged yet.</p>
+                  )}
                 </div>
-              )}
-              <QualityPanel jobId={job.id} wf={flow.wf} />
+              </div>
+            </div>
+
+            {/* Column 2: Body Damage Diagram */}
+            <BodyDamagePanel scratchMap={job.scratchMap} editHref={!closed && canEdit ? `${jobUrl}/edit` : undefined} />
+
+            {/* Column 3: Quality Check & Evidence */}
+            <QualityPanel jobId={job.id} wf={flow.wf} flow={flow} canEdit={!closed && canEdit} />
           </div>
         )}
 
@@ -569,7 +614,7 @@ function AddItemModal({ jobId, claims, components, onClose, busy, call }: {
 
   useEffect(() => {
     let active = true
-    fetch("/api/gereji-v2/services?active_only=true")
+    fetch("/api/gulax-v2/services?active_only=true")
       .then(r => (r.ok ? r.json() : { services: [] }))
       .then((d: { services?: ServiceHit[] }) => { if (active) setServices(d.services ?? []) })
       .catch(() => {})

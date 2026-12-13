@@ -2,7 +2,7 @@
 
 /**
  * My work (/dashboard/fundi): the signed-in technician's or fundi's own work.
- *  - Bookings assigned to them (gereji-api scopes this to the signed-in user with ?mine=1).
+ *  - Bookings assigned to them (gulax-api scopes this to the signed-in user with ?mine=1).
  *  - Job cards where they are the technician, and tasks assigned to them or that
  *    they follow (/api/my-work, scoped to the signed-in user by the API).
  * One card filling the screen: figures · tabs + search · list paged to fit · pager.
@@ -59,7 +59,7 @@ interface TaskRow {
   relation: "assignee" | "follower"; recurring: boolean
 }
 
-/** Mirrors gereji-api TRANSITION_FROM / EDITABLE_STATUSES so only legal buttons show. */
+/** Mirrors gulax-api TRANSITION_FROM / EDITABLE_STATUSES so only legal buttons show. */
 const EDITABLE = ["requested", "assigned", "accepted", "rescheduled"]
 const CANCELLABLE = ["requested", "assigned", "accepted", "in_inspection", "estimated", "approved", "rescheduled"]
 const CLOSED = ["completed", "partially_completed", "cancelled", "declined"]
@@ -112,7 +112,7 @@ export default function MyWorkPage({ canBook }: { canBook: boolean }) {
   const load = useCallback(async () => {
     setLoadErr("")
     const [b, w] = await Promise.all([
-      fetch("/api/gereji-v2/bookings?mine=1").then(async r => ({ ok: r.ok, d: await r.json().catch(() => ({})) })),
+      fetch("/api/gulax-v2/bookings?mine=1").then(async r => ({ ok: r.ok, d: await r.json().catch(() => ({})) })),
       fetch("/api/my-work").then(async r => ({ ok: r.ok, d: await r.json().catch(() => ({})) })),
     ])
     setBookings(b.ok ? (b.d.bookings ?? []) : [])
@@ -367,7 +367,7 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
   }
 
   async function transition(action: string, extra: Record<string, unknown> = {}) {
-    const { ok, d } = await post(`/api/gereji-v2/bookings/${b.id}/transition`, { action, ...extra })
+    const { ok, d } = await post(`/api/gulax-v2/bookings/${b.id}/transition`, { action, ...extra })
     if (ok) { await onChanged(`${b.booking_number}: ${action.replace(/_/g, " ")}.`); onClose() }
     else setErr(d.error ?? "Action failed")
     return ok
@@ -393,7 +393,7 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
     }
     const badPart = parts.find(p => (p.name.trim() || p.part_number.trim()) && !(Number(p.quantity) > 0))
     if (badPart) { setErr(`Enter a quantity for ${badPart.name || badPart.part_number}.`); return }
-    const { ok, d } = await post("/api/gereji-v2/service-cards", {
+    const { ok, d } = await post("/api/gulax-v2/service-cards", {
       asset_id: b.asset_id,
       customer_id: b.customer_id,
       booking_id: b.id,
@@ -411,7 +411,7 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
   }
 
   async function remind() {
-    const { ok, d } = await post("/api/gereji-v2/reminders/manual", {
+    const { ok, d } = await post("/api/gulax-v2/reminders/manual", {
       asset_id: b.asset_id,
       customer_id: b.customer_id,
       reason: `Follow-up service reminder for ${b.asset_name ?? "your asset"} (${b.booking_number})`,
@@ -439,7 +439,7 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
       {!CLOSED.includes(b.status) && <button type="button" className="g-btn g-btn-sm g-btn-ghost" disabled={busy} onClick={remind}><Bell size={13} /> Remind</button>}
       {EDITABLE.includes(b.status) && <Link href={`/dashboard/fundi/${b.id}/edit`} className="g-btn g-btn-sm g-btn-ghost"><Pencil size={13} /> Edit</Link>}
       {CANCELLABLE.includes(b.status) && (
-        <DeleteRecordButton endpoint={`/api/gereji-v2/bookings/${b.id}/transition`} method="POST" body={{ action: "cancel" }}
+        <DeleteRecordButton endpoint={`/api/gulax-v2/bookings/${b.id}/transition`} method="POST" body={{ action: "cancel" }}
           label="Cancel" askReason confirmText="Cancel this booking?" onDone={async () => { await onChanged(`${b.booking_number} cancelled.`); onClose() }} />
       )}
     </div>

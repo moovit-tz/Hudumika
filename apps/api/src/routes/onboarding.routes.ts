@@ -174,7 +174,7 @@ const DEFAULT_INDUSTRY_CORE_APPS: Record<string, string[]> = {
   consulting: ['projects', 'timesheet', 'finance'],
   construction: ['projects', 'procurement', 'finance'],
   property: ['property', 'billing', 'finance'],
-  automotive: ['gereji', 'inventory', 'fleet'],
+  automotive: ['gulax', 'inventory', 'fleet'],
   hospitality: ['pos', 'hospitality', 'finance'],
   restaurant: ['pos', 'inventory', 'procurement'],
   education: ['education', 'billing', 'finance'],

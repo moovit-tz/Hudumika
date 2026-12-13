@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
-import { INSURANCE_CONSENT_VERSION } from '../routes/gereji-insurance-market.routes.js';
-import { CONSENT_TEXT_VERSION } from '../routes/gereji-finance-market.routes.js';
+import { INSURANCE_CONSENT_VERSION } from '../routes/gulax-insurance-market.routes.js';
+import { CONSENT_TEXT_VERSION } from '../routes/gulax-finance-market.routes.js';
 import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
 
 describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconciliation', () => {
@@ -22,8 +22,8 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
   let lenderAProdId: string;
   let lenderBProdId: string;
 
-  const I = '/v1/gereji/insurance-market';
-  const F = '/v1/gereji/finance-market';
+  const I = '/v1/gulax/insurance-market';
+  const F = '/v1/gulax/finance-market';
   const call = async (method: any, url: string, payload?: any, t: TestTenant = dealer) =>
     (await getApp()).inject({ method, url, headers: authHeaders(t.token), ...(payload !== undefined ? { payload } : {}) });
   const slugOf = async (t: TestTenant) =>
@@ -43,7 +43,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
       await withTenant(t.tenantId, async (trx) => {
         await trx.insertInto('tenant_settings').values({
           tenant_id: t.tenantId,
-          settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any,
+          settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any,
         }).execute();
         await GLService.seedChartOfAccounts(trx, t.tenantId);
       });
@@ -60,7 +60,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     // Setup Insurer with motor + 4 garage operational lines (premises, tools, liability, custody)
     await call('PUT', `${I}/provider`, { display_name: 'WS6 Cover Insurer', kind: 'insurer', licence_ref: 'TIRA-WS6' }, insurer);
     const insProv = (await call('GET', `${I}/provider`, undefined, insurer)).json().provider.id;
-    await call('POST', `/v1/platform/gereji-insurance/providers/${insProv}/verify`, { decision: 'verified', note: 'WS6 TIRA check' }, platform);
+    await call('POST', `/v1/platform/gulax-insurance/providers/${insProv}/verify`, { decision: 'verified', note: 'WS6 TIRA check' }, platform);
     await call('POST', `${I}/provider/publish`, { publish: true }, insurer);
     await call('POST', `${I}/distributors`, { distributor_workspace: await slugOf(dealer), role: 'broker', commission_pct: 15, may_collect_premium: false }, insurer);
 
@@ -96,7 +96,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     const setupLender = async (l: TestTenant, display_name: string, key: string, rate_pct: number) => {
       await call('PUT', `${F}/provider`, { display_name, kind: 'bank', licence_ref: `BOT-${key}` }, l);
       const lp = (await call('GET', `${F}/provider`, undefined, l)).json().provider.id;
-      await call('POST', `/v1/platform/gereji-finance/providers/${lp}/verify`, { decision: 'verified', note: 'WS6 BOT check' }, platform);
+      await call('POST', `/v1/platform/gulax-finance/providers/${lp}/verify`, { decision: 'verified', note: 'WS6 BOT check' }, platform);
       await call('POST', `${F}/provider/publish`, { publish: true }, l);
       await call('POST', `${F}/dealers`, { dealer_workspace: await slugOf(dealer), currency: 'TZS' }, l);
       const fp = await call('POST', `${F}/products`, {
@@ -126,23 +126,23 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
   afterAll(async () => {
     for (const t of [dealer, insurer, lenderA, lenderB, platform].filter(Boolean)) {
       const q = (s: any) => withTenant(t.tenantId, (trx) => s.execute(trx)).catch(() => {});
-      await q(sql`update gereji_finance_agreements set insurance_binding_id = null where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_claims where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId} or workshop_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_money where binding_id in (select id from gereji_ins_bindings where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId})`);
-      await q(sql`delete from gereji_ins_bindings where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_quotes where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_shares where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_requests where origin_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_products where provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_distributors where provider_tenant_id = ${t.tenantId} or distributor_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_ins_providers where provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_agreements where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_offers where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_shares where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_applications where origin_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_products where provider_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_dealers where provider_tenant_id = ${t.tenantId} or dealer_tenant_id = ${t.tenantId}`);
-      await q(sql`delete from gereji_finance_providers where provider_tenant_id = ${t.tenantId}`);
+      await q(sql`update gulax_finance_agreements set insurance_binding_id = null where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_claims where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId} or workshop_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_money where binding_id in (select id from gulax_ins_bindings where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId})`);
+      await q(sql`delete from gulax_ins_bindings where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_quotes where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_shares where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_requests where origin_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_products where provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_distributors where provider_tenant_id = ${t.tenantId} or distributor_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_ins_providers where provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_agreements where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_offers where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_shares where origin_tenant_id = ${t.tenantId} or provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_applications where origin_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_products where provider_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_dealers where provider_tenant_id = ${t.tenantId} or dealer_tenant_id = ${t.tenantId}`);
+      await q(sql`delete from gulax_finance_providers where provider_tenant_id = ${t.tenantId}`);
       await q(sql`delete from finance_loan_repayments where tenant_id = ${t.tenantId}`);
       await q(sql`delete from finance_loan_schedule where tenant_id = ${t.tenantId}`);
       await q(sql`delete from finance_loans where tenant_id = ${t.tenantId}`);
@@ -300,7 +300,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
         tenant_id: dealer.tenantId, customer_id: customer, registration: 'T990WS6', make: 'Toyota', model: 'Hilux', year: 2023,
       } as any).returning('id').executeTakeFirstOrThrow(),
     )).id;
-    const jc = await call('POST', '/v1/gereji/job-cards', { vehicle_id: vehId, customer_id: customer, reported_fault: 'Accident repair' }, dealer);
+    const jc = await call('POST', '/v1/gulax/job-cards', { vehicle_id: vehId, customer_id: customer, reported_fault: 'Accident repair' }, dealer);
     expect(jc.statusCode).toBe(201);
     await call('POST', `${I}/claims/${claimId}/repair`, { job_card_id: jc.json().id }, dealer);
 
@@ -317,8 +317,8 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     expect(Number(interimPay.json().remaining)).toBeCloseTo(750_000, 2);
 
     // Workshop bills job card (add line + bill with approve_open_lines) -> invoice
-    await call('POST', `/v1/gereji/job-cards/${jc.json().id}/lines`, { type: 'part', description: 'Suspension assembly & labour', quantity: 1, unit_price: 1_500_000 }, dealer);
-    const billRes = await call('POST', `/v1/gereji/job-cards/${jc.json().id}/bill`, { approve_open_lines: true }, dealer);
+    await call('POST', `/v1/gulax/job-cards/${jc.json().id}/lines`, { type: 'part', description: 'Suspension assembly & labour', quantity: 1, unit_price: 1_500_000 }, dealer);
+    const billRes = await call('POST', `/v1/gulax/job-cards/${jc.json().id}/bill`, { approve_open_lines: true }, dealer);
     expect(billRes.statusCode, billRes.body).toBe(201);
     const repInvId = billRes.json().invoice?.id ?? billRes.json().id;
     const linkInv = await call('POST', `${I}/claims/${claimId}/invoice`, { invoice_id: repInvId }, dealer);
@@ -416,7 +416,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     expect(expOffer.statusCode, expOffer.body).toBe(201);
     const expOfferId = expOffer.json().offer.id;
     await withTenant(lenderB.tenantId, (trx) => sql`
-      UPDATE gereji_finance_offers SET valid_until = now() - interval '1 day' WHERE id = ${expOfferId}::uuid
+      UPDATE gulax_finance_offers SET valid_until = now() - interval '1 day' WHERE id = ${expOfferId}::uuid
     `.execute(trx));
     const expAccept = await call('POST', `${F}/offers/${expOfferId}/accept`, {
       customer_confirmed: true, request_key: randomUUID(),
@@ -489,14 +489,14 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     const loanId = okDisburse.json().loan_id;
 
     // 3. Loan Repayment -> Reversal -> Early Payoff -> Sync -> Collateral Release
-    const rep1 = await call('POST', `/v1/gereji/financing/${loanId}/repayments`, {
+    const rep1 = await call('POST', `/v1/gulax/financing/${loanId}/repayments`, {
       amount: 1_000_000, reference: 'REPAY-WS6-1', received_into: '1001',
     }, lenderA);
     expect(rep1.statusCode, rep1.body).toBe(201);
     const repId = rep1.json().repayment.id;
 
     // Reverse bounced repayment
-    const rev1 = await call('POST', `/v1/gereji/financing/repayments/${repId}/reverse`, {
+    const rev1 = await call('POST', `/v1/gulax/financing/repayments/${repId}/reverse`, {
       reason: 'EFT bounced from clearing house',
     }, lenderA);
     expect(rev1.statusCode, rev1.body).toBe(200);
@@ -512,7 +512,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     const payoffAmt = Number(loanState.balances.payoff_today);
     expect(payoffAmt).toBeCloseTo(8_000_000, 2);
 
-    const po = await call('POST', `/v1/gereji/financing/${loanId}/payoff`, {
+    const po = await call('POST', `/v1/gulax/financing/${loanId}/payoff`, {
       expected_amount: payoffAmt, reference: 'PAYOFF-WS6-FULL', received_into: '1001',
     }, lenderA);
     expect(po.statusCode, po.body).toBe(201);

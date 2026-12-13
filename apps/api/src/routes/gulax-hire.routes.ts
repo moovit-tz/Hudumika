@@ -6,17 +6,17 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { GLService } from '../services/gl.service.js';
 import { moneyAccount } from '../services/industry-domains.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
-import { issueGerejiInvoice } from '../lib/gereji-invoice.js';
-import { priceHire, HirePricingError, type HireTerms } from '../lib/gereji-hire-pricing.js';
+import { issueGulaxInvoice } from '../lib/gulax-invoice.js';
+import { priceHire, HirePricingError, type HireTerms } from '../lib/gulax-hire-pricing.js';
 import {
   commitUnitInTrx,
   findUnitIdForAsset,
   transitionUnitByReferenceInTrx,
   UnitCommitmentError,
-} from '../services/gereji-unit-commitment.service.js';
+} from '../services/gulax-unit-commitment.service.js';
 
 /**
- * Gulax hire, /v1/gereji/hire (migration 962).
+ * Gulax hire, /v1/gulax/hire (migration 962).
  *
  * Any asset passport can be hired out (a replacement generator, a tool, a component) on a rate
  * card by elapsed hour, meter hour or day. A contract copies the terms; the database refuses two
@@ -51,19 +51,19 @@ function termsOf(c: Record<string, any>): HireTerms {
 }
 
 async function lockContract(trx: Trx, tenantId: string, id: string) {
-  const c = await trx.selectFrom('gereji_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+  const c = await trx.selectFrom('gulax_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
   if (!c) throw new HttpError(404, 'Hire contract not found');
   return c;
 }
 
-async function event(trx: Trx, tenantId: string, contractId: string, actor: string, kind: Database['gereji_hire_events']['kind'],
+async function event(trx: Trx, tenantId: string, contractId: string, actor: string, kind: Database['gulax_hire_events']['kind'],
   detail: Record<string, unknown> = {}, amount: number | null = null, journal: string | null = null, requestKey: string | null = null) {
-  await trx.insertInto('gereji_hire_events').values({ tenant_id: tenantId, contract_id: contractId, kind, detail: JSON.stringify(detail), amount, journal_id: journal, request_key: requestKey, actor_id: actor }).execute();
+  await trx.insertInto('gulax_hire_events').values({ tenant_id: tenantId, contract_id: contractId, kind, detail: JSON.stringify(detail), amount, journal_id: journal, request_key: requestKey, actor_id: actor }).execute();
 }
 
 /** The charge for a returned contract: priced lines plus charged damage. */
 async function quote(trx: Trx, tenantId: string, c: Record<string, any>) {
-  const damage = await trx.selectFrom('gereji_hire_damage').selectAll().where('tenant_id', '=', tenantId).where('contract_id', '=', c.id).orderBy('created_at').execute();
+  const damage = await trx.selectFrom('gulax_hire_damage').selectAll().where('tenant_id', '=', tenantId).where('contract_id', '=', c.id).orderBy('created_at').execute();
   if (!c.out_at || !c.returned_at) return { lines: [], damage, total: null as number | null };
   const p = priceHire(termsOf(c), { agreed_start: new Date(c.agreed_start), agreed_end: new Date(c.agreed_end), out_at: new Date(c.out_at), returned_at: new Date(c.returned_at),
     out_meter: num(c.out_meter), return_meter: num(c.return_meter) });
@@ -72,9 +72,9 @@ async function quote(trx: Trx, tenantId: string, c: Record<string, any>) {
   return { lines: p.lines, damage, total };
 }
 
-export async function gerejiHireRoutes(server: FastifyInstance) {
+export async function gulaxHireRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
   server.setErrorHandler((error: any, _req, reply) => {
     if (error?.name === 'ZodError') return reply.status(400).send({ error: error.issues?.[0]?.message ?? 'Validation failed', details: error.issues });
     if (error instanceof HirePricingError) return reply.status(400).send({ error: error.message });
@@ -92,7 +92,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async trx => ({
       rates: (await sql<any>`select r.*, r.rate::float8 as rate, r.late_rate::float8 as late_rate, r.minimum_units::float8 as minimum_units, r.deposit_amount::float8 as deposit_amount,
           a.name as asset_name, a.permanent_code, a.asset_class, a.meter_type
-        from gereji_hire_rates r join gereji_assets a on a.id = r.asset_id and a.tenant_id = r.tenant_id
+        from gulax_hire_rates r join gulax_assets a on a.id = r.asset_id and a.tenant_id = r.tenant_id
         where r.tenant_id = ${tenantId} and r.is_active and (${q.asset_id ?? null}::uuid is null or r.asset_id = ${q.asset_id ?? null}::uuid)
         order by a.name, r.basis`.execute(trx)).rows,
     }));
@@ -107,11 +107,11 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       deposit_amount: z.number().min(0).max(1e12).default(0) }).parse(request.body);
     const tenantId = T(request);
     const out = await withTenant(tenantId, async trx => {
-      const a = (await sql<any>`select id, meter_type from gereji_assets where tenant_id = ${tenantId} and id = ${b.asset_id}`.execute(trx)).rows[0];
+      const a = (await sql<any>`select id, meter_type from gulax_assets where tenant_id = ${tenantId} and id = ${b.asset_id}`.execute(trx)).rows[0];
       if (!a) throw new HttpError(400, 'Choose an asset in this workspace');
       if (b.basis === 'meter_hour' && !['engine_hours', 'hydraulic_hours', 'flight_hours'].includes(a.meter_type)) throw new HttpError(400, 'Meter-hour hire needs an asset whose meter counts hours');
-      await trx.updateTable('gereji_hire_rates').set({ is_active: false }).where('tenant_id', '=', tenantId).where('asset_id', '=', b.asset_id).where('basis', '=', b.basis).where('is_active', '=', true).execute();
-      return trx.insertInto('gereji_hire_rates').values({ tenant_id: tenantId, asset_id: b.asset_id, basis: b.basis, rate: b.rate, currency: b.currency,
+      await trx.updateTable('gulax_hire_rates').set({ is_active: false }).where('tenant_id', '=', tenantId).where('asset_id', '=', b.asset_id).where('basis', '=', b.basis).where('is_active', '=', true).execute();
+      return trx.insertInto('gulax_hire_rates').values({ tenant_id: tenantId, asset_id: b.asset_id, basis: b.basis, rate: b.rate, currency: b.currency,
         minimum_units: b.minimum_units, rounding: b.rounding, grace_minutes: b.grace_minutes, late_rate: b.late_rate ?? b.rate, deposit_amount: b.deposit_amount,
         created_by: request.user.sub }).returningAll().executeTakeFirstOrThrow();
     });
@@ -124,7 +124,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
     if (!isManager(request)) throw new HttpError(403, 'Removing hire rates needs a manager');
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
-    const done = await withTenant(tenantId, trx => trx.updateTable('gereji_hire_rates').set({ is_active: false })
+    const done = await withTenant(tenantId, trx => trx.updateTable('gulax_hire_rates').set({ is_active: false })
       .where('tenant_id', '=', tenantId).where('id', '=', id).where('is_active', '=', true).returning('id').executeTakeFirst());
     if (!done) throw new HttpError(404, 'Rate not found');
     reply.status(204);
@@ -140,7 +140,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
           c.deposit_required::float8 as deposit_required, c.deposit_held::float8 as deposit_held, c.charge_total::float8 as charge_total, c.invoice_id,
           a.id as asset_id, a.name as asset_name, a.permanent_code, cu.name as customer_name,
           (c.status = 'out' and c.agreed_end < now()) as overdue
-        from gereji_hire_contracts c join gereji_assets a on a.id = c.asset_id and a.tenant_id = c.tenant_id
+        from gulax_hire_contracts c join gulax_assets a on a.id = c.asset_id and a.tenant_id = c.tenant_id
         join customers cu on cu.id = c.customer_id and cu.tenant_id = c.tenant_id
         where c.tenant_id = ${tenantId} and (${q.status ?? null}::text is null or c.status = ${q.status ?? null})
           and (${q.asset_id ?? null}::uuid is null or c.asset_id = ${q.asset_id ?? null}::uuid)
@@ -152,12 +152,12 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const c = await trx.selectFrom('gereji_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+      const c = await trx.selectFrom('gulax_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
       if (!c) throw new HttpError(404, 'Hire contract not found');
-      const asset = (await sql<any>`select id, permanent_code, name, asset_class, meter_type, current_meter::float8 as current_meter from gereji_assets where tenant_id = ${tenantId} and id = ${c.asset_id}`.execute(trx)).rows[0];
+      const asset = (await sql<any>`select id, permanent_code, name, asset_class, meter_type, current_meter::float8 as current_meter from gulax_assets where tenant_id = ${tenantId} and id = ${c.asset_id}`.execute(trx)).rows[0];
       const customer = (await sql<any>`select id, name, phone from customers where tenant_id = ${tenantId} and id = ${c.customer_id}`.execute(trx)).rows[0];
       const events = (await sql<any>`select e.kind, e.detail, e.amount::float8 as amount, e.journal_id, e.created_at, u.name as actor_name
-        from gereji_hire_events e left join users u on u.id = e.actor_id where e.tenant_id = ${tenantId} and e.contract_id = ${id} order by e.created_at`.execute(trx)).rows;
+        from gulax_hire_events e left join users u on u.id = e.actor_id where e.tenant_id = ${tenantId} and e.contract_id = ${id} order by e.created_at`.execute(trx)).rows;
       const invoice = c.invoice_id ? (await sql<any>`select id, invoice_number, status, received::float8 as received from sales_invoices where tenant_id = ${tenantId} and id = ${c.invoice_id}`.execute(trx)).rows[0] ?? null : null;
       let charges: any = null;
       try { charges = await quote(trx, tenantId, c); } catch (e) { if (!(e instanceof HirePricingError)) throw e; charges = { error: (e as Error).message }; }
@@ -172,19 +172,19 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       notes: z.string().trim().max(2000).optional(), request_key: z.string().uuid() }).parse(request.body);
     const tenantId = T(request);
     const out = await withTenant(tenantId, async trx => {
-      const again = await trx.selectFrom('gereji_hire_contracts').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst();
+      const again = await trx.selectFrom('gulax_hire_contracts').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst();
       if (again) return { id: again.id, replayed: true };
       const start = new Date(b.agreed_start), end = new Date(b.agreed_end);
       if (end <= start) throw new HttpError(400, 'The end must be after the start');
       const cust = (await sql<any>`select id from customers where tenant_id = ${tenantId} and id = ${b.customer_id}`.execute(trx)).rows[0];
       if (!cust) throw new HttpError(400, 'Choose a customer in this workspace');
-      const rate = await trx.selectFrom('gereji_hire_rates').selectAll().where('tenant_id', '=', tenantId).where('asset_id', '=', b.asset_id).where('basis', '=', b.basis).where('is_active', '=', true).executeTakeFirst();
+      const rate = await trx.selectFrom('gulax_hire_rates').selectAll().where('tenant_id', '=', tenantId).where('asset_id', '=', b.asset_id).where('basis', '=', b.basis).where('is_active', '=', true).executeTakeFirst();
       if (!rate) throw new HttpError(400, 'This asset has no hire rate for that basis yet');
-      await sql`select pg_advisory_xact_lock(hashtext(${'gereji_hire_no:' + tenantId}))`.execute(trx);
-      const n = (await sql<{ n: number }>`select coalesce(max(substring(contract_number from ${4}::int)::int), 0) + 1 as n from gereji_hire_contracts
+      await sql`select pg_advisory_xact_lock(hashtext(${'gulax_hire_no:' + tenantId}))`.execute(trx);
+      const n = (await sql<{ n: number }>`select coalesce(max(substring(contract_number from ${4}::int)::int), 0) + 1 as n from gulax_hire_contracts
         where tenant_id = ${tenantId} and contract_number ~ '^HC-[0-9]+$'`.execute(trx)).rows[0].n;
       const contractNo = `HC-${String(n).padStart(5, '0')}`;
-      const c = await trx.insertInto('gereji_hire_contracts').values({
+      const c = await trx.insertInto('gulax_hire_contracts').values({
         tenant_id: tenantId, contract_number: contractNo, asset_id: b.asset_id, customer_id: b.customer_id, rate_id: rate.id,
         basis: rate.basis, rate: rate.rate, currency: rate.currency, minimum_units: rate.minimum_units, rounding: rate.rounding, grace_minutes: rate.grace_minutes,
         late_rate: rate.late_rate, deposit_required: rate.deposit_amount, agreed_start: start, agreed_end: end,
@@ -242,7 +242,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       if (b.notes !== undefined && (b.notes ?? null) !== (c.notes ?? null)) changed.notes = true;
       if (b.customer_id && b.customer_id !== c.customer_id) changed.customer_id = { from: c.customer_id, to: b.customer_id };
       if (!Object.keys(changed).length) return { contract: { id, changed: [] } };
-      await trx.updateTable('gereji_hire_contracts').set({
+      await trx.updateTable('gulax_hire_contracts').set({
         agreed_start: start, agreed_end: end, booked: sql`tstzrange(${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, '[)')` as any,
         ...(b.notes !== undefined ? { notes: b.notes } : {}), ...(b.customer_id ? { customer_id: b.customer_id } : {}), updated_at: new Date(),
       }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
@@ -261,7 +261,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       if (!['reserved', 'out'].includes(c.status)) throw new HttpError(409, 'Only a reserved or out contract can be extended');
       const end = new Date(b.agreed_end);
       if (end <= new Date(c.agreed_start)) throw new HttpError(400, 'The end must be after the start');
-      await trx.updateTable('gereji_hire_contracts').set({ agreed_end: end, booked: sql`tstzrange(agreed_start, ${end.toISOString()}::timestamptz, '[)')` as any, updated_at: new Date() })
+      await trx.updateTable('gulax_hire_contracts').set({ agreed_end: end, booked: sql`tstzrange(agreed_start, ${end.toISOString()}::timestamptz, '[)')` as any, updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await event(trx, tenantId, id, request.user.sub, 'extended', { from: c.agreed_end, to: end, reason: b.reason });
       return { agreed_end: end };
@@ -275,7 +275,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     const out = await withTenant(tenantId, async trx => {
       const c = await lockContract(trx, tenantId, id);
-      const prior = await trx.selectFrom('gereji_hire_events').select(['amount']).where('tenant_id', '=', tenantId).where('contract_id', '=', id).where('request_key', '=', b.request_key).executeTakeFirst();
+      const prior = await trx.selectFrom('gulax_hire_events').select(['amount']).where('tenant_id', '=', tenantId).where('contract_id', '=', id).where('request_key', '=', b.request_key).executeTakeFirst();
       if (prior) return { deposit_held: Number(c.deposit_held), replayed: true };
       if (!['reserved', 'out'].includes(c.status)) throw new HttpError(409, 'A deposit is taken before or during the hire');
       const into = await moneyAccount(trx, tenantId, b.received_into, 'The account the deposit went into');
@@ -288,7 +288,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
         ],
       }, trx);
       const held = r2(Number(c.deposit_held) + b.amount);
-      await trx.updateTable('gereji_hire_contracts').set({ deposit_held: held, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await trx.updateTable('gulax_hire_contracts').set({ deposit_held: held, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await event(trx, tenantId, id, request.user.sub, 'deposit_received', { into, reference: b.reference ?? null }, b.amount, journal, b.request_key);
       return { deposit_held: held, replayed: false };
     });
@@ -309,11 +309,11 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       }
       if (c.basis === 'meter_hour' && b.out_meter == null) throw new HttpError(400, 'Read the hour meter as it goes out');
       // A previous hire returned late isn't covered by its booked period; it must be back first.
-      const stillOut = await trx.selectFrom('gereji_hire_contracts').select('contract_number').where('tenant_id', '=', tenantId).where('asset_id', '=', c.asset_id)
+      const stillOut = await trx.selectFrom('gulax_hire_contracts').select('contract_number').where('tenant_id', '=', tenantId).where('asset_id', '=', c.asset_id)
         .where('status', '=', 'out').where('id', '!=', c.id).executeTakeFirst();
       if (stillOut) throw new HttpError(409, `This unit is still out on ${stillOut.contract_number}`);
       const outAt = b.out_at ? new Date(b.out_at) : new Date();
-      await trx.updateTable('gereji_hire_contracts').set({ status: 'out', out_at: outAt, out_meter: b.out_meter ?? null, out_by: request.user.sub, updated_at: new Date() })
+      await trx.updateTable('gulax_hire_contracts').set({ status: 'out', out_at: outAt, out_meter: b.out_meter ?? null, out_by: request.user.sub, updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await transitionUnitByReferenceInTrx(trx, tenantId, id, 'rented', { notes: `Hire out ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'out', { out_at: outAt, out_meter: b.out_meter ?? null, without_deposit_reason: b.without_deposit_reason ?? null });
@@ -335,11 +335,11 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
         if (b.return_meter < Number(c.out_meter)) throw new HttpError(400, 'The return reading is lower than the out reading; record a meter replacement on the passport first');
       }
       // Once returned the contract no longer holds the booking (the overlap rule covers reserved/out only).
-      await trx.updateTable('gereji_hire_contracts').set({ status: 'returned', returned_at: at, return_meter: b.return_meter ?? null, returned_by: request.user.sub,
+      await trx.updateTable('gulax_hire_contracts').set({ status: 'returned', returned_at: at, return_meter: b.return_meter ?? null, returned_by: request.user.sub,
         return_condition: b.condition ?? null, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: b.condition ?? `Returned ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'returned', { returned_at: at, return_meter: b.return_meter ?? null, condition: b.condition ?? null });
-      const fresh = await trx.selectFrom('gereji_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirstOrThrow();
+      const fresh = await trx.selectFrom('gulax_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirstOrThrow();
       const q = await quote(trx, tenantId, fresh);
       return { status: 'returned', charges: q };
     });
@@ -355,7 +355,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       if (!['out', 'returned'].includes(c.status)) throw new HttpError(409, 'Damage is assessed while out or on return, before settlement');
       if (b.decision === 'waive' && b.amount > 0 && !isManager(request)) throw new HttpError(403, 'Only a manager can waive a damage charge');
       if (b.decision === 'waive' && !b.reason) throw new HttpError(400, 'Say why the damage is waived');
-      const d = await trx.insertInto('gereji_hire_damage').values({ tenant_id: tenantId, contract_id: id, description: b.description, amount: b.amount,
+      const d = await trx.insertInto('gulax_hire_damage').values({ tenant_id: tenantId, contract_id: id, description: b.description, amount: b.amount,
         decision: b.decision, reason: b.reason ?? null, assessed_by: request.user.sub }).returningAll().executeTakeFirstOrThrow();
       await event(trx, tenantId, id, request.user.sub, 'damage_assessed', { description: b.description, decision: b.decision, reason: b.reason ?? null }, b.amount);
       return { ...d, amount: Number(d.amount) };
@@ -379,13 +379,13 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       if (c.status !== 'returned') throw new HttpError(409, 'Only a returned unit can be settled');
       const q = await quote(trx, tenantId, c);
       if (q.total == null) throw new HttpError(409, 'This contract has no out and return times to price');
-      const asset = (await sql<any>`select name, permanent_code from gereji_assets where tenant_id = ${tenantId} and id = ${c.asset_id}`.execute(trx)).rows[0];
+      const asset = (await sql<any>`select name, permanent_code from gulax_assets where tenant_id = ${tenantId} and id = ${c.asset_id}`.execute(trx)).rows[0];
       const lines = [
         ...q.lines.filter(l => l.amount > 0 || l.kind === 'hire').map(l => ({ name: `${l.kind === 'late' ? 'Late return' : 'Hire'}: ${asset.name} (${asset.permanent_code}) — ${l.explanation}`,
           qty: l.units, rate: l.rate, unit: l.unit, line_group: 'hire' })),
         ...q.damage.filter(d => d.decision === 'charge' && Number(d.amount) > 0).map(d => ({ name: `Damage: ${d.description}`, qty: 1, rate: Number(d.amount), unit: 'item', line_group: 'damage' })),
       ];
-      const inv = await issueGerejiInvoice(trx, tenantId, request.user.sub, { customerId: c.customer_id, currency: c.currency,
+      const inv = await issueGulaxInvoice(trx, tenantId, request.user.sub, { customerId: c.customer_id, currency: c.currency,
         notes: `Hire ${c.contract_number}`, lines, description: `Hire ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'invoiced', { invoice_id: inv.invoice.id, invoice_number: inv.invoice.invoice_number }, inv.grand);
 
@@ -412,7 +412,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
         }, trx);
         await event(trx, tenantId, id, request.user.sub, 'deposit_refunded', { from: to }, refund, refundJournal);
       }
-      await trx.updateTable('gereji_hire_contracts').set({ status: 'settled', invoice_id: inv.invoice.id, charge_total: inv.grand,
+      await trx.updateTable('gulax_hire_contracts').set({ status: 'settled', invoice_id: inv.invoice.id, charge_total: inv.grand,
         deposit_applied: r2(Number(c.deposit_applied) + apply), deposit_refunded: r2(Number(c.deposit_refunded) + refund),
         settled_at: new Date(), settled_by: request.user.sub, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       const after = await trx.selectFrom('sales_invoices').select(['invoice_number', 'status', 'received']).where('tenant_id', '=', tenantId).where('id', '=', inv.invoice.id).executeTakeFirstOrThrow();
@@ -443,7 +443,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
         }, trx);
         await event(trx, tenantId, id, request.user.sub, 'deposit_refunded', { from: to }, held, j);
       }
-      await trx.updateTable('gereji_hire_contracts').set({ status: 'cancelled', deposit_refunded: r2(Number(c.deposit_refunded) + held), updated_at: new Date() })
+      await trx.updateTable('gulax_hire_contracts').set({ status: 'cancelled', deposit_refunded: r2(Number(c.deposit_refunded) + held), updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: b.reason });
       await event(trx, tenantId, id, request.user.sub, 'cancelled', { reason: b.reason });

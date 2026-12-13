@@ -20,13 +20,13 @@ beforeAll(async () => {
   a = await createTestTenant();
   cashier = await a.addUser('SALES'); technician = await a.addUser('SENIOR');
   await withTenant(a.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, a.tenantId);
     customer = (await trx.insertInto('customers').values({ tenant_id: a.tenantId, name: 'FIXTURE Fleet Ltd' } as any).returning('id').executeTakeFirstOrThrow()).id;
   });
-  const veh = await call('POST', '/v1/gereji/vehicles', { registration: 'T 777 FIX', make: 'Toyota', model: 'Hilux', customer_id: customer });
+  const veh = await call('POST', '/v1/gulax/vehicles', { registration: 'T 777 FIX', make: 'Toyota', model: 'Hilux', customer_id: customer });
   expect(veh.statusCode, veh.body).toBe(201);
-  const jc = await call('POST', '/v1/gereji/job-cards', { vehicle_id: veh.json().id, reported_fault: 'FIXTURE brake service' });
+  const jc = await call('POST', '/v1/gulax/job-cards', { vehicle_id: veh.json().id, reported_fault: 'FIXTURE brake service' });
   expect(jc.statusCode, jc.body).toBe(201); jobCard = jc.json().id;
 }, 120000);
 
@@ -34,15 +34,15 @@ afterAll(async () => {
   if (!a) return;
   // Job cards and store orders sit on FinOps work/invoice rows that don't cascade from the tenant.
   await withTenant(a.tenantId, async trx => {
-    for (const t of ['gereji_job_part_issues', 'finance_industry_work_lines', 'finance_job_cards', 'finance_industry_work', 'finance_vehicle_records',
-      'gereji_store_order_items', 'gereji_store_orders']) await sql`delete from ${sql.table(t)} where tenant_id = ${a.tenantId}`.execute(trx);
+    for (const t of ['gulax_job_part_issues', 'finance_industry_work_lines', 'finance_job_cards', 'finance_industry_work', 'finance_vehicle_records',
+      'gulax_store_order_items', 'gulax_store_orders']) await sql`delete from ${sql.table(t)} where tenant_id = ${a.tenantId}`.execute(trx);
   });
   await dbPlatform.deleteFrom('customers').where('tenant_id', '=', a.tenantId).execute().catch(() => {});
   await a.cleanup();
 }, 120000);
 
 async function stocked(name: string) {
-  const p = await call('POST', '/v1/gereji/store/products', { name, code: `FX-${randomUUID().slice(0, 8)}`, sale_price: 85000, purchase_price: 50000, unit: 'each', status: 'active', opening_stock: 1 });
+  const p = await call('POST', '/v1/gulax/store/products', { name, code: `FX-${randomUUID().slice(0, 8)}`, sale_price: 85000, purchase_price: 50000, unit: 'each', status: 'active', opening_stock: 1 });
   expect(p.statusCode, p.body).toBe(201);
   return p.json().id as string;
 }
@@ -55,11 +55,11 @@ for (let round = 1; round <= 3; round++) {
   it(`round ${round}: three people, one brake disc — exactly one gets it`, async () => {
     const product = await stocked(`FIXTURE brake disc ${round}`);
     expect(await onHand(product)).toBe(1);
-    const ordersBefore = await withTenant(a.tenantId, async trx => Number((await sql<{ n: string }>`select count(*)::text n from gereji_store_orders where tenant_id = ${a.tenantId}`.execute(trx)).rows[0].n));
+    const ordersBefore = await withTenant(a.tenantId, async trx => Number((await sql<{ n: string }>`select count(*)::text n from gulax_store_orders where tenant_id = ${a.tenantId}`.execute(trx)).rows[0].n));
     const [market, counter, workshop] = await Promise.all([
-      call('POST', '/v1/gereji/store/orders', { request_key: randomUUID(), source: 'marketplace', customer_name: 'FIXTURE online buyer', items: [{ product_id: product, quantity: 1 }] }),
-      call('POST', '/v1/gereji/store/orders', { request_key: randomUUID(), source: 'counter', customer_name: 'FIXTURE walk-in', items: [{ product_id: product, quantity: 1 }] }, cashier.token),
-      call('POST', `/v1/gereji/job-cards/${jobCard}/issue-part`, { product_id: product, quantity: 1, request_key: randomUUID() }, technician.token),
+      call('POST', '/v1/gulax/store/orders', { request_key: randomUUID(), source: 'marketplace', customer_name: 'FIXTURE online buyer', items: [{ product_id: product, quantity: 1 }] }),
+      call('POST', '/v1/gulax/store/orders', { request_key: randomUUID(), source: 'counter', customer_name: 'FIXTURE walk-in', items: [{ product_id: product, quantity: 1 }] }, cashier.token),
+      call('POST', `/v1/gulax/job-cards/${jobCard}/issue-part`, { product_id: product, quantity: 1, request_key: randomUUID() }, technician.token),
     ]);
     const results = [market, counter, workshop].map(r => r.statusCode);
     const winners = results.filter(s => s === 200 || s === 201);
@@ -70,7 +70,7 @@ for (let round = 1; round <= 3; round++) {
     }
     expect(await onHand(product)).toBe(0);
     // Losing store orders left nothing behind (their transaction rolled back whole).
-    const ordersAfter = await withTenant(a.tenantId, async trx => Number((await sql<{ n: string }>`select count(*)::text n from gereji_store_orders where tenant_id = ${a.tenantId}`.execute(trx)).rows[0].n));
+    const ordersAfter = await withTenant(a.tenantId, async trx => Number((await sql<{ n: string }>`select count(*)::text n from gulax_store_orders where tenant_id = ${a.tenantId}`.execute(trx)).rows[0].n));
     const storeWins = [market, counter].filter(r => r.statusCode === 201).length;
     expect(ordersAfter - ordersBefore).toBe(storeWins);
   });

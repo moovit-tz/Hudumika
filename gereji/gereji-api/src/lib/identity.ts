@@ -22,7 +22,7 @@ export interface ResolvedIdentity {
   role: string;
   email: string;
   name: string;
-  /** Scopes the token carries (`gereji.read`, `gereji.write` …); null when the token has no scope claim. */
+  /** Scopes the token carries (`gulax.read`, `gulax.write` …); null when the token has no scope claim. */
   scopes: string[] | null;
 }
 

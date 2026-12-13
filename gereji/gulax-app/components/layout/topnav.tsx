@@ -215,7 +215,7 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(savedTheme)
     document.documentElement.setAttribute("data-theme", savedTheme)
-    // Root ThemeInit can run before this layout's <style data-gereji-skin> exists
+    // Root ThemeInit can run before this layout's <style data-gulax-skin> exists
     // (e.g. client navigation from /login), so resolve the skin again here.
     const initialSkin = resolveSkin()
     setSkin(initialSkin)
@@ -284,7 +284,7 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
 
   useEffect(() => {
     // No saved choice yet: Atmosphere opens as the labelled key rail, Classic expanded.
-    const stored = typeof window !== "undefined" ? localStorage.getItem("gereji-sb-collapsed") : null
+    const stored = typeof window !== "undefined" ? localStorage.getItem("gulax-sb-collapsed") : null
     const saved = stored === null ? resolveSkin() === "atmosphere" : stored === "true"
     // Read after hydration: the server can't see localStorage.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -297,7 +297,7 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
         e.preventDefault()
         setCollapsed(prev => {
           const next = !prev
-          try { localStorage.setItem("gereji-sb-collapsed", String(next)) } catch {}
+          try { localStorage.setItem("gulax-sb-collapsed", String(next)) } catch {}
           return next
         })
       }
@@ -318,7 +318,7 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
   function toggleCollapse() {
     setCollapsed(prev => {
       const next = !prev
-      try { localStorage.setItem("gereji-sb-collapsed", String(next)) } catch {}
+      try { localStorage.setItem("gulax-sb-collapsed", String(next)) } catch {}
       return next
     })
   }
@@ -400,7 +400,7 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logoUrl!} alt="" onError={() => setLogoFailed(true)} />
               ) : (
-                <Image src="/gereji-icon.svg" alt="" width={22} height={22} priority unoptimized />
+                <Image src="/gulax-icon.svg" alt="" width={22} height={22} priority unoptimized />
               )}
             </span>
             {!collapsed && <strong className="vx-sb-wordmark">{brandShort}</strong>}

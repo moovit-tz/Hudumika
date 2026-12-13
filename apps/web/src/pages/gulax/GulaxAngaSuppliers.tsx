@@ -14,10 +14,10 @@ import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import { formatDate } from '../../lib/tenantLocale.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
   LABEL,
   TD,
   TH,
@@ -37,7 +37,7 @@ const TRANSITIONS: Record<string, string[]> = {
   pending: ['approved', 'rejected'], approved: ['suspended'], suspended: ['approved', 'rejected'], rejected: [],
 };
 
-export function GerejiAngaSuppliers() {
+export function GulaxAngaSuppliers() {
   const [rows, setRows] = useState<Supplier[]>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -146,7 +146,7 @@ export function GerejiAngaSuppliers() {
   const suspendedCount = rows.filter((r) => r.approval_status === 'suspended').length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="Approved"
@@ -155,9 +155,9 @@ export function GerejiAngaSuppliers() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New Supplier</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="approved aviation vendors" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="approved aviation vendors" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Total Vendors', value: rows.length, icon: 'truck', tone: 'teal', sub: 'Synced to Hudumika parties', delta: 'AVL', deltaTone: 'neutral' },
           { label: 'Approved', value: approvedCount, icon: 'checkCircle', tone: 'green', sub: 'Cleared for PO issuance', delta: `${rows.length ? Math.round((approvedCount / rows.length) * 100) : 0}%`, deltaTone: 'pos' },
@@ -167,7 +167,7 @@ export function GerejiAngaSuppliers() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -185,7 +185,7 @@ export function GerejiAngaSuppliers() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="truck"
               title="No matching suppliers"
               description="Register an aviation parts distributor or MRO to manage AVL approval and certifications."

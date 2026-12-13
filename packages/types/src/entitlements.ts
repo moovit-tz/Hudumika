@@ -118,8 +118,8 @@ export const ALL_FEATURE_KEYS = [
   'ngao',
   'ngao.dpia',
   'ngao.incidents',
-  'gereji',
-  'gereji.warranty',
+  'gulax',
+  'gulax.warranty',
   // Trust, risk & audit (migration 768). Without a key here every tenant saw it
   // regardless of plan — the same drift documented above for petti/notes/sign.
   'zentra',

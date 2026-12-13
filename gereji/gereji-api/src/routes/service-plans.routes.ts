@@ -15,16 +15,16 @@ export async function servicePlansRoutes(server: FastifyInstance) {
   // List service templates (seeded defaults + custom workspace versions)
   server.get('/templates', async (request) => {
     const q = z.object({ industry_key: z.string().optional() }).parse(request.query);
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT t.*,
           COALESCE((
             SELECT json_agg(tk ORDER BY tk.sort_order, tk.task_code)
-            FROM gereji_service_template_tasks tk
+            FROM gulax_service_template_tasks tk
             WHERE tk.template_id = t.id AND tk.tenant_id = t.tenant_id
           ), '[]'::json) AS tasks
-        FROM gereji_service_templates t
+        FROM gulax_service_templates t
         WHERE t.tenant_id = ${tenantId}::uuid
           AND (${q.industry_key ?? null}::text IS NULL OR t.industry_key = ${q.industry_key ?? null})
         ORDER BY t.industry_key, t.name, t.version DESC
@@ -57,18 +57,18 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       })).min(1),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
     const created = await withTenant(tenantId, async (trx) => {
       const vRes = await sql<{ next_v: number }>`
         SELECT COALESCE(MAX(version), 0)::int + 1 AS next_v
-        FROM gereji_service_templates
+        FROM gulax_service_templates
         WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${body.industry_key} AND name = ${body.name}
       `.execute(trx);
       const version = vRes.rows[0]?.next_v ?? 1;
 
       const tRes = await sql<any>`
-        INSERT INTO gereji_service_templates (
+        INSERT INTO gulax_service_templates (
           tenant_id, industry_key, name, version, is_illustrative, equipment_make,
           equipment_model, qualification_required, report_fields, created_by
         ) VALUES (
@@ -85,7 +85,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       for (let i = 0; i < body.tasks.length; i++) {
         const tk = body.tasks[i];
         const r = await sql<any>`
-          INSERT INTO gereji_service_template_tasks (
+          INSERT INTO gulax_service_template_tasks (
             tenant_id, template_id, task_code, title, component_scope,
             interval_days, interval_meter, meter_unit, rule_mode,
             lead_days, lead_meter, requires_sign_off, sort_order
@@ -114,12 +114,12 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       baseline_meter: z.number().nonnegative().optional(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     return withTenant(tenantId, async (trx) => {
       const aRes = await sql<any>`
-        SELECT * FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
+        SELECT * FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
       `.execute(trx);
       const asset = aRes.rows[0];
       if (!asset) return reply.status(404).send({ error: 'Asset not found' });
@@ -129,17 +129,17 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       let taskRows: any[] = [];
 
       if (templateId) {
-        const t = await sql<any>`SELECT * FROM gereji_service_templates WHERE tenant_id = ${tenantId}::uuid AND id = ${templateId}::uuid`.execute(trx);
+        const t = await sql<any>`SELECT * FROM gulax_service_templates WHERE tenant_id = ${tenantId}::uuid AND id = ${templateId}::uuid`.execute(trx);
         if (!t.rows[0]) return reply.status(404).send({ error: 'Template not found' });
         templateVersion = t.rows[0].version;
-        const tks = await sql<any>`SELECT * FROM gereji_service_template_tasks WHERE tenant_id = ${tenantId}::uuid AND template_id = ${templateId}::uuid ORDER BY sort_order`.execute(trx);
+        const tks = await sql<any>`SELECT * FROM gulax_service_template_tasks WHERE tenant_id = ${tenantId}::uuid AND template_id = ${templateId}::uuid ORDER BY sort_order`.execute(trx);
         taskRows = tks.rows;
       } else {
         const key = (body.industry_key ?? asset.industry_key ?? 'cars') as BuiltInIndustryKey;
         const def = BUILT_IN_INDUSTRIES[key] ?? BUILT_IN_INDUSTRIES.custom;
         // Materialize version 1 illustrative template if not yet saved
         const existing = await sql<any>`
-          SELECT id, version FROM gereji_service_templates
+          SELECT id, version FROM gulax_service_templates
           WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${def.industry_key} AND name = ${def.default_template_name}
           ORDER BY version DESC LIMIT 1
         `.execute(trx);
@@ -148,7 +148,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           templateVersion = existing.rows[0].version;
         } else {
           const ins = await sql<any>`
-            INSERT INTO gereji_service_templates (
+            INSERT INTO gulax_service_templates (
               tenant_id, industry_key, name, version, is_illustrative, qualification_required, report_fields, created_by
             ) VALUES (
               ${tenantId}::uuid, ${def.industry_key}, ${def.default_template_name}, 1, true,
@@ -161,7 +161,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           for (let i = 0; i < def.tasks.length; i++) {
             const tk = def.tasks[i];
             await sql`
-              INSERT INTO gereji_service_template_tasks (
+              INSERT INTO gulax_service_template_tasks (
                 tenant_id, template_id, task_code, title, component_scope,
                 interval_days, interval_meter, meter_unit, rule_mode,
                 lead_days, lead_meter, requires_sign_off, sort_order
@@ -201,7 +201,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           },
         );
         const ins = await sql<any>`
-          INSERT INTO gereji_asset_service_items (
+          INSERT INTO gulax_asset_service_items (
             tenant_id, asset_id, component_id, template_id, template_version,
             task_code, title, interval_days, interval_meter, meter_unit, rule_mode,
             lead_days, lead_meter, last_completed_at, last_completed_meter, last_completed_source,
@@ -227,23 +227,23 @@ export async function servicePlansRoutes(server: FastifyInstance) {
   // Get evaluated service schedule + components + meter staleness for an asset
   server.get('/assets/:assetId/schedule', async (request, reply) => {
     const { assetId } = z.object({ assetId: uuid }).parse(request.params);
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
 
     return withTenant(tenantId, async (trx) => {
       const aRes = await sql<any>`
-        SELECT * FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
+        SELECT * FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
       `.execute(trx);
       const asset = aRes.rows[0];
       if (!asset) return reply.status(404).send({ error: 'Asset not found' });
 
       const compsRes = await sql<any>`
-        SELECT * FROM gereji_asset_components
+        SELECT * FROM gulax_asset_components
         WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
         ORDER BY removed_at NULLS FIRST, installed_at DESC
       `.execute(trx);
 
       const itemsRes = await sql<any>`
-        SELECT * FROM gereji_asset_service_items
+        SELECT * FROM gulax_asset_service_items
         WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
         ORDER BY updated_at DESC
       `.execute(trx);
@@ -308,12 +308,12 @@ export async function servicePlansRoutes(server: FastifyInstance) {
     const requestKey = body.request_key || headerKey || null;
     const evidenceRef = body.evidence_ref ?? body.evidence_url ?? null;
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     return withTenant(tenantId, async (trx) => {
       const aRes = await sql<any>`
-        SELECT * FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid FOR UPDATE
+        SELECT * FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid FOR UPDATE
       `.execute(trx);
       const asset = aRes.rows[0];
       if (!asset) return reply.status(404).send({ error: 'Asset not found' });
@@ -333,7 +333,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       if (requestKey) {
         const receipt = await sql<any>`
           SELECT request_hash, response_body
-          FROM gereji_offline_sync_receipts
+          FROM gulax_offline_sync_receipts
           WHERE tenant_id = ${tenantId}::uuid AND scope = 'meter_reading'
             AND entity_id = ${assetId}::uuid AND request_key = ${requestKey}
         `.execute(trx);
@@ -360,7 +360,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
 
       if (body.component_id) {
         const compCheck = await sql<{ id: string }>`
-          SELECT id FROM gereji_asset_components
+          SELECT id FROM gulax_asset_components
           WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid AND id = ${body.component_id}::uuid
           FOR UPDATE
         `.execute(trx);
@@ -372,7 +372,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       const recordedAt = body.recorded_at ?? new Date().toISOString();
 
       const rIns = await sql<any>`
-        INSERT INTO gereji_meter_readings (
+        INSERT INTO gulax_meter_readings (
           tenant_id, asset_id, component_id, reading_value, unit, source,
           recorded_at, supersedes_reading_id, correction_reason, evidence_ref, request_key, recorded_by
         ) VALUES (
@@ -387,12 +387,12 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       let nextVersion = currentVersion + 1;
       if (body.component_id) {
         await sql`
-          UPDATE gereji_asset_components
+          UPDATE gulax_asset_components
           SET component_meter = ${body.reading_value}, component_meter_unit = ${unit}
           WHERE tenant_id = ${tenantId}::uuid AND id = ${body.component_id}::uuid
         `.execute(trx);
         await sql`
-          UPDATE gereji_assets
+          UPDATE gulax_assets
           SET sync_version = COALESCE(sync_version, 1) + 1
           WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
         `.execute(trx);
@@ -401,7 +401,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
         const delta = Math.max(0, body.reading_value - prevMeter);
         const carryAdd = body.source === 'meter_replacement' ? prevMeter : 0;
         const assetUpd = await sql<{ sync_version: number }>`
-          UPDATE gereji_assets
+          UPDATE gulax_assets
           SET current_meter = ${body.reading_value},
               meter_carried = COALESCE(meter_carried, 0) + ${carryAdd},
               last_meter_at = ${recordedAt}::timestamptz,
@@ -414,7 +414,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
         // Advance active fitted components by delta when normal usage accrues (not on correction/replacement)
         if (delta > 0 && body.source !== 'correction' && body.source !== 'meter_replacement') {
           await sql`
-            UPDATE gereji_asset_components
+            UPDATE gulax_asset_components
             SET component_meter = COALESCE(component_meter, 0) + ${delta}
             WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
               AND removed_at IS NULL AND component_meter_unit = ${unit}
@@ -424,7 +424,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
 
       // Recalculate all asset service items & cancel obsolete reminders for items now OK
       const items = await sql<any>`
-        SELECT * FROM gereji_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
+        SELECT * FROM gulax_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
       `.execute(trx);
       const recalculated: any[] = [];
       for (const it of items.rows) {
@@ -432,7 +432,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           ? Number(
               (
                 await sql<{ component_meter: number }>`
-                  SELECT component_meter FROM gereji_asset_components
+                  SELECT component_meter FROM gulax_asset_components
                   WHERE tenant_id = ${tenantId}::uuid AND id = ${it.component_id}::uuid
                 `.execute(trx)
               ).rows[0]?.component_meter ?? body.reading_value,
@@ -462,7 +462,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           },
         );
         const upd = await sql<any>`
-          UPDATE gereji_asset_service_items
+          UPDATE gulax_asset_service_items
           SET status = ${evalRes.status}, due_basis = ${evalRes.due_basis},
               due_reason = ${evalRes.due_reason}, next_due_at = ${evalRes.next_due_at}::timestamptz,
               next_due_meter = ${evalRes.next_due_meter}, updated_at = now()
@@ -473,7 +473,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
 
         if (evalRes.status === 'ok') {
           await sql`
-            UPDATE gereji_service_reminders
+            UPDATE gulax_service_reminders
             SET delivery_state = 'cancelled',
                 cancelled_reason = 'Superseded by corrected/updated meter reading',
                 updated_at = now()
@@ -486,7 +486,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       const payloadOut = { reading: rIns.rows[0], recalculated, asset_version: nextVersion, replayed: false };
       if (requestKey) {
         await sql`
-          INSERT INTO gereji_offline_sync_receipts (
+          INSERT INTO gulax_offline_sync_receipts (
             tenant_id, scope, entity_id, request_key, request_hash, response_status, response_body, created_by
           ) VALUES (
             ${tenantId}::uuid, 'meter_reading', ${assetId}::uuid, ${requestKey}, ${requestHash},
@@ -522,12 +522,12 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       }).optional(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     return withTenant(tenantId, async (trx) => {
       const aRes = await sql<any>`
-        SELECT * FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid FOR UPDATE
+        SELECT * FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid FOR UPDATE
       `.execute(trx);
       const asset = aRes.rows[0];
       if (!asset) return reply.status(404).send({ error: 'Asset not found' });
@@ -535,7 +535,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
 
       if (body.old_component_id) {
         await sql`
-          UPDATE gereji_asset_components
+          UPDATE gulax_asset_components
           SET removed_at = now(), status = 'removed', removed_by = ${actorId}::uuid,
               removed_reason = ${body.removal_reason ?? 'Replaced'}
           WHERE tenant_id = ${tenantId}::uuid AND id = ${body.old_component_id}::uuid AND removed_at IS NULL
@@ -543,7 +543,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       }
 
       const compIns = await sql<any>`
-        INSERT INTO gereji_asset_components (
+        INSERT INTO gulax_asset_components (
           tenant_id, asset_id, component_name, serial_number, component_type, position_code, position,
           installed_at, installed_by, meter_at_install, component_meter, component_meter_unit, status
         ) VALUES (
@@ -579,7 +579,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           },
         );
         const siRes = await sql<any>`
-          INSERT INTO gereji_asset_service_items (
+          INSERT INTO gulax_asset_service_items (
             tenant_id, asset_id, component_id, task_code, title,
             interval_days, interval_meter, meter_unit, rule_mode,
             lead_days, lead_meter, last_completed_at, last_completed_meter,
@@ -597,9 +597,9 @@ export async function servicePlansRoutes(server: FastifyInstance) {
         serviceItem = siRes.rows[0];
       }
 
-      // Note: Asset odometer (`gereji_assets.current_meter`) is strictly preserved!
+      // Note: Asset odometer (`gulax_assets.current_meter`) is strictly preserved!
       await sql`
-        INSERT INTO gereji_asset_history (
+        INSERT INTO gulax_asset_history (
           tenant_id, asset_id, event_type, effective_at, from_value, to_value, actor_id, notes
         ) VALUES (
           ${tenantId}::uuid, ${assetId}::uuid, 'component_installed', now(),
@@ -628,18 +628,18 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       notes: z.string().trim().max(300).optional(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
-    const actorId = request.gerejiUser.sub;
+    const tenantId = request.gulaxUser.tenant_id;
+    const actorId = request.gulaxUser.sub;
 
     return withTenant(tenantId, async (trx) => {
-      const aRes = await sql<any>`SELECT current_meter, meter_type FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid`.execute(trx);
+      const aRes = await sql<any>`SELECT current_meter, meter_type FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid`.execute(trx);
       if (!aRes.rows[0]) return reply.status(404).send({ error: 'Asset not found' });
       const meter = Number(aRes.rows[0].current_meter ?? 0);
 
       const rotated: any[] = [];
       for (const mv of body.moves) {
         const cur = await sql<any>`
-          SELECT * FROM gereji_asset_components
+          SELECT * FROM gulax_asset_components
           WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid AND id = ${mv.component_id}::uuid
         `.execute(trx);
         if (!cur.rows[0]) continue;
@@ -651,7 +651,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           wear_mm: mv.wear_mm ?? cur.rows[0].wear_mm,
         };
         const upd = await sql<any>`
-          UPDATE gereji_asset_components
+          UPDATE gulax_asset_components
           SET position = ${mv.to_position},
               position_code = ${mv.to_position},
               wear_mm = COALESCE(${mv.wear_mm ?? null}, wear_mm),
@@ -663,7 +663,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       }
 
       await sql`
-        INSERT INTO gereji_asset_history (tenant_id, asset_id, event_type, effective_at, to_value, actor_id, notes)
+        INSERT INTO gulax_asset_history (tenant_id, asset_id, event_type, effective_at, to_value, actor_id, notes)
         VALUES (${tenantId}::uuid, ${assetId}::uuid, 'inspection', now(), ${`${rotated.length} tires rotated`}, ${actorId}::uuid, ${body.notes ?? 'Tire rotation recorded'})
       `.execute(trx);
 
@@ -680,18 +680,18 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       reason: z.string().trim().max(300).optional().nullable(),
     }).parse(request.body);
 
-    const tenantId = request.gerejiUser.tenant_id;
+    const tenantId = request.gulaxUser.tenant_id;
 
     return withTenant(tenantId, async (trx) => {
       const itRes = await sql<any>`
-        SELECT * FROM gereji_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND id = ${itemId}::uuid FOR UPDATE
+        SELECT * FROM gulax_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND id = ${itemId}::uuid FOR UPDATE
       `.execute(trx);
       const it = itRes.rows[0];
       if (!it) return reply.status(404).send({ error: 'Service item not found' });
 
       if (body.action === 'defer') {
         const upd = await sql<any>`
-          UPDATE gereji_asset_service_items
+          UPDATE gulax_asset_service_items
           SET status = 'deferred', deferred_reason = ${body.reason ?? 'Deferred for next visit'}, updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid AND id = ${itemId}::uuid
           RETURNING *
@@ -701,7 +701,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
 
       if (body.action === 'decline') {
         const upd = await sql<any>`
-          UPDATE gereji_asset_service_items
+          UPDATE gulax_asset_service_items
           SET status = 'declined', declined_reason = ${body.reason ?? 'Declined by customer'}, updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid AND id = ${itemId}::uuid
           RETURNING *
@@ -710,7 +710,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       }
 
       // Complete: reset ONLY this task's interval and cancel its open reminders
-      const aRes = await sql<any>`SELECT current_meter, meter_type FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${it.asset_id}::uuid`.execute(trx);
+      const aRes = await sql<any>`SELECT current_meter, meter_type FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${it.asset_id}::uuid`.execute(trx);
       const nowIso = new Date().toISOString();
       const usedMeter = body.completed_meter ?? Number(aRes.rows[0]?.current_meter ?? 0);
 
@@ -736,7 +736,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       );
 
       const upd = await sql<any>`
-        UPDATE gereji_asset_service_items
+        UPDATE gulax_asset_service_items
         SET last_completed_at = ${nowIso}::timestamptz,
             last_completed_meter = ${usedMeter},
             last_completed_source = 'service_completion',
@@ -753,7 +753,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       `.execute(trx);
 
       await sql`
-        UPDATE gereji_service_reminders
+        UPDATE gulax_service_reminders
         SET delivery_state = 'cancelled', cancelled_reason = 'Service task completed', updated_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND service_item_id = ${itemId}::uuid
           AND delivery_state IN ('queued','sent','captured_local')

@@ -48,7 +48,7 @@ const SHELLS: Record<ProductId, React.LazyExoticComponent<React.ComponentType>> 
   'tuma': React.lazy(() => import('../../../web/src/shells/TumaShell').then(m => ({ default: m.TumaShell }))),
   'lexcore': React.lazy(() => import('../../../web/src/shells/LexCoreShell').then(m => ({ default: m.LexCoreShell }))),
   'ngao': React.lazy(() => import('../../../web/src/shells/NgaoShell').then(m => ({ default: m.NgaoShell }))),
-  'gereji': React.lazy(() => import('../../../web/src/shells/GerejiShell').then(m => ({ default: m.GerejiShell }))),
+  'gulax': React.lazy(() => import('../../../web/src/shells/GulaxShell').then(m => ({ default: m.GulaxShell }))),
   'zentra': React.lazy(() => import('../../../web/src/shells/ZentraShell').then(m => ({ default: m.ZentraShell }))),
   'pulse': React.lazy(() => import('../../../web/src/shells/PulseShell').then(m => ({ default: m.PulseShell }))),
   'calendar': React.lazy(() => import('../../../web/src/shells/CalendarShell').then(m => ({ default: m.CalendarShell }))),

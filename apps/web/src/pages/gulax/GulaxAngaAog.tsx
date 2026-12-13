@@ -13,11 +13,11 @@ import { Icon } from '../../components/Icon.js';
 import { apiFetch } from '../../lib/api.js';
 import { showAlert } from '../../lib/alert.js';
 import {
-  GerejiDemoBanner,
-  GerejiEmptyState,
-  GerejiFilterPills,
-  GerejiKpiGrid,
-  GerejiProgressBar,
+  GulaxDemoBanner,
+  GulaxEmptyState,
+  GulaxFilterPills,
+  GulaxKpiGrid,
+  GulaxProgressBar,
   LABEL,
   TD,
   TH,
@@ -43,7 +43,7 @@ function formatDuration(ms: number): string {
   return `${sign}${hours}h ${mins}m`;
 }
 
-export function GerejiAngaAog() {
+export function GulaxAngaAog() {
   const [rows, setRows] = useState<AogCase[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isDemo, setIsDemo] = useState(false);
@@ -159,7 +159,7 @@ export function GerejiAngaAog() {
   const deliveredCount = rows.filter((r) => r.current_milestone === 'DELIVERED').length;
 
   return (
-    <div className="page-layout gereji-page">
+    <div className="page-layout gulax-page">
       <PageHeader
         crumbs={['Gulax', 'ANGA PartsOS']}
         titlePlain="AOG"
@@ -168,9 +168,9 @@ export function GerejiAngaAog() {
         actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={14} /> Open AOG Case</Button>}
       />
 
-      <GerejiDemoBanner visible={isDemo} entityLabel="AOG dispatch cases" />
+      <GulaxDemoBanner visible={isDemo} entityLabel="AOG dispatch cases" />
 
-      <GerejiKpiGrid
+      <GulaxKpiGrid
         items={[
           { label: 'Active AOG Cases', value: activeCases.length, icon: 'alertTriangle', tone: 'teal', sub: 'Live 30s SLA polling', delta: `${criticalCount} critical`, deltaTone: criticalCount > 0 ? 'neg' : 'pos' },
           { label: 'SLA Breached', value: breachedCount, icon: 'clock', tone: 'red', sub: 'Past target resolution', delta: breachedCount > 0 ? 'Escalate' : 'On track', deltaTone: breachedCount > 0 ? 'neg' : 'pos' },
@@ -180,7 +180,7 @@ export function GerejiAngaAog() {
       />
 
       <div className="g-toolbar-row">
-        <GerejiFilterPills
+        <GulaxFilterPills
           value={critFilter}
           onChange={setCritFilter}
           options={[
@@ -195,7 +195,7 @@ export function GerejiAngaAog() {
       {loading ? <SectionLoading /> : (
         <SectionCard>
           {filtered.length === 0 ? (
-            <GerejiEmptyState
+            <GulaxEmptyState
               icon="alertTriangle"
               title="No matching AOG cases"
               description="Open an AOG case to track milestones from request intake through customs clearance and delivery."
@@ -232,7 +232,7 @@ export function GerejiAngaAog() {
                           <Badge variant={CRITICALITY_BADGE[c.criticality] ?? 'gray'}>{c.criticality}</Badge>
                         </td>
                         <td style={{ ...TD, minWidth: 240 }}>
-                          <GerejiProgressBar
+                          <GulaxProgressBar
                             label={c.current_milestone.replace(/_/g, ' ')}
                             valueText={`Step ${stepNum} / ${MILESTONES.length}`}
                             percent={(stepNum / MILESTONES.length) * 100}

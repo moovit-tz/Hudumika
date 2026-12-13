@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
-import { priceInsurance, claimExcess, cancellationRefund, INSURANCE_CONSENT_VERSION } from '../routes/gereji-insurance-market.routes.js';
+import { priceInsurance, claimExcess, cancellationRefund, INSURANCE_CONSENT_VERSION } from '../routes/gulax-insurance-market.routes.js';
 import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
 
 // Brief §6: insurance marketplace from comparison through claims, cancellation and renewal, across
@@ -14,7 +14,7 @@ let winner: TestTenant, loser: TestTenant;
 let customer: string, vehicle: string, productA: string, productB: string, request1: string, binding1: string, claim1: string;
 let jobCard: string, repairInvoice: string;
 const products: Record<string, string> = {};
-const M = '/v1/gereji/insurance-market';
+const M = '/v1/gulax/insurance-market';
 const call = async (method: any, url: string, payload?: any, t: TestTenant = dealer) =>
   (await getApp()).inject({ method, url, headers: authHeaders(t.token), ...(payload !== undefined ? { payload } : {}) });
 const slugOf = async (t: TestTenant) => (await dbPlatform.selectFrom('tenants').select('slug').where('id', '=', t.tenantId).executeTakeFirstOrThrow()).slug;
@@ -30,7 +30,7 @@ beforeAll(async () => {
   [dealer, insA, insB, workshop, outsider] = await Promise.all([createTestTenant(), createTestTenant(), createTestTenant(), createTestTenant(), createTestTenant()]);
   platform = await createTestTenant('SUPER_ADMIN');
   for (const t of [dealer, insA, insB, workshop, outsider]) await withTenant(t.tenantId, async trx => {
-    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gereji: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
   });
   await withTenant(dealer.tenantId, async trx => {
@@ -53,14 +53,14 @@ afterAll(async () => {
   const all = [dealer, insA, insB, workshop, outsider, platform].filter(Boolean);
   for (const t of all) {
     const q = (s: any) => withTenant(t.tenantId, trx => s.execute(trx)).catch((e: Error) => console.log('cleanup', e.message));
-    await q(sql`update gereji_finance_agreements set insurance_binding_id = null where origin_tenant_id = ${t.tenantId}`);
-    await q(sql`delete from gereji_ins_claims where origin_tenant_id = ${t.tenantId}`);
-    await q(sql`delete from gereji_ins_bindings where origin_tenant_id = ${t.tenantId}`);
-    await q(sql`delete from gereji_ins_requests where origin_tenant_id = ${t.tenantId}`);
+    await q(sql`update gulax_finance_agreements set insurance_binding_id = null where origin_tenant_id = ${t.tenantId}`);
+    await q(sql`delete from gulax_ins_claims where origin_tenant_id = ${t.tenantId}`);
+    await q(sql`delete from gulax_ins_bindings where origin_tenant_id = ${t.tenantId}`);
+    await q(sql`delete from gulax_ins_requests where origin_tenant_id = ${t.tenantId}`);
   }
   for (const t of all) {
     const q = (s: any) => withTenant(t.tenantId, trx => s.execute(trx)).catch(() => {});
-    for (const tbl of ['gereji_ins_distributors', 'gereji_ins_products', 'gereji_ins_providers']) await q(sql`delete from ${sql.table(tbl)} where provider_tenant_id = ${t.tenantId}`);
+    for (const tbl of ['gulax_ins_distributors', 'gulax_ins_products', 'gulax_ins_providers']) await q(sql`delete from ${sql.table(tbl)} where provider_tenant_id = ${t.tenantId}`);
     for (const tbl of ['finance_insurance_claims', 'finance_insurance_policies', 'finance_job_cards', 'finance_vehicle_records', 'finance_industry_work', 'invoice_payments', 'customer_credits'])
       await q(sql`delete from ${sql.table(tbl)} where tenant_id = ${t.tenantId}`);
     await q(sql`delete from sales_invoice_lines where invoice_id in (select id from sales_invoices where tenant_id = ${t.tenantId})`);
@@ -87,8 +87,8 @@ it('insurers appear only once verified, publish versioned cover and authorise di
     expect((await call('PUT', `${M}/provider`, { display_name: name, kind: 'insurer', licence_ref: `FX-TIRA-${name.length}` }, t)).statusCode).toBe(200);
     expect((await call('POST', `${M}/provider/publish`, { publish: true }, t)).statusCode).toBe(409);
     const id = (await call('GET', `${M}/provider`, undefined, t)).json().provider.id;
-    expect((await call('POST', `/v1/platform/gereji-insurance/providers/${id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, dealer)).statusCode).toBe(403);
-    expect((await call('POST', `/v1/platform/gereji-insurance/providers/${id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, platform)).statusCode).toBe(200);
+    expect((await call('POST', `/v1/platform/gulax-insurance/providers/${id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, dealer)).statusCode).toBe(403);
+    expect((await call('POST', `/v1/platform/gulax-insurance/providers/${id}/verify`, { decision: 'verified', note: 'FIXTURE licence checked' }, platform)).statusCode).toBe(200);
     expect((await call('POST', `${M}/provider/publish`, { publish: true }, t)).statusCode).toBe(200);
     const body = { product_key: 'motor-comp', name: `${name} Motor Comprehensive`, cover_type: 'comprehensive', currency: 'TZS', asset_classes: ['car', 'truck'],
       min_sum_insured: 1000000, max_sum_insured: 200000000, base_rate_pct: rate, min_premium: 500000, policy_fee: 10000, levy_pct: 1.5, excess_pct: 10, excess_min: 250000,

@@ -4,8 +4,8 @@
  * Settings ▸ CCTV Cameras: the one place cameras are set up, added and removed.
  * The GMS board's CCTV rail only edits a camera that already exists.
  *
- * Shared verbatim by gereji-app (local camera store, camelCase rows) and gereji-web
- * (gereji-api Postgres, snake_case rows), so rows are normalised on read and both key
+ * Shared verbatim by gulax-app (local camera store, camelCase rows) and gulax-web
+ * (gulax-api Postgres, snake_case rows), so rows are normalised on read and both key
  * styles are sent on write.
  */
 import { useCallback, useEffect, useState } from "react"

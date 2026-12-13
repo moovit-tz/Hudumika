@@ -24,6 +24,7 @@ export async function GET() {
       service: "gulax-web",
       status,
       gulaxApiReachable,
+      /** Same value under the pre-rename name, for monitors that still read it. */
       gerejiApiReachable: gulaxApiReachable,
       hudumikaApiReachable,
       timestamp: new Date().toISOString(),

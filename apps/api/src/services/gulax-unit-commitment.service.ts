@@ -23,7 +23,7 @@ export async function findUnitIdForAsset(
   assetId: string,
 ): Promise<string | null> {
   const res = await sql<{ id: string }>`
-    SELECT id FROM gereji_transactable_units
+    SELECT id FROM gulax_transactable_units
     WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
     ORDER BY created_at DESC
     LIMIT 1
@@ -51,7 +51,7 @@ export async function commitUnitInTrx(
   const validReqKey = opts.requestKey && UUID_RE.test(opts.requestKey) ? opts.requestKey : null;
   if (validReqKey) {
     const prior = await sql<any>`
-      SELECT * FROM gereji_unit_commitments
+      SELECT * FROM gulax_unit_commitments
       WHERE tenant_id = ${tenantId}::uuid AND request_key = ${validReqKey}::uuid
       LIMIT 1
     `.execute(trx);
@@ -61,7 +61,7 @@ export async function commitUnitInTrx(
   }
 
   const uRes = await sql<any>`
-    SELECT * FROM gereji_transactable_units
+    SELECT * FROM gulax_transactable_units
     WHERE tenant_id = ${tenantId}::uuid AND id = ${unitId}::uuid
     FOR UPDATE
   `.execute(trx);
@@ -104,14 +104,14 @@ export async function commitUnitInTrx(
       throw new UnitCommitmentError(409, `Insufficient unit stock: ${avail} available, ${qty} requested`);
     }
     await sql`
-      UPDATE gereji_transactable_units
+      UPDATE gulax_transactable_units
       SET stock_quantity = stock_quantity - ${qty},
           availability_state = CASE WHEN stock_quantity - ${qty} <= 0 THEN 'sold' ELSE 'available' END,
           updated_at = now()
       WHERE tenant_id = ${tenantId}::uuid AND id = ${unitId}::uuid
     `.execute(trx);
     const cRes = await sql<any>`
-      INSERT INTO gereji_unit_commitments (
+      INSERT INTO gulax_unit_commitments (
         tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
         starts_at, ends_at, request_key, notes, committed_by
       ) VALUES (
@@ -139,7 +139,7 @@ export async function commitUnitInTrx(
   let commitmentRow: any;
   try {
     const cRes = await sql<any>`
-      INSERT INTO gereji_unit_commitments (
+      INSERT INTO gulax_unit_commitments (
         tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
         starts_at, ends_at, request_key, notes, committed_by
       ) VALUES (
@@ -173,7 +173,7 @@ export async function commitUnitInTrx(
           : 'reserved');
 
   await sql`
-    UPDATE gereji_transactable_units
+    UPDATE gulax_transactable_units
     SET availability_state = ${nextUnitState}, updated_at = now()
     WHERE tenant_id = ${tenantId}::uuid AND id = ${unitId}::uuid
   `.execute(trx);
@@ -189,7 +189,7 @@ export async function transitionUnitByReferenceInTrx(
   opts?: { notes?: string | null },
 ): Promise<number> {
   const cRes = await sql<any>`
-    SELECT * FROM gereji_unit_commitments
+    SELECT * FROM gulax_unit_commitments
     WHERE tenant_id = ${tenantId}::uuid AND reference_id = ${referenceId}::uuid
       AND status IN ('active', 'completed')
     FOR UPDATE
@@ -200,21 +200,21 @@ export async function transitionUnitByReferenceInTrx(
   for (const c of cRes.rows) {
     if (nextUnitState === 'rented') {
       await sql`
-        UPDATE gereji_unit_commitments
+        UPDATE gulax_unit_commitments
         SET commitment_type = 'rental_out',
             notes = COALESCE(notes || ' | ', '') || ${opts?.notes ?? 'Checked out on hire'}
         WHERE tenant_id = ${tenantId}::uuid AND id = ${c.id}::uuid AND status = 'active'
       `.execute(trx);
     } else if (nextUnitState === 'sold') {
       await sql`
-        UPDATE gereji_unit_commitments
+        UPDATE gulax_unit_commitments
         SET status = 'completed',
             notes = COALESCE(notes || ' | ', '') || ${opts?.notes ?? 'Delivered / sold'}
         WHERE tenant_id = ${tenantId}::uuid AND id = ${c.id}::uuid AND status IN ('active', 'completed')
       `.execute(trx);
     } else {
       await sql`
-        UPDATE gereji_unit_commitments
+        UPDATE gulax_unit_commitments
         SET status = 'released',
             released_at = COALESCE(released_at, now()),
             notes = COALESCE(notes || ' | ', '') || ${opts?.notes ?? 'Released'}
@@ -223,7 +223,7 @@ export async function transitionUnitByReferenceInTrx(
     }
 
     await sql`
-      UPDATE gereji_transactable_units
+      UPDATE gulax_transactable_units
       SET availability_state = ${nextUnitState}, updated_at = now()
       WHERE tenant_id = ${tenantId}::uuid AND id = ${c.unit_id}::uuid
     `.execute(trx);

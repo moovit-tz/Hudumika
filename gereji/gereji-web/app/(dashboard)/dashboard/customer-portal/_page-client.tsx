@@ -50,14 +50,14 @@ export default function CustomerPortalPage() {
 
   async function load() {
     setErr("")
-    const res = await fetch("/api/gereji-v2/customer-portal")
+    const res = await fetch("/api/gulax-v2/customer-portal")
     if (res.ok) setData(await res.json())
     else setErr("Unable to load your digital service cards.")
   }
 
   useEffect(() => {
     let active = true
-    fetch("/api/gereji-v2/customer-portal")
+    fetch("/api/gulax-v2/customer-portal")
       .then(async (res) => {
         if (!active) return
         if (res.ok) setData(await res.json())
@@ -71,7 +71,7 @@ export default function CustomerPortalPage() {
 
   async function bookFromReminder(r: PortalData["reminders"][number]) {
     setMsg(""); setErr("")
-    const res = await fetch("/api/gereji-v2/bookings", {
+    const res = await fetch("/api/gulax-v2/bookings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -93,7 +93,7 @@ export default function CustomerPortalPage() {
 
   async function decideBookingEstimate(bookingId: string, action: "approve_estimate" | "decline_estimate") {
     setMsg(""); setErr("")
-    const res = await fetch(`/api/gereji-v2/bookings/${bookingId}/transition`, {
+    const res = await fetch(`/api/gulax-v2/bookings/${bookingId}/transition`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action }),

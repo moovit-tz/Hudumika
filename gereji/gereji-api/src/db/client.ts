@@ -22,7 +22,7 @@ export const db = new Kysely<AnyDb>({
 /**
  * Executes a database callback inside a transaction with Postgres RLS
  * `app.tenant_id` pinned to `tenantId`. Every tenant-scoped route in
- * gereji-api MUST use withTenant() in addition to explicit WHERE tenant_id.
+ * gulax-api MUST use withTenant() in addition to explicit WHERE tenant_id.
  */
 export async function withTenant<T>(
   tenantId: string,

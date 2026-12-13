@@ -1,10 +1,10 @@
 # Vehicle financing marketplace (brief §7)
 
-Owner: Claude Code (see [COORDINATION.md](COORDINATION.md)). Code: `apps/api/src/routes/gereji-finance-market.routes.ts`,
+Owner: Claude Code (see [COORDINATION.md](COORDINATION.md)). Code: `apps/api/src/routes/gulax-finance-market.routes.ts`,
 `apps/api/src/lib/loan-schedule.ts` (one schedule for offers and the ledger), `payoffLoan` in
 `apps/api/src/services/industry-domains.service.ts`. Migrations 990 (marketplace), 991 (weekly frequency, balloon),
 992 (early payoff), 993 (the lender of record may move only an application's status). Tests:
-`apps/api/src/tests/gereji-finance-market.test.ts`, `loan-schedule.test.ts`. Screens in `gereji/gereji-web`.
+`apps/api/src/tests/gulax-finance-market.test.ts`, `loan-schedule.test.ts`. Screens in `gulax/gulax-web`.
 
 ## Who is who
 
@@ -30,30 +30,30 @@ The application belongs to the dealer. The lender of record on an agreement may 
 
 ## Records
 
-- **Providers** (`gereji_finance_providers`): a lender workspace's public profile. Visible to all
+- **Providers** (`gulax_finance_providers`): a lender workspace's public profile. Visible to all
   once the platform has verified it and the lender has published it.
-- **Dealer authorisations** (`gereji_finance_dealer_auths`): which dealers may originate for a
+- **Dealer authorisations** (`gulax_finance_dealer_auths`): which dealers may originate for a
   lender, with an authority limit. Visible to that lender and that dealer.
-- **Products** (`gereji_finance_products`): published lending terms — amount and term ranges,
+- **Products** (`gulax_finance_products`): published lending terms — amount and term ranges,
   rate and method, fees, frequency, minimum deposit, balloon, eligible asset classes, whether
   insurance or a guarantor is required. Versioned; a published version is never edited.
-- **Applications** (`gereji_finance_applications`): one purchase: the vehicle, the seller, cash
+- **Applications** (`gulax_finance_applications`): one purchase: the vehicle, the seller, cash
   price, deposit, requested amount and term, and the customer's consent (text version, time,
   which lenders, which documents). Owned by the originating dealer.
-- **Shares** (`gereji_finance_application_shares`): the application sent to one lender under that
+- **Shares** (`gulax_finance_application_shares`): the application sent to one lender under that
   consent. The only way a lender sees an application. Lender-side status: received → in review →
   information requested → conditionally approved / declined; the dealer can withdraw.
-- **Offers** (`gereji_finance_offers`): a lender's terms for one share, versioned. *Indicative*
+- **Offers** (`gulax_finance_offers`): a lender's terms for one share, versioned. *Indicative*
   terms are labelled as such; only an *approved* offer can be accepted. Each shows cash price,
   deposit, amount financed, term, rate and method, fees, frequency, instalment, balloon and total
   repayment, computed by the same schedule code the ledger uses. Expiry is enforced.
-- **Agreements** (`gereji_finance_agreements`): the accepted offer version. **At most one live
+- **Agreements** (`gulax_finance_agreements`): the accepted offer version. **At most one live
   agreement per application** (unique index), so a purchase can't be funded twice. Stages are
   separate and every view shows them separately: contracted → conditions met (deposit evidence,
   insurance evidence) → disbursed (the lender's loan is created and paid out in the lender's
   ledger) → dealer receipt (the dealer records the money against the sale invoice) → handed over
   → repaying → paid off → collateral released (with evidence).
-- **Events** (`gereji_finance_events`): append-only timeline with the next party who must act.
+- **Events** (`gulax_finance_events`): append-only timeline with the next party who must act.
 
 ## Money
 

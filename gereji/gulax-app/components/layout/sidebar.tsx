@@ -147,7 +147,7 @@ export function Sidebar({ logoUrl, companyName, modules = {} }: {
           ) : (
             <>
               <Image
-                src="/gereji-icon.svg"
+                src="/gulax-icon.svg"
                 alt="Gulax"
                 width={26}
                 height={26}

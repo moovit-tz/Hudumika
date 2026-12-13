@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
  * Gulax catalogue ingestion — the pure part (no database):
  * CSV parsing, column mapping, per-row validation/normalisation and a stable
  * content hash, so a rerun of the same feed is recognised row by row.
- * gereji-catalog.routes.ts stages, applies and rolls back batches with it.
+ * gulax-catalog.routes.ts stages, applies and rolls back batches with it.
  */
 
 export const ASSET_CLASSES = ['car', 'motorcycle', 'commercial', 'trailer', 'tractor', 'implement', 'plant', 'boat', 'yacht', 'aircraft', 'generator', 'engine', 'component'] as const;

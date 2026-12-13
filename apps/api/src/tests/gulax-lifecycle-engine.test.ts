@@ -7,7 +7,7 @@ import {
   computeLifetimeTco,
   computeParkingFee,
   summarizeBatchRecall,
-} from '../lib/gereji-lifecycle-engine.js';
+} from '../lib/gulax-lifecycle-engine.js';
 
 // Was a bare script (no Vitest suite), so `vitest run` reported it as a failed file (review 2026-12-12).
 it('Gulax lifecycle engine: fuel, TCO, parking, calculator and batch-recall maths (20 assertions)', () => {

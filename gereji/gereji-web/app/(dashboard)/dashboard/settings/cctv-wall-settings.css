@@ -35,20 +35,20 @@
 }
 
 /* Skins: options are keycaps; the chosen one is the orange keycap. */
-html[data-gereji-skin] .cctv-wall-opt:not(#\#) {
+html[data-gulax-skin] .cctv-wall-opt:not(#\#) {
   background: var(--sk-key-bg);
   border: 1px solid var(--sk-rim);
   box-shadow: var(--sk-key);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
-html[data-gereji-skin] .cctv-wall-opt:active:not(:disabled):not(#\#) { transform: translateY(2px); box-shadow: var(--sk-key-down); }
+html[data-gulax-skin] .cctv-wall-opt:active:not(:disabled):not(#\#) { transform: translateY(2px); box-shadow: var(--sk-key-down); }
 
-html[data-gereji-skin] .cctv-wall-opt.is-on:not(#\#) {
+html[data-gulax-skin] .cctv-wall-opt.is-on:not(#\#) {
   background: var(--sk-accent-bg);
   border-color: transparent;
   color: #1a1204;
   box-shadow: var(--sk-accent);
 }
 
-html[data-gereji-skin] .cctv-wall-opt.is-on small:not(#\#) { color: rgba(26, 18, 4, 0.75); }
+html[data-gulax-skin] .cctv-wall-opt.is-on small:not(#\#) { color: rgba(26, 18, 4, 0.75); }

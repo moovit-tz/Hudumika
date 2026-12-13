@@ -751,7 +751,7 @@ export async function smsWebhookRoutes(fastify: FastifyInstance) {
           .where('tenant_id', '=', owner.tenant_id).where('provider_message_id', '=', providerMessageId).executeTakeFirst();
         if (msgRow?.id) {
           await sql`
-            UPDATE gereji_service_reminders
+            UPDATE gulax_service_reminders
             SET delivery_state = ${mapped === 'delivered' ? 'delivered' : 'failed'},
                 last_callback_at = now(),
                 last_error = ${mapped === 'delivered' ? null : `Africa's Talking DLR: ${status}`},
@@ -800,7 +800,7 @@ export async function smsWebhookRoutes(fastify: FastifyInstance) {
           .where('tenant_id', '=', owner.tenant_id).where('provider_message_id', '=', providerMessageId).executeTakeFirst();
         if (msgRow?.id) {
           await sql`
-            UPDATE gereji_service_reminders
+            UPDATE gulax_service_reminders
             SET delivery_state = ${mapped === 'delivered' ? 'delivered' : 'failed'},
                 last_callback_at = now(),
                 last_error = ${mapped === 'delivered' ? null : `Twilio DLR: ${status}`},
@@ -841,7 +841,7 @@ export async function smsWebhookRoutes(fastify: FastifyInstance) {
           .where('tenant_id', '=', owner.tenant_id).where('provider_message_id', '=', String(providerMessageId)).executeTakeFirst();
         if (msgRow?.id) {
           await sql`
-            UPDATE gereji_service_reminders
+            UPDATE gulax_service_reminders
             SET delivery_state = ${mapped === 'delivered' ? 'delivered' : 'failed'},
                 last_callback_at = now(),
                 last_error = ${mapped === 'delivered' ? null : `Beem DLR: ${status}`},

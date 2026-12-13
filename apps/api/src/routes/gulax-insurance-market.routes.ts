@@ -9,15 +9,15 @@ import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 import { invoiceGrandTotal } from '../services/invoice-totals.js';
 
 /**
- * Insurance marketplace, /v1/gereji/insurance-market (brief §6, migration 994).
- * Design, party model and postings: docs/gereji/INSURANCE_MARKETPLACE.md.
+ * Insurance marketplace, /v1/gulax/insurance-market (brief §6, migration 994).
+ * Design, party model and postings: docs/gulax/INSURANCE_MARKETPLACE.md.
  *
  * Insurer, distributor (dealer, workshop, broker, lender) and repairing workshop are separate
  * workspaces; shared rows carry their tenants and row-level security shows each row only to them.
  * Every query here also filters on the caller's tenant. The issued policy and its claims live in the
  * insurer's own insurance book (finance_insurance_policies / _claims). Money is never inferred: each
  * receipt, remittance, commission, refund and claim payment is recorded by the workspace that moved
- * it, with its bank reference, and posts to that workspace's ledger once (gereji_ins_money).
+ * it, with its bank reference, and posts to that workspace's ledger once (gulax_ins_money).
  * Insurers here decide by hand ('manual' decision mode); nothing is auto-approved or auto-issued.
  */
 
@@ -46,7 +46,7 @@ const COVER_LINES = [
 const COVER_TYPES = ['comprehensive', 'tpft', 'tpo', 'act_only'] as const;
 const DOC_KINDS = ['national_id', 'driving_licence', 'logbook', 'valuation_report', 'inspection_photos', 'proposal_form', 'police_abstract', 'damage_photos', 'repair_estimate',
   'assessor_report', 'repair_invoice', 'release_note', 'certificate', 'other'] as const;
-export const INSURANCE_CONSENT_VERSION = 'gereji-insurance-consent-2026-12';
+export const INSURANCE_CONSENT_VERSION = 'gulax-insurance-consent-2026-12';
 const LIVE_BINDING = ['accepted', 'bound', 'issued', 'delivered'];
 
 function send(reply: FastifyReply, e: unknown) {
@@ -61,7 +61,7 @@ function send(reply: FastifyReply, e: unknown) {
 type Parties = { request_id?: string | null; claim_id?: string | null; origin_tenant_id: string; provider_tenant_id?: string | null; workshop_tenant_id?: string | null };
 type NextActor = 'distributor' | 'insurer' | 'workshop' | 'customer' | null;
 async function event(trx: Trx, p: Parties, actorTenant: string, actor: string, kind: string, detail: Record<string, unknown>, next: NextActor) {
-  await trx.insertInto('gereji_ins_events' as any).values({ request_id: p.request_id ?? null, claim_id: p.claim_id ?? null, origin_tenant_id: p.origin_tenant_id,
+  await trx.insertInto('gulax_ins_events' as any).values({ request_id: p.request_id ?? null, claim_id: p.claim_id ?? null, origin_tenant_id: p.origin_tenant_id,
     provider_tenant_id: p.provider_tenant_id ?? null, workshop_tenant_id: p.workshop_tenant_id ?? null, actor_tenant_id: actorTenant, actor_id: actor, kind,
     detail: JSON.stringify(detail), next_actor: next }).execute();
 }
@@ -107,26 +107,26 @@ const productView = (p: any) => ({ ...p, addons: typeof p.addons === 'string' ? 
 
 async function loadRequest(trx: Trx, tenantId: string, id: string, as: 'origin' | 'any' = 'any') {
   const r = (as === 'origin'
-    ? (await sql<any>`select * from gereji_ins_requests where id = ${id} and origin_tenant_id = ${tenantId}`.execute(trx)).rows[0]
-    : (await sql<any>`select * from gereji_ins_requests q where q.id = ${id} and (q.origin_tenant_id = ${tenantId}
-        or exists (select 1 from gereji_ins_shares s where s.request_id = q.id and s.provider_tenant_id = ${tenantId}))`.execute(trx)).rows[0]);
+    ? (await sql<any>`select * from gulax_ins_requests where id = ${id} and origin_tenant_id = ${tenantId}`.execute(trx)).rows[0]
+    : (await sql<any>`select * from gulax_ins_requests q where q.id = ${id} and (q.origin_tenant_id = ${tenantId}
+        or exists (select 1 from gulax_ins_shares s where s.request_id = q.id and s.provider_tenant_id = ${tenantId}))`.execute(trx)).rows[0]);
   if (!r) throw new HttpError(404, 'Quote request not found');
   return r;
 }
 async function loadBinding(trx: Trx, tenantId: string, id: string, side: 'insurer' | 'distributor' | 'either') {
-  const b = (await sql<any>`select * from gereji_ins_bindings where id = ${id} and ${side === 'insurer' ? sql`provider_tenant_id = ${tenantId}` : side === 'distributor'
+  const b = (await sql<any>`select * from gulax_ins_bindings where id = ${id} and ${side === 'insurer' ? sql`provider_tenant_id = ${tenantId}` : side === 'distributor'
     ? sql`origin_tenant_id = ${tenantId}` : sql`(provider_tenant_id = ${tenantId} or origin_tenant_id = ${tenantId})`} for update`.execute(trx)).rows[0];
   if (!b) throw new HttpError(404, 'Policy binding not found');
   return b;
 }
 async function loadClaim(trx: Trx, tenantId: string, id: string, side: 'insurer' | 'workshop' | 'distributor' | 'any') {
-  const c = (await sql<any>`select * from gereji_ins_claims where id = ${id} and ${side === 'insurer' ? sql`provider_tenant_id = ${tenantId}` : side === 'workshop'
+  const c = (await sql<any>`select * from gulax_ins_claims where id = ${id} and ${side === 'insurer' ? sql`provider_tenant_id = ${tenantId}` : side === 'workshop'
     ? sql`workshop_tenant_id = ${tenantId}` : side === 'distributor' ? sql`origin_tenant_id = ${tenantId}`
     : sql`(provider_tenant_id = ${tenantId} or origin_tenant_id = ${tenantId} or workshop_tenant_id = ${tenantId})`} for update`.execute(trx)).rows[0];
   if (!c) throw new HttpError(404, 'Claim not found');
   return c;
 }
-const quoteOf = async (trx: Trx, b: any) => (await sql<any>`select * from gereji_ins_quotes where id = ${b.quote_id}`.execute(trx)).rows[0];
+const quoteOf = async (trx: Trx, b: any) => (await sql<any>`select * from gulax_ins_quotes where id = ${b.quote_id}`.execute(trx)).rows[0];
 
 async function reportingCurrency(trx: Trx, tenantId: string) {
   const ts = await trx.selectFrom('tenant_settings').select('settings').where('tenant_id', '=', tenantId).executeTakeFirst();
@@ -142,7 +142,7 @@ async function recordMoney(trx: Trx, tenantId: string, actor: string, m: {
   currency: string; account_code?: string | null; reference: string; request_key: string; occurred_on?: string; invoice_id?: string | null; exchange_rate?: number;
   legs: Leg[] | null; description: string;
 }) {
-  const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${m.request_key}`.execute(trx)).rows[0];
+  const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${m.request_key}`.execute(trx)).rows[0];
   if (prior) {
     if (prior.kind !== m.kind || Math.abs(num(prior.amount) - m.amount) > 0.005) throw new HttpError(409, 'That request key was already used for a different payment');
     return { row: prior, replayed: true };
@@ -161,11 +161,11 @@ async function recordMoney(trx: Trx, tenantId: string, actor: string, m: {
     const on = m.occurred_on ?? today();
     journal = await GLService.post(tenantId, {
       entryDate: new Date(`${on}T12:00:00Z`).toISOString(), description: m.description, reference: m.reference, sourceModule: 'AR',
-      sourceId: m.binding_id ?? m.claim_id ?? undefined, createdBy: actor, postingKey: `gereji-ins:${m.kind}:${m.request_key}`,
+      sourceId: m.binding_id ?? m.claim_id ?? undefined, createdBy: actor, postingKey: `gereji-ins:${m.kind}:${m.request_key}` /* stable idempotency key: kept from before the rename so a retry never double-posts */,
       lines: m.legs.map(l => ({ accountCode: l.code, debit: r2((l.debit ?? 0) * rate), credit: r2((l.credit ?? 0) * rate), description: l.description, dimensions: dims, ...meta })),
     } as any, trx);
   }
-  const row = (await sql<any>`insert into gereji_ins_money (binding_id, claim_id, origin_tenant_id, provider_tenant_id, recorded_by_tenant, kind, amount, commission, currency,
+  const row = (await sql<any>`insert into gulax_ins_money (binding_id, claim_id, origin_tenant_id, provider_tenant_id, recorded_by_tenant, kind, amount, commission, currency,
       account_code, reference, journal_id, invoice_id, request_key, recorded_by, occurred_on)
     values (${m.binding_id ?? null}, ${m.claim_id ?? null}, ${m.origin_tenant_id}, ${m.provider_tenant_id}, ${tenantId}, ${m.kind}, ${m.amount}, ${m.commission ?? 0}, ${m.currency},
       ${m.account_code ?? null}, ${m.reference}, ${journal}, ${m.invoice_id ?? null}, ${m.request_key}, ${actor}, ${m.occurred_on ?? today()}) returning *`.execute(trx)).rows[0];
@@ -176,15 +176,15 @@ async function recordMoney(trx: Trx, tenantId: string, actor: string, m: {
  *  approved cancellation refunds, less what has been refunded. */
 async function refundOwed(trx: Trx, b: any) {
   if (['declined', 'issuance_failed', 'expired'].includes(b.stage)) return r2(num(b.premium_collected) - num(b.premium_refunded));
-  const e = (await sql<{ s: string }>`select coalesce(sum(-premium_delta), 0)::text as s from gereji_ins_endorsements where binding_id = ${b.id} and status = 'approved' and premium_delta < 0`.execute(trx)).rows[0];
+  const e = (await sql<{ s: string }>`select coalesce(sum(-premium_delta), 0)::text as s from gulax_ins_endorsements where binding_id = ${b.id} and status = 'approved' and premium_delta < 0`.execute(trx)).rows[0];
   return r2(Math.max(0, num(e.s) - num(b.premium_refunded)));
 }
 async function refreshCollection(trx: Trx, id: string) {
-  const b = (await sql<any>`select * from gereji_ins_bindings where id = ${id}`.execute(trx)).rows[0];
+  const b = (await sql<any>`select * from gulax_ins_bindings where id = ${id}`.execute(trx)).rows[0];
   const owed = await refundOwed(trx, b);
   const collected = num(b.premium_collected), refunded = num(b.premium_refunded), due = num(b.premium_due);
   const status = owed > 0.005 ? 'refund_due' : refunded > 0 && collected - refunded <= 0.005 ? 'refunded' : collected >= due - 0.005 ? 'collected' : collected > 0 ? 'partial' : 'unpaid';
-  await sql`update gereji_ins_bindings set collection_status = ${status}, updated_at = now() where id = ${id}`.execute(trx);
+  await sql`update gulax_ins_bindings set collection_status = ${status}, updated_at = now() where id = ${id}`.execute(trx);
   return status;
 }
 
@@ -206,7 +206,7 @@ function bindingNext(b: any, owed: number): { actor: NextActor; action: string }
 
 // ── Platform: insurer verification (SuperAdmin) ─────────────────────────────
 
-export async function gerejiInsuranceProviderAdminRoutes(server: FastifyInstance) {
+export async function gulaxInsuranceProviderAdminRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
   server.post('/providers/:id/verify', async (request, reply) => {
     try {
@@ -214,11 +214,11 @@ export async function gerejiInsuranceProviderAdminRoutes(server: FastifyInstance
       const { id } = z.object({ id: uuid }).parse(request.params);
       const b = z.object({ decision: z.enum(['verified', 'rejected']), note: z.string().trim().min(5).max(1000) }).parse(request.body);
       // Platform-level write on another tenant's profile: the narrow, audited dbPlatform use.
-      const r = await dbPlatform.updateTable('gereji_ins_providers' as any).set({ verification_status: b.decision, verified_at: new Date(), verified_by: request.user.sub,
+      const r = await dbPlatform.updateTable('gulax_ins_providers' as any).set({ verification_status: b.decision, verified_at: new Date(), verified_by: request.user.sub,
         verification_note: b.note, updated_at: new Date() }).where('id', '=', id).returning(['id', 'provider_tenant_id', 'verification_status']).executeTakeFirst() as any;
       if (!r) throw new HttpError(404, 'Insurer not found');
-      await dbPlatform.insertInto('staff_audit_log').values({ actor_user_id: request.user.sub, action: `gereji.insurance.provider.${b.decision}`, target_type: 'gereji_ins_provider',
-        target_id: id, tenant_id: r.provider_tenant_id, app_id: 'gereji', purpose: 'insurer verification', outcome: 'ok', detail: JSON.stringify({ note: b.note }),
+      await dbPlatform.insertInto('staff_audit_log').values({ actor_user_id: request.user.sub, action: `gulax.insurance.provider.${b.decision}`, target_type: 'gulax_ins_provider',
+        target_id: id, tenant_id: r.provider_tenant_id, app_id: 'gulax', purpose: 'insurer verification', outcome: 'ok', detail: JSON.stringify({ note: b.note }),
         ip_address: request.ip ?? null, request_id: String(request.id ?? '') || null }).execute();
       return { provider: r };
     } catch (e) { return send(reply, e); }
@@ -226,22 +226,22 @@ export async function gerejiInsuranceProviderAdminRoutes(server: FastifyInstance
   server.get('/providers', async (request, reply) => {
     try {
       if (request.user.role !== 'SUPER_ADMIN') throw new HttpError(403, 'Platform only');
-      return { providers: await dbPlatform.selectFrom('gereji_ins_providers' as any).selectAll().orderBy('created_at', 'desc').execute() };
+      return { providers: await dbPlatform.selectFrom('gulax_ins_providers' as any).selectAll().orderBy('created_at', 'desc').execute() };
     } catch (e) { return send(reply, e); }
   });
 }
 
 // ── Workspace routes ────────────────────────────────────────────────────────
 
-export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
+export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
-  server.addHook('preHandler', requireEntitlement('gereji'));
+  server.addHook('preHandler', requireEntitlement('gulax'));
 
   // ── Insurer: profile ──────────────────────────────────────────────────────
   server.get('/provider', async (request, reply) => {
     try {
       return await withTenant(T(request), async trx => ({
-        provider: await trx.selectFrom('gereji_ins_providers' as any).selectAll().where('provider_tenant_id', '=', T(request)).executeTakeFirst() ?? null,
+        provider: await trx.selectFrom('gulax_ins_providers' as any).selectAll().where('provider_tenant_id', '=', T(request)).executeTakeFirst() ?? null,
       }));
     } catch (e) { return send(reply, e); }
   });
@@ -253,14 +253,14 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         jurisdictions: z.array(z.string().length(2)).max(20).default([]), contact_email: z.string().email().optional(), contact_phone: z.string().max(40).optional() }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const existing = await trx.selectFrom('gereji_ins_providers' as any).select(['id', 'licence_ref']).where('provider_tenant_id', '=', tenantId).executeTakeFirst() as any;
+        const existing = await trx.selectFrom('gulax_ins_providers' as any).select(['id', 'licence_ref']).where('provider_tenant_id', '=', tenantId).executeTakeFirst() as any;
         const vals = { display_name: b.display_name, kind: b.kind, licence_ref: b.licence_ref ?? null, jurisdictions: b.jurisdictions, contact_email: b.contact_email ?? null,
           contact_phone: b.contact_phone ?? null, updated_at: new Date() };
         const row = existing
           // A changed licence goes back to the platform for verification (and out of the marketplace).
-          ? await trx.updateTable('gereji_ins_providers' as any).set({ ...vals, ...(b.licence_ref !== undefined && b.licence_ref !== existing.licence_ref ? { verification_status: 'pending', status: 'draft' } : {}) })
+          ? await trx.updateTable('gulax_ins_providers' as any).set({ ...vals, ...(b.licence_ref !== undefined && b.licence_ref !== existing.licence_ref ? { verification_status: 'pending', status: 'draft' } : {}) })
             .where('provider_tenant_id', '=', tenantId).returningAll().executeTakeFirstOrThrow()
-          : await trx.insertInto('gereji_ins_providers' as any).values({ ...vals, provider_tenant_id: tenantId, verification_status: 'pending', created_by: request.user.sub })
+          : await trx.insertInto('gulax_ins_providers' as any).values({ ...vals, provider_tenant_id: tenantId, verification_status: 'pending', created_by: request.user.sub })
             .returningAll().executeTakeFirstOrThrow();
         return { provider: row };
       });
@@ -273,10 +273,10 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ publish: z.boolean() }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const p = await trx.selectFrom('gereji_ins_providers' as any).selectAll().where('provider_tenant_id', '=', tenantId).executeTakeFirst() as any;
+        const p = await trx.selectFrom('gulax_ins_providers' as any).selectAll().where('provider_tenant_id', '=', tenantId).executeTakeFirst() as any;
         if (!p) throw new HttpError(404, 'Set up your insurer profile first');
         if (b.publish && p.verification_status !== 'verified') throw new HttpError(409, 'The platform has to verify your licence before you appear in the marketplace');
-        return { provider: await trx.updateTable('gereji_ins_providers' as any).set({ status: b.publish ? 'published' : 'draft', updated_at: new Date() })
+        return { provider: await trx.updateTable('gulax_ins_providers' as any).set({ status: b.publish ? 'published' : 'draft', updated_at: new Date() })
           .where('provider_tenant_id', '=', tenantId).returningAll().executeTakeFirstOrThrow() };
       });
     } catch (e) { return send(reply, e); }
@@ -301,7 +301,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
     try {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => ({
-        products: (await trx.selectFrom('gereji_ins_products' as any).selectAll().where('provider_tenant_id', '=', tenantId).orderBy('product_key').orderBy('version', 'desc').execute()).map(productView),
+        products: (await trx.selectFrom('gulax_ins_products' as any).selectAll().where('provider_tenant_id', '=', tenantId).orderBy('product_key').orderBy('version', 'desc').execute()).map(productView),
       }));
     } catch (e) { return send(reply, e); }
   });
@@ -313,9 +313,9 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       if (b.max_sum_insured < b.min_sum_insured) throw new HttpError(400, 'The maximum sum insured must not be below the minimum');
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
-        const last = await trx.selectFrom('gereji_ins_products' as any).select(sql<number>`coalesce(max(version), 0)`.as('v')).where('provider_tenant_id', '=', tenantId)
+        const last = await trx.selectFrom('gulax_ins_products' as any).select(sql<number>`coalesce(max(version), 0)`.as('v')).where('provider_tenant_id', '=', tenantId)
           .where('product_key', '=', b.product_key).executeTakeFirst() as any;
-        return trx.insertInto('gereji_ins_products' as any).values({ ...b, limits: JSON.stringify(b.limits), addons: JSON.stringify(b.addons), provider_tenant_id: tenantId,
+        return trx.insertInto('gulax_ins_products' as any).values({ ...b, limits: JSON.stringify(b.limits), addons: JSON.stringify(b.addons), provider_tenant_id: tenantId,
           version: Number(last?.v ?? 0) + 1, status: 'draft', created_by: request.user.sub }).returningAll().executeTakeFirstOrThrow();
       });
       reply.status(201);
@@ -329,17 +329,17 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const { id, action } = z.object({ id: uuid, action: z.enum(['publish', 'withdraw']) }).parse(request.params);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const p = await trx.selectFrom('gereji_ins_products' as any).selectAll().where('provider_tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst() as any;
+        const p = await trx.selectFrom('gulax_ins_products' as any).selectAll().where('provider_tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst() as any;
         if (!p) throw new HttpError(404, 'Product not found');
         if (action === 'publish') {
           if (p.status !== 'draft') throw new HttpError(409, `This version is ${p.status}`);
-          await trx.updateTable('gereji_ins_products' as any).set({ status: 'withdrawn', withdrawn_at: new Date() }).where('provider_tenant_id', '=', tenantId)
+          await trx.updateTable('gulax_ins_products' as any).set({ status: 'withdrawn', withdrawn_at: new Date() }).where('provider_tenant_id', '=', tenantId)
             .where('product_key', '=', p.product_key).where('status', '=', 'published').execute();
-          return { product: productView(await trx.updateTable('gereji_ins_products' as any).set({ status: 'published', published_at: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow()) };
+          return { product: productView(await trx.updateTable('gulax_ins_products' as any).set({ status: 'published', published_at: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow()) };
         }
         if (p.status !== 'published') throw new HttpError(409, 'Only a published version can be withdrawn');
         // Withdrawal stops new quotes; quotes already given stay valid until their own expiry.
-        return { product: productView(await trx.updateTable('gereji_ins_products' as any).set({ status: 'withdrawn', withdrawn_at: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow()) };
+        return { product: productView(await trx.updateTable('gulax_ins_products' as any).set({ status: 'withdrawn', withdrawn_at: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow()) };
       });
     } catch (e) { return send(reply, e); }
   });
@@ -353,7 +353,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       const d = await dbPlatform.selectFrom('tenants').select(['id', 'name']).where('slug', '=', b.distributor_workspace).executeTakeFirst();
       if (!d || d.id === tenantId) throw new HttpError(404, 'No workspace with that address');
-      const out = await withTenant(tenantId, trx => trx.insertInto('gereji_ins_distributors' as any).values({ provider_tenant_id: tenantId, distributor_tenant_id: d.id, role: b.role,
+      const out = await withTenant(tenantId, trx => trx.insertInto('gulax_ins_distributors' as any).values({ provider_tenant_id: tenantId, distributor_tenant_id: d.id, role: b.role,
         commission_pct: b.commission_pct, may_collect_premium: b.may_collect_premium, status: b.status, granted_by: request.user.sub })
         .onConflict(oc => oc.columns(['provider_tenant_id', 'distributor_tenant_id']).doUpdateSet({ role: b.role, commission_pct: b.commission_pct, may_collect_premium: b.may_collect_premium,
           status: b.status, updated_at: new Date() })).returningAll().executeTakeFirstOrThrow());
@@ -366,8 +366,8 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
     try {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => ({
-        authorisations: (await sql<any>`select d.*, t.name as distributor_name, v.display_name as insurer_name from gereji_ins_distributors d join tenants t on t.id = d.distributor_tenant_id
-          left join gereji_ins_providers v on v.provider_tenant_id = d.provider_tenant_id where d.provider_tenant_id = ${tenantId} or d.distributor_tenant_id = ${tenantId} order by d.created_at desc`.execute(trx)).rows,
+        authorisations: (await sql<any>`select d.*, t.name as distributor_name, v.display_name as insurer_name from gulax_ins_distributors d join tenants t on t.id = d.distributor_tenant_id
+          left join gulax_ins_providers v on v.provider_tenant_id = d.provider_tenant_id where d.provider_tenant_id = ${tenantId} or d.distributor_tenant_id = ${tenantId} order by d.created_at desc`.execute(trx)).rows,
       }));
     } catch (e) { return send(reply, e); }
   });
@@ -381,9 +381,9 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const rows = (await sql<any>`select p.*, v.display_name as insurer_name, v.kind as insurer_kind, d.status as dist_status, d.commission_pct as dist_commission, d.may_collect_premium
-          from gereji_ins_products p
-          join gereji_ins_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
-          left join gereji_ins_distributors d on d.provider_tenant_id = p.provider_tenant_id and d.distributor_tenant_id = ${tenantId}
+          from gulax_ins_products p
+          join gulax_ins_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
+          left join gulax_ins_distributors d on d.provider_tenant_id = p.provider_tenant_id and d.distributor_tenant_id = ${tenantId}
           where p.status = 'published' and p.currency = ${q.currency} and ${q.asset_class} = any(p.asset_classes)
             ${q.cover_type ? sql`and p.cover_type = ${q.cover_type}` : sql``}
           order by p.base_rate_pct`.execute(trx)).rows.map(productView);
@@ -420,15 +420,15 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       if (b.cover_start < today()) throw new HttpError(400, 'Cover can\'t start in the past');
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
-        const replay = (await sql<any>`select * from gereji_ins_requests where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const replay = (await sql<any>`select * from gulax_ins_requests where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (replay) return { request: replay, replayed: true };
         // Carry forward what this workspace already holds; never re-key it.
         let carry: Record<string, any> = {};
         if (b.source === 'finance_application') {
           if (!b.finance_application_id) throw new HttpError(400, 'Choose the financing application');
-          const a = (await sql<any>`select * from gereji_finance_applications where id = ${b.finance_application_id} and origin_tenant_id = ${tenantId}`.execute(trx)).rows[0];
+          const a = (await sql<any>`select * from gulax_finance_applications where id = ${b.finance_application_id} and origin_tenant_id = ${tenantId}`.execute(trx)).rows[0];
           if (!a) throw new HttpError(404, 'Financing application not found in your workspace');
-          const lender = (await sql<any>`select v.display_name from gereji_finance_agreements g join gereji_finance_providers v on v.provider_tenant_id = g.provider_tenant_id
+          const lender = (await sql<any>`select v.display_name from gulax_finance_agreements g join gulax_finance_providers v on v.provider_tenant_id = g.provider_tenant_id
             where g.application_id = ${a.id} and g.origin_tenant_id = ${tenantId} and g.stage not in ('cancelled','disbursement_failed') limit 1`.execute(trx)).rows[0];
           carry = { customer_id: a.customer_id, holder_name: a.applicant_name, holder_phone: a.applicant_phone, holder_email: a.applicant_email, holder_id_number: a.applicant_id_number,
             asset_class: a.asset_class, asset_description: a.vehicle_description, asset_identifier: a.vehicle_identifier, sum_insured: num(a.cash_price), currency: a.currency,
@@ -451,8 +451,8 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           interested_party: b.interested_party ?? carry.interested_party ?? null,
         };
         if (!vals.asset_class || !vals.asset_description || !vals.sum_insured || !vals.currency) throw new HttpError(400, 'Give the asset class, description, sum insured and currency');
-        const number = await nextNumber(trx, 'gereji_ins_requests', 'request_number', 'origin_tenant_id', tenantId, 'IQ');
-        const row = (await sql<any>`insert into gereji_ins_requests (origin_tenant_id, request_number, source, customer_id, holder_name, holder_phone, holder_email, holder_id_number,
+        const number = await nextNumber(trx, 'gulax_ins_requests', 'request_number', 'origin_tenant_id', tenantId, 'IQ');
+        const row = (await sql<any>`insert into gulax_ins_requests (origin_tenant_id, request_number, source, customer_id, holder_name, holder_phone, holder_email, holder_id_number,
             asset_id, asset_class, asset_description, asset_identifier, asset_year, use_type, sum_insured, currency, cover_type, cover_start, finance_application_id, interested_party,
             request_key, created_by)
           values (${tenantId}, ${number}, ${b.source}, ${customerId}, ${vals.holder_name}, ${vals.holder_phone}, ${vals.holder_email}, ${vals.holder_id_number}, ${vals.asset_id},
@@ -474,7 +474,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const out = await withTenant(tenantId, async trx => {
         const r = await loadRequest(trx, tenantId, id, 'origin');
         if (['withdrawn', 'expired'].includes(r.status)) throw new HttpError(409, `This request is ${r.status}`);
-        return (await sql<any>`insert into gereji_ins_documents (request_id, owner_tenant_id, origin_tenant_id, kind, file_name, file_ref, uploaded_by)
+        return (await sql<any>`insert into gulax_ins_documents (request_id, owner_tenant_id, origin_tenant_id, kind, file_name, file_ref, uploaded_by)
           values (${id}, ${tenantId}, ${tenantId}, ${b.kind}, ${b.file_name}, ${b.file_ref}, ${request.user.sub}) returning *`.execute(trx)).rows[0];
       });
       reply.status(201);
@@ -493,15 +493,15 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (r.status !== 'draft' && r.status !== 'submitted') throw new HttpError(409, `This request is ${r.status}`);
         let created = 0;
         for (const l of b.insurers) {
-          const p = (await sql<any>`select p.*, d.status as dist_status from gereji_ins_products p
-            join gereji_ins_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
-            left join gereji_ins_distributors d on d.provider_tenant_id = p.provider_tenant_id and d.distributor_tenant_id = ${tenantId}
+          const p = (await sql<any>`select p.*, d.status as dist_status from gulax_ins_products p
+            join gulax_ins_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
+            left join gulax_ins_distributors d on d.provider_tenant_id = p.provider_tenant_id and d.distributor_tenant_id = ${tenantId}
             where p.id = ${l.product_id} and p.status = 'published'`.execute(trx)).rows[0];
           if (!p) throw new HttpError(404, 'That insurance product is not available');
           if (p.dist_status !== 'active') throw new HttpError(403, 'Your workspace is not authorised to distribute that insurer\'s products');
           if (!p.asset_classes.includes(r.asset_class) || p.currency !== r.currency) throw new HttpError(409, 'That product does not cover this asset');
           if (num(r.sum_insured) < num(p.min_sum_insured) || num(r.sum_insured) > num(p.max_sum_insured)) throw new HttpError(409, 'The sum insured is outside that product\'s limits');
-          const share = (await sql<any>`insert into gereji_ins_shares (request_id, origin_tenant_id, provider_tenant_id, product_id, document_kinds)
+          const share = (await sql<any>`insert into gulax_ins_shares (request_id, origin_tenant_id, provider_tenant_id, product_id, document_kinds)
             values (${id}, ${tenantId}, ${p.provider_tenant_id}, ${p.id}, ${l.document_kinds}) on conflict (request_id, provider_tenant_id) do nothing returning id`.execute(trx)).rows[0];
           if (share) {
             created++;
@@ -509,7 +509,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
               { product: p.name, version: p.version, documents: l.document_kinds }, 'insurer');
           }
         }
-        await sql`update gereji_ins_requests set status = 'submitted', consent_text_version = ${b.consent.text_version}, consent_given_at = now(),
+        await sql`update gulax_ins_requests set status = 'submitted', consent_text_version = ${b.consent.text_version}, consent_given_at = now(),
           consent_recorded_by = ${request.user.sub}, updated_at = now() where id = ${id} and origin_tenant_id = ${tenantId} and status = 'draft'`.execute(trx);
         return { shares_created: created };
       });
@@ -523,14 +523,14 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const r = await loadRequest(trx, tenantId, id, 'origin');
-        const live = (await sql<any>`select id, stage from gereji_ins_bindings where request_id = ${id} and stage = any(${['bound', 'issued', 'delivered']})`.execute(trx)).rows[0];
+        const live = (await sql<any>`select id, stage from gulax_ins_bindings where request_id = ${id} and stage = any(${['bound', 'issued', 'delivered']})`.execute(trx)).rows[0];
         if (live) throw new HttpError(409, `A policy is already ${live.stage} for this request; cancel the policy instead`);
         if (['withdrawn', 'expired'].includes(r.status)) return { status: r.status, replayed: true };
-        await sql`update gereji_ins_bindings set stage = 'expired', updated_at = now() where request_id = ${id} and stage = 'accepted'`.execute(trx);
-        await sql`update gereji_ins_quotes set status = 'withdrawn' where request_id = ${id} and status = 'open'`.execute(trx);
-        await sql`update gereji_ins_shares set status = 'withdrawn', updated_at = now() where request_id = ${id} and status not in ('declined','withdrawn')`.execute(trx);
-        await sql`update gereji_ins_requests set status = 'withdrawn', updated_at = now() where id = ${id}`.execute(trx);
-        const shares = (await sql<any>`select provider_tenant_id from gereji_ins_shares where request_id = ${id}`.execute(trx)).rows;
+        await sql`update gulax_ins_bindings set stage = 'expired', updated_at = now() where request_id = ${id} and stage = 'accepted'`.execute(trx);
+        await sql`update gulax_ins_quotes set status = 'withdrawn' where request_id = ${id} and status = 'open'`.execute(trx);
+        await sql`update gulax_ins_shares set status = 'withdrawn', updated_at = now() where request_id = ${id} and status not in ('declined','withdrawn')`.execute(trx);
+        await sql`update gulax_ins_requests set status = 'withdrawn', updated_at = now() where id = ${id}`.execute(trx);
+        const shares = (await sql<any>`select provider_tenant_id from gulax_ins_shares where request_id = ${id}`.execute(trx)).rows;
         for (const s of shares) await event(trx, { request_id: id, origin_tenant_id: tenantId, provider_tenant_id: s.provider_tenant_id }, tenantId, request.user.sub, 'withdrawn', { reason: b.reason }, null);
         return { status: 'withdrawn' };
       });
@@ -542,14 +542,14 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const originated = (await sql<any>`select q.id, q.request_number, q.source, q.holder_name, q.asset_description, q.asset_class, q.sum_insured, q.currency, q.cover_type, q.status,
-            q.created_at, (select count(*)::int from gereji_ins_shares s where s.request_id = q.id) as insurers,
-            (select count(*)::int from gereji_ins_quotes o where o.request_id = q.id and o.status = 'open' and o.valid_until > now()) as open_quotes,
-            (select b.stage from gereji_ins_bindings b where b.request_id = q.id order by b.created_at desc limit 1) as binding_stage
-          from gereji_ins_requests q where q.origin_tenant_id = ${tenantId} order by q.created_at desc limit 200`.execute(trx)).rows;
+            q.created_at, (select count(*)::int from gulax_ins_shares s where s.request_id = q.id) as insurers,
+            (select count(*)::int from gulax_ins_quotes o where o.request_id = q.id and o.status = 'open' and o.valid_until > now()) as open_quotes,
+            (select b.stage from gulax_ins_bindings b where b.request_id = q.id order by b.created_at desc limit 1) as binding_stage
+          from gulax_ins_requests q where q.origin_tenant_id = ${tenantId} order by q.created_at desc limit 200`.execute(trx)).rows;
         const received = (await sql<any>`select s.id as share_id, s.status as share_status, q.id, q.request_number, q.holder_name, q.asset_description, q.asset_class, q.sum_insured, q.currency,
             q.cover_type, q.status, s.created_at, t.name as distributor_name,
-            (select b.stage from gereji_ins_bindings b where b.request_id = q.id and b.provider_tenant_id = ${tenantId} order by b.created_at desc limit 1) as binding_stage
-          from gereji_ins_shares s join gereji_ins_requests q on q.id = s.request_id join tenants t on t.id = s.origin_tenant_id
+            (select b.stage from gulax_ins_bindings b where b.request_id = q.id and b.provider_tenant_id = ${tenantId} order by b.created_at desc limit 1) as binding_stage
+          from gulax_ins_shares s join gulax_ins_requests q on q.id = s.request_id join tenants t on t.id = s.origin_tenant_id
           where s.provider_tenant_id = ${tenantId} order by s.created_at desc limit 200`.execute(trx)).rows;
         return { originated, received };
       });
@@ -562,30 +562,30 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         // Lazy expiry: an open quote past its validity is shown, and stored, as expired.
-        await sql`update gereji_ins_quotes set status = 'expired' where request_id = ${id} and status = 'open' and valid_until < now()
+        await sql`update gulax_ins_quotes set status = 'expired' where request_id = ${id} and status = 'open' and valid_until < now()
           and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId})`.execute(trx);
         const r = await loadRequest(trx, tenantId, id);
         const isOrigin = r.origin_tenant_id === tenantId;
         const shareFilter = isOrigin ? sql`` : sql`and s.provider_tenant_id = ${tenantId}`;
-        const shares = (await sql<any>`select s.*, v.display_name as insurer_name, p.name as product_name, p.version as product_version from gereji_ins_shares s
-          left join gereji_ins_providers v on v.provider_tenant_id = s.provider_tenant_id join gereji_ins_products p on p.id = s.product_id
+        const shares = (await sql<any>`select s.*, v.display_name as insurer_name, p.name as product_name, p.version as product_version from gulax_ins_shares s
+          left join gulax_ins_providers v on v.provider_tenant_id = s.provider_tenant_id join gulax_ins_products p on p.id = s.product_id
           where s.request_id = ${id} ${shareFilter} order by s.created_at`.execute(trx)).rows;
-        const quotes = (await sql<any>`select * from gereji_ins_quotes where request_id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) order by created_at`.execute(trx)).rows;
-        const bindings = (await sql<any>`select * from gereji_ins_bindings where request_id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) order by created_at`.execute(trx)).rows;
+        const quotes = (await sql<any>`select * from gulax_ins_quotes where request_id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) order by created_at`.execute(trx)).rows;
+        const bindings = (await sql<any>`select * from gulax_ins_bindings where request_id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) order by created_at`.execute(trx)).rows;
         const out = [];
         for (const b of bindings) {
           const owed = await refundOwed(trx, b);
           out.push({ ...b, refund_owed: owed, next: bindingNext(b, owed),
-            endorsements: (await sql<any>`select * from gereji_ins_endorsements where binding_id = ${b.id} order by seq`.execute(trx)).rows,
+            endorsements: (await sql<any>`select * from gulax_ins_endorsements where binding_id = ${b.id} order by seq`.execute(trx)).rows,
             money: (await sql<any>`select m.id, m.kind, m.amount, m.commission, m.currency, m.reference, m.occurred_on, m.recorded_by_tenant, m.journal_id,
                 (m.recorded_by_tenant = ${tenantId}) as mine,
-                exists (select 1 from gereji_ins_money a where a.request_key = 'ack-' || m.id::text) as acknowledged
-              from gereji_ins_money m where m.binding_id = ${b.id} and m.claim_id is null order by m.created_at`.execute(trx)).rows,
+                exists (select 1 from gulax_ins_money a where a.request_key = 'ack-' || m.id::text) as acknowledged
+              from gulax_ins_money m where m.binding_id = ${b.id} and m.claim_id is null order by m.created_at`.execute(trx)).rows,
             claims: (await sql<any>`select id, claim_ref, status, claimed_amount, approved_amount, excess_amount, insurer_payable, insurer_settled, customer_payable, customer_settled
-              from gereji_ins_claims where binding_id = ${b.id} order by created_at`.execute(trx)).rows });
+              from gulax_ins_claims where binding_id = ${b.id} order by created_at`.execute(trx)).rows });
         }
-        const documents = (await sql<any>`select id, kind, file_name, file_ref, created_at from gereji_ins_documents where request_id = ${id}`.execute(trx)).rows;   // RLS: consented kinds only for insurers
-        const events = (await sql<any>`select kind, detail, next_actor, actor_tenant_id, created_at from gereji_ins_events where request_id = ${id}
+        const documents = (await sql<any>`select id, kind, file_name, file_ref, created_at from gulax_ins_documents where request_id = ${id}`.execute(trx)).rows;   // RLS: consented kinds only for insurers
+        const events = (await sql<any>`select kind, detail, next_actor, actor_tenant_id, created_at from gulax_ins_events where request_id = ${id}
           and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) order by created_at`.execute(trx)).rows;
         // An insurer sees the holder's identity number only under the customer's recorded consent.
         const request_ = isOrigin ? r : { ...r, holder_id_number: r.consent_given_at ? r.holder_id_number : null };
@@ -602,16 +602,16 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ note: z.string().trim().min(5).max(2000) }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const s = (await sql<any>`select * from gereji_ins_shares where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
+        const s = (await sql<any>`select * from gulax_ins_shares where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
         if (!s) throw new HttpError(404, 'Quote request not found');
         if (['declined', 'withdrawn', 'expired'].includes(s.status)) throw new HttpError(409, `This request is ${s.status}`);
         if (action === 'request-info') {
-          await sql`update gereji_ins_shares set status = 'info_requested', info_request = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_shares set status = 'info_requested', info_request = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { request_id: s.request_id, origin_tenant_id: s.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'information_requested', { question: b.note }, 'distributor');
           return { status: 'info_requested' };
         }
-        await sql`update gereji_ins_shares set status = 'declined', decision_note = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
-        await sql`update gereji_ins_quotes set status = 'withdrawn' where share_id = ${id} and status = 'open'`.execute(trx);
+        await sql`update gulax_ins_shares set status = 'declined', decision_note = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_quotes set status = 'withdrawn' where share_id = ${id} and status = 'open'`.execute(trx);
         await event(trx, { request_id: s.request_id, origin_tenant_id: s.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'declined', { reason: b.note }, null);
         return { status: 'declined' };
       });
@@ -624,10 +624,10 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ answer: z.string().trim().min(2).max(4000) }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const s = (await sql<any>`select * from gereji_ins_shares where id = ${id} and origin_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
+        const s = (await sql<any>`select * from gulax_ins_shares where id = ${id} and origin_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
         if (!s) throw new HttpError(404, 'Not found');
         if (s.status !== 'info_requested') throw new HttpError(409, 'The insurer has not asked for anything');
-        await sql`update gereji_ins_shares set status = 'received', updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_shares set status = 'received', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { request_id: s.request_id, origin_tenant_id: tenantId, provider_tenant_id: s.provider_tenant_id }, tenantId, request.user.sub, 'information_provided', { answer: b.answer }, 'insurer');
         return { status: 'received' };
       });
@@ -642,28 +642,28 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         conditions: z.array(z.string().trim().min(3).max(300)).max(20).default([]), valid_days: z.number().int().min(1).max(90).optional() }).parse(request.body);
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
-        const s = (await sql<any>`select * from gereji_ins_shares where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
+        const s = (await sql<any>`select * from gulax_ins_shares where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
         if (!s) throw new HttpError(404, 'Quote request not found');
         if (['declined', 'withdrawn', 'expired'].includes(s.status)) throw new HttpError(409, `This request is ${s.status}`);
         const r = await loadRequest(trx, tenantId, s.request_id);
         if (['withdrawn', 'expired'].includes(r.status)) throw new HttpError(409, `The distributor ${r.status} this request`);
-        const p = productView((await sql<any>`select * from gereji_ins_products where id = ${s.product_id} and provider_tenant_id = ${tenantId}`.execute(trx)).rows[0]);
-        const d = (await sql<any>`select commission_pct from gereji_ins_distributors where provider_tenant_id = ${tenantId} and distributor_tenant_id = ${s.origin_tenant_id} and status = 'active'`.execute(trx)).rows[0];
+        const p = productView((await sql<any>`select * from gulax_ins_products where id = ${s.product_id} and provider_tenant_id = ${tenantId}`.execute(trx)).rows[0]);
+        const d = (await sql<any>`select commission_pct from gulax_ins_distributors where provider_tenant_id = ${tenantId} and distributor_tenant_id = ${s.origin_tenant_id} and status = 'active'`.execute(trx)).rows[0];
         if (!d) throw new HttpError(409, 'That workspace is no longer an authorised distributor');
         // The quote binds the coverage terms of the version that was shared, even if a newer one is published since.
         const price = priceInsurance({ base_rate_pct: b.base_rate_pct ?? num(p.base_rate_pct), min_premium: num(p.min_premium), policy_fee: num(p.policy_fee), levy_pct: num(p.levy_pct),
           addons: p.addons }, num(r.sum_insured), b.addons);
         const coverStart = String(r.cover_start instanceof Date ? r.cover_start.toISOString().slice(0, 10) : r.cover_start).slice(0, 10);
-        const last = (await sql<{ v: number }>`select coalesce(max(version), 0)::int as v from gereji_ins_quotes where share_id = ${id}`.execute(trx)).rows[0].v;
-        await sql`update gereji_ins_quotes set status = 'superseded' where share_id = ${id} and status = 'open'`.execute(trx);
+        const last = (await sql<{ v: number }>`select coalesce(max(version), 0)::int as v from gulax_ins_quotes where share_id = ${id}`.execute(trx)).rows[0].v;
+        await sql`update gulax_ins_quotes set status = 'superseded' where share_id = ${id} and status = 'open'`.execute(trx);
         const validUntil = new Date(Date.now() + (b.valid_days ?? p.quote_valid_days) * 86400000);
-        const q = (await sql<any>`insert into gereji_ins_quotes (share_id, request_id, origin_tenant_id, provider_tenant_id, product_id, version, currency, sum_insured, cover_type, cover_start,
+        const q = (await sql<any>`insert into gulax_ins_quotes (share_id, request_id, origin_tenant_id, provider_tenant_id, product_id, version, currency, sum_insured, cover_type, cover_start,
             cover_end, base_premium, addons, addons_premium, levy, policy_fee, total_payable, excess_pct, excess_min, limits, exclusions, terms_text, commission_pct, conditions, valid_until, created_by)
           values (${id}, ${r.id}, ${s.origin_tenant_id}, ${tenantId}, ${p.id}, ${last + 1}, ${p.currency}, ${r.sum_insured}, ${p.cover_type}, ${coverStart},
             ${addMonths(coverStart, p.term_months)}, ${price.base_premium}, ${JSON.stringify(price.addons)}, ${price.addons_premium}, ${price.levy}, ${price.policy_fee}, ${price.total_payable},
             ${p.excess_pct}, ${p.excess_min}, ${JSON.stringify(p.limits)}, ${p.exclusions}, ${p.terms_text}, ${d.commission_pct}, ${JSON.stringify(b.conditions)}, ${validUntil}, ${request.user.sub})
           returning *`.execute(trx)).rows[0];
-        await sql`update gereji_ins_shares set status = 'quoted', updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_shares set status = 'quoted', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { request_id: r.id, origin_tenant_id: s.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, last ? 'quote_revised' : 'quoted',
           { version: q.version, total_payable: price.total_payable }, 'customer');
         return q;
@@ -679,10 +679,10 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const { id } = z.object({ id: uuid }).parse(request.params);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const q = (await sql<any>`select * from gereji_ins_quotes where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
+        const q = (await sql<any>`select * from gulax_ins_quotes where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
         if (!q) throw new HttpError(404, 'Quote not found');
         if (q.status !== 'open') throw new HttpError(409, `This quote is ${q.status}`);
-        await sql`update gereji_ins_quotes set status = 'withdrawn' where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_quotes set status = 'withdrawn' where id = ${id}`.execute(trx);
         await event(trx, { request_id: q.request_id, origin_tenant_id: q.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'quote_withdrawn', { version: q.version }, null);
         return { status: 'withdrawn' };
       });
@@ -696,32 +696,32 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ version: z.number().int().min(1), customer_confirmed: z.literal(true), collector: z.enum(['insurer', 'distributor']), request_key: z.string().uuid() }).parse(request.body);
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
-        const peek = (await sql<any>`select request_id from gereji_ins_quotes where id = ${id} and origin_tenant_id = ${tenantId}`.execute(trx)).rows[0];
+        const peek = (await sql<any>`select request_id from gulax_ins_quotes where id = ${id} and origin_tenant_id = ${tenantId}`.execute(trx)).rows[0];
         if (!peek) throw new HttpError(404, 'Quote not found');
         // Lock the request first, then the quote: two acceptances queue instead of deadlocking.
-        await sql`select id from gereji_ins_requests where id = ${peek.request_id} and origin_tenant_id = ${tenantId} for update`.execute(trx);
-        const prior = (await sql<any>`select * from gereji_ins_bindings where request_id = ${peek.request_id} and quote_id = ${id} and stage = any(${LIVE_BINDING})`.execute(trx)).rows[0];
+        await sql`select id from gulax_ins_requests where id = ${peek.request_id} and origin_tenant_id = ${tenantId} for update`.execute(trx);
+        const prior = (await sql<any>`select * from gulax_ins_bindings where request_id = ${peek.request_id} and quote_id = ${id} and stage = any(${LIVE_BINDING})`.execute(trx)).rows[0];
         if (prior) return { binding: prior, replayed: true };
         const r = await loadRequest(trx, tenantId, peek.request_id, 'origin');
         if (!['submitted', 'accepted'].includes(r.status)) throw new HttpError(409, `This request is ${r.status}`);
-        const live = (await sql<any>`select id from gereji_ins_bindings where request_id = ${r.id} and stage = any(${LIVE_BINDING})`.execute(trx)).rows[0];
+        const live = (await sql<any>`select id from gulax_ins_bindings where request_id = ${r.id} and stage = any(${LIVE_BINDING})`.execute(trx)).rows[0];
         if (live) throw new HttpError(409, 'A quote has already been accepted for this request');
-        const q = (await sql<any>`select * from gereji_ins_quotes where id = ${id} for update`.execute(trx)).rows[0];
+        const q = (await sql<any>`select * from gulax_ins_quotes where id = ${id} for update`.execute(trx)).rows[0];
         if (q.version !== b.version) throw new HttpError(409, `The customer saw version ${b.version}; this quote is version ${q.version}`);
         if (q.status !== 'open') throw new HttpError(409, `This quote is ${q.status}`);
         if (new Date(q.valid_until) < new Date()) {
-          await sql`update gereji_ins_quotes set status = 'expired' where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_quotes set status = 'expired' where id = ${id}`.execute(trx);
           throw new HttpError(409, 'This quote has expired; ask the insurer for a new one');
         }
         if (b.collector === 'distributor') {
-          const d = (await sql<any>`select may_collect_premium from gereji_ins_distributors where provider_tenant_id = ${q.provider_tenant_id} and distributor_tenant_id = ${tenantId} and status = 'active'`.execute(trx)).rows[0];
+          const d = (await sql<any>`select may_collect_premium from gulax_ins_distributors where provider_tenant_id = ${q.provider_tenant_id} and distributor_tenant_id = ${tenantId} and status = 'active'`.execute(trx)).rows[0];
           if (!d?.may_collect_premium) throw new HttpError(403, 'This insurer has not authorised you to collect premium');
         }
-        const number = await nextNumber(trx, 'gereji_ins_bindings', 'binding_number', 'provider_tenant_id', q.provider_tenant_id, 'IB');
-        const row = (await sql<any>`insert into gereji_ins_bindings (binding_number, request_id, quote_id, origin_tenant_id, provider_tenant_id, collector, premium_due, commission_pct, cover_start, cover_end)
+        const number = await nextNumber(trx, 'gulax_ins_bindings', 'binding_number', 'provider_tenant_id', q.provider_tenant_id, 'IB');
+        const row = (await sql<any>`insert into gulax_ins_bindings (binding_number, request_id, quote_id, origin_tenant_id, provider_tenant_id, collector, premium_due, commission_pct, cover_start, cover_end)
           values (${number}, ${r.id}, ${q.id}, ${tenantId}, ${q.provider_tenant_id}, ${b.collector}, ${q.total_payable}, ${q.commission_pct}, ${q.cover_start}, ${q.cover_end}) returning *`.execute(trx)).rows[0];
-        await sql`update gereji_ins_quotes set status = 'accepted' where id = ${id}`.execute(trx);
-        await sql`update gereji_ins_requests set status = 'accepted', updated_at = now() where id = ${r.id}`.execute(trx);
+        await sql`update gulax_ins_quotes set status = 'accepted' where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_requests set status = 'accepted', updated_at = now() where id = ${r.id}`.execute(trx);
         await event(trx, { request_id: r.id, origin_tenant_id: tenantId, provider_tenant_id: q.provider_tenant_id }, tenantId, request.user.sub, 'quote_accepted',
           { version: q.version, binding: number, total_payable: num(q.total_payable), collector: b.collector, request_key: b.request_key }, b.collector === 'insurer' ? 'insurer' : 'distributor');
         return { binding: row, replayed: false };
@@ -742,7 +742,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const g = await loadBinding(trx, tenantId, id, 'either');
         const mine = g.collector === 'insurer' ? g.provider_tenant_id : g.origin_tenant_id;
         if (mine !== tenantId) throw new HttpError(403, `The ${g.collector} collects the premium on this policy`);
-        const prior = (await sql<any>`select id from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select id from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (!prior) {
           if (!['accepted', 'bound', 'issued', 'delivered'].includes(g.stage)) throw new HttpError(409, `The policy is ${g.stage}; nothing more can be collected`);
           if (num(g.premium_collected) - num(g.premium_refunded) + b.amount > num(g.premium_due) + 0.005) throw new HttpError(409, `Only ${r2(num(g.premium_due) - num(g.premium_collected) + num(g.premium_refunded))} is outstanding`);
@@ -755,7 +755,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           exchange_rate: b.exchange_rate, description: `Premium received: ${g.binding_number}`,
           legs: [{ code: into, debit: b.amount, description: `Premium ${g.binding_number}` }, { code: credit, credit: b.amount, description: credit === '2190' ? `Premium held for insurer: ${g.binding_number}` : `Premium ${g.binding_number}` }] });
         if (!m.replayed) {
-          await sql`update gereji_ins_bindings set premium_collected = premium_collected + ${b.amount}, updated_at = now() where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_bindings set premium_collected = premium_collected + ${b.amount}, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'premium_collected',
             { amount: b.amount, reference: b.reference }, g.stage === 'accepted' ? 'insurer' : null);
         }
@@ -777,7 +777,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (g.stage !== 'accepted') throw new HttpError(409, `The policy is ${g.stage}`);
         if (b.decision === 'bound' && b.payment_terms === 'upfront' && num(g.premium_collected) < num(g.premium_due) - 0.005)
           throw new HttpError(409, 'The premium has not been collected; collect it first or bind on credit terms');
-        await sql`update gereji_ins_bindings set stage = ${b.decision}, payment_terms = ${b.payment_terms}, decision_note = ${b.note}, decided_at = now(), decided_by = ${request.user.sub},
+        await sql`update gulax_ins_bindings set stage = ${b.decision}, payment_terms = ${b.payment_terms}, decision_note = ${b.note}, decided_at = now(), decided_by = ${request.user.sub},
           updated_at = now() where id = ${id}`.execute(trx);
         const status = await refreshCollection(trx, id);
         await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, b.decision,
@@ -797,19 +797,19 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         if (b.callback_id) {
-          const seen = (await sql<any>`select outcome from gereji_ins_callbacks where provider_tenant_id = ${tenantId} and callback_id = ${b.callback_id}`.execute(trx)).rows[0];
+          const seen = (await sql<any>`select outcome from gulax_ins_callbacks where provider_tenant_id = ${tenantId} and callback_id = ${b.callback_id}`.execute(trx)).rows[0];
           if (seen) return { replayed: true, outcome: seen.outcome };
         }
         const g = await loadBinding(trx, tenantId, id, 'insurer');   // held until commit: a second issue waits here, then replays
         if (['issued', 'delivered'].includes(g.stage)) {
-          if (b.callback_id) await sql`insert into gereji_ins_callbacks (provider_tenant_id, callback_id, binding_id, outcome, payload) values (${tenantId}, ${b.callback_id}, ${id}, 'duplicate', ${JSON.stringify(b)}) on conflict do nothing`.execute(trx);
+          if (b.callback_id) await sql`insert into gulax_ins_callbacks (provider_tenant_id, callback_id, binding_id, outcome, payload) values (${tenantId}, ${b.callback_id}, ${id}, 'duplicate', ${JSON.stringify(b)}) on conflict do nothing`.execute(trx);
           return { replayed: true, stage: g.stage, policy_number: g.policy_number };
         }
         if (g.stage !== 'bound') throw new HttpError(409, g.stage === 'accepted' ? 'Record the binding decision first' : `The policy is ${g.stage}`);
         const r = await loadRequest(trx, tenantId, g.request_id);
         const q = await quoteOf(trx, g);
-        const prodLine = (await sql<any>`select line from gereji_ins_products where id = ${q.product_id}`.execute(trx)).rows[0]?.line ?? 'motor';
-        const v = (await sql<any>`select display_name from gereji_ins_providers where provider_tenant_id = ${tenantId}`.execute(trx)).rows[0];
+        const prodLine = (await sql<any>`select line from gulax_ins_products where id = ${q.product_id}`.execute(trx)).rows[0]?.line ?? 'motor';
+        const v = (await sql<any>`select display_name from gulax_ins_providers where provider_tenant_id = ${tenantId}`.execute(trx)).rows[0];
         // The policy goes in the insurer's own insurance book: holder, work header, policy.
         let holder = (await sql<any>`select id from customers where tenant_id = ${tenantId} and name = ${r.holder_name} and coalesce(phone,'') = ${r.holder_phone ?? ''} limit 1`.execute(trx)).rows[0];
         if (!holder) holder = (await sql<any>`insert into customers (tenant_id, name, phone, email) values (${tenantId}, ${r.holder_name}, ${r.holder_phone}, ${r.holder_email}) returning id`.execute(trx)).rows[0];
@@ -817,7 +817,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         let work = (await sql<any>`select id from finance_industry_work where tenant_id = ${tenantId} and reference = ${ref}`.execute(trx)).rows[0];
         if (!work) work = (await sql<any>`insert into finance_industry_work (tenant_id, industry, name, customer_id, currency, budget, specifications, reference, created_by, status)
           values (${tenantId}, 'insurance', ${`${prodLine} policy ${g.binding_number}: ${r.asset_description}`.slice(0, 200)}, ${holder.id}, ${q.currency}, ${q.total_payable},
-            ${JSON.stringify({ source: 'gereji_insurance_market', binding_id: g.id, line: prodLine, asset: r.asset_description, asset_identifier: r.asset_identifier ?? '' })}, ${ref}, ${request.user.sub}, 'active') returning id`.execute(trx)).rows[0];
+            ${JSON.stringify({ source: 'gulax_insurance_market', binding_id: g.id, line: prodLine, asset: r.asset_description, asset_identifier: r.asset_identifier ?? '' })}, ${ref}, ${request.user.sub}, 'active') returning id`.execute(trx)).rows[0];
         return { prep: { g, r, q, holder: holder.id, work: work.id, insurer: v?.display_name ?? null, prodLine } };
       }).then(async res => {
         if (!('prep' in res)) return res;
@@ -842,9 +842,9 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           const cur = await loadBinding(trx, tenantId, id, 'insurer');
           await sql`update finance_insurance_policies set status = 'active', customer_id = ${holder}, insurer_name = ${insurer}, cover_type = ${q.cover_type}, addons = ${JSON.stringify(q.addons)},
             updated_at = now() where tenant_id = ${tenantId} and id = ${pol.id} and status = 'draft'`.execute(trx);
-          if (b.callback_id) await sql`insert into gereji_ins_callbacks (provider_tenant_id, callback_id, binding_id, outcome, payload) values (${tenantId}, ${b.callback_id}, ${id}, 'issued', ${JSON.stringify(b)}) on conflict do nothing`.execute(trx);
+          if (b.callback_id) await sql`insert into gulax_ins_callbacks (provider_tenant_id, callback_id, binding_id, outcome, payload) values (${tenantId}, ${b.callback_id}, ${id}, 'issued', ${JSON.stringify(b)}) on conflict do nothing`.execute(trx);
           if (cur.stage !== 'bound') return { replayed: true, stage: cur.stage, policy_number: cur.policy_number };
-          await sql`update gereji_ins_bindings set stage = 'issued', policy_id = ${pol.id}, policy_number = ${b.policy_number}, certificate_ref = ${b.certificate_ref}, issued_at = now(),
+          await sql`update gulax_ins_bindings set stage = 'issued', policy_id = ${pol.id}, policy_number = ${b.policy_number}, certificate_ref = ${b.certificate_ref}, issued_at = now(),
             issuance_error = null, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'issued',
             { policy_number: b.policy_number, certificate_ref: b.certificate_ref }, 'distributor');
@@ -862,14 +862,14 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         if (b.callback_id) {
-          const seen = (await sql<any>`select outcome from gereji_ins_callbacks where provider_tenant_id = ${tenantId} and callback_id = ${b.callback_id}`.execute(trx)).rows[0];
+          const seen = (await sql<any>`select outcome from gulax_ins_callbacks where provider_tenant_id = ${tenantId} and callback_id = ${b.callback_id}`.execute(trx)).rows[0];
           if (seen) return { replayed: true, outcome: seen.outcome };
         }
         const g = await loadBinding(trx, tenantId, id, 'insurer');
-        if (b.callback_id) await sql`insert into gereji_ins_callbacks (provider_tenant_id, callback_id, binding_id, outcome, payload) values (${tenantId}, ${b.callback_id}, ${id}, ${g.stage === 'bound' ? 'issuance_failed' : 'ignored'}, ${JSON.stringify(b)}) on conflict do nothing`.execute(trx);
+        if (b.callback_id) await sql`insert into gulax_ins_callbacks (provider_tenant_id, callback_id, binding_id, outcome, payload) values (${tenantId}, ${b.callback_id}, ${id}, ${g.stage === 'bound' ? 'issuance_failed' : 'ignored'}, ${JSON.stringify(b)}) on conflict do nothing`.execute(trx);
         if (g.stage === 'issuance_failed') return { replayed: true, stage: g.stage };
         if (g.stage !== 'bound') throw new HttpError(409, `The policy is ${g.stage}`);
-        await sql`update gereji_ins_bindings set stage = 'issuance_failed', issuance_error = ${b.reason}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_bindings set stage = 'issuance_failed', issuance_error = ${b.reason}, updated_at = now() where id = ${id}`.execute(trx);
         const status = await refreshCollection(trx, id);
         await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'issuance_failed',
           { reason: b.reason, refund_due: status === 'refund_due' }, status === 'refund_due' ? (g.collector === 'insurer' ? 'insurer' : 'distributor') : 'distributor');
@@ -887,8 +887,8 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const g = await loadBinding(trx, tenantId, id, 'distributor');
         if (g.stage === 'delivered') return { stage: g.stage, replayed: true };
         if (g.stage !== 'issued') throw new HttpError(409, `The policy is ${g.stage}`);
-        await sql`update gereji_ins_bindings set stage = 'delivered', delivered_at = now(), delivery_channel = ${b.channel}, updated_at = now() where id = ${id}`.execute(trx);
-        await sql`update gereji_ins_requests set status = 'bound', updated_at = now() where id = ${g.request_id} and origin_tenant_id = ${tenantId}`.execute(trx);
+        await sql`update gulax_ins_bindings set stage = 'delivered', delivered_at = now(), delivery_channel = ${b.channel}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_requests set status = 'bound', updated_at = now() where id = ${g.request_id} and origin_tenant_id = ${tenantId}`.execute(trx);
         await event(trx, { request_id: g.request_id, origin_tenant_id: tenantId, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'delivered', { channel: b.channel, note: b.note ?? null }, null);
         return { stage: 'delivered' };
       });
@@ -908,7 +908,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         // insurer collected it), by the insurer.
         const holder = g.collector === 'distributor' && num(g.premium_remitted) === 0 ? g.origin_tenant_id : g.provider_tenant_id;
         if (holder !== tenantId) throw new HttpError(403, `The ${holder === g.provider_tenant_id ? 'insurer' : 'distributor'} holds this premium and makes the refund`);
-        const prior = (await sql<any>`select id from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select id from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (!prior) {
           const owed = await refundOwed(trx, g);
           if (b.amount > owed + 0.005) throw new HttpError(409, owed > 0 ? `Only ${owed} is owed back to the customer` : 'Nothing is owed back on this policy');
@@ -920,7 +920,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           amount: b.amount, currency: q.currency, account_code: from, reference: b.reference, request_key: b.request_key, occurred_on: b.paid_on, exchange_rate: b.exchange_rate,
           description: `Premium refunded: ${g.binding_number}`, legs: [{ code: debit, debit: b.amount, description: `Refund ${g.binding_number}` }, { code: from, credit: b.amount, description: `Refund paid: ${g.binding_number}` }] });
         if (!m.replayed) {
-          await sql`update gereji_ins_bindings set premium_refunded = premium_refunded + ${b.amount}, updated_at = now() where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_bindings set premium_refunded = premium_refunded + ${b.amount}, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'premium_refunded', { amount: b.amount, reference: b.reference }, null);
         }
         return { collection_status: await refreshCollection(trx, id), replayed: m.replayed };
@@ -938,7 +938,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const g = await loadBinding(trx, tenantId, id, 'distributor');
         if (g.collector !== 'distributor') throw new HttpError(409, 'The insurer collected this premium; there is nothing to remit');
-        const prior = (await sql<any>`select id from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select id from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (!prior) {
           if (!['issued', 'delivered'].includes(g.stage)) throw new HttpError(409, 'Remit only once the policy is issued');
           const held = r2(num(g.premium_collected) - num(g.premium_refunded) - num(g.premium_remitted));
@@ -954,7 +954,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           legs: [{ code: '2190', debit: b.gross, description: `Premium held: ${g.binding_number}` }, { code: from, credit: net, description: `Remitted net: ${g.binding_number}` },
             ...(commission > 0 ? [{ code: '4630', credit: commission, description: `Commission retained: ${g.binding_number}` }] : [])] });
         if (!m.replayed) {
-          await sql`update gereji_ins_bindings set premium_remitted = premium_remitted + ${b.gross}, commission_settled = commission_settled + ${commission}, updated_at = now() where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_bindings set premium_remitted = premium_remitted + ${b.gross}, commission_settled = commission_settled + ${commission}, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { request_id: g.request_id, origin_tenant_id: tenantId, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'premium_remitted',
             { gross: b.gross, commission, net, reference: b.reference, money_id: m.row.id }, 'insurer');
         }
@@ -969,7 +969,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ account: z.string().regex(/^\d{4}$/).optional(), reference: z.string().trim().min(3).max(100), on: day.optional(), exchange_rate: z.number().positive().optional() }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const sent = (await sql<any>`select * from gereji_ins_money where id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId})`.execute(trx)).rows[0];
+        const sent = (await sql<any>`select * from gulax_ins_money where id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId})`.execute(trx)).rows[0];
         if (!sent) throw new HttpError(404, 'Payment not found');
         const g = await loadBinding(trx, tenantId, sent.binding_id, 'either');
         const acct = await moneyAccount(trx, tenantId, b.account, 'The account the money went into');
@@ -1008,7 +1008,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const g = await loadBinding(trx, tenantId, id, 'insurer');
         if (g.collector !== 'insurer') throw new HttpError(409, 'The distributor kept its commission from the remittance');
-        const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         const owed = r2((num(g.premium_collected) - num(g.premium_refunded)) * num(g.commission_pct) / 100 - num(g.commission_settled));
         const amount = prior ? num(prior.amount) : owed;
         if (!prior && (!['issued', 'delivered'].includes(g.stage) || owed <= 0.005)) throw new HttpError(409, 'No commission is owed on this policy');
@@ -1018,7 +1018,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           amount, currency: q.currency, account_code: from, reference: b.reference, request_key: b.request_key, occurred_on: b.paid_on, exchange_rate: b.exchange_rate,
           description: `Insurance commission paid: ${g.binding_number}`, legs: [{ code: '5720', debit: amount, description: `Commission ${g.binding_number}` }, { code: from, credit: amount, description: `Commission paid: ${g.binding_number}` }] });
         if (!m.replayed) {
-          await sql`update gereji_ins_bindings set commission_settled = commission_settled + ${amount}, updated_at = now() where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_bindings set commission_settled = commission_settled + ${amount}, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'commission_paid', { amount, reference: b.reference, money_id: m.row.id }, 'distributor');
         }
         return { money: m.row, replayed: m.replayed };
@@ -1042,7 +1042,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const g = await loadBinding(trx, tenantId, id, 'either');
-        const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (prior) return { money: prior, replayed: true };
         const due = r2(num(g.commission_clawback_due) - num(g.commission_clawed_back));
         const amount = b.amount ?? due;
@@ -1058,7 +1058,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           request_key: b.request_key, occurred_on: b.occurred_on, exchange_rate: b.exchange_rate,
           description: `Commission clawback: ${g.binding_number}`, legs,
         });
-        await sql`update gereji_ins_bindings set commission_clawed_back = commission_clawed_back + ${amount}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_bindings set commission_clawed_back = commission_clawed_back + ${amount}, updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'commission_clawed_back', { amount, reference: b.reference }, null);
         return { money: m.row, commission_clawed_back: r2(num(g.commission_clawed_back) + amount), replayed: false };
       });
@@ -1076,10 +1076,10 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (!['issued', 'delivered'].includes(g.stage)) throw new HttpError(409, `Only a policy in force can be changed (this one is ${g.stage})`);
         const s = (k: any) => String(k instanceof Date ? k.toISOString() : k).slice(0, 10);
         if (b.effective_date < s(g.cover_start) || b.effective_date > s(g.cover_end)) throw new HttpError(400, 'The change must take effect within the cover period');
-        const open = (await sql<any>`select id from gereji_ins_endorsements where binding_id = ${id} and status = 'requested'`.execute(trx)).rows[0];
+        const open = (await sql<any>`select id from gulax_ins_endorsements where binding_id = ${id} and status = 'requested'`.execute(trx)).rows[0];
         if (open) throw new HttpError(409, 'A change is already waiting for the insurer');
-        const seq = (await sql<{ n: number }>`select coalesce(max(seq), 0)::int + 1 as n from gereji_ins_endorsements where binding_id = ${id}`.execute(trx)).rows[0].n;
-        const row = (await sql<any>`insert into gereji_ins_endorsements (binding_id, origin_tenant_id, provider_tenant_id, seq, kind, effective_date, changes, requested_by_tenant, note)
+        const seq = (await sql<{ n: number }>`select coalesce(max(seq), 0)::int + 1 as n from gulax_ins_endorsements where binding_id = ${id}`.execute(trx)).rows[0].n;
+        const row = (await sql<any>`insert into gulax_ins_endorsements (binding_id, origin_tenant_id, provider_tenant_id, seq, kind, effective_date, changes, requested_by_tenant, note)
           values (${id}, ${g.origin_tenant_id}, ${g.provider_tenant_id}, ${seq}, ${b.kind}, ${b.effective_date}, ${JSON.stringify(b.changes)}, ${tenantId}, ${b.note}) returning *`.execute(trx)).rows[0];
         await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, `${b.kind}_requested`,
           { seq, effective_date: b.effective_date, changes: b.changes }, 'insurer');
@@ -1097,10 +1097,10 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ decision: z.enum(['approved', 'declined']), premium_delta: z.number().optional(), note: z.string().trim().min(3).max(1000) }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const e = (await sql<any>`select * from gereji_ins_endorsements where id = ${id} and provider_tenant_id = ${tenantId}`.execute(trx)).rows[0];
+        const e = (await sql<any>`select * from gulax_ins_endorsements where id = ${id} and provider_tenant_id = ${tenantId}`.execute(trx)).rows[0];
         if (!e) throw new HttpError(404, 'Change not found');
         const g = await loadBinding(trx, tenantId, e.binding_id, 'insurer');
-        const cur = (await sql<any>`select * from gereji_ins_endorsements where id = ${id} for update`.execute(trx)).rows[0];
+        const cur = (await sql<any>`select * from gulax_ins_endorsements where id = ${id} for update`.execute(trx)).rows[0];
         if (cur.status !== 'requested') return { status: cur.status, replayed: true };
         let delta = 0;
         if (b.decision === 'approved') {
@@ -1112,18 +1112,18 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
             delta = -Math.min(pro, r2(num(g.premium_collected) - num(g.premium_refunded)));
           } else delta = r2(b.premium_delta ?? 0);
         }
-        await sql`update gereji_ins_endorsements set status = ${b.decision}, premium_delta = ${delta}, decided_by = ${request.user.sub}, decided_at = now(),
+        await sql`update gulax_ins_endorsements set status = ${b.decision}, premium_delta = ${delta}, decided_by = ${request.user.sub}, decided_at = now(),
           note = coalesce(note, '') || ${` | insurer: ${b.note}`} where id = ${id}`.execute(trx);
         if (b.decision === 'approved') {
           if (e.kind === 'cancellation') {
             const netCollected = Math.max(1, num(g.premium_collected) - num(g.premium_refunded));
             const earnedCommPortion = Math.min(1, Math.max(0, Math.abs(delta) / netCollected));
             const clawbackDue = r2(Math.max(0, num(g.commission_settled) * earnedCommPortion - num(g.commission_clawed_back)));
-            await sql`update gereji_ins_bindings set stage = 'cancelled', cancelled_at = now(), cancelled_reason = ${b.note},
+            await sql`update gulax_ins_bindings set stage = 'cancelled', cancelled_at = now(), cancelled_reason = ${b.note},
               commission_clawback_due = ${clawbackDue}, updated_at = now() where id = ${g.id}`.execute(trx);
             if (g.policy_id) await sql`update finance_insurance_policies set status = 'cancelled', updated_at = now() where tenant_id = ${tenantId} and id = ${g.policy_id}`.execute(trx);
           } else if (delta > 0) {
-            await sql`update gereji_ins_bindings set premium_due = premium_due + ${delta}, updated_at = now() where id = ${g.id}`.execute(trx);
+            await sql`update gulax_ins_bindings set premium_due = premium_due + ${delta}, updated_at = now() where id = ${g.id}`.execute(trx);
           }
         }
         const status = await refreshCollection(trx, g.id);
@@ -1145,7 +1145,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (g.stage === 'lapsed') return { stage: g.stage, replayed: true };
         if (!['issued', 'delivered'].includes(g.stage) || g.payment_terms !== 'credit_terms') throw new HttpError(409, 'Only a policy bound on credit terms can lapse for non-payment');
         if (num(g.premium_collected) >= num(g.premium_due) - 0.005) throw new HttpError(409, 'The premium has been paid');
-        await sql`update gereji_ins_bindings set stage = 'lapsed', cancelled_at = now(), cancelled_reason = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_bindings set stage = 'lapsed', cancelled_at = now(), cancelled_reason = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
         if (g.policy_id) await sql`update finance_insurance_policies set status = 'lapsed', updated_at = now() where tenant_id = ${tenantId} and id = ${g.policy_id}`.execute(trx);
         await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, 'lapsed', { note: b.note }, null);
         return { stage: 'lapsed' };
@@ -1159,7 +1159,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const b = z.object({ sum_insured: z.number().positive().optional(), request_key: z.string().uuid() }).parse(request.body);
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
-        const replay = (await sql<any>`select * from gereji_ins_requests where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const replay = (await sql<any>`select * from gulax_ins_requests where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (replay) return { request: replay, replayed: true };
         const g = await loadBinding(trx, tenantId, id, 'distributor');
         if (!['issued', 'delivered'].includes(g.stage)) throw new HttpError(409, `A ${g.stage} policy can't be renewed; ask for a new quote instead`);
@@ -1167,15 +1167,15 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const end = String(g.cover_end instanceof Date ? g.cover_end.toISOString() : g.cover_end).slice(0, 10);
         if (addDays(today(), 60) < end) throw new HttpError(409, 'Renewal opens 60 days before the cover ends');
         const r = await loadRequest(trx, tenantId, g.request_id, 'origin');
-        const number = await nextNumber(trx, 'gereji_ins_requests', 'request_number', 'origin_tenant_id', tenantId, 'IQ');
+        const number = await nextNumber(trx, 'gulax_ins_requests', 'request_number', 'origin_tenant_id', tenantId, 'IQ');
         const start = end < today() ? today() : addDays(end, 1);
-        const row = (await sql<any>`insert into gereji_ins_requests (origin_tenant_id, request_number, source, customer_id, holder_name, holder_phone, holder_email, holder_id_number,
+        const row = (await sql<any>`insert into gulax_ins_requests (origin_tenant_id, request_number, source, customer_id, holder_name, holder_phone, holder_email, holder_id_number,
             asset_id, asset_class, asset_description, asset_identifier, asset_year, use_type, sum_insured, currency, cover_type, cover_start, finance_application_id, interested_party,
             renewal_of_binding_id, request_key, created_by)
           values (${tenantId}, ${number}, 'renewal', ${r.customer_id}, ${r.holder_name}, ${r.holder_phone}, ${r.holder_email}, ${r.holder_id_number}, ${r.asset_id}, ${r.asset_class},
             ${r.asset_description}, ${r.asset_identifier}, ${r.asset_year}, ${r.use_type}, ${b.sum_insured ?? r.sum_insured}, ${r.currency}, ${r.cover_type}, ${start},
             ${r.finance_application_id}, ${r.interested_party}, ${g.id}, ${b.request_key}, ${request.user.sub}) returning *`.execute(trx)).rows[0];
-        await sql`update gereji_ins_bindings set renewed_by_request_id = ${row.id}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_bindings set renewed_by_request_id = ${row.id}, updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { request_id: g.request_id, origin_tenant_id: tenantId, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'renewal_started', { renewal_request: number }, 'distributor');
         await event(trx, { request_id: row.id, origin_tenant_id: tenantId }, tenantId, request.user.sub, 'request_drafted', { source: 'renewal', renews: g.binding_number }, 'distributor');
         return { request: row, replayed: false };
@@ -1195,17 +1195,17 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const g = await loadBinding(trx, tenantId, id, 'distributor');
         if (!['issued', 'delivered'].includes(g.stage)) throw new HttpError(409, 'Only an issued policy can satisfy the lender');
         const r = await loadRequest(trx, tenantId, g.request_id, 'origin');
-        const a = (await sql<any>`select * from gereji_finance_agreements where id = ${b.agreement_id} and origin_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
+        const a = (await sql<any>`select * from gulax_finance_agreements where id = ${b.agreement_id} and origin_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
         if (!a) throw new HttpError(404, 'Financing agreement not found');
         if (r.finance_application_id !== a.application_id) throw new HttpError(409, 'This policy was not quoted for that financed purchase');
         if (!['contracted', 'conditions_met'].includes(a.stage)) throw new HttpError(409, `The agreement is ${a.stage}`);
-        const lender = (await sql<any>`select display_name from gereji_finance_providers where provider_tenant_id = ${a.provider_tenant_id}`.execute(trx)).rows[0];
+        const lender = (await sql<any>`select display_name from gulax_finance_providers where provider_tenant_id = ${a.provider_tenant_id}`.execute(trx)).rows[0];
         if (!r.interested_party || (lender && r.interested_party !== lender.display_name)) throw new HttpError(409, 'The policy must name the lender as interested party');
-        const v = (await sql<any>`select display_name from gereji_ins_providers where provider_tenant_id = ${g.provider_tenant_id}`.execute(trx)).rows[0];
+        const v = (await sql<any>`select display_name from gulax_ins_providers where provider_tenant_id = ${g.provider_tenant_id}`.execute(trx)).rows[0];
         const end = String(g.cover_end instanceof Date ? g.cover_end.toISOString() : g.cover_end).slice(0, 10);
         const evidence = { kind: 'policy', binding_id: g.id, insurer: v?.display_name ?? 'insurer', policy_number: g.policy_number, valid_to: end, lender_noted: true };
-        await sql`update gereji_finance_agreements set insurance_evidence = ${JSON.stringify(evidence)}, insurance_confirmed_at = now(), insurance_binding_id = ${g.id}, updated_at = now() where id = ${a.id}`.execute(trx);
-        await trx.insertInto('gereji_finance_events' as any).values({ application_id: a.application_id, origin_tenant_id: tenantId, provider_tenant_id: a.provider_tenant_id,
+        await sql`update gulax_finance_agreements set insurance_evidence = ${JSON.stringify(evidence)}, insurance_confirmed_at = now(), insurance_binding_id = ${g.id}, updated_at = now() where id = ${a.id}`.execute(trx);
+        await trx.insertInto('gulax_finance_events' as any).values({ application_id: a.application_id, origin_tenant_id: tenantId, provider_tenant_id: a.provider_tenant_id,
           actor_tenant_id: tenantId, actor_id: request.user.sub, kind: 'insurance_recorded', detail: JSON.stringify({ insurer: evidence.insurer, policy_number: g.policy_number, kind: 'policy' }), next_actor: 'lender' }).execute();
         await event(trx, { request_id: g.request_id, origin_tenant_id: tenantId, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'attached_to_finance', { agreement: a.agreement_number }, null);
         return { agreement_id: a.id, insurance_evidence: evidence };
@@ -1228,7 +1228,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         workshop = w.id;
       }
       const out = await withTenant(tenantId, async trx => {
-        const replay = (await sql<any>`select * from gereji_ins_claims where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const replay = (await sql<any>`select * from gulax_ins_claims where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (replay) return { claim: replay, replayed: true };
         const g = await loadBinding(trx, tenantId, id, 'distributor');
         if (!['issued', 'delivered', 'cancelled', 'lapsed'].includes(g.stage) || !g.policy_id) throw new HttpError(409, 'There is no issued policy to claim against');
@@ -1236,13 +1236,13 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const coverEnd = g.cancelled_at && ['cancelled', 'lapsed'].includes(g.stage) ? s(g.cancelled_at) : s(g.cover_end);
         if (b.incident_date < s(g.cover_start) || b.incident_date > coverEnd) throw new HttpError(409, `The incident date is outside the cover (${s(g.cover_start)} to ${coverEnd})`);
         if (b.incident_date > today()) throw new HttpError(400, 'The incident date is in the future');
-        const number = await nextNumber(trx, 'gereji_ins_claims', 'claim_ref', 'provider_tenant_id', g.provider_tenant_id, 'CL');
+        const number = await nextNumber(trx, 'gulax_ins_claims', 'claim_ref', 'provider_tenant_id', g.provider_tenant_id, 'CL');
         // What the repairing workshop may know about the policy: no premium, commission or identity documents.
         const snap = (await sql<any>`select b.binding_number, b.policy_number, b.cover_start, b.cover_end, q.holder_name, q.holder_phone, q.asset_description, q.asset_identifier,
             qu.excess_pct, qu.excess_min, qu.cover_type, qu.currency, v.display_name as insurer_name
-          from gereji_ins_bindings b join gereji_ins_requests q on q.id = b.request_id join gereji_ins_quotes qu on qu.id = b.quote_id
-          left join gereji_ins_providers v on v.provider_tenant_id = b.provider_tenant_id where b.id = ${id}`.execute(trx)).rows[0];
-        const row = (await sql<any>`insert into gereji_ins_claims (claim_ref, binding_id, origin_tenant_id, provider_tenant_id, workshop_tenant_id, incident_date, incident_type, description,
+          from gulax_ins_bindings b join gulax_ins_requests q on q.id = b.request_id join gulax_ins_quotes qu on qu.id = b.quote_id
+          left join gulax_ins_providers v on v.provider_tenant_id = b.provider_tenant_id where b.id = ${id}`.execute(trx)).rows[0];
+        const row = (await sql<any>`insert into gulax_ins_claims (claim_ref, binding_id, origin_tenant_id, provider_tenant_id, workshop_tenant_id, incident_date, incident_type, description,
             location, police_ref, claimed_amount, request_key, created_by, policy_snapshot)
           values (${number}, ${id}, ${tenantId}, ${g.provider_tenant_id}, ${workshop}, ${b.incident_date}, ${b.incident_type}, ${b.description}, ${b.location ?? null}, ${b.police_ref ?? null},
             ${b.claimed_amount}, ${b.request_key}, ${request.user.sub}, ${JSON.stringify(snap ?? {})}) returning *`.execute(trx)).rows[0];
@@ -1262,7 +1262,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         claims: (await sql<any>`select c.*, c.policy_snapshot ->> 'binding_number' as binding_number, c.policy_snapshot ->> 'policy_number' as policy_number,
             c.policy_snapshot ->> 'holder_name' as holder_name, c.policy_snapshot ->> 'asset_description' as asset_description, c.policy_snapshot ->> 'insurer_name' as insurer_name,
             case when c.provider_tenant_id = ${tenantId} then 'insurer' when c.workshop_tenant_id = ${tenantId} and c.origin_tenant_id <> ${tenantId} then 'workshop' else 'distributor' end as my_role
-          from gereji_ins_claims c
+          from gulax_ins_claims c
           where c.origin_tenant_id = ${tenantId} or c.provider_tenant_id = ${tenantId} or c.workshop_tenant_id = ${tenantId} order by c.created_at desc limit 200`.execute(trx)).rows,
       }));
     } catch (e) { return send(reply, e); }
@@ -1273,13 +1273,13 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const { id } = z.object({ id: uuid }).parse(request.params);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const c = (await sql<any>`select * from gereji_ins_claims where id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId} or workshop_tenant_id = ${tenantId})`.execute(trx)).rows[0];
+        const c = (await sql<any>`select * from gulax_ins_claims where id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId} or workshop_tenant_id = ${tenantId})`.execute(trx)).rows[0];
         if (!c) throw new HttpError(404, 'Claim not found');
         // Everyone, the workshop included, sees the policy facts copied at intake; never the commercial terms.
         const policy = typeof c.policy_snapshot === 'string' ? JSON.parse(c.policy_snapshot) : c.policy_snapshot;
-        const documents = (await sql<any>`select id, kind, file_name, file_ref, owner_tenant_id, created_at from gereji_ins_documents where claim_id = ${id} order by created_at`.execute(trx)).rows;
-        const money = (await sql<any>`select id, kind, amount, currency, reference, occurred_on, recorded_by_tenant from gereji_ins_money where claim_id = ${id} order by created_at`.execute(trx)).rows;
-        const events = (await sql<any>`select kind, detail, next_actor, actor_tenant_id, created_at from gereji_ins_events where claim_id = ${id} order by created_at`.execute(trx)).rows;
+        const documents = (await sql<any>`select id, kind, file_name, file_ref, owner_tenant_id, created_at from gulax_ins_documents where claim_id = ${id} order by created_at`.execute(trx)).rows;
+        const money = (await sql<any>`select id, kind, amount, currency, reference, occurred_on, recorded_by_tenant from gulax_ins_money where claim_id = ${id} order by created_at`.execute(trx)).rows;
+        const events = (await sql<any>`select kind, detail, next_actor, actor_tenant_id, created_at from gulax_ins_events where claim_id = ${id} order by created_at`.execute(trx)).rows;
         const role = c.provider_tenant_id === tenantId ? 'insurer' : c.workshop_tenant_id === tenantId && c.origin_tenant_id !== tenantId ? 'workshop' : 'distributor';
         return { claim: c, role, is_workshop: c.workshop_tenant_id === tenantId, policy, documents, money, events, reconciliation: claimReconciliation(c) };
       });
@@ -1294,9 +1294,9 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const out = await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'any');
         if (['closed', 'withdrawn'].includes(c.status)) throw new HttpError(409, `This claim is ${c.status}`);
-        const d = (await sql<any>`insert into gereji_ins_documents (claim_id, owner_tenant_id, origin_tenant_id, provider_tenant_id, kind, file_name, file_ref, uploaded_by)
+        const d = (await sql<any>`insert into gulax_ins_documents (claim_id, owner_tenant_id, origin_tenant_id, provider_tenant_id, kind, file_name, file_ref, uploaded_by)
           values (${id}, ${tenantId}, ${c.origin_tenant_id}, ${c.provider_tenant_id}, ${b.kind}, ${b.file_name}, ${b.file_ref}, ${request.user.sub}) returning *`.execute(trx)).rows[0];
-        if (c.status === 'evidence_requested' && tenantId !== c.provider_tenant_id) await sql`update gereji_ins_claims set status = 'reported', updated_at = now() where id = ${id}`.execute(trx);
+        if (c.status === 'evidence_requested' && tenantId !== c.provider_tenant_id) await sql`update gulax_ins_claims set status = 'reported', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub,
           'evidence_added', { kind: b.kind, file_name: b.file_name }, tenantId === c.provider_tenant_id ? null : 'insurer');
         return d;
@@ -1315,7 +1315,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'insurer');
         if (!['reported', 'assessing', 'evidence_requested'].includes(c.status)) throw new HttpError(409, `This claim is ${c.status}`);
-        await sql`update gereji_ins_claims set status = 'evidence_requested', updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_claims set status = 'evidence_requested', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'evidence_requested', { note: b.note }, 'distributor');
         return { status: 'evidence_requested' };
       });
@@ -1333,7 +1333,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'insurer');
         if (!['reported', 'assessing', 'evidence_requested'].includes(c.status)) throw new HttpError(409, `This claim is ${c.status}`);
-        const g = (await sql<any>`select policy_id from gereji_ins_bindings where id = ${c.binding_id}`.execute(trx)).rows[0];
+        const g = (await sql<any>`select policy_id from gulax_ins_bindings where id = ${c.binding_id}`.execute(trx)).rows[0];
         let bookId = c.insurer_claim_id as string | null;
         if (!bookId) {
           const found = (await sql<any>`select id from finance_insurance_claims where tenant_id = ${tenantId} and claim_number = ${c.claim_ref}`.execute(trx)).rows[0];
@@ -1344,7 +1344,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           }))?.id;
           await sql`update finance_insurance_claims set status = 'investigating', updated_at = now() where tenant_id = ${tenantId} and id = ${bookId} and status = 'reported'`.execute(trx);
         }
-        await sql`update gereji_ins_claims set status = 'assessing', insurer_claim_id = ${bookId}, assessor_name = ${b.assessor_name}, assessed_amount = ${b.assessed_amount},
+        await sql`update gulax_ins_claims set status = 'assessing', insurer_claim_id = ${bookId}, assessor_name = ${b.assessor_name}, assessed_amount = ${b.assessed_amount},
           assessment_note = ${b.note}, assessed_at = now(), updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'assessed',
           { assessor: b.assessor_name, assessed_amount: b.assessed_amount }, 'insurer');
@@ -1367,19 +1367,19 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (b.decision === 'denied') {
           if (!b.reason) throw new HttpError(400, 'Give the reason for denial');
           await adjudicateClaim(tenantId, request.user.sub, c.insurer_claim_id, 'denied', undefined, b.reason).catch(e => { if (!/already adjudicated/i.test(String(e?.message))) throw e; });
-          await sql`update gereji_ins_claims set status = 'denied', denial_reason = ${b.reason}, updated_at = now() where id = ${id}`.execute(trx);
+          await sql`update gulax_ins_claims set status = 'denied', denial_reason = ${b.reason}, updated_at = now() where id = ${id}`.execute(trx);
           await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'denied', { reason: b.reason }, 'distributor');
           return { status: 'denied' };
         }
         if (!b.approved_amount || !b.authorisation_ref) throw new HttpError(400, 'Give the approved amount and the repair authorisation reference');
         if (b.approved_amount > num(c.claimed_amount)) throw new HttpError(400, 'The approval can\'t exceed the amount claimed');
-        const q = (await sql<any>`select qu.excess_pct, qu.excess_min from gereji_ins_bindings b join gereji_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0];
+        const q = (await sql<any>`select qu.excess_pct, qu.excess_min from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0];
         const excess = claimExcess(b.approved_amount, num(q.excess_pct), num(q.excess_min));
         const payable = r2(b.approved_amount - excess);
         await adjudicateClaim(tenantId, request.user.sub, c.insurer_claim_id, 'approved', b.approved_amount).catch(e => { if (!/already adjudicated/i.test(String(e?.message))) throw e; });
         // The marketplace excess (percentage with a minimum) is the policy's own; record it in the book too.
         await sql`update finance_insurance_claims set deductible_applied = ${excess}, net_payable_amount = ${payable}, updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id}`.execute(trx);
-        await sql`update gereji_ins_claims set status = 'authorised', approved_amount = ${b.approved_amount}, excess_amount = ${excess}, insurer_payable = ${payable}, customer_payable = ${excess},
+        await sql`update gulax_ins_claims set status = 'authorised', approved_amount = ${b.approved_amount}, excess_amount = ${excess}, insurer_payable = ${payable}, customer_payable = ${excess},
           authorised_at = now(), authorisation_ref = ${b.authorisation_ref}, updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'repair_authorised',
           { approved_amount: b.approved_amount, excess, insurer_payable: payable, authorisation_ref: b.authorisation_ref }, 'workshop');
@@ -1401,7 +1401,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (c.status !== 'authorised') throw new HttpError(409, c.status === 'assessing' || c.status === 'reported' ? 'Wait for the insurer to authorise the repair' : `This claim is ${c.status}`);
         const jc = (await sql<any>`select id from finance_job_cards where tenant_id = ${tenantId} and id = ${b.job_card_id}`.execute(trx)).rows[0];
         if (!jc) throw new HttpError(404, 'Job card not found in your workshop');
-        await sql`update gereji_ins_claims set status = 'in_repair', job_card_id = ${b.job_card_id}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_claims set status = 'in_repair', job_card_id = ${b.job_card_id}, updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: tenantId }, tenantId, request.user.sub, 'repair_started', { job_card_id: b.job_card_id }, 'workshop');
         return { status: 'in_repair' };
       });
@@ -1426,7 +1426,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const covered = Math.min(total, num(c.approved_amount));
         const insurerShare = r2(Math.max(0, covered - num(c.excess_amount)));
         const customerShare = r2(total - insurerShare);
-        await sql`update gereji_ins_claims set status = 'invoiced', repair_invoice_id = ${b.invoice_id}, invoiced_amount = ${total}, insurer_payable = ${insurerShare},
+        await sql`update gulax_ins_claims set status = 'invoiced', repair_invoice_id = ${b.invoice_id}, invoiced_amount = ${total}, insurer_payable = ${insurerShare},
           customer_payable = ${customerShare}, updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: tenantId }, tenantId, request.user.sub, 'repair_invoiced',
           { invoiced: total, insurer_share: insurerShare, customer_share: customerShare }, 'insurer');
@@ -1451,7 +1451,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'insurer');
-        const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (prior) return { money: prior, replayed: true };
         const allowedStatuses = b.settlement_kind === 'interim' ? ['authorised', 'in_repair', 'invoiced'] : ['invoiced'];
         if (!allowedStatuses.includes(c.status)) {
@@ -1462,7 +1462,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const amount = b.amount !== undefined ? r2(b.amount) : remaining;
         if (amount <= 0 || amount > remaining + 0.005) throw new HttpError(409, `Only ${remaining} remains payable by the insurer`);
         const from = await moneyAccount(trx, tenantId, b.paid_from, 'The account the claim is paid from');
-        const ccy = (await sql<any>`select qu.currency from gereji_ins_bindings b join gereji_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0].currency;
+        const ccy = (await sql<any>`select qu.currency from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0].currency;
         const kindTag = b.settlement_kind === 'interim' && amount < remaining - 0.005 ? 'claim_interim_paid' : 'claim_final_paid';
         const m = await recordMoney(trx, tenantId, request.user.sub, {
           claim_id: id, binding_id: c.binding_id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId,
@@ -1472,7 +1472,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           legs: [{ code: '5730', debit: amount, description: `Claim ${c.claim_ref} (${b.settlement_kind})` }, { code: from, credit: amount, description: `Claim paid to workshop: ${c.claim_ref}` }],
         });
         const newPaidOut = r2(num(c.insurer_paid_out) + amount);
-        await sql`update gereji_ins_claims set insurer_paid_out = ${newPaidOut}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_claims set insurer_paid_out = ${newPaidOut}, updated_at = now() where id = ${id}`.execute(trx);
         if (newPaidOut >= num(c.insurer_payable) - 0.005 && c.status === 'invoiced') {
           await sql`update finance_insurance_claims set status = 'settled', settlement_date = ${b.paid_on ?? today()}, updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id}`.execute(trx);
         }
@@ -1492,7 +1492,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'workshop');
-        const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (prior) return { money: prior, replayed: true, status: c.status };
         if (!['invoiced', 'disputed'].includes(c.status)) throw new HttpError(409, `This claim is ${c.status}`);
         const due = b.payer === 'insurer' ? r2(num(c.insurer_payable) - num(c.insurer_settled)) : r2(num(c.customer_payable) - num(c.customer_settled));
@@ -1507,10 +1507,10 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           kind: b.payer === 'insurer' ? 'claim_received' : 'excess_received', amount: b.amount, currency: ccy, account_code: into, reference: b.reference, request_key: b.request_key,
           occurred_on: b.received_on, invoice_id: c.repair_invoice_id, legs: null, description: `Claim ${c.claim_ref} receipt` });   // the invoice payment above carries the ledger entry
         const col = b.payer === 'insurer' ? sql`insurer_settled` : sql`customer_settled`;
-        await sql`update gereji_ins_claims set ${col} = ${col} + ${b.amount}, updated_at = now() where id = ${id}`.execute(trx);
-        const cur = (await sql<any>`select * from gereji_ins_claims where id = ${id}`.execute(trx)).rows[0];
+        await sql`update gulax_ins_claims set ${col} = ${col} + ${b.amount}, updated_at = now() where id = ${id}`.execute(trx);
+        const cur = (await sql<any>`select * from gulax_ins_claims where id = ${id}`.execute(trx)).rows[0];
         const settled = num(cur.insurer_settled) >= num(cur.insurer_payable) - 0.005 && num(cur.customer_settled) >= num(cur.customer_payable) - 0.005;
-        if (settled) await sql`update gereji_ins_claims set status = 'settled', updated_at = now() where id = ${id}`.execute(trx);
+        if (settled) await sql`update gulax_ins_claims set status = 'settled', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: tenantId }, tenantId, request.user.sub,
           b.payer === 'insurer' ? 'insurer_payment_received' : 'customer_payment_received', { amount: b.amount, reference: b.reference }, settled ? 'insurer' : null);
         return { money: m.row, status: settled ? 'settled' : cur.status, invoice_status: pay.outcome === 'recorded' ? pay.status : undefined };
@@ -1526,7 +1526,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'any');
         if (!['authorised', 'in_repair', 'invoiced', 'denied', 'settled'].includes(c.status)) throw new HttpError(409, `A ${c.status} claim can't be disputed`);
-        await sql`update gereji_ins_claims set status = 'disputed', dispute_note = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_claims set status = 'disputed', dispute_note = ${b.note}, updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'disputed',
           { note: b.note, previous_status: c.status }, 'insurer');
         return { status: 'disputed' };
@@ -1546,7 +1546,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (!['settled', 'denied', 'disputed'].includes(c.status)) throw new HttpError(409, 'Settle or decide the claim before closing it');
         if (c.status === 'disputed' && num(c.insurer_payable) - num(c.insurer_settled) > 0.005 && c.approved_amount != null)
           throw new HttpError(409, 'The insurer\'s share is still unpaid; pay it or record the resolution before closing');
-        await sql`update gereji_ins_claims set status = 'closed', closed_at = now(), updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_claims set status = 'closed', closed_at = now(), updated_at = now() where id = ${id}`.execute(trx);
         if (c.insurer_claim_id) await sql`update finance_insurance_claims set status = 'closed', updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id} and status in ('settled','denied','approved')`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'closed', { note: b.note }, null);
         return { status: 'closed' };
@@ -1563,7 +1563,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const c = await loadClaim(trx, tenantId, id, 'distributor');
         if (c.status === 'withdrawn') return { status: c.status, replayed: true };
         if (!['reported', 'evidence_requested', 'assessing'].includes(c.status)) throw new HttpError(409, `A ${c.status} claim can't be withdrawn`);
-        await sql`update gereji_ins_claims set status = 'withdrawn', updated_at = now() where id = ${id}`.execute(trx);
+        await sql`update gulax_ins_claims set status = 'withdrawn', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { claim_id: id, origin_tenant_id: tenantId, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'withdrawn', { reason: b.reason }, null);
         return { status: 'withdrawn' };
       });
@@ -1577,34 +1577,34 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
       const from = q.from ?? '1900-01-01', to = q.to ?? '2999-12-31';
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const flows = (await sql<any>`select kind, currency, count(*)::int as n, sum(amount)::float8 as amount, sum(commission)::float8 as commission from gereji_ins_money
+        const flows = (await sql<any>`select kind, currency, count(*)::int as n, sum(amount)::float8 as amount, sum(commission)::float8 as commission from gulax_ins_money
           where recorded_by_tenant = ${tenantId} and occurred_on between ${from} and ${to} group by kind, currency order by kind`.execute(trx)).rows;
         const written = (await sql<any>`select b.collector, qu.currency, count(*)::int as policies, sum(b.premium_due)::float8 as premium,
             sum(b.premium_collected - b.premium_refunded)::float8 as net_collected, sum(b.premium_remitted)::float8 as remitted, sum(b.commission_settled)::float8 as commission_settled
-          from gereji_ins_bindings b join gereji_ins_quotes qu on qu.id = b.quote_id
+          from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id
           where b.provider_tenant_id = ${tenantId} and b.issued_at::date between ${from} and ${to} group by b.collector, qu.currency`.execute(trx)).rows;
         const sold = (await sql<any>`select qu.currency, count(*)::int as policies, sum(b.premium_due)::float8 as premium,
             sum(round((b.premium_collected - b.premium_refunded) * b.commission_pct / 100, 2))::float8 as commission_earned,
             sum(case when b.collector = 'distributor' then b.premium_collected - b.premium_refunded - b.premium_remitted else 0 end)::float8 as premium_held_for_insurers
-          from gereji_ins_bindings b join gereji_ins_quotes qu on qu.id = b.quote_id
+          from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id
           where b.origin_tenant_id = ${tenantId} and b.issued_at::date between ${from} and ${to} group by qu.currency`.execute(trx)).rows;
         const remittanceDue = (await sql<any>`select t.name as distributor, qu.currency, sum(b.premium_collected - b.premium_refunded - b.premium_remitted)::float8 as outstanding
-          from gereji_ins_bindings b join gereji_ins_quotes qu on qu.id = b.quote_id join tenants t on t.id = b.origin_tenant_id
+          from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id join tenants t on t.id = b.origin_tenant_id
           where b.provider_tenant_id = ${tenantId} and b.collector = 'distributor' and b.premium_collected - b.premium_refunded - b.premium_remitted > 0.005
           group by t.name, qu.currency`.execute(trx)).rows;
         const refundsOwed = [];
-        for (const b of (await sql<any>`select * from gereji_ins_bindings where (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) and collection_status = 'refund_due'`.execute(trx)).rows)
+        for (const b of (await sql<any>`select * from gulax_ins_bindings where (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId}) and collection_status = 'refund_due'`.execute(trx)).rows)
           refundsOwed.push({ binding_number: b.binding_number, owed: await refundOwed(trx, b), holder: b.collector === 'distributor' && num(b.premium_remitted) === 0 ? 'distributor' : 'insurer' });
         const claims = (await sql<any>`select status, count(*)::int as n, coalesce(sum(claimed_amount),0)::float8 as claimed, coalesce(sum(approved_amount),0)::float8 as approved,
             coalesce(sum(excess_amount),0)::float8 as excess, coalesce(sum(insurer_payable),0)::float8 as insurer_payable, coalesce(sum(insurer_settled),0)::float8 as insurer_settled,
             coalesce(sum(customer_payable),0)::float8 as customer_payable, coalesce(sum(customer_settled),0)::float8 as customer_settled
-          from gereji_ins_claims where (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId} or workshop_tenant_id = ${tenantId})
+          from gulax_ins_claims where (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId} or workshop_tenant_id = ${tenantId})
             and created_at::date between ${from} and ${to} group by status order by status`.execute(trx)).rows;
         // Reconciliation: every money row this workspace recorded must have its journal, and each
         // journal must carry exactly the amount recorded (in the transaction currency).
-        const unposted = (await sql<any>`select m.id, m.kind, m.amount, m.reference from gereji_ins_money m where m.recorded_by_tenant = ${tenantId} and m.journal_id is null
+        const unposted = (await sql<any>`select m.id, m.kind, m.amount, m.reference from gulax_ins_money m where m.recorded_by_tenant = ${tenantId} and m.journal_id is null
           and m.kind not in ('claim_received','excess_received')`.execute(trx)).rows;
-        const mismatched = (await sql<any>`select m.id, m.kind, m.amount::float8, j.debits::float8 from gereji_ins_money m
+        const mismatched = (await sql<any>`select m.id, m.kind, m.amount::float8, j.debits::float8 from gulax_ins_money m
           join lateral (select sum(l.debit) as debits from journal_lines l where l.journal_entry_id = m.journal_id) j on true
           where m.recorded_by_tenant = ${tenantId} and m.journal_id is not null
             and abs(j.debits - m.amount * coalesce((select exchange_rate from journal_lines where journal_entry_id = m.journal_id limit 1), 1)) > 0.05`.execute(trx)).rows;

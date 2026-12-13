@@ -100,16 +100,16 @@ function report(app, checks) { results.push({ app, checks }); }
   report('LexCore (api+web)', checks);
 }
 
-// ── Gereji (:3000) — SQLite, no server dependency ──
+// ── Gulax (:3000) — SQLite, no server dependency ──
 {
   const checks = [];
-  const envPath = resolve(ROOT, '../Gereji/gereji-app/.env.local');
+  const envPath = resolve(ROOT, '../Gulax/gulax-app/.env.local');
   const env = readEnv(envPath);
   checks.push({ name: '.env.local present', ok: !!env, detail: env ? undefined : `missing ${envPath}` });
   checks.push({ name: 'SQLite (no server required)', ok: true });
   const portFree = !(await portInUse(3000));
   checks.push({ name: 'Port 3000 free', ok: portFree, detail: portFree ? undefined : 'already in use' });
-  report('Gereji', checks);
+  report('Gulax', checks);
 }
 
 // ── Stride (api :4000, web :3101) — native Postgres 15 (5432), own `movara` database ──

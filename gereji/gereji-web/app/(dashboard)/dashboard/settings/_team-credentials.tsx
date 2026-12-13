@@ -5,7 +5,7 @@
  *
  * Regulated work (aviation, and any asset flagged "requires qualified sign-off") can only be
  * signed off by someone whose Gulax profile holds a verified, current licence for that industry
- * (gereji-api bookings.routes.ts → profileQualifiesFor). Roles stay in Hudumika; credentials are
+ * (gulax-api bookings.routes.ts → profileQualifiesFor). Roles stay in Hudumika; credentials are
  * Gulax data, so they are edited here through /v1/gulax/profiles.
  */
 import { useCallback, useEffect, useState } from "react"
@@ -63,8 +63,8 @@ export function TeamCredentials({ canEdit }: { canEdit: boolean }) {
   const load = useCallback(async () => {
     setErr("")
     const [pr, ir] = await Promise.all([
-      fetch("/api/gereji-v2/profiles?status=active").then(r => r.json().then(d => ({ ok: r.ok, d }))).catch(() => ({ ok: false, d: {} as any })),
-      fetch("/api/gereji-v2/industries").then(r => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/gulax-v2/profiles?status=active").then(r => r.json().then(d => ({ ok: r.ok, d }))).catch(() => ({ ok: false, d: {} as any })),
+      fetch("/api/gulax-v2/industries").then(r => (r.ok ? r.json() : null)).catch(() => null),
     ])
     if (!pr.ok) { setProfiles([]); setErr(pr.d?.error ?? "Team credentials could not be loaded."); return }
     setProfiles((pr.d.profiles ?? []).filter((p: Profile) => WORK_TYPES.includes(p.profile_type)))
@@ -108,7 +108,7 @@ export function TeamCredentials({ canEdit }: { canEdit: boolean }) {
     setSaving(true); setErr("")
     // Keep any specialties that aren't workspace industries (e.g. "airframe"); replace the industry ones.
     const otherSpecialties = list(editing.trade_specialties).filter(k => !names.has(k.toLowerCase()))
-    const res = await fetch(`/api/gereji-v2/profiles/${editing.id}`, {
+    const res = await fetch(`/api/gulax-v2/profiles/${editing.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

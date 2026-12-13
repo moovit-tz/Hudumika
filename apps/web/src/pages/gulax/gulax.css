@@ -1,10 +1,10 @@
 /* ==========================================================================
    Gulax — Geist Typography & Buildora-Inspired Clean SaaS UI
-   Scoped to [data-app="gereji"] and .gereji-page so other apps stay untouched.
+   Scoped to [data-app="gulax"] and .gulax-page so other apps stay untouched.
    ========================================================================== */
 
-[data-app="gereji"],
-.gereji-page {
+[data-app="gulax"],
+.gulax-page {
   --g-font: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --g-display: 'Unbounded', 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
   --g-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -18,36 +18,36 @@
   letter-spacing: -0.011em;
 }
 
-[data-app="gereji"] .app-shell-content {
+[data-app="gulax"] .app-shell-content {
   background: radial-gradient(circle at 12% 8%, rgba(255, 252, 244, 0.85), transparent 46%),
               radial-gradient(circle at 88% 14%, rgba(226, 244, 233, 0.42), transparent 42%),
               linear-gradient(155deg, #f7f3eb 0%, #efe9dd 52%, #f5f0e6 100%);
 }
 
-[data-theme="dark"] [data-app="gereji"] .app-shell-content {
+[data-theme="dark"] [data-app="gulax"] .app-shell-content {
   background: var(--bg);
 }
 
-[data-app="gereji"] h1,
-[data-app="gereji"] h2,
-[data-app="gereji"] .g-hero-title,
-[data-app="gereji"] .g-module-title {
+[data-app="gulax"] h1,
+[data-app="gulax"] h2,
+[data-app="gulax"] .g-hero-title,
+[data-app="gulax"] .g-module-title {
   font-family: var(--g-display);
   font-weight: 700;
   letter-spacing: -0.025em;
 }
 
-[data-app="gereji"] h1 {
+[data-app="gulax"] h1 {
   font-weight: 800;
 }
 
-[data-app="gereji"] h3,
-[data-app="gereji"] h4,
-[data-app="gereji"] button,
-[data-app="gereji"] input,
-[data-app="gereji"] select,
-[data-app="gereji"] textarea,
-[data-app="gereji"] table {
+[data-app="gulax"] h3,
+[data-app="gulax"] h4,
+[data-app="gulax"] button,
+[data-app="gulax"] input,
+[data-app="gulax"] select,
+[data-app="gulax"] textarea,
+[data-app="gulax"] table {
   font-family: var(--g-font);
 }
 

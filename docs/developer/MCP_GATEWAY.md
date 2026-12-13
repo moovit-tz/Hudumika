@@ -121,7 +121,7 @@ Field names for tools that only had empty lists to return were checked against t
 | tuma | list_parcels, list_offices | staff | T (real office + parcel through the parcel route) | list_offices always returned nothing before (wrong response key); fixed |
 | lexcore | list_matters, list_deadlines, list_court_events | staff | T (real client + matter through the legal routes) | `/v1/lexcore/*` never authenticated; fixed (below). Deadline, court case and court event created through the legal routes and listed. list_court_events always returned nothing before (wrong response key); fixed |
 | ngao | list_incidents, list_assessments | staff | T (real incident and DPIA through the routes) | Not in the demo plan |
-| gereji | list_job_cards, list_vehicles | staff | T (real vehicle through the route) | Both tools always returned nothing before (wrong response key); fixed. Job card created through the route and listed |
+| gulax | list_job_cards, list_vehicles | staff | T (real vehicle through the route) | Both tools always returned nothing before (wrong response key); fixed. Job card created through the route and listed |
 | zentra | oversight_overview, list_policies | admin, manager | T (live posture) | Not in the demo plan |
 | pulse | marketing_overview, list_campaigns, list_segments | admin, manager, sales | T, D (overview) | |
 | lens | — | — | — | **Internal.** SuperAdmin-only tooling, excluded from tenant and customer discovery (T) |

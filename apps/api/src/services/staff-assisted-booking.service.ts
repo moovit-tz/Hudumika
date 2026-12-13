@@ -19,7 +19,7 @@ async function recordBookingAuditInTrx(
   },
 ) {
   await sql`
-    INSERT INTO gereji_booking_audit_log (
+    INSERT INTO gulax_booking_audit_log (
       tenant_id, booking_id, action, actor_user_id, actor_role, actor_name,
       actor_scope, channel, reason, detail
     ) VALUES (
@@ -51,7 +51,7 @@ async function reserveUnitsInTrx(
   for (const item of params.parts) {
     const qty = Math.max(1, Number(item.quantity ?? 1));
     const uRes = await sql<any>`
-      SELECT * FROM gereji_transactable_units
+      SELECT * FROM gulax_transactable_units
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${item.unit_id}::uuid
       FOR UPDATE
     `.execute(trx);
@@ -74,7 +74,7 @@ async function reserveUnitsInTrx(
         throw new StaffAccessError(409, `Part ${unit.name} is currently ${unit.availability_state}`);
       }
       const cRes = await sql<{ id: string }>`
-        INSERT INTO gereji_unit_commitments (
+        INSERT INTO gulax_unit_commitments (
           tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
           quantity, starts_at, ends_at, notes, committed_by
         ) VALUES (
@@ -87,7 +87,7 @@ async function reserveUnitsInTrx(
         RETURNING id
       `.execute(trx);
       await sql`
-        UPDATE gereji_transactable_units SET availability_state = 'reserved', updated_at = now()
+        UPDATE gulax_transactable_units SET availability_state = 'reserved', updated_at = now()
         WHERE tenant_id = ${params.tenantId}::uuid AND id = ${unit.id}::uuid
       `.execute(trx);
       reservedParts.push({
@@ -98,7 +98,7 @@ async function reserveUnitsInTrx(
       const avail = Number(unit.stock_quantity ?? 0);
       if (avail < qty) throw new StaffAccessError(409, `Insufficient stock for ${unit.name}: ${avail} left`);
       const cRes = await sql<{ id: string }>`
-        INSERT INTO gereji_unit_commitments (
+        INSERT INTO gulax_unit_commitments (
           tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
           quantity, starts_at, ends_at, notes, committed_by
         ) VALUES (
@@ -111,7 +111,7 @@ async function reserveUnitsInTrx(
         RETURNING id
       `.execute(trx);
       await sql`
-        UPDATE gereji_transactable_units
+        UPDATE gulax_transactable_units
         SET stock_quantity = stock_quantity - ${qty},
             availability_state = CASE WHEN stock_quantity - ${qty} <= 0 THEN 'reserved' ELSE 'available' END,
             updated_at = now()
@@ -126,7 +126,7 @@ async function reserveUnitsInTrx(
 
   for (const r of params.rentals) {
     const uRes = await sql<any>`
-      SELECT * FROM gereji_transactable_units
+      SELECT * FROM gulax_transactable_units
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${r.unit_id}::uuid
       FOR UPDATE
     `.execute(trx);
@@ -139,7 +139,7 @@ async function reserveUnitsInTrx(
       throw new StaffAccessError(409, `Rental unit ${unit.name} is currently ${unit.availability_state}`);
     }
     const cRes = await sql<{ id: string }>`
-      INSERT INTO gereji_unit_commitments (
+      INSERT INTO gulax_unit_commitments (
         tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
         quantity, starts_at, ends_at, notes, committed_by
       ) VALUES (
@@ -152,7 +152,7 @@ async function reserveUnitsInTrx(
       RETURNING id
     `.execute(trx);
     await sql`
-      UPDATE gereji_transactable_units SET availability_state = 'reserved', updated_at = now()
+      UPDATE gulax_transactable_units SET availability_state = 'reserved', updated_at = now()
       WHERE tenant_id = ${params.tenantId}::uuid AND id = ${unit.id}::uuid
     `.execute(trx);
     reservedRentals.push({
@@ -168,28 +168,28 @@ async function reserveUnitsInTrx(
 async function releaseUnitsInTrx(trx: Transaction<any>, tenantId: string, bookingId: string, bookingNumber: string, reason: string) {
   const commitments = await sql<any>`
     SELECT c.*, u.serial_number
-    FROM gereji_unit_commitments c
-    JOIN gereji_transactable_units u ON u.id = c.unit_id AND u.tenant_id = c.tenant_id
+    FROM gulax_unit_commitments c
+    JOIN gulax_transactable_units u ON u.id = c.unit_id AND u.tenant_id = c.tenant_id
     WHERE c.tenant_id = ${tenantId}::uuid AND c.reference_id = ${bookingId}::uuid AND c.status = 'active'
     FOR UPDATE OF c
   `.execute(trx);
 
   for (const c of commitments.rows) {
     await sql`
-      UPDATE gereji_unit_commitments
+      UPDATE gulax_unit_commitments
       SET status = 'released', released_at = now(),
           notes = COALESCE(notes || ' | ', '') || ${`Cancelled ${bookingNumber}: ${reason}`}
       WHERE tenant_id = ${tenantId}::uuid AND id = ${c.id}::uuid
     `.execute(trx);
     if (c.serial_number || c.commitment_type === 'rental_reservation') {
       await sql`
-        UPDATE gereji_transactable_units SET availability_state = 'available', updated_at = now()
+        UPDATE gulax_transactable_units SET availability_state = 'available', updated_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND id = ${c.unit_id}::uuid
       `.execute(trx);
     } else {
       const qty = Number(c.quantity ?? 1);
       await sql`
-        UPDATE gereji_transactable_units
+        UPDATE gulax_transactable_units
         SET stock_quantity = stock_quantity + ${qty}, availability_state = 'available', updated_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND id = ${c.unit_id}::uuid
       `.execute(trx);
@@ -223,7 +223,7 @@ async function dispatchNotificationsInTrx(
 
   const captureLocal = async (channel: string, recipient: string, subject: string, body: string) => {
     await sql`
-      INSERT INTO gereji_local_comms_capture (id, tenant_id, channel, recipient, subject, body, action_links)
+      INSERT INTO gulax_local_comms_capture (id, tenant_id, channel, recipient, subject, body, action_links)
       VALUES (
         ${crypto.randomUUID()}::uuid, ${params.tenantId}::uuid, ${channel}, ${recipient}, ${subject}, ${body},
         ${JSON.stringify({ booking_id: params.bookingId, booking_number: params.bookingNumber, event: params.eventLabel })}::jsonb
@@ -238,7 +238,7 @@ async function dispatchNotificationsInTrx(
         app, entity_type, entity_id, entity_label, created_at
       ) VALUES (
         ${params.tenantId}::uuid, ${userId}::uuid, ${title}, ${msg}, ${type}, 'in_app', false, ${link},
-        'gereji', 'booking', ${params.bookingId}, ${params.bookingNumber}, now()
+        'gulax', 'booking', ${params.bookingId}, ${params.bookingNumber}, now()
       )
     `.execute(trx);
   };
@@ -312,14 +312,14 @@ export async function getSuperAdminTenantContext(
       sql<any>`
         SELECT DISTINCT u.id, u.name, u.email, u.role, gp.profile_type, gp.trade_specialties, gp.verified_at
         FROM users u
-        LEFT JOIN gereji_profiles gp ON gp.tenant_id = u.tenant_id AND gp.user_id = u.id AND gp.status = 'active'
+        LEFT JOIN gulax_profiles gp ON gp.tenant_id = u.tenant_id AND gp.user_id = u.id AND gp.status = 'active'
         WHERE u.tenant_id = ${tenantId}::uuid
           AND (upper(u.role) IN ('OWNER','ADMIN','TENANT_ADMIN','MANAGER','MECHANIC','TECHNICIAN','INDEPENDENT_FUNDI') OR gp.profile_type IN ('independent_fundi','company_technician','owner','staff','aviation_quality'))
         ORDER BY u.name ASC LIMIT 100
       `.execute(trx),
       sql<any>`
         SELECT industry_key, display_name, is_enabled, is_default
-        FROM gereji_workspace_industries
+        FROM gulax_workspace_industries
         WHERE tenant_id = ${tenantId}::uuid AND is_enabled = true
         ORDER BY is_default DESC, display_name ASC
       `.execute(trx),
@@ -327,7 +327,7 @@ export async function getSuperAdminTenantContext(
 
     const assets = (
       await sql<any>`
-        SELECT * FROM gereji_assets
+        SELECT * FROM gulax_assets
         WHERE tenant_id = ${tenantId}::uuid
           AND (${opts.customer_id ?? null}::uuid IS NULL OR owner_customer_id = ${opts.customer_id ?? null}::uuid)
         ORDER BY created_at DESC LIMIT 100
@@ -342,10 +342,10 @@ export async function getSuperAdminTenantContext(
 
     if (activeAsset) {
       const [compR, dueR, openR, fleetR] = await Promise.all([
-        sql<any>`SELECT id, component_name, position_code, serial_number, status FROM gereji_asset_components WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY component_name`.execute(trx),
-        sql<any>`SELECT * FROM gereji_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST`.execute(trx),
-        sql<any>`SELECT id, booking_number, status, preferred_date, slot_end_at, primary_service_item_id, requested_tasks, booking_channel, acting_staff_name FROM gereji_service_bookings WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid AND status NOT IN ('cancelled','declined','completed','partially_completed') ORDER BY created_at DESC`.execute(trx),
-        sql<any>`SELECT fa.*, u.name AS approver_name, u.email AS approver_email, u.role AS approver_role FROM gereji_fleet_authorizations fa JOIN users u ON u.id = fa.fleet_rep_user_id WHERE fa.tenant_id = ${tenantId}::uuid AND fa.asset_id = ${activeAsset.id}::uuid AND fa.status = 'active' AND fa.can_approve_estimates = true AND (fa.expires_at IS NULL OR fa.expires_at > now())`.execute(trx),
+        sql<any>`SELECT id, component_name, position_code, serial_number, status FROM gulax_asset_components WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY component_name`.execute(trx),
+        sql<any>`SELECT * FROM gulax_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST`.execute(trx),
+        sql<any>`SELECT id, booking_number, status, preferred_date, slot_end_at, primary_service_item_id, requested_tasks, booking_channel, acting_staff_name FROM gulax_service_bookings WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${activeAsset.id}::uuid AND status NOT IN ('cancelled','declined','completed','partially_completed') ORDER BY created_at DESC`.execute(trx),
+        sql<any>`SELECT fa.*, u.name AS approver_name, u.email AS approver_email, u.role AS approver_role FROM gulax_fleet_authorizations fa JOIN users u ON u.id = fa.fleet_rep_user_id WHERE fa.tenant_id = ${tenantId}::uuid AND fa.asset_id = ${activeAsset.id}::uuid AND fa.status = 'active' AND fa.can_approve_estimates = true AND (fa.expires_at IS NULL OR fa.expires_at > now())`.execute(trx),
       ]);
       components = compR.rows;
       dueItems = dueR.rows;
@@ -357,14 +357,14 @@ export async function getSuperAdminTenantContext(
     const [services, parts, rentals] = await Promise.all([
       sql<any>`
         SELECT id, industry_key, service_code, category, name, description, line_type, unit_label, currency, default_price, estimated_hours
-        FROM gereji_service_catalog
+        FROM gulax_service_catalog
         WHERE tenant_id = ${tenantId}::uuid AND is_active = true
           AND (${targetIndustry ?? null}::text IS NULL OR industry_key = ${targetIndustry ?? null})
         ORDER BY sort_order ASC, name ASC LIMIT 200
       `.execute(trx),
       sql<any>`
         SELECT id, sku, name, serial_number, industry_key, compatible_industries, transaction_mode, availability_state, stock_quantity, sale_price, currency
-        FROM gereji_transactable_units
+        FROM gulax_transactable_units
         WHERE tenant_id = ${tenantId}::uuid
           AND availability_state IN ('available', 'returned')
           AND transaction_mode IN ('sale_only', 'sale_or_rental')
@@ -374,7 +374,7 @@ export async function getSuperAdminTenantContext(
       `.execute(trx),
       sql<any>`
         SELECT id, sku, name, serial_number, industry_key, compatible_industries, transaction_mode, availability_state, rental_daily_rate, deposit_amount, currency
-        FROM gereji_transactable_units
+        FROM gulax_transactable_units
         WHERE tenant_id = ${tenantId}::uuid
           AND availability_state IN ('available', 'returned')
           AND transaction_mode IN ('rental_only', 'sale_or_rental')
@@ -408,8 +408,8 @@ export async function listSuperAdminBookings(tenantId: string) {
       SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
              c.name AS customer_name, c.phone AS customer_phone,
              loc.name AS branch_name, puser.name AS assigned_provider_name
-      FROM gereji_service_bookings b
-      JOIN gereji_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
+      FROM gulax_service_bookings b
+      JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
       JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id
       LEFT JOIN locations loc ON loc.id = b.branch_id AND loc.tenant_id = b.tenant_id
       LEFT JOIN users puser ON puser.id = b.assigned_provider_id
@@ -423,11 +423,11 @@ export async function listSuperAdminBookings(tenantId: string) {
 
 export async function getSuperAdminBookingAudit(tenantId: string, bookingId: string) {
   return withTenant(tenantId, async (trx) => {
-    const exists = await sql`SELECT 1 FROM gereji_service_bookings WHERE tenant_id = ${tenantId}::uuid AND id = ${bookingId}::uuid`.execute(trx);
+    const exists = await sql`SELECT 1 FROM gulax_service_bookings WHERE tenant_id = ${tenantId}::uuid AND id = ${bookingId}::uuid`.execute(trx);
     if (!exists.rows[0]) throw new StaffAccessError(404, 'Booking not found in this tenant');
     const res = await sql<any>`
       SELECT id, action, actor_user_id, actor_role, actor_name, actor_scope, channel, reason, detail, created_at
-      FROM gereji_booking_audit_log
+      FROM gulax_booking_audit_log
       WHERE tenant_id = ${tenantId}::uuid AND booking_id = ${bookingId}::uuid
       ORDER BY created_at DESC
     `.execute(trx);
@@ -475,7 +475,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
     return await withTenant(tenantId, async (trx) => {
       const aRes = await sql<any>`
         SELECT id, owner_customer_id, name, permanent_code, registration_or_hull, industry_key
-        FROM gereji_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid FOR UPDATE
+        FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${body.asset_id}::uuid FOR UPDATE
       `.execute(trx);
       const asset = aRes.rows[0];
       if (!asset) throw new StaffAccessError(404, 'Asset not found in the selected tenant');
@@ -492,19 +492,19 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
 
       if (body.component_id) {
         const cmp = await sql<any>`
-          SELECT 1 FROM gereji_asset_components WHERE tenant_id = ${tenantId}::uuid AND id = ${body.component_id}::uuid AND asset_id = ${body.asset_id}::uuid
+          SELECT 1 FROM gulax_asset_components WHERE tenant_id = ${tenantId}::uuid AND id = ${body.component_id}::uuid AND asset_id = ${body.asset_id}::uuid
         `.execute(trx);
         if (!cmp.rows[0]) throw new StaffAccessError(400, 'Component not found on this asset');
       }
 
       if (linkedTaskId) {
         const it = await sql<any>`
-          SELECT id FROM gereji_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND id = ${linkedTaskId}::uuid AND asset_id = ${body.asset_id}::uuid
+          SELECT id FROM gulax_asset_service_items WHERE tenant_id = ${tenantId}::uuid AND id = ${linkedTaskId}::uuid AND asset_id = ${body.asset_id}::uuid
         `.execute(trx);
         if (!it.rows[0]) throw new StaffAccessError(400, 'Linked maintenance task not found on this asset');
 
         const dup = await sql<any>`
-          SELECT id, booking_number, status, preferred_date FROM gereji_service_bookings
+          SELECT id, booking_number, status, preferred_date FROM gulax_service_bookings
           WHERE tenant_id = ${tenantId}::uuid AND primary_service_item_id = ${linkedTaskId}::uuid
             AND status NOT IN ('completed','partially_completed','cancelled','declined')
           LIMIT 1
@@ -530,7 +530,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
         if (slotStart && slotEnd) {
           await sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-slot:${tenantId}:${body.assigned_provider_id}`}))`.execute(trx);
           const overlap = await sql<any>`
-            SELECT booking_number FROM gereji_service_bookings
+            SELECT booking_number FROM gulax_service_bookings
             WHERE tenant_id = ${tenantId}::uuid AND assigned_provider_id = ${body.assigned_provider_id}::uuid
               AND status NOT IN ('cancelled','declined','completed','partially_completed')
               AND preferred_date IS NOT NULL AND preferred_date < ${slotEnd}::timestamptz
@@ -557,7 +557,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
       if (body.selected_service_ids.length > 0) {
         const svcs = await sql<any>`
           SELECT id, service_code, category, name, line_type, unit_label, currency, default_price
-          FROM gereji_service_catalog
+          FROM gulax_service_catalog
           WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${body.selected_service_ids}::uuid[]) AND is_active = true
         `.execute(trx);
         for (const sv of svcs.rows) {
@@ -592,7 +592,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
       const actingRole = ctx.isSuperAdmin ? 'SUPER_ADMIN' : (ctx.roles[0]?.key?.toUpperCase() ?? 'PLATFORM_STAFF');
 
       await sql`
-        INSERT INTO gereji_service_bookings (
+        INSERT INTO gulax_service_bookings (
           id, tenant_id, booking_number, customer_id, asset_id, component_id, industry_key,
           source_reminder_id, primary_service_item_id, requested_tasks, selected_services,
           preferred_date, slot_end_at, status, assigned_provider_id,
@@ -630,7 +630,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
       });
 
       const custProf = await sql<{ user_id: string }>`
-        SELECT user_id FROM gereji_profiles
+        SELECT user_id FROM gulax_profiles
         WHERE tenant_id = ${tenantId}::uuid AND customer_id = ${customer.id}::uuid AND profile_type = 'customer' AND status = 'active' AND user_id IS NOT NULL LIMIT 1
       `.execute(trx);
 
@@ -645,7 +645,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
       });
 
       const bkUpd = await sql<any>`
-        UPDATE gereji_service_bookings
+        UPDATE gulax_service_bookings
         SET reserved_parts = ${JSON.stringify(reserved.reservedParts)}::jsonb,
             reserved_rentals = ${JSON.stringify(reserved.reservedRentals)}::jsonb,
             notification_log = ${JSON.stringify(notifEntries)}::jsonb,
@@ -656,7 +656,7 @@ export async function createSuperAdminAssistedBooking(ctx: StaffContext, body: {
 
       if (body.source_reminder_id) {
         await sql`
-          UPDATE gereji_service_reminders
+          UPDATE gulax_service_reminders
           SET action_booking_id = ${bookingId}::uuid, delivery_state = 'cancelled',
               cancelled_reason = 'Platform booking created from reminder', updated_at = now()
           WHERE tenant_id = ${tenantId}::uuid AND id = ${body.source_reminder_id}::uuid
@@ -698,7 +698,7 @@ export async function transitionSuperAdminAssistedBooking(
 ) {
   return withTenant(params.tenant_id, async (trx) => {
     const curRes = await sql<any>`
-      SELECT * FROM gereji_service_bookings WHERE tenant_id = ${params.tenant_id}::uuid AND id = ${params.booking_id}::uuid FOR UPDATE
+      SELECT * FROM gulax_service_bookings WHERE tenant_id = ${params.tenant_id}::uuid AND id = ${params.booking_id}::uuid FOR UPDATE
     `.execute(trx);
     const cur = curRes.rows[0];
     if (!cur) throw new StaffAccessError(404, 'Booking not found in the selected tenant');
@@ -711,7 +711,7 @@ export async function transitionSuperAdminAssistedBooking(
       if (!params.reason?.trim()) throw new StaffAccessError(400, 'Give a reason for cancelling.');
       await releaseUnitsInTrx(trx, params.tenant_id, params.booking_id, cur.booking_number, params.reason);
       const upd = await sql<any>`
-        UPDATE gereji_service_bookings
+        UPDATE gulax_service_bookings
         SET status = 'cancelled', cancelled_by = ${ctx.userId}::uuid, cancelled_reason = ${params.reason},
             sync_version = COALESCE(sync_version, 1) + 1, updated_at = now()
         WHERE tenant_id = ${params.tenant_id}::uuid AND id = ${params.booking_id}::uuid
@@ -731,7 +731,7 @@ export async function transitionSuperAdminAssistedBooking(
     if (cur.assigned_provider_id) {
       await sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-slot:${params.tenant_id}:${cur.assigned_provider_id}`}))`.execute(trx);
       const overlap = await sql<any>`
-        SELECT booking_number FROM gereji_service_bookings
+        SELECT booking_number FROM gulax_service_bookings
         WHERE tenant_id = ${params.tenant_id}::uuid AND id != ${params.booking_id}::uuid
           AND assigned_provider_id = ${cur.assigned_provider_id}::uuid
           AND status NOT IN ('cancelled','declined','completed','partially_completed')
@@ -742,11 +742,11 @@ export async function transitionSuperAdminAssistedBooking(
       if (overlap.rows[0]) throw new StaffAccessError(409, `Provider slot unavailable: ${overlap.rows[0].booking_number} already occupies this window.`);
     }
     await sql`
-      UPDATE gereji_unit_commitments SET starts_at = ${params.preferred_date}::timestamptz, ends_at = ${slotEnd}::timestamptz
+      UPDATE gulax_unit_commitments SET starts_at = ${params.preferred_date}::timestamptz, ends_at = ${slotEnd}::timestamptz
       WHERE tenant_id = ${params.tenant_id}::uuid AND reference_id = ${params.booking_id}::uuid AND status = 'active'
     `.execute(trx);
     const upd = await sql<any>`
-      UPDATE gereji_service_bookings
+      UPDATE gulax_service_bookings
       SET status = 'rescheduled', preferred_date = ${params.preferred_date}::timestamptz, slot_end_at = ${slotEnd}::timestamptz,
           rescheduled_count = COALESCE(rescheduled_count, 0) + 1, sync_version = COALESCE(sync_version, 1) + 1, updated_at = now()
       WHERE tenant_id = ${params.tenant_id}::uuid AND id = ${params.booking_id}::uuid

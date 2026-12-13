@@ -5,7 +5,7 @@ import { readSessionToken } from "./session-token"
 /**
  * Gulax's only data source: Hudumika's API, called as the signed-in user
  * with their Ondi access token. Hudumika enforces everything (tenant,
- * role, the 'gereji' entitlement, Ondi scopes, RLS), so nothing here filters
+ * role, the 'gulax' entitlement, Ondi scopes, RLS), so nothing here filters
  * by company: a token only ever sees its own workspace.
  *
  * Server-only (server components, route handlers, server actions). The

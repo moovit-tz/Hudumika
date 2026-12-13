@@ -546,8 +546,8 @@ html .ind-modal:not(#\#) { max-width: 520px; display: flex; flex-direction: colu
    --sk-* tokens come from classic-3d.css and atmosphere.css. Tiles rise off the
    card, the tab strip / filter / search sink into wells, and buttons are keycaps
    that travel 2px when pressed. */
-html[data-gereji-skin] .ind-tile:not(#\#),
-html[data-gereji-skin] .ind-dest:not(#\#) {
+html[data-gulax-skin] .ind-tile:not(#\#),
+html[data-gulax-skin] .ind-dest:not(#\#) {
   background: var(--sk-raise-bg);
   border: 1px solid var(--sk-rim);
   box-shadow: var(--sk-raise);
@@ -555,88 +555,88 @@ html[data-gereji-skin] .ind-dest:not(#\#) {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-html[data-gereji-skin] .ind-tile:hover:not(#\#),
-html[data-gereji-skin] .ind-dest:hover:not(#\#) {
+html[data-gulax-skin] .ind-tile:hover:not(#\#),
+html[data-gulax-skin] .ind-dest:hover:not(#\#) {
   transform: translateY(-2px);
   box-shadow: var(--sk-raise-hover);
 }
 
 /* Enabled tiles carry an orange rim on top of the raised edge. */
-html[data-gereji-skin] .ind-tile.is-on:not(#\#) {
+html[data-gulax-skin] .ind-tile.is-on:not(#\#) {
   border-color: color-mix(in srgb, var(--g-brand) 55%, transparent);
   box-shadow: var(--sk-raise), inset 0 3px 0 var(--g-brand);
 }
 
-html[data-gereji-skin] .ind-tile-foot:not(#\#) { border-top-color: color-mix(in srgb, var(--g-text) 8%, transparent); }
+html[data-gulax-skin] .ind-tile-foot:not(#\#) { border-top-color: color-mix(in srgb, var(--g-text) 8%, transparent); }
 
 /* Wells */
-html[data-gereji-skin] :is(.ind-tabs, .ind-seg, .ind-search):not(#\#) {
+html[data-gulax-skin] :is(.ind-tabs, .ind-seg, .ind-search):not(#\#) {
   background: var(--sk-well-bg);
   border: 1px solid transparent;
   box-shadow: var(--sk-well);
 }
 
-html[data-gereji-skin] .ind-tabs:not(#\#) { padding: 4px; border-radius: 13px; }
-html[data-gereji-skin] .ind-tabs > button:not(#\#) { height: 36px; }
-html[data-gereji-skin] .ind-head:not(#\#) { border-bottom: 0; padding-bottom: 0; }
+html[data-gulax-skin] .ind-tabs:not(#\#) { padding: 4px; border-radius: 13px; }
+html[data-gulax-skin] .ind-tabs > button:not(#\#) { height: 36px; }
+html[data-gulax-skin] .ind-head:not(#\#) { border-bottom: 0; padding-bottom: 0; }
 
 /* Active tab / filter rises out of its well as a keycap */
-html[data-gereji-skin] :is(.ind-tabs, .ind-seg) > button.is-on:not(#\#) {
+html[data-gulax-skin] :is(.ind-tabs, .ind-seg) > button.is-on:not(#\#) {
   background: var(--sk-key-bg);
   color: var(--g-text);
   box-shadow: var(--sk-key), inset 0 -2px 0 var(--g-brand);
 }
 
 /* Keycaps */
-html[data-gereji-skin] :is(.ind-pager-btn, .ind-mode, .ind-more, .ind-icon-btn):not(#\#) {
+html[data-gulax-skin] :is(.ind-pager-btn, .ind-mode, .ind-more, .ind-icon-btn):not(#\#) {
   background: var(--sk-key-bg);
   border: 1px solid var(--sk-rim);
   box-shadow: var(--sk-key);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
-html[data-gereji-skin] :is(.ind-pager-btn, .ind-mode, .ind-more, .ind-icon-btn, .ind-tabs > button, .ind-seg > button):active:not(:disabled):not(#\#) {
+html[data-gulax-skin] :is(.ind-pager-btn, .ind-mode, .ind-more, .ind-icon-btn, .ind-tabs > button, .ind-seg > button):active:not(:disabled):not(#\#) {
   transform: translateY(2px);
   box-shadow: var(--sk-key-down);
 }
 
-html[data-gereji-skin] .ind-pager-btn:disabled:not(#\#) { box-shadow: var(--sk-key-down); }
+html[data-gulax-skin] .ind-pager-btn:disabled:not(#\#) { box-shadow: var(--sk-key-down); }
 
-html[data-gereji-skin] .ind-mode.is-on:not(#\#) {
+html[data-gulax-skin] .ind-mode.is-on:not(#\#) {
   background: var(--sk-accent-bg);
   border-color: transparent;
   color: #1a1204;
   box-shadow: var(--sk-accent);
 }
 
-html[data-gereji-skin] .ind-mode.is-on:active:not(:disabled):not(#\#) { box-shadow: var(--sk-accent-down); }
+html[data-gulax-skin] .ind-mode.is-on:active:not(:disabled):not(#\#) { box-shadow: var(--sk-accent-down); }
 
 /* Switch: sunken track, raised knob; on = orange keycap track */
-html[data-gereji-skin] .ind-switch:not(#\#) {
+html[data-gulax-skin] .ind-switch:not(#\#) {
   background: var(--sk-well-bg);
   box-shadow: var(--sk-well);
 }
 
-html[data-gereji-skin] .ind-switch[aria-checked="true"]:not(#\#) {
+html[data-gulax-skin] .ind-switch[aria-checked="true"]:not(#\#) {
   background: var(--sk-accent-bg);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
-html[data-gereji-skin] .ind-switch-knob:not(#\#) { box-shadow: var(--sk-knob); }
+html[data-gulax-skin] .ind-switch-knob:not(#\#) { box-shadow: var(--sk-knob); }
 
 /* Chips are small raised pieces */
-html[data-gereji-skin] .ind-chip:not(#\#) { box-shadow: var(--sk-chip); }
+html[data-gulax-skin] .ind-chip:not(#\#) { box-shadow: var(--sk-chip); }
 
 /* Pager / grid lines become unnecessary once pieces have depth */
-html[data-gereji-skin] .ind-pager:not(#\#) { border-top: 0; padding-top: 4px; }
-html[data-gereji-skin] .ind-grid:not(#\#) { padding: 4px 4px 10px; margin: -4px; }
+html[data-gulax-skin] .ind-pager:not(#\#) { border-top: 0; padding-top: 4px; }
+html[data-gulax-skin] .ind-grid:not(#\#) { padding: 4px 4px 10px; margin: -4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-gereji-skin] :is(.ind-tile, .ind-dest, .ind-pager-btn, .ind-mode, .ind-more):not(#\#) { transition: none; transform: none; }
+  html[data-gulax-skin] :is(.ind-tile, .ind-dest, .ind-pager-btn, .ind-mode, .ind-more):not(#\#) { transition: none; transform: none; }
 }
 
 /* The skins also style bare search inputs as wells; inside .ind-search the label is the well. */
-html[data-gereji-skin] .ind-search input:not(#\#) {
+html[data-gulax-skin] .ind-search input:not(#\#) {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;

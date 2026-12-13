@@ -6,8 +6,8 @@
 
 > **Note (this repo):** the original version of this document assumed a brand-new dedicated
 > monorepo (Postgres, tRPC, BullMQ, `packages/core/*`). ANGA is instead being built **as a
-> module inside the existing Gereji app** — see `docs/adr/0001-anga-tenancy-and-money.md`
-> for how the decisions below were adapted to Gereji's actual stack (SQLite + Drizzle,
+> module inside the existing Gulax app** — see `docs/adr/0001-anga-tenancy-and-money.md`
+> for how the decisions below were adapted to Gulax's actual stack (SQLite + Drizzle,
 > next-auth, plain REST routes, no job queue). The phase/sprint breakdown and domain rules
 > below remain the source of truth for *what* to build; the concrete tech choices in §1.3
 > and the repo layout in §3 describe the original green-field plan and are kept for
@@ -91,7 +91,7 @@ Platform       tenancy, identity, RBAC, audit, notifications, documents, search
 
 Each becomes a top-level module directory. **Cross-context calls go through a published interface, never a direct table read.** This is what keeps a solo project from becoming unmaintainable at 60k lines.
 
-**(This repo):** contexts become `anga_*`-prefixed table groups plus a `lib/anga/` domain-logic directory inside `gereji-app`, not separate packages — Platform/tenancy/RBAC/identity are already provided by the host app and are reused rather than rebuilt.
+**(This repo):** contexts become `anga_*`-prefixed table groups plus a `lib/anga/` domain-logic directory inside `gulax-app`, not separate packages — Platform/tenancy/RBAC/identity are already provided by the host app and are reused rather than rebuilt.
 
 ### 2.3 Draw the SEAL boundary (the most important decision)
 
@@ -171,10 +171,10 @@ core/hire/
 
 Pure domain logic with no I/O is what makes the billing engine testable, and the billing engine is where the money is.
 
-**(This repo):** the above is the green-field layout and is **not** how ANGA is actually organised here. In `gereji-app`, the equivalent is:
+**(This repo):** the above is the green-field layout and is **not** how ANGA is actually organised here. In `gulax-app`, the equivalent is:
 
 ```
-gereji-app/
+gulax-app/
 ├── db/schema.ts              # anga_* tables live alongside existing tables
 ├── lib/anga/                 # pure domain logic (no I/O) — e.g. pn-normalize.ts, audit.ts
 ├── lib/permissions.ts        # view:anga / manage:anga added to the existing flat model
@@ -239,7 +239,7 @@ M13.1, platform. OUT of scope: rental engine, consignment, WMS depth, marketplac
 If a task seems to require out-of-scope work, STOP and ask.
 ```
 
-**(This repo):** the actual current-phase status for ANGA-in-Gereji lives in `gereji-app/CLAUDE.md` (appended below the existing `@AGENTS.md` include), not as a standalone root file, and reads "Phase 0 — Foundation + Catalogue (M1)" rather than the Phase 1 text above.
+**(This repo):** the actual current-phase status for ANGA-in-Gulax lives in `gulax-app/CLAUDE.md` (appended below the existing `@AGENTS.md` include), not as a standalone root file, and reads "Phase 0 — Foundation + Catalogue (M1)" rather than the Phase 1 text above.
 
 ---
 
@@ -257,7 +257,7 @@ Each sprint below is one to two Claude Code sessions. The prompts are written to
 
 **DoD:** app boots; login works; RLS cross-tenant test suite green; CI runs typecheck + tests on push.
 
-*(This repo: tenancy/auth/RBAC already exist in Gereji and are reused — see the ADR. The "roles" list above is not implemented as new user roles; it becomes fine-grained permissions layered onto the existing 5 roles, added module by module as each module needs them.)*
+*(This repo: tenancy/auth/RBAC already exist in Gulax and are reused — see the ADR. The "roles" list above is not implemented as new user roles; it becomes fine-grained permissions layered onto the existing 5 roles, added module by module as each module needs them.)*
 
 #### Sprint 0.2 — Audit, documents, notifications
 
@@ -265,7 +265,7 @@ Each sprint below is one to two Claude Code sessions. The prompts are written to
 
 **DoD:** any service call can emit an audit event; a PDF renders from a template; a notification fans out to two channels in tests.
 
-*(This repo: only the audit piece is built in Phase 0, as `anga_audit_event` + `lib/anga/audit.ts`. Documents/notifications are deferred until a module actually needs them — Gereji has no existing PDF/email/notification pipeline to hook into yet.)*
+*(This repo: only the audit piece is built in Phase 0, as `anga_audit_event` + `lib/anga/audit.ts`. Documents/notifications are deferred until a module actually needs them — Gulax has no existing PDF/email/notification pipeline to hook into yet.)*
 
 #### Sprint 0.3 — Catalogue
 

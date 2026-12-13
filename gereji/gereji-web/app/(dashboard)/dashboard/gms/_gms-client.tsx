@@ -189,7 +189,7 @@ export function GmsDashboard({
       .then((raw: unknown) => {
         const data: Location[] = Array.isArray(raw) ? raw : []
         setLocations(data)
-        const saved = typeof window !== "undefined" ? localStorage.getItem("gereji-active-location") : null
+        const saved = typeof window !== "undefined" ? localStorage.getItem("gulax-active-location") : null
         const valid = data.find((l) => l.id === saved)
         if (valid) setActiveLocId(saved)
         else if (data.length === 1) setActiveLocId(data[0].id)
@@ -222,8 +222,8 @@ export function GmsDashboard({
 
   function switchLocation(id: string | null) {
     setActiveLocId(id)
-    if (id) localStorage.setItem("gereji-active-location", id)
-    else localStorage.removeItem("gereji-active-location")
+    if (id) localStorage.setItem("gulax-active-location", id)
+    else localStorage.removeItem("gulax-active-location")
     setLocOpen(false)
   }
 
