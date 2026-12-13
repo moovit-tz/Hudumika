@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft, MoveRight, KeyRound, Camera, Lock, Unlock, Receipt, LogOut, Wrench, Droplets } from "lucide-react"
 import { useCurrency } from "@/lib/currency-context"
 import type { VisitDetail, Space } from "@/lib/data/yard"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   expected: { label: "Expected", cls: "g-badge-blue" }, on_site: { label: "On site", cls: "g-badge-yellow" },
@@ -56,6 +57,8 @@ export function VisitWorkspace({ detail: d, spaces, isManager }: { detail: Visit
         </div>
         <div className="jc-page-actions">
           {d.job_card && <Link href={`/dashboard/jobcards/${d.job_card.id}`} className="g-btn g-btn-outline"><Wrench size={15} /> Job {d.job_card.reference}</Link>}
+          {!["collected", "cancelled"].includes(v.status) && <Link href={`/dashboard/yard/visits/${v.id}/edit`} className="g-btn g-btn-outline">Edit details</Link>}
+          {v.status === "expected" && <DeleteRecordButton endpoint={`/api/yard/visits/${v.id}/cancel`} method="POST" askReason label="Cancel visit" confirmText="Cancel this expected visit? Unpaid wash bookings are cancelled and reserved spaces released." doneHref={`/dashboard/yard?branch=${v.branch_id}`} />}
           <Link href={`/dashboard/yard/wash?branch=${v.branch_id}&visit=${v.id}&reg=${encodeURIComponent(v.registration)}`} className="g-btn g-btn-outline"><Droplets size={15} /> Book a wash</Link>
         </div>
       </div></div>

@@ -5,8 +5,8 @@ import { withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 
 /**
- * Gereji port, Milestone 2 — ANGA PartsOS foundation (catalogue, parties,
- * locations). Ported from the standalone D:\Apps\Gereji\gereji-app's
+ * Gulax port, Milestone 2 — ANGA PartsOS foundation (catalogue, parties,
+ * locations). Ported from the standalone D:\Apps\Gulax\gereji-app's
  * anga_part/anga_customer/anga_aircraft/anga_supplier/anga_location tables,
  * now real RLS-governed Hudumika tables (migration 744) instead of the
  * source app's app-layer-only SQLite scoping.
@@ -35,7 +35,7 @@ const normalizePn = (pn: string) => pn.trim().toUpperCase().replace(/[^A-Z0-9]/g
 export async function gerejiAngaRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
-  // Writes need a manager or above (the Gereji app's manage:anga).
+  // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
       return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });

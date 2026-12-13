@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 import { uiStatus, type HudumikaStage } from "./job-status"
 
-/** Workshop analytics from Hudumika (/v1/gereji/analytics): real records only, never sample figures. */
+/** Workshop analytics from Hudumika (/v1/gulax/analytics): real records only, never sample figures. */
 type Api = {
   monthly: { month: string; revenue: number; jobs: number; invoiced: number }[]
   job_status: { status: HudumikaStage; count: number }[]
@@ -13,7 +13,7 @@ type Api = {
 }
 
 export async function getAnalytics(months = 6) {
-  const a = await hudumika.get<Api>("/v1/gereji/analytics", { months })
+  const a = await hudumika.get<Api>("/v1/gulax/analytics", { months })
   const cur = a.monthly[a.monthly.length - 1], prev = a.monthly[a.monthly.length - 2]
   const statusCounts = a.job_status.reduce<Record<string, number>>((acc, r) => { const k = uiStatus(r.status, false); acc[k] = (acc[k] ?? 0) + r.count; return acc }, {})
   const totalJobs = a.job_status.reduce((s, r) => s + r.count, 0)

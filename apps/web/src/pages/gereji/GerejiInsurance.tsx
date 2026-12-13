@@ -80,9 +80,9 @@ export function GerejiInsurance() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/insurance/policies').catch(() => ({ policies: [] })),
-      apiFetch('/v1/gereji/insurance/claims').catch(() => ({ claims: [] })),
-      apiFetch('/v1/gereji/vehicles').catch(() => ({ vehicles: [] })),
+      apiFetch('/v1/gulax/insurance/policies').catch(() => ({ policies: [] })),
+      apiFetch('/v1/gulax/insurance/claims').catch(() => ({ claims: [] })),
+      apiFetch('/v1/gulax/vehicles').catch(() => ({ vehicles: [] })),
     ]).then(([p, c, v]) => {
       const livePol: Policy[] = p.policies ?? [];
       const liveClm: Claim[] = c.claims ?? [];
@@ -122,7 +122,7 @@ export function GerejiInsurance() {
     if (!policyNumber.trim() || !holderName.trim() || !coverageStart || !coverageEnd) { showAlert('Fill in the policy number, holder name and coverage dates.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/insurance/policies', {
+      await apiFetch('/v1/gulax/insurance/policies', {
         method: 'POST',
         body: JSON.stringify({
           vehicle_id: vehicleId, customer_id: customer.id, policy_number: policyNumber.trim(),
@@ -144,7 +144,7 @@ export function GerejiInsurance() {
     if (!claimAmount || Number(claimAmount) <= 0) { showAlert('Enter a valid claim amount.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/insurance/claims', {
+      await apiFetch('/v1/gulax/insurance/claims', {
         method: 'POST',
         body: JSON.stringify({ policy_id: claimPolicyId, incident_date: incidentDate, description: claimDesc.trim(), claim_amount: Number(claimAmount) }),
       });
@@ -162,7 +162,7 @@ export function GerejiInsurance() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/insurance/claims/${id}/review`, {
+      await apiFetch(`/v1/gulax/insurance/claims/${id}/review`, {
         method: 'PATCH',
         body: JSON.stringify({ status, ...(approvedAmount !== undefined ? { approved_amount: approvedAmount } : {}) }),
       });

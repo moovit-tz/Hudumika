@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 export function NewClaimForm({ vehicles, preselect, jobCardId }: { vehicles: { id: string; label: string }[]; preselect?: string; jobCardId?: string }) {
   const router = useRouter()
@@ -29,7 +30,7 @@ export function NewClaimForm({ vehicles, preselect, jobCardId }: { vehicles: { i
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
         <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Covers</span>
           <select name="claim_type" className="g-input" defaultValue="both"><option value="parts">Parts</option><option value="labour">Labour</option><option value="both">Parts and labour</option></select></label>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount claimed</span><input name="claimed_amount" type="number" min="0.01" step="0.01" required className="g-input" /></label>
+        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount claimed</span><NumberInput name="claimed_amount" min="0.01" step="0.01" required className="g-input" /></label>
         <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Claimed from</span><input name="supplier_name" maxLength={200} placeholder="Supplier or manufacturer" className="g-input" /></label>
         <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Their reference</span><input name="supplier_ref" maxLength={120} className="g-input" /></label>
         <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Warranty from</span><input name="warranty_start" type="date" className="g-input" /></label>

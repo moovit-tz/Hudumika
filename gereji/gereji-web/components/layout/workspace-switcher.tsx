@@ -4,8 +4,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { Wrench, ShoppingBag, Banknote, Shield, ShieldCheck, Plane, ChevronDown, Check } from "lucide-react"
 import { useModules } from "@/lib/module-context"
-import { can } from "@/lib/permissions"
-import { WORKSPACES, workspaceFor, moduleOn, type WorkspaceId } from "@/lib/workspaces"
+import { visibleAreas, workspaceFor, workspaceHref, type WorkspaceId } from "@/lib/workspaces"
 import { useI18n } from "@/lib/i18n"
 import type { LucideIcon } from "lucide-react"
 
@@ -27,24 +26,18 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
   const ref = useRef<HTMLDivElement>(null)
 
   const role        = session?.user?.role ?? "mechanic"
-  const canSeeAdmin = can(role, "view:billing") || can(role, "view:settings")
 
   const STYLE: Record<WorkspaceId, { Icon: LucideIcon; color: string }> = {
     gms: { Icon: Wrench, color: "blue" }, marketplace: { Icon: ShoppingBag, color: "green" }, finance: { Icon: Banknote, color: "amber" },
     insurance: { Icon: Shield, color: "purple" }, anga: { Icon: Plane, color: "cyan" }, admin: { Icon: ShieldCheck, color: "slate" },
   }
-  const ORDER: WorkspaceId[] = ["gms", "marketplace", "finance", "insurance", "admin"]
-  const workspaces: Workspace[] = ORDER
-    .filter(id => moduleOn(id, modules) && (id !== "admin" || canSeeAdmin))
-    .map(id => ({
-      id, label: t(`ws.${id}`), ...STYLE[id],
-      // Administration opens on the first page this role may see.
-      href: id === "admin" && !can(role, "view:settings") ? "/dashboard/billing" : WORKSPACES[id].href,
-    }))
+  const workspaces: Workspace[] = visibleAreas(modules, role).map(id => ({
+    id, label: t(`ws.${id}`), ...STYLE[id], href: workspaceHref(id, role),
+  }))
+  const context = workspaceFor(path, modules, role)
+  const currentId = context === "anga" ? "gms" : context
 
-  const currentId = workspaceFor(path)
-
-  const active = workspaces.find(w => w.id === currentId) ?? workspaces[0]
+  const active = { label: t(`ws.${currentId}`), ...STYLE[currentId] }
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -54,15 +47,15 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
     return () => document.removeEventListener("mousedown", handler)
   }, [])
 
-  if (workspaces.length <= 1 || path === "/dashboard") return null
+  if (!workspaces.length || path === "/dashboard") return null
 
   return (
-    <div className={`ws-drop${compact ? " ws-drop-compact" : ""}`} ref={ref}>
+    <div className={`ws-drop${compact ? " ws-drop-compact" : ""}`} ref={ref} onKeyDown={e => { if (e.key === "Escape") { setOpen(false); ref.current?.querySelector("button")?.focus() } }}>
       <button
         type="button"
         className="ws-drop-btn"
         onClick={() => setOpen(v => !v)}
-        aria-haspopup="listbox"
+        aria-controls="gulax-area-options"
         aria-expanded={open ? "true" : "false"}
         aria-label={`Current workspace: ${active.label}`}
         title={compact ? active.label : undefined}
@@ -75,15 +68,14 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
       </button>
 
       {open && (
-        <div className="ws-drop-menu" role="listbox" aria-label="Switch workspace">
+        <div className="ws-drop-menu" id="gulax-area-options" role="group" aria-label="Switch workspace">
           {workspaces.map(ws => {
             const isCurrent = ws.id === currentId
             return (
               <button
                 key={ws.id}
                 type="button"
-                role="option"
-                aria-selected={isCurrent ? "true" : "false"}
+                aria-current={isCurrent ? "page" : undefined}
                 className={`ws-drop-item${isCurrent ? " ws-drop-item-active" : ""}`}
                 onClick={() => { setOpen(false); onSelect?.(); router.push(ws.href) }}
               >

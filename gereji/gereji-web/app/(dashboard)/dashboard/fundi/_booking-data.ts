@@ -1,6 +1,6 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
-import { gerejiApi } from "@/lib/hudumika/gereji-api"
+import { gulaxApi } from "@/lib/hudumika/gulax-api"
 import { listCustomers } from "@/lib/data/customers"
 import { listTeam } from "@/lib/data/team"
 import type { AssetRow } from "@/lib/data/assets"
@@ -9,8 +9,8 @@ import type { AssetRow } from "@/lib/data/assets"
 export async function bookingFormOptions() {
   const [customers, assets, industries, team] = await Promise.all([
     listCustomers(),
-    hudumika.get<{ assets: AssetRow[] }>("/v1/gereji/assets", { status: "active" }),
-    gerejiApi.get<{ available_built_in: { industry_key: string; display_name: string }[]; workspace_industries: { industry_key: string }[] }>("/v1/gereji/industries"),
+    hudumika.get<{ assets: AssetRow[] }>("/v1/gulax/assets", { status: "active" }),
+    gulaxApi.get<{ available_built_in: { industry_key: string; display_name: string }[]; workspace_industries: { industry_key: string }[] }>("/v1/gulax/industries"),
     listTeam().catch(() => []),
   ])
   const enabled = new Set(industries.workspace_industries.map(i => i.industry_key))

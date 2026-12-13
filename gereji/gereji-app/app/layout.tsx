@@ -16,7 +16,7 @@ const geist = Geist({
 })
 
 export const metadata: Metadata = {
-  title: { default: "Gereji", template: "%s | Gereji" },
+  title: { default: "Gulax", template: "%s | Gulax" },
   description: "Garage Management System & Car Servicing Intelligence Platform",
   icons: {
     icon: [

@@ -8,9 +8,14 @@ import { defaultTaxCode } from '../services/tax-code.service.js';
 import { checkLocationLimit } from '../lib/plan-limits.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
 import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
+import {
+  commitUnitInTrx,
+  transitionUnitByReferenceInTrx,
+  UnitCommitmentError,
+} from '../services/gereji-unit-commitment.service.js';
 
 /**
- * The reads and edits the standalone Gereji app's workshop screens need
+ * The reads and edits the standalone Gulax app's workshop screens need
  * (gereji/gereji-app; it has no database of its own since migration 940).
  * Vehicles and job cards live in finance_vehicle_records / finance_job_cards;
  * a job card's labour and parts are finance_industry_work_lines on its work
@@ -18,7 +23,7 @@ import { lineMetaSchema, applyLineMeta } from '../lib/gereji-job-line-meta.js';
  *
  * GET /vehicles and GET /job-cards moved here from gereji.routes.ts with
  * their response keys unchanged ({ vehicles }, { jobCards }); the rows gained
- * fields, so the apps/web Gereji pages keep working.
+ * fields, so the apps/web Gulax pages keep working.
  */
 
 class HttpError extends Error {
@@ -28,7 +33,7 @@ class HttpError extends Error {
 const uuid = z.string().uuid();
 const idParams = z.object({ id: uuid });
 
-/** Job-card line types as the Gereji UI names them → work-line kind and unit. */
+/** Job-card line types as the Gulax UI names them → work-line kind and unit. */
 const LINE_TYPES = {
   labour: { kind: 'time', unit: 'hr' },
   part: { kind: 'material', unit: 'pc' },
@@ -44,6 +49,7 @@ const lineSchema = z.object({
   quantity: z.number().finite().positive().max(1e6).default(1),
   unit_price: z.number().finite().min(0).max(1e12),
   cost_price: z.number().finite().min(0).max(1e12).default(0),
+  unit_id: uuid.optional().nullable(),
 });
 
 const jobCardDetailsSchema = z.object({
@@ -64,6 +70,8 @@ const jobCardDetailsSchema = z.object({
   insurance_policy_no: z.string().nullable().optional(),
   insurance_cover: z.string().nullable().optional(),
   insurance_expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  next_service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  next_service_km: z.number().int().nonnegative().nullable().optional(),
 });
 const JSON_FIELDS = ['checkin_items', 'scratch_map', 'inspection'] as const;
 
@@ -88,6 +96,8 @@ const SETTINGS_DEFAULTS = {
     notifyNewJob: true, notifyJobComplete: true, notifyInvoicePaid: true, notifyLowStock: true,
     showTaxOnInvoice: true, requireMileageOnCheckin: true, allowWalkinBooking: true, autoGenerateJobNumber: true,
     storeShipping: 'free' as 'free' | 'flat' | 'pickup', storeShippingRate: 0, storeReturnPolicy: '', storeTerms: '',
+    // GMS ▸ Live CCTV wall: cameras per page ('auto' fits the screen) and whether the event-log strip shows.
+    cctvPerPage: 'auto' as 'auto' | '1' | '2' | '4' | '6' | '9', cctvShowLogs: true,
   },
   branding: { theme: 'classic', headingFont: 'geist', accent: '#ff9900', cardRadius: 18, density: 'comfortable' as 'comfortable' | 'compact' },
 };
@@ -103,6 +113,7 @@ const settingsPatchSchema = z.object({
     showTaxOnInvoice: z.boolean(), requireMileageOnCheckin: z.boolean(), allowWalkinBooking: z.boolean(), autoGenerateJobNumber: z.boolean(),
     storeShipping: z.enum(['free', 'flat', 'pickup']), storeShippingRate: z.number().min(0).max(1e9),
     storeReturnPolicy: z.string().max(4000), storeTerms: z.string().max(8000),
+    cctvPerPage: z.enum(['auto', '1', '2', '4', '6', '9']), cctvShowLogs: z.boolean(),
   }).partial().optional(),
   branding: z.object({
     theme: z.enum(['classic', 'atmosphere']),
@@ -282,7 +293,7 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
   });
 
   // ── Branches ───────────────────────────────────────────────────────────
-  // A Gereji branch is the tenant's base business location (`locations`,
+  // A Gulax branch is the tenant's base business location (`locations`,
   // plan-limited by checkLocationLimit), so yards, stock and visits share one
   // branch list with the rest of Hudumika.
   server.get('/branches', async (request) => {
@@ -331,7 +342,7 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
     });
   });
 
-  // ── Workshop overview (Gereji ▸ GMS dashboard) ───────────────────────────
+  // ── Workshop overview (Gulax ▸ GMS dashboard) ───────────────────────────
   // Counters and a 14-day series from the job cards, the workshop invoices'
   // payments and stock levels. Day buckets are in the workshop's time zone.
   server.get('/overview', async (request) => {
@@ -473,6 +484,113 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
 
   // ── Job cards ──────────────────────────────────────────────────────────
 
+  /**
+   * "My work" for the signed-in technician or fundi: job cards where they are
+   * the technician, and tasks assigned to them or that they follow (tagged).
+   * Always scoped to request.user.sub, whatever the role.
+   */
+  /**
+   * The CRM side of the customer list. Gulax customers are the same rows as the
+   * CRM's (customers table), so this only adds what the CRM keeps about each:
+   * category, status, contact person, account officer, open deals, last CRM
+   * activity and CRM tags. Keyed by customer id.
+   */
+  server.get('/customers/crm-summary', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const rows = await sql<{
+        id: string; category: string | null; account_status: string | null; contact_name: string | null; preferred_channel: string | null
+        ref_code: string | null; officer_name: string | null; open_deals: number; open_value: number; deal_currency: string | null
+        last_activity_at: Date | null; last_activity_type: string | null; tags: { name: string; color: string }[] | null
+      }>`
+        select c.id, c.category::text as category, c.account_status, c.contact_name, c.preferred_channel::text as preferred_channel, c.ref_code,
+               u.name as officer_name,
+               coalesce(d.open_deals, 0)::int as open_deals, coalesce(d.open_value, 0)::float8 as open_value, d.currency as deal_currency,
+               a.created_at as last_activity_at, a.type as last_activity_type,
+               t.tags
+        from customers c
+        left join users u on u.id = c.assigned_officer_id and u.tenant_id = c.tenant_id
+        left join lateral (
+          select count(*) as open_deals, sum(dl.value) as open_value, min(dl.currency) as currency
+          from deals dl where dl.tenant_id = c.tenant_id and dl.customer_id = c.id and dl.closed_at is null
+        ) d on true
+        left join lateral (
+          select ca.created_at, ca.type from crm_activities ca
+          where ca.tenant_id = c.tenant_id and ca.subject_type = 'customer' and ca.subject_id = c.id
+          order by ca.created_at desc limit 1
+        ) a on true
+        left join lateral (
+          select json_agg(json_build_object('name', l.name, 'color', l.color) order by l.name) as tags
+          from crm_label_mappings m join crm_labels l on l.id = m.label_id and l.tenant_id = c.tenant_id
+          where m.subject_type = 'customer' and m.subject_id = c.id
+        ) t on true
+        where c.tenant_id = ${tenantId}::uuid and c.is_customer = true and c.deleted_at is null
+      `.execute(trx);
+      return { customers: rows.rows };
+    });
+  });
+
+  server.get('/my-work', async (request) => {
+    const tenantId = request.user.tenant_id;
+    const me = request.user.sub;
+    return withTenant(tenantId, async trx => {
+      const [jobCards, tasks] = await Promise.all([
+        trx.selectFrom('finance_job_cards as j')
+          .innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
+          .innerJoin('finance_vehicle_records as v', 'v.id', 'j.vehicle_id')
+          .leftJoin('customers as c', join => join.onRef('c.id', '=', 'w.customer_id').on('c.tenant_id', '=', tenantId))
+          .select([
+            'j.id', 'j.status', 'j.priority', 'j.reported_fault', 'j.bay_number', 'j.received_at', 'j.completed_at', 'j.delivered_at',
+            'j.next_service_date', 'w.reference as number', 'v.registration', 'v.make', 'v.model', 'c.name as customer_name',
+          ])
+          .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('v.tenant_id', '=', tenantId)
+          .where('j.technician_id', '=', me)
+          .where(eb => eb.or([
+            eb('j.status', 'not in', ['delivered', 'cancelled']),
+            eb('j.updated_at', '>', sql<Date>`now() - interval '60 days'`),
+          ]))
+          .orderBy('j.received_at', 'desc').limit(300).execute(),
+        trx.selectFrom('tasks as t')
+          .leftJoin('task_collaborators as tc', join => join.onRef('tc.task_id', '=', 't.id').on('tc.tenant_id', '=', tenantId).on('tc.user_id', '=', me))
+          .leftJoin('users as owner', 'owner.id', 't.user_id')
+          .select([
+            't.id', 't.title', 't.due', 't.status', 't.priority', 't.completed', 't.completed_at', 't.subject_type', 't.subject_id',
+            't.recurrence_rule', 'owner.name as from_name',
+            sql<'assignee' | 'follower'>`case when t.assignee_id = ${me}::uuid or tc.kind = 'assignee' then 'assignee' else 'follower' end`.as('relation'),
+          ])
+          .where('t.tenant_id', '=', tenantId).where('t.deleted_at', 'is', null)
+          .where(eb => eb.or([eb('t.assignee_id', '=', me), eb('tc.user_id', '=', me)]))
+          .where(eb => eb.or([eb('t.completed', '=', false), eb('t.completed_at', '>', sql<Date>`now() - interval '30 days'`)]))
+          .orderBy('t.completed', 'asc').orderBy('t.due', 'asc').limit(300).execute(),
+      ]);
+      return {
+        jobCards,
+        tasks: tasks.map(({ recurrence_rule, ...t }) => ({ ...t, recurring: recurrence_rule != null })),
+      };
+    });
+  });
+
+  /** Tick off a task from "My work". Only its assignee may; a recurring task is finished in Tasks. */
+  server.post('/my-work/tasks/:id/done', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { done } = z.object({ done: z.boolean().default(true) }).parse(request.body ?? {});
+    const tenantId = request.user.tenant_id;
+    const me = request.user.sub;
+    return withTenant(tenantId, async trx => {
+      const task = await trx.selectFrom('tasks as t')
+        .leftJoin('task_collaborators as tc', join => join.onRef('tc.task_id', '=', 't.id').on('tc.tenant_id', '=', tenantId).on('tc.user_id', '=', me).on('tc.kind', '=', 'assignee'))
+        .select(['t.id', 't.recurrence_rule', 't.assignee_id', 'tc.user_id as co_assignee'])
+        .where('t.tenant_id', '=', tenantId).where('t.id', '=', id).where('t.deleted_at', 'is', null)
+        .executeTakeFirst();
+      if (!task || (task.assignee_id !== me && !task.co_assignee)) throw new HttpError(404, 'Task not found');
+      if (task.recurrence_rule) throw new HttpError(409, 'This task repeats. Finish it in Tasks so the next one is scheduled.');
+      await trx.updateTable('tasks')
+        .set({ completed: done, completed_at: done ? new Date().toISOString() : null, status: done ? 'completed' : 'none', updated_at: new Date() } as any)
+        .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      return { ok: true };
+    });
+  });
+
   server.get('/job-cards', async (request) => {
     const q = z.object({
       status: z.string().optional(), q: z.string().trim().optional(),
@@ -584,8 +702,24 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
         invoice_id: null, created_by: request.user.sub, approved_by: null, approved_at: null,
       }).returningAll().executeTakeFirstOrThrow();
       const applied = await applyLineMeta(trx, tenantId, id, row.id, meta);
+      if (body.unit_id) {
+        try {
+          await commitUnitInTrx(trx, tenantId, body.unit_id, {
+            commitmentType: 'workshop_issue',
+            referenceId: row.id,
+            referenceNumber: id,
+            actorId: request.user.sub,
+            quantity: body.quantity,
+            notes: body.description,
+            initialState: 'reserved',
+          });
+        } catch (err) {
+          if (err instanceof UnitCommitmentError) throw new HttpError(err.statusCode, err.message);
+          throw err;
+        }
+      }
       reply.status(201);
-      return { ...toLine(row as any), ...(applied ?? { charge_to: 'customer' }) };
+      return { ...toLine(row as any), ...(applied ?? { charge_to: 'customer' }), unit_id: body.unit_id ?? null };
     });
   });
 
@@ -620,6 +754,7 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
         .where('approved', '=', false).where('invoice_id', 'is', null).where('cost_journal_id', 'is', null)
         .returning('id').executeTakeFirst();
       if (!row) throw new HttpError(409, 'Only lines that are not yet approved or billed can be removed.');
+      await transitionUnitByReferenceInTrx(trx, tenantId, lineId, 'available', { notes: 'Workshop job card line deleted' });
       reply.status(204);
       return null;
     });
@@ -763,7 +898,7 @@ export async function gerejiWorkshopRoutes(server: FastifyInstance) {
   // ── Workshop invoices (FinOps sales invoices on automotive work) ──────
 
   /**
-   * Invoices raised from Gereji work: every sales invoice whose work order
+   * Invoices raised from Gulax work: every sales invoice whose work order
    * is automotive (job cards via POST /job-cards/:id/bill). Totals are
    * computed from the lines exactly as FinOps computes them.
    */

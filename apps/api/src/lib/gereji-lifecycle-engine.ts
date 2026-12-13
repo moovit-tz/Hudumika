@@ -1,5 +1,5 @@
 /**
- * Pure domain calculation engines for Gereji Service-Centre & Asset-Lifecycle Platform.
+ * Pure domain calculation engines for Gulax Service-Centre & Asset-Lifecycle Platform.
  * Zero DB or HTTP dependencies so every invariant is deterministically unit-testable.
  */
 

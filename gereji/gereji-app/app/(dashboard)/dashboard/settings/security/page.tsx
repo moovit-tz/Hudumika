@@ -2,7 +2,7 @@ import { ManagedInHudumika, hudumikaWebUrl } from "@/components/ui/managed-in-hu
 
 export const metadata = { title: "Security" }
 
-/** Gereji has no password of its own: sign-in, password and two-step verification are Ondi's. */
+/** Gulax has no password of its own: sign-in, password and two-step verification are Ondi's. */
 export default function SecurityPage() {
   return (
     <main className="g-main">

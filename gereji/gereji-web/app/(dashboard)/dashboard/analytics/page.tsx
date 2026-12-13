@@ -2,8 +2,13 @@ import { Header } from "@/components/layout/header"
 import { AnalyticsClient } from "./analytics-client"
 import { getCurrency } from "@/lib/get-currency"
 import { getAnalytics } from "@/lib/data/analytics"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Analytics" }
+export const metadata = buildPageMetadata({
+  title: "Analytics",
+  description: "Analytics workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 
 export default async function AnalyticsPage() {
@@ -16,7 +21,7 @@ export default async function AnalyticsPage() {
       <main className="g-main">
         <div className="jc-page-head" style={{ marginBottom: 24 }}>
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Business <span className="jc-page-title-accent">analytics</span></h1>
+            <h2 className="jc-page-title">Business <span className="jc-page-title-accent">analytics</span></h2>
             <p className="jc-page-sub">Performance overview · Last 6 months</p>
           </div>
         </div>

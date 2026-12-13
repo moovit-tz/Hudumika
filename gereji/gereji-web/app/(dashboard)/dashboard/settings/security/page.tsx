@@ -1,6 +1,11 @@
 import { ManagedInHudumika, hudumikaWebUrl } from "@/components/ui/managed-in-hudumika"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Security" }
+export const metadata = buildPageMetadata({
+  title: "Security",
+  description: "Security workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 /** Gulax has no password of its own: sign-in, password and two-step verification are Ondi's. */
 export default function SecurityPage() {

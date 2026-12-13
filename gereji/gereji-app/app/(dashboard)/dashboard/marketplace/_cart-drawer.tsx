@@ -61,7 +61,7 @@ const PAY_DETAILS: Record<PayMethod, { title: string; steps: string[]; refLabel:
     title: "Bank Transfer (NMB)",
     steps: [
       "Log in to your mobile banking or visit any NMB branch",
-      "Account Name: Gereji Intelligence Ltd",
+      "Account Name: Gulax Intelligence Ltd",
       "Account Number: 12345678901",
       "Bank: NMB Tanzania — Branch: DSM Main",
       "Amount: {TOTAL}",

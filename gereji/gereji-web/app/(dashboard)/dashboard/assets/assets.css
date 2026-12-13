@@ -1,0 +1,234 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   GULAX FLEET & EQUIPMENT — UNIFIED JOINED CARD (Classic & Atmosphere, Light & Dark)
+   One cohesive raised container holding filters, paginated asset list, and footer.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.as-shell {
+  width: 100%;
+  max-width: none !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.as-joined-card {
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Joined Filter Header Inside the Card ─────────────────────────────────── */
+.as-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--g-row-line, var(--g-border));
+}
+
+.as-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+}
+
+.as-search-ic {
+  position: absolute;
+  left: 12px;
+  color: var(--g-text-muted);
+  pointer-events: none;
+}
+
+.as-search-input {
+  width: 100%;
+  min-height: 38px !important;
+  height: 38px;
+  padding: 0 32px 0 36px !important;
+  font-size: 13px !important;
+}
+
+.as-search-clear {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: 0;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  color: var(--g-text-muted);
+  cursor: pointer;
+}
+
+.as-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.as-select {
+  min-height: 38px !important;
+  height: 38px;
+  font-size: 13px !important;
+  padding: 0 30px 0 12px !important;
+  min-width: 148px;
+}
+
+/* ── Joined Asset Rows (reuses theme row bands cleanly with zero double borders) */
+.as-rows-body {
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.as-row-link {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1.55fr) minmax(96px, 0.72fr) minmax(110px, 0.85fr) minmax(120px, 1.05fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  text-decoration: none;
+  color: var(--g-text);
+  background: var(--row-sand);
+  transition: transform 0.12s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.as-row-link:nth-child(4n + 1) { background: var(--row-mint); }
+.as-row-link:nth-child(4n + 2) { background: var(--row-blue); }
+.as-row-link:nth-child(4n + 3) { background: var(--row-lilac); }
+.as-row-link:nth-child(4n + 4) { background: var(--row-peach); }
+
+.as-row-link:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-brand, #ff9900) 42%, transparent);
+}
+
+.as-icon-tile {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--g-icon-tile, rgba(255, 153, 0, 0.14));
+  color: var(--g-icon-ink, var(--g-brand-text));
+  flex-shrink: 0;
+}
+
+.as-col-main {
+  min-width: 0;
+}
+
+.as-name {
+  display: block;
+  font-family: var(--g-head-font, var(--font-display, var(--font-heading, inherit))) !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-code {
+  font-family: var(--font-mono) !important;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--g-brand-text);
+  white-space: nowrap;
+}
+
+.as-plate {
+  font-family: var(--font-mono) !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-custodian {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--g-text);
+}
+
+.as-custodian-main {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-meter {
+  font-family: var(--font-mono) !important;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.as-table-heads {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1.55fr) minmax(96px, 0.72fr) minmax(110px, 0.85fr) minmax(120px, 1.05fr) auto auto;
+  gap: 12px;
+  padding: 10px 26px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+}
+
+/* Dark mode tweaks harmonized across Classic Dark & Atmosphere Dark */
+[data-theme="dark"] .as-row-link:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-brand, #ff9900) 52%, transparent);
+}
+
+[data-theme="dark"] .as-icon-tile {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.as-joined-card .jc-pagination {
+  background: transparent;
+  border-top: 1px solid var(--g-row-line, var(--g-border));
+}
+
+@media (max-width: 960px) {
+  .as-table-heads {
+    display: none;
+  }
+  .as-row-link {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "ic main status"
+      "ic meta meter";
+    gap: 6px 10px;
+  }
+  .as-icon-tile { grid-area: ic; }
+  .as-col-main { grid-area: main; }
+  .as-row-link > .g-badge { grid-area: status; justify-self: end; }
+  .as-code, .as-plate, .as-custodian { display: none; }
+  .as-meter { grid-area: meter; text-align: right; }
+  .as-col-main .as-sub-mobile { display: block; }
+}
+
+@media (min-width: 961px) {
+  .as-sub-mobile { display: none; }
+}

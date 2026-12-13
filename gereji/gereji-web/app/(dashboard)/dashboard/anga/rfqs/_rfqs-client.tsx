@@ -2,8 +2,11 @@
 
 import { Fragment, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { Header } from "@/components/layout/header"
-import { ClipboardList, Plus, ChevronDown, ChevronRight, AlertTriangle } from "lucide-react"
+import { ClipboardList, Plus, ChevronDown, ChevronRight, AlertTriangle, Pencil } from "lucide-react"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Rfq = {
   id: string
@@ -143,7 +146,7 @@ export function AngaRfqs({ initialRfqs, initialItems, customers, canManage }: {
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">RFQ <span className="jc-page-title-accent">Queue</span>.</h1>
+            <h2 className="jc-page-title">RFQ <span className="jc-page-title-accent">Queue</span>.</h2>
             <p className="jc-page-sub">{rfqs.length} request{rfqs.length === 1 ? "" : "s"}</p>
           </div>
           {canManage && (
@@ -203,7 +206,7 @@ export function AngaRfqs({ initialRfqs, initialItems, customers, canManage }: {
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr auto", gap: 10, marginBottom: 8 }}>
                   <input className="g-input" placeholder="PN (e.g. AN960-10)" value={line.pnFreeText}
                     onChange={e => updateLine(i, { pnFreeText: e.target.value })} />
-                  <input className="g-input" type="number" min="1" placeholder="Qty" value={line.quantity}
+                  <NumberInput className="g-input" min="1" placeholder="Qty" value={line.quantity}
                     onChange={e => updateLine(i, { quantity: e.target.value })} />
                   <input className="g-input" placeholder="Condition (SV,OH)" value={line.conditionAcceptable}
                     onChange={e => updateLine(i, { conditionAcceptable: e.target.value })} />
@@ -253,7 +256,9 @@ export function AngaRfqs({ initialRfqs, initialItems, customers, canManage }: {
                         <td style={{ color: "var(--g-text-muted)" }}>{r.requiredBy ? new Date(r.requiredBy).toLocaleDateString() : "—"}</td>
                         <td><span className={`g-badge ${STATUS_BADGE[r.status] ?? "g-badge-gray"}`}>{r.status}</span></td>
                         {canManage && (
-                          <td onClick={e => e.stopPropagation()}>
+                          <td onClick={e => e.stopPropagation()} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            <Link href={`/dashboard/anga/rfqs/${r.id}/edit`} className="g-btn g-btn-ghost g-btn-sm" aria-label={`Edit ${r.number}`}><Pencil size={12} /></Link>
+                            <DeleteRecordButton endpoint={`/api/anga/rfqs/${r.id}`} label="Delete" confirmText={`Delete ${r.number}? An RFQ that already has quotes or an AOG case is kept; cancel it instead.`} />
                             <select className="g-select" style={{ fontSize: 12, padding: "4px 8px" }}
                               value={r.status} disabled={savingId === r.id}
                               onChange={e => updateStatus(r.id, e.target.value)}>

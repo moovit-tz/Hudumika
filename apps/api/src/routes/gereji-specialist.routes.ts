@@ -294,6 +294,37 @@ export async function gerejiSpecialistRoutes(server: FastifyInstance) {
     });
   });
 
+  /** Correct the work order while the job is open. */
+  server.patch('/anga/component-jobs/:id', { preHandler: requireEntitlement('gereji.anga') }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ work_type: z.enum(['inspection', 'test', 'repair', 'overhaul', 'modification']).optional(), work_scope: z.string().trim().min(5).max(4000).optional() }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const j = (await sql<any>`select status from gereji_anga_component_jobs where tenant_id = ${tenantId} and id = ${id} for update`.execute(trx)).rows[0];
+      if (!j) throw new HttpError(404, 'Component job not found');
+      if (j.status !== 'open') throw new HttpError(409, 'Only an open job can be changed');
+      const sets = Object.entries(b).filter(([, v]) => v !== undefined).map(([k, v]) => sql`${sql.ref(k)} = ${v}`);
+      if (sets.length) await sql`update gereji_anga_component_jobs set ${sql.join(sets)}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { job: (await sql<any>`select * from gereji_anga_component_jobs where tenant_id = ${tenantId} and id = ${id}`.execute(trx)).rows[0] };
+    });
+  });
+
+  /** Remove a job opened by mistake. Once anything is recorded against it (a finding, a release attempt) it is kept. */
+  server.delete('/anga/component-jobs/:id', { preHandler: requireEntitlement('gereji.anga') }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const j = (await sql<any>`select status from gereji_anga_component_jobs where tenant_id = ${tenantId} and id = ${id} for update`.execute(trx)).rows[0];
+      if (!j) throw new HttpError(404, 'Component job not found');
+      if (j.status !== 'open') throw new HttpError(409, 'Only an open job can be removed');
+      const used = await sql`select 1 from gereji_anga_job_findings where tenant_id = ${tenantId} and job_id = ${id}
+        union all select 1 from gereji_anga_release_attempts where tenant_id = ${tenantId} and job_id = ${id} limit 1`.execute(trx);
+      if (used.rows.length) throw new HttpError(409, 'Findings or release attempts are recorded on this job, so it is kept');
+      await sql`delete from gereji_anga_component_jobs where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { deleted: true };
+    });
+  });
+
   server.post('/anga/component-jobs/:id/findings', { preHandler: requireEntitlement('gereji.anga') }, async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const b = z.object({ description: z.string().trim().min(3).max(2000) }).parse(request.body);

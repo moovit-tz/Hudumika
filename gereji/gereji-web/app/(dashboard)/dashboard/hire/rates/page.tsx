@@ -8,8 +8,13 @@ import { getCurrency } from "@/lib/get-currency"
 import { formatCurrency } from "@/lib/utils"
 import { RateForm } from "./rate-form"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Hire rate cards" }
+export const metadata = buildPageMetadata({
+  title: "Hire rate cards",
+  description: "Hire rate cards for Gulax equipment & fleet hire contracts, rate cards, and deposits.",
+  index: false,
+})
 
 export default async function HireRatesPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const { edit } = await searchParams
@@ -23,7 +28,7 @@ export default async function HireRatesPage({ searchParams }: { searchParams: Pr
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/hire" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Hire</Link>
-          <h1 className="jc-page-title">Rate <span className="jc-page-title-accent">cards</span></h1>
+          <h2 className="jc-page-title">Rate <span className="jc-page-title-accent">cards</span></h2>
           <p className="jc-page-sub">One active rate per unit and basis. A hire keeps the terms it started with, so changing a rate never reprices a running hire.</p>
         </div></div></div>
         <div className="est-grid">

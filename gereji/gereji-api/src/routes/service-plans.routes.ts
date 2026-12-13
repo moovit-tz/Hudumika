@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
@@ -295,7 +296,17 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       recorded_at: z.string().datetime({ offset: true }).optional(),
       supersedes_reading_id: uuid.optional().nullable(),
       correction_reason: z.string().trim().max(300).optional().nullable(),
+      evidence_ref: z.string().trim().max(500).optional().nullable(),
+      evidence_url: z.string().trim().max(500).optional().nullable(),
+      request_key: z.string().trim().min(6).max(128).optional().nullable(),
+      base_version: z.number().int().positive().optional().nullable(),
     }).parse(request.body);
+
+    const headerKey = typeof request.headers['idempotency-key'] === 'string'
+      ? request.headers['idempotency-key'].trim()
+      : null;
+    const requestKey = body.request_key || headerKey || null;
+    const evidenceRef = body.evidence_ref ?? body.evidence_url ?? null;
 
     const tenantId = request.gerejiUser.tenant_id;
     const actorId = request.gerejiUser.sub;
@@ -308,38 +319,98 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       if (!asset) return reply.status(404).send({ error: 'Asset not found' });
 
       const unit = (body.unit ?? asset.meter_type ?? 'km') as MeterUnit;
+      const requestHash = crypto
+        .createHash('sha256')
+        .update(JSON.stringify({
+          assetId,
+          reading_value: body.reading_value,
+          unit,
+          component_id: body.component_id ?? null,
+          source: body.source,
+        }))
+        .digest('hex');
+
+      if (requestKey) {
+        const receipt = await sql<any>`
+          SELECT request_hash, response_body
+          FROM gereji_offline_sync_receipts
+          WHERE tenant_id = ${tenantId}::uuid AND scope = 'meter_reading'
+            AND entity_id = ${assetId}::uuid AND request_key = ${requestKey}
+        `.execute(trx);
+        if (receipt.rows[0]) {
+          if (receipt.rows[0].request_hash !== requestHash) {
+            return reply.status(409).send({ error: 'Idempotency key already used for a different meter reading' });
+          }
+          const bodyCached = typeof receipt.rows[0].response_body === 'string'
+            ? JSON.parse(receipt.rows[0].response_body)
+            : receipt.rows[0].response_body;
+          return reply.status(200).send({ ...bodyCached, replayed: true });
+        }
+      }
+
+      const currentVersion = Number(asset.sync_version ?? 1);
+      if (body.base_version != null && body.base_version !== currentVersion) {
+        return reply.status(409).send({
+          error: `Asset meter was modified on the server (expected version ${body.base_version}, current version ${currentVersion})`,
+          code: 'VERSION_CONFLICT',
+          current_version: currentVersion,
+          current_meter: Number(asset.current_meter ?? 0),
+        });
+      }
+
+      if (body.component_id) {
+        const compCheck = await sql<{ id: string }>`
+          SELECT id FROM gereji_asset_components
+          WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid AND id = ${body.component_id}::uuid
+          FOR UPDATE
+        `.execute(trx);
+        if (!compCheck.rows[0]) {
+          return reply.status(404).send({ error: 'Component not found on this asset' });
+        }
+      }
+
       const recordedAt = body.recorded_at ?? new Date().toISOString();
 
       const rIns = await sql<any>`
         INSERT INTO gereji_meter_readings (
           tenant_id, asset_id, component_id, reading_value, unit, source,
-          recorded_at, supersedes_reading_id, correction_reason, recorded_by
+          recorded_at, supersedes_reading_id, correction_reason, evidence_ref, request_key, recorded_by
         ) VALUES (
           ${tenantId}::uuid, ${assetId}::uuid, ${body.component_id ?? null}::uuid,
           ${body.reading_value}, ${unit}, ${body.source}, ${recordedAt}::timestamptz,
-          ${body.supersedes_reading_id ?? null}::uuid, ${body.correction_reason ?? null}, ${actorId}::uuid
+          ${body.supersedes_reading_id ?? null}::uuid, ${body.correction_reason ?? null},
+          ${evidenceRef}, ${requestKey}, ${actorId}::uuid
         )
         RETURNING *
       `.execute(trx);
 
+      let nextVersion = currentVersion + 1;
       if (body.component_id) {
         await sql`
           UPDATE gereji_asset_components
           SET component_meter = ${body.reading_value}, component_meter_unit = ${unit}
           WHERE tenant_id = ${tenantId}::uuid AND id = ${body.component_id}::uuid
         `.execute(trx);
+        await sql`
+          UPDATE gereji_assets
+          SET sync_version = COALESCE(sync_version, 1) + 1
+          WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
+        `.execute(trx);
       } else {
         const prevMeter = Number(asset.current_meter ?? 0);
         const delta = Math.max(0, body.reading_value - prevMeter);
         const carryAdd = body.source === 'meter_replacement' ? prevMeter : 0;
-        await sql`
+        const assetUpd = await sql<{ sync_version: number }>`
           UPDATE gereji_assets
           SET current_meter = ${body.reading_value},
               meter_carried = COALESCE(meter_carried, 0) + ${carryAdd},
               last_meter_at = ${recordedAt}::timestamptz,
-              last_meter_source = ${body.source}
+              last_meter_source = ${body.source},
+              sync_version = COALESCE(sync_version, 1) + 1
           WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid
+          RETURNING sync_version
         `.execute(trx);
+        nextVersion = Number(assetUpd.rows[0]?.sync_version ?? nextVersion);
         // Advance active fitted components by delta when normal usage accrues (not on correction/replacement)
         if (delta > 0 && body.source !== 'correction' && body.source !== 'meter_replacement') {
           await sql`
@@ -357,6 +428,16 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       `.execute(trx);
       const recalculated: any[] = [];
       for (const it of items.rows) {
+        const compReading = it.component_id
+          ? Number(
+              (
+                await sql<{ component_meter: number }>`
+                  SELECT component_meter FROM gereji_asset_components
+                  WHERE tenant_id = ${tenantId}::uuid AND id = ${it.component_id}::uuid
+                `.execute(trx)
+              ).rows[0]?.component_meter ?? body.reading_value,
+            )
+          : body.reading_value;
         const evalRes = evaluateServiceItem(
           {
             id: it.id,
@@ -375,7 +456,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
             declined_reason: it.declined_reason,
           },
           {
-            current_meter: body.reading_value,
+            current_meter: compReading,
             meter_unit: unit,
             last_meter_at: recordedAt,
           },
@@ -402,7 +483,19 @@ export async function servicePlansRoutes(server: FastifyInstance) {
         }
       }
 
-      return reply.status(201).send({ reading: rIns.rows[0], recalculated });
+      const payloadOut = { reading: rIns.rows[0], recalculated, asset_version: nextVersion, replayed: false };
+      if (requestKey) {
+        await sql`
+          INSERT INTO gereji_offline_sync_receipts (
+            tenant_id, scope, entity_id, request_key, request_hash, response_status, response_body, created_by
+          ) VALUES (
+            ${tenantId}::uuid, 'meter_reading', ${assetId}::uuid, ${requestKey}, ${requestHash},
+            201, ${JSON.stringify(payloadOut)}::jsonb, ${actorId}::uuid
+          )
+        `.execute(trx);
+      }
+
+      return reply.status(201).send(payloadOut);
     });
   });
 
@@ -416,7 +509,8 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       serial_number: z.string().trim().min(2).max(100),
       position: z.string().trim().max(40).optional().nullable(),
       initial_component_meter: z.number().nonnegative().default(0),
-      meter_unit: z.enum(METER_UNITS).default('km'),
+      // Omitted → the asset's own unit (a new engine on an hours-metered asset is tracked in hours).
+      meter_unit: z.enum(METER_UNITS).optional(),
       removal_reason: z.string().trim().max(300).optional().nullable(),
       create_service_interval: z.object({
         task_code: z.string().min(2),
@@ -437,6 +531,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
       `.execute(trx);
       const asset = aRes.rows[0];
       if (!asset) return reply.status(404).send({ error: 'Asset not found' });
+      const compUnit = (body.meter_unit ?? asset.meter_type) as MeterUnit;
 
       if (body.old_component_id) {
         await sql`
@@ -455,7 +550,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           ${tenantId}::uuid, ${assetId}::uuid, ${body.name}, ${body.serial_number},
           ${body.component_type}, ${body.position ?? 'PRIMARY'}, ${body.position ?? null},
           now(), ${actorId}::uuid, ${Number(asset.current_meter ?? 0)},
-          ${body.initial_component_meter}, ${body.meter_unit}, 'installed'
+          ${body.initial_component_meter}, ${compUnit}, 'installed'
         )
         RETURNING *
       `.execute(trx);
@@ -471,7 +566,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
             rule_mode: si.interval_days ? 'whichever_first' : 'meter_only',
             interval_days: si.interval_days ?? null,
             interval_meter: si.interval_meter,
-            meter_unit: body.meter_unit,
+            meter_unit: compUnit,
             lead_days: si.lead_days,
             lead_meter: si.lead_meter,
             last_completed_at: new Date().toISOString(),
@@ -479,7 +574,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
           },
           {
             current_meter: body.initial_component_meter,
-            meter_unit: body.meter_unit,
+            meter_unit: compUnit,
             last_meter_at: new Date().toISOString(),
           },
         );
@@ -491,7 +586,7 @@ export async function servicePlansRoutes(server: FastifyInstance) {
             last_completed_source, next_due_at, next_due_meter, status, due_basis, due_reason
           ) VALUES (
             ${tenantId}::uuid, ${assetId}::uuid, ${newComp.id}::uuid, ${si.task_code}, ${si.title},
-            ${si.interval_days ?? null}, ${si.interval_meter}, ${body.meter_unit},
+            ${si.interval_days ?? null}, ${si.interval_meter}, ${compUnit},
             ${si.interval_days ? 'whichever_first' : 'meter_only'}, ${si.lead_days}, ${si.lead_meter},
             now(), ${body.initial_component_meter}, 'component_install',
             ${evalRes.next_due_at}::timestamptz, ${evalRes.next_due_meter},

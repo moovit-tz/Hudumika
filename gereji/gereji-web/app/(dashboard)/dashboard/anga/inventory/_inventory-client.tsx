@@ -7,6 +7,7 @@ import { Header } from "@/components/layout/header"
 import { Boxes, Plus, ChevronDown, ChevronRight, MapPin } from "lucide-react"
 import { CONDITION_STATES, canTransitionCondition, type Condition } from "@/lib/anga/stock-condition"
 import { AVAILABILITY_STATES, canTransitionAvailability, type Availability } from "@/lib/anga/stock-availability"
+import { NumberInput } from "@/components/ui/number-input"
 
 const OWNERSHIP_VALUES = ["OWNED", "CONSIGNED", "CUSTOMER_OWNED", "POOL", "LOANED_IN"]
 const CUSTOMS_STATUS_VALUES = ["BONDED", "DUTY_PAID", "TEMPORARY_IMPORT", "IN_TRANSIT", "EXPORTED", "DUTY_SUSPENDED_AIRWORTHINESS"]
@@ -149,7 +150,7 @@ export function AngaInventory({ initialUnits, parts, locations, canManage }: {
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Stock <span className="jc-page-title-accent">Units</span>.</h1>
+            <h2 className="jc-page-title">Stock <span className="jc-page-title-accent">Units</span>.</h2>
             <p className="jc-page-sub">{units.length} unit{units.length === 1 ? "" : "s"}</p>
           </div>
           <div className="jc-page-actions" style={{ display: "flex", gap: 10 }}>
@@ -190,7 +191,7 @@ export function AngaInventory({ initialUnits, parts, locations, canManage }: {
                     </div>
                     <div className="g-form-group">
                       <label className="g-label">Quantity</label>
-                      <input className="g-input" type="number" min="1" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} />
+                      <NumberInput className="g-input" min="1" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} />
                     </div>
                   </>
                 )}
@@ -229,19 +230,19 @@ export function AngaInventory({ initialUnits, parts, locations, canManage }: {
                   <>
                     <div className="g-form-group">
                       <label className="g-label">TSN (hours)</label>
-                      <input className="g-input" type="number" step="0.1" value={form.tsnHours} onChange={e => setForm(f => ({ ...f, tsnHours: e.target.value }))} />
+                      <NumberInput className="g-input" step="0.1" value={form.tsnHours} onChange={e => setForm(f => ({ ...f, tsnHours: e.target.value }))} />
                     </div>
                     <div className="g-form-group">
                       <label className="g-label">CSN (cycles)</label>
-                      <input className="g-input" type="number" value={form.csnCycles} onChange={e => setForm(f => ({ ...f, csnCycles: e.target.value }))} />
+                      <NumberInput className="g-input" value={form.csnCycles} onChange={e => setForm(f => ({ ...f, csnCycles: e.target.value }))} />
                     </div>
                     <div className="g-form-group">
                       <label className="g-label">TSO (hours)</label>
-                      <input className="g-input" type="number" step="0.1" value={form.tsoHours} onChange={e => setForm(f => ({ ...f, tsoHours: e.target.value }))} />
+                      <NumberInput className="g-input" step="0.1" value={form.tsoHours} onChange={e => setForm(f => ({ ...f, tsoHours: e.target.value }))} />
                     </div>
                     <div className="g-form-group">
                       <label className="g-label">CSO (cycles)</label>
-                      <input className="g-input" type="number" value={form.csoCycles} onChange={e => setForm(f => ({ ...f, csoCycles: e.target.value }))} />
+                      <NumberInput className="g-input" value={form.csoCycles} onChange={e => setForm(f => ({ ...f, csoCycles: e.target.value }))} />
                     </div>
                   </>
                 )}

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Save, Plus, UserPlus } from "lucide-react"
 import { fm } from "../_call"
+import { NumberInput } from "@/components/ui/number-input"
 
 const label = (s: string) => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim()
@@ -23,7 +24,7 @@ function useSubmit(run: (f: FormData) => Promise<unknown>, after?: () => void) {
 }
 const Err = ({ error }: { error: string }) => (error ? <span role="alert" style={{ color: "var(--st-red)" }}>{error}</span> : null)
 const Field = ({ label, ...p }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
-  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><input className="g-input" {...p} /></label>
+  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span>{p.type === "number" ? <NumberInput className="g-input" {...(({ type: _t, value, defaultValue, ...r }) => ({ ...r, value: value as string | number | undefined, defaultValue: defaultValue as string | number | undefined }))(p)} /> : <input className="g-input" {...p} />}</label>
 )
 const grid = { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" } as const
 

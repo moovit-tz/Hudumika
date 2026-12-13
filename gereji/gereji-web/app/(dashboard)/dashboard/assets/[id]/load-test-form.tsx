@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
@@ -26,7 +27,7 @@ export function LoadTestForm({ assetId }: { assetId: string }) {
     setOpen(false); router.refresh()
   }
   const field = (name: string, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><input name={name} className="g-input" type="number" step="any" min="0" {...extra} /></label>)
+    <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><NumberInput name={name} className="g-input" step="any" min="0" {...extra} /></label>)
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: 10, marginTop: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))" }}>
       <label className="g-form-group" style={{ margin: 0, gridColumn: "1 / -1" }}><span className="g-label">Tested at</span><input name="at" type="datetime-local" required defaultValue={localInput(new Date())} className="g-input" /></label>

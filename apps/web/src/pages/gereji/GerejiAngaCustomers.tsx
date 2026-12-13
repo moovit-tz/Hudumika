@@ -48,7 +48,7 @@ export function GerejiAngaCustomers() {
   const [paymentTerms, setPaymentTerms] = useState('');
 
   const reload = useCallback(() => {
-    apiFetch('/v1/gereji/anga/customers')
+    apiFetch('/v1/gulax/anga/customers')
       .then((d) => {
         const live: Customer[] = d.customers ?? [];
         if (live.length > 0) {
@@ -78,7 +78,7 @@ export function GerejiAngaCustomers() {
     if (!name.trim()) { showAlert('Enter the customer name.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/customers', {
+      await apiFetch('/v1/gulax/anga/customers', {
         method: 'POST',
         body: JSON.stringify({
           name: name.trim(), email: email.trim() || undefined, phone: phone.trim() || undefined,
@@ -102,7 +102,7 @@ export function GerejiAngaCustomers() {
       setAircraft(found?.aircraft ?? []);
       return;
     }
-    const d = await apiFetch(`/v1/gereji/anga/customers/${id}/aircraft`).catch(() => ({ aircraft: [] }));
+    const d = await apiFetch(`/v1/gulax/anga/customers/${id}/aircraft`).catch(() => ({ aircraft: [] }));
     setAircraft(d.aircraft ?? []);
   }
 
@@ -115,10 +115,10 @@ export function GerejiAngaCustomers() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/customers/${customerId}/aircraft`, {
+      await apiFetch(`/v1/gulax/anga/customers/${customerId}/aircraft`, {
         method: 'POST', body: JSON.stringify({ registration: newReg.trim(), aircraft_type: newType.trim() || undefined }),
       });
-      const d = await apiFetch(`/v1/gereji/anga/customers/${customerId}/aircraft`);
+      const d = await apiFetch(`/v1/gulax/anga/customers/${customerId}/aircraft`);
       setAircraft(d.aircraft ?? []);
       setNewReg(''); setNewType('');
     } catch (e: any) { showAlert(e.message || 'Failed to add aircraft.'); }

@@ -29,6 +29,7 @@ type Values = Record<string, unknown>
 function toInput(v: unknown, type: FieldDef["type"]): string | boolean {
   if (type === "checkbox") return Boolean(v)
   if (v === null || v === undefined) return ""
+  if (v instanceof Date) v = Number.isNaN(v.getTime()) ? "" : v.toISOString()
   if (type === "date") return String(v).slice(0, 10)
   if (type === "datetime") {
     const d = new Date(String(v))
@@ -37,16 +38,16 @@ function toInput(v: unknown, type: FieldDef["type"]): string | boolean {
   return String(v)
 }
 
-function fromInput(v: string | boolean, type: FieldDef["type"]): unknown {
+function fromInput(v: string | boolean, type: FieldDef["type"], blankAs: "null" | "empty" = "null"): unknown {
   if (type === "checkbox") return Boolean(v)
-  if (v === "") return null
+  if (v === "") return blankAs === "empty" && (type === undefined || ["text", "textarea", "email", "tel", "select"].includes(type)) ? "" : null
   if (type === "number") return Number(v)
   if (type === "datetime") return new Date(String(v)).toISOString()
   return v
 }
 
 export function RecordForm({
-  fields, initial, endpoint, method = "PATCH", backHref, backLabel = "Back", submitLabel = "Save changes", redirectTo, transform,
+  fields, initial, endpoint, method = "PATCH", backHref, backLabel = "Back", submitLabel = "Save changes", redirectTo, transform, blankAs = "null",
 }: {
   fields: FieldDef[]
   initial: Values
@@ -59,6 +60,8 @@ export function RecordForm({
   redirectTo?: string
   /** Reshape the changed values before sending (e.g. nest them for the API). */
   transform?: (changed: Values, all: Values) => Values
+  /** How a cleared text field is sent: null (default) or "" for APIs whose text fields aren't nullable. Cleared numbers and dates are left out when "empty". */
+  blankAs?: "null" | "empty"
 }) {
   const router = useRouter()
   const [values, setValues] = useState<Record<string, string | boolean>>(
@@ -73,8 +76,9 @@ export function RecordForm({
     const all: Values = {}
     const changed: Values = {}
     for (const f of fields) {
-      const v = fromInput(values[f.name], f.type)
+      const v = fromInput(values[f.name], f.type, blankAs)
       all[f.name] = v
+      if (blankAs === "empty" && v === null) continue
       if (method !== "PATCH" || toInput(initial[f.name], f.type) !== values[f.name]) changed[f.name] = v
     }
     for (const f of fields) if (f.required && (all[f.name] === null || all[f.name] === "")) { setError(`${f.label} is required.`); return }

@@ -126,3 +126,40 @@ it('audit exports: a fingerprinted CSV, formula-safe, recorded, managers only', 
   expect((await call('GET', `${G}/sharing/audit-export?kind=share_access&id=${passportLink}`, undefined, manager.token)).statusCode).toBe(200);
   expect((await call('GET', `${G}/sharing/audit-export?kind=asset_history&id=${asset}`, undefined, b.token)).statusCode).toBe(404);
 });
+
+it('a customer job-report link shows the steps, notes and proof list, prices only when allowed, and is read-only', async () => {
+  // The step workflow lives in the job card's inspection JSON (gereji-web job card "This step").
+  const wf = {
+    checks: { received: { handover: '2026-12-12T08:00:00.000Z' }, diagnosing: { approved: '2026-12-12T09:00:00.000Z' } },
+    parts_on_order: false,
+    notes: [{ id: 'n1', stage: 'diagnosing', text: 'FIXTURE customer keeps old pads', at: '2026-12-12T09:05:00.000Z' }],
+    evidence: [{ id: randomUUID(), file: `${randomUUID()}.jpg`, name: 'pads.jpg', kind: 'photo', mime: 'image/jpeg', size: 1000, stage: 'diagnosing', target: 'scan', at: '2026-12-12T09:02:00.000Z' }],
+  };
+  expect((await call('PATCH', `${G}/job-cards/${newJob}`, { inspection: { workflow: wf } }, manager.token)).statusCode).toBe(200);
+
+  expect((await call('POST', `${G}/sharing/links`, { kind: 'job_report', target_id: newJob, recipient: 'FIXTURE Customer', purpose: 'Job done', include_prior_owners: true }, manager.token)).statusCode).toBe(400);
+  const noPrices = await call('POST', `${G}/sharing/links`, { kind: 'job_report', target_id: newJob, recipient: 'FIXTURE Customer', purpose: 'Progress update' }, manager.token);
+  expect(noPrices.statusCode, noPrices.body).toBe(201);
+  const v = await anon('GET', `/v1/gereji-share/${noPrices.json().token}`);
+  expect(v.statusCode, v.body).toBe(200);
+  const rep = v.json().report;
+  expect(v.json().kind).toBe('job_report');
+  expect(rep.job_id).toBe(newJob);
+  expect(rep.costs_shown).toBe(false);
+  expect(rep.total).toBeUndefined();
+  expect(rep.items[0].description).toBe('FIXTURE brake pads');
+  expect(rep.items[0].unit_price).toBeUndefined();
+  expect(rep.workflow.checks.diagnosing.approved).toBe('2026-12-12T09:00:00.000Z');
+  expect(rep.workflow.notes[0].text).toBe('FIXTURE customer keeps old pads');
+  expect(rep.workflow.evidence).toHaveLength(1);
+  // Read-only: a customer link can't file a contractor report.
+  expect((await anon('POST', `/v1/gereji-share/${noPrices.json().token}/report`, { summary: 'FIXTURE x', charge: 1, report_key: randomUUID() })).statusCode).toBe(403);
+
+  const withPrices = await call('POST', `${G}/sharing/links`, { kind: 'job_report', target_id: newJob, recipient: 'FIXTURE Customer', purpose: 'Invoice attached', include_costs: true }, manager.token);
+  const p = (await anon('GET', `/v1/gereji-share/${withPrices.json().token}`)).json().report;
+  expect(p.costs_shown).toBe(true);
+  expect(p.items[0].unit_price).toBe(180000);
+  // The contractor test above added its own charge to this job: the total is every line, priced.
+  expect(p.total).toBe(p.items.reduce((t: number, i: any) => t + i.total, 0));
+  expect(p.items.every((i: any) => typeof i.unit_price === 'number')).toBe(true);
+});

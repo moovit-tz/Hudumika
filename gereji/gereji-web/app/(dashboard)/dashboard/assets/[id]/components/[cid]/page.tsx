@@ -6,8 +6,13 @@ import { getComponentHistory } from "@/lib/data/specialist"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { getCurrency } from "@/lib/get-currency"
 import { formatCurrency } from "@/lib/utils"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Component service history" }
+export const metadata = buildPageMetadata({
+  title: "Component service history",
+  description: "Component service history tracking canonical asset identity, meters, components, and trust history.",
+  index: false,
+})
 const CHARGE: Record<string, string> = { customer: "Customer", warranty: "Warranty", goodwill: "Goodwill", internal: "Internal" }
 
 export default async function ComponentHistoryPage({ params }: { params: Promise<{ id: string; cid: string }> }) {
@@ -21,8 +26,8 @@ export default async function ComponentHistoryPage({ params }: { params: Promise
       <Header title={h.component.component_name} />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <Link href={`/dashboard/assets/${id}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Passport</Link>
-          <h1 className="jc-page-title">{h.component.component_name}</h1>
+          <Link href={`/dashboard/assets/${id}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Service record</Link>
+          <h2 className="jc-page-title">{h.component.component_name}</h2>
           <p className="jc-page-sub"><span className="g-mono">{h.component.position_code}</span> · S/N <span className="g-mono">{h.component.serial_number}</span> · {h.component.hours_since_new.toLocaleString("en-GB")} h since new</p>
         </div></div></div>
         <div className="g-stats-grid" style={{ marginBottom: 16 }}>

@@ -7,7 +7,7 @@ import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.
 import { invoiceJournalLines } from '../routes/invoices.routes.js';
 
 /**
- * One FinOps sales invoice for a Gereji charge (visit, wash, package), the
+ * One FinOps sales invoice for a Gulax charge (visit, wash, package), the
  * same way job-card billing issues one: next customer/document number, the
  * workspace's default sales tax code on every line, and the AR journal with
  * the idempotent posting key `ar.invoice:<id>`.

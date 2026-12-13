@@ -5,11 +5,16 @@ import { getCurrency } from "@/lib/get-currency"
 import { getProduct, listProducts } from "@/lib/data/store"
 import { getWorkspace } from "@/lib/data/workspace"
 import { DetailClient, type DetailProduct, type RelatedProduct } from "./_detail-client"
+import { buildPageMetadata } from "@/lib/seo"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const p = await getProduct(id).catch(() => null)
-  return { title: p?.name ?? "Product" }
+  return buildPageMetadata({
+    title: p?.name ?? "Product",
+    description: p?.shortDesc ?? p?.description?.slice(0, 140) ?? "Spare part pricing, stock availability, and specifications on the Gulax marketplace.",
+    index: false,
+  })
 }
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Claim = { id: string; status: string; approvedAmount: number | null }
 
@@ -68,7 +69,7 @@ export function ClaimActions({ claim }: { claim: Claim }) {
         {claim.status === "inspecting" && (
           <div className="njc-field">
             <label className="njc-label" htmlFor="ca-approved">Approved Amount (TZS)</label>
-            <input id="ca-approved" className="g-input" type="number" value={approvedAmt}
+            <NumberInput id="ca-approved" className="g-input" value={approvedAmt}
               onChange={e => setApprovedAmt(e.target.value)} placeholder="Enter approved amount" />
           </div>
         )}

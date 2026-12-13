@@ -4,8 +4,13 @@ import { Header } from "@/components/layout/header"
 import { getWorkspace, currencyFor } from "@/lib/data/workspace"
 import { getSettings, toMeta } from "@/lib/data/settings"
 import { SettingsClient } from "./settings-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Settings" }
+export const metadata = buildPageMetadata({
+  title: "Settings",
+  description: "Settings workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 export default async function SettingsPage() {
   const session = await auth()
@@ -24,7 +29,7 @@ export default async function SettingsPage() {
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
             <div>
-              <h1 className="jc-page-title">Workspace <span className="jc-page-title-accent">Settings</span>.</h1>
+              <h2 className="jc-page-title">Workspace <span className="jc-page-title-accent">Settings</span>.</h2>
               <p className="jc-page-sub">Configure {company.name} — invoicing, modules, branding, notifications and team defaults</p>
             </div>
           </div>

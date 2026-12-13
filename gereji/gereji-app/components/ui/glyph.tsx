@@ -6,7 +6,7 @@ import {
 } from "lucide-react"
 
 /**
- * Gereji's flat line icons by name. Replaces emoji, which Windows renders as
+ * Gulax's flat line icons by name. Replaces emoji, which Windows renders as
  * 3D Fluent artwork that clashes with the glass UI. Unknown names fall back
  * to Package so a stale stored value never renders blank.
  */

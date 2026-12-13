@@ -40,7 +40,7 @@ export default async function TeamPage() {
           ) : (
             <div className="g-table-wrap">
               <table className="g-table">
-                <thead><tr><th>Name</th><th>Email</th><th>Gereji role</th><th>Hudumika role</th><th>Open jobs</th><th>Joined</th></tr></thead>
+                <thead><tr><th>Name</th><th>Email</th><th>Gulax role</th><th>Hudumika role</th><th>Open jobs</th><th>Joined</th></tr></thead>
                 <tbody>
                   {members.map(m => {
                     const initials = m.name ? m.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "?"
@@ -60,7 +60,7 @@ export default async function TeamPage() {
                           </div>
                         </td>
                         <td className="g-td-muted">{m.email ?? "—"}</td>
-                        <td>{m.role ? <span className={`g-badge ${roleBadge[m.role] ?? "g-badge-gray"}`}>{ROLE_LABELS[m.role] ?? m.role}</span> : <span className="g-badge g-badge-gray">No Gereji access</span>}</td>
+                        <td>{m.role ? <span className={`g-badge ${roleBadge[m.role] ?? "g-badge-gray"}`}>{ROLE_LABELS[m.role] ?? m.role}</span> : <span className="g-badge g-badge-gray">No Gulax access</span>}</td>
                         <td className="g-td-muted">{m.hudumikaRole.replace(/_/g, " ").toLowerCase()}</td>
                         <td>{m.openJobs || "—"}</td>
                         <td className="g-td-muted">{formatDate(m.createdAt)}</td>

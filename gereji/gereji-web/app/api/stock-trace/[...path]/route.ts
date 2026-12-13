@@ -2,14 +2,14 @@ import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
 /**
- * Recalls, provenance, branch transfers and stock lookups (Hudumika /v1/gereji/{recalls,
+ * Recalls, provenance, branch transfers and stock lookups (Hudumika /v1/gulax/{recalls,
  * provenance,stock-transfers,stock}/*). Only those four roots are forwarded.
  */
 type Ctx = { params: Promise<{ path: string[] }> }
 const ROOTS = new Set(["recalls", "provenance", "stock-transfers", "stock"])
 const target = (path: string[]) => {
   if (!ROOTS.has(path[0] ?? "")) throw Object.assign(new Error("Not found"), { status: 404 })
-  return `/v1/gereji/${path.map(encodeURIComponent).join("/")}`
+  return `/v1/gulax/${path.map(encodeURIComponent).join("/")}`
 }
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 

@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * Asset-finance applications (Hudumika /v1/gereji/financing, on FinOps lending records).
+ * Asset-finance applications (Hudumika /v1/gulax/financing, on FinOps lending records).
  * Disbursement and repayments post to Hudumika's general ledger: disbursement Dr 1140 Loans
  * Receivable / Cr the cash or bank account; repayment Dr the account / Cr 1140 (principal),
  * 4610 Loan Interest Income (interest) and 2150 (any overpayment).
@@ -13,7 +13,7 @@ export type Loan = {
   approved_by_name: string | null; customer_id: string; customer_name: string | null; customer_phone: string | null
   disbursed_at?: string | null; disbursed_from_account?: string | null; disbursement_reference?: string | null; disbursed_by_name?: string | null
   maturity_date?: string | null
-  specifications: { source?: string; asset_id?: string | null; item?: string; price?: number; deposit?: number }
+  specifications: { source?: string; asset_id?: string | null; item?: string; price?: number; deposit?: number; cancel_reason?: string; cancelled_at?: string }
 }
 export type ScheduleRow = {
   instalment_no: number; due_date: string; principal_due: number; interest_due: number; total_due: number; balance_after?: number; status?: string
@@ -30,11 +30,9 @@ export type LoanDetail = {
   repayments: Repayment[]; credits: LoanCredit[]
   balance: { principal_outstanding: number; interest_outstanding: number; overdue: number; next_due: { due_date: string; amount: number } | null } | null
 }
-export const LOAN_STATUS: Record<string, [string, string]> = {
-  pending: ["Awaiting approval", "g-badge-yellow"], approved: ["Approved", "g-badge-green"], disbursed: ["Disbursed", "g-badge-blue"], active: ["Active", "g-badge-blue"],
-  arrears: ["In arrears", "g-badge-red"], restructured: ["Restructured", "g-badge-gray"], closed: ["Closed", "g-badge-gray"], written_off: ["Written off", "g-badge-red"],
-}
-export const listLoans = (status?: string) => hudumika.get<{ loans: Loan[] }>("/v1/gereji/financing", { status }).then(r => r.loans)
-export const getLoan = (id: string) => hudumika.get<LoanDetail>(`/v1/gereji/financing/${id}`)
+// Plain labels live in a browser-safe module so client components can use them too.
+export { LOAN_STATUS } from "./financing-labels"
+export const listLoans = (status?: string) => hudumika.get<{ loans: Loan[] }>("/v1/gulax/financing", { status }).then(r => r.loans)
+export const getLoan = (id: string) => hudumika.get<LoanDetail>(`/v1/gulax/financing/${id}`)
 /** Cash and bank accounts (codes 10xx) money can be paid from or received into. */
-export const getMoneyAccounts = () => hudumika.get<{ accounts: { code: string; name: string }[]; reporting_currency: string }>("/v1/gereji/financing/money-accounts")
+export const getMoneyAccounts = () => hudumika.get<{ accounts: { code: string; name: string }[]; reporting_currency: string }>("/v1/gulax/financing/money-accounts")

@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import Fastify from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import { checkDbHealth } from './db/client.js';
@@ -12,15 +12,16 @@ import { servicePlansRoutes } from './routes/service-plans.routes.js';
 import { bookingsRoutes } from './routes/bookings.routes.js';
 import { remindersRoutes } from './routes/reminders.routes.js';
 import { camerasRoutes } from './routes/cameras.routes.js';
+import { servicesRoutes } from './routes/services.routes.js';
 
 export interface BuildOptions {
   /** Who is calling. Defaults to asking Hudumika (see lib/identity.ts); tests inject their own. */
   resolveIdentity?: IdentityResolver;
 }
 
-export async function buildGerejiApi(options: BuildOptions = {}) {
+export async function buildGulaxApi(options: BuildOptions = {}) {
   if (process.env.NODE_ENV === 'production' && !process.env.HUDUMIKA_API_URL && !options.resolveIdentity) {
-    throw new Error('HUDUMIKA_API_URL must be set in production: gereji-api resolves every sign-in through Hudumika');
+    throw new Error('HUDUMIKA_API_URL must be set in production: gulax-api resolves every sign-in through Hudumika');
   }
   const server = Fastify({
     logger: process.env.NODE_ENV !== 'test',
@@ -52,7 +53,7 @@ export async function buildGerejiApi(options: BuildOptions = {}) {
 
   // Health & readiness checks (unauthenticated)
   server.get('/health', async () => ({
-    service: 'gereji-api',
+    service: 'gulax-api',
     status: 'ok',
     port: Number(process.env.PORT ?? 3003),
     timestamp: new Date().toISOString(),
@@ -60,14 +61,29 @@ export async function buildGerejiApi(options: BuildOptions = {}) {
 
   server.get('/ready', async (_req, reply) => {
     const dbHealth = await checkDbHealth();
-    if (!dbHealth.ok) {
-      return reply.status(503).send({ service: 'gereji-api', status: 'degraded', db: dbHealth });
+    let hudumikaReachable: boolean | null = null;
+    if (process.env.HUDUMIKA_API_URL) {
+      try {
+        const res = await fetch(`${process.env.HUDUMIKA_API_URL.replace(/\/+$/, '')}/health`, {
+          signal: AbortSignal.timeout(2_500),
+        });
+        hudumikaReachable = res.ok;
+      } catch {
+        hudumikaReachable = false;
+      }
     }
-    return { service: 'gereji-api', status: 'ready', db: dbHealth };
+    if (!dbHealth.ok || hudumikaReachable === false) {
+      return reply.status(503).send({
+        service: 'gulax-api',
+        status: 'degraded',
+        db: dbHealth,
+        hudumikaReachable,
+      });
+    }
+    return { service: 'gulax-api', status: 'ready', db: dbHealth, hudumikaReachable };
   });
 
-  // Authenticated multi-industry Gereji domain routes
-  await server.register(async (scoped) => {
+  const registerGulaxDomain = async (scoped: FastifyInstance) => {
     // authenticate also enforces the Gulax entitlement: Hudumika refuses /v1/gereji/me (403)
     // for a workspace that isn't entitled, using its full plan/add-on/override rules.
     scoped.addHook('preHandler', server.authenticate);
@@ -78,7 +94,12 @@ export async function buildGerejiApi(options: BuildOptions = {}) {
     await scoped.register(bookingsRoutes, { prefix: '' });
     await scoped.register(remindersRoutes, { prefix: '/reminders' });
     await scoped.register(camerasRoutes, { prefix: '/cameras' });
-  }, { prefix: '/v1/gereji' });
+    await scoped.register(servicesRoutes, { prefix: '/services' });
+  };
+
+  // Primary + legacy compatibility prefix (GULAX_BUILD_PROMPT §5.0)
+  await server.register(registerGulaxDomain, { prefix: '/v1/gereji' });
+  await server.register(registerGulaxDomain, { prefix: '/v1/gulax' });
 
   return server;
 }
@@ -87,13 +108,13 @@ const isMain = process.argv[1]?.endsWith('index.ts') || process.argv[1]?.endsWit
 if (isMain) {
   const port = Number(process.env.PORT ?? 3003);
   const host = process.env.HOST ?? '0.0.0.0';
-  buildGerejiApi()
+  buildGulaxApi()
     .then((app) => app.listen({ port, host }))
     .then(() => {
-      console.log(`[gereji-api] listening on http://${host}:${port}`);
+      console.log(`[gulax-api] listening on http://${host}:${port}`);
     })
     .catch((err) => {
-      console.error('[gereji-api] startup failed:', err);
+      console.error('[gulax-api] startup failed:', err);
       process.exit(1);
     });
 }

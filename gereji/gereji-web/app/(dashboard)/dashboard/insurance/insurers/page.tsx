@@ -1,69 +1,84 @@
+import Link from "next/link"
+import { Plus, Shield } from "lucide-react"
 import { Header } from "@/components/layout/header"
-import { Shield } from "lucide-react"
+import { listPolicies } from "@/lib/data/insurance"
+import { listDistributors } from "@/lib/data/insurance-market"
+import { getWorkspace } from "@/lib/data/workspace"
+import { buildPageMetadata } from "@/lib/seo"
 
-const INSURERS = [
-  { name: "AAR Insurance Tanzania",           type: "General", status: "Active", speciality: "Health & Motor" },
-  { name: "APA Insurance Tanzania",           type: "General", status: "Active", speciality: "Motor & Fire" },
-  { name: "Jubilee Insurance Tanzania",       type: "Composite", status: "Active", speciality: "Motor & Life" },
-  { name: "STRATEGIS Insurance",              type: "General", status: "Active", speciality: "Motor & Engineering" },
-  { name: "GA Insurance Tanzania",            type: "General", status: "Active", speciality: "Motor & Marine" },
-  { name: "Britam Insurance Tanzania",        type: "Composite", status: "Active", speciality: "Motor & Health" },
-  { name: "UAP Insurance Tanzania",           type: "General", status: "Active", speciality: "Motor & Property" },
-  { name: "Heritage Insurance Tanzania",      type: "General", status: "Active", speciality: "Motor & Fire" },
-  { name: "Mayfair Insurance Tanzania",       type: "General", status: "Active", speciality: "Motor & Aviation" },
-  { name: "Phoenix of Tanzania Assurance",    type: "Life",    status: "Active", speciality: "Life & Motor" },
-  { name: "NIC Insurance Tanzania",           type: "General", status: "Active", speciality: "Motor & Marine" },
-  { name: "CIC Africa General Insurance",     type: "General", status: "Active", speciality: "Motor & Agri" },
-  { name: "Amana Takaful Insurance",          type: "Takaful", status: "Active", speciality: "Islamic Motor Cover" },
-  { name: "Resolution Insurance Tanzania",    type: "General", status: "Active", speciality: "Motor & Health" },
-  { name: "Excel Insurance",                  type: "General", status: "Active", speciality: "Motor & Property" },
-  { name: "Pioneer Insurance",                type: "General", status: "Active", speciality: "Motor & Fire" },
-  { name: "Bumaco Insurance",                 type: "General", status: "Active", speciality: "Motor" },
-  { name: "Corporate Insurance Tanzania",     type: "General", status: "Active", speciality: "Motor & Liability" },
-  { name: "Concord Insurance Tanzania",       type: "General", status: "Active", speciality: "Motor & Marine" },
-  { name: "Innovations Insurance",            type: "General", status: "Active", speciality: "Motor & Health" },
-  { name: "MHL Insurance",                    type: "General", status: "Active", speciality: "Motor" },
-  { name: "Millennium Insurance",             type: "General", status: "Active", speciality: "Motor & Property" },
-  { name: "MGen Insurance",                   type: "General", status: "Active", speciality: "Motor & Health" },
-  { name: "Mwananga Insurance",               type: "General", status: "Active", speciality: "Motor" },
-  { name: "Tanzania Reinsurance Company",     type: "Re-insurer", status: "Active", speciality: "Reinsurance" },
-  { name: "East Africa Reinsurance (TZ)",     type: "Re-insurer", status: "Active", speciality: "Reinsurance" },
-  { name: "Grand Reinsurance Tanzania",       type: "Re-insurer", status: "Active", speciality: "Reinsurance" },
-]
+export const metadata = buildPageMetadata({
+  title: "Insurers",
+  description: "Insurers workspace for Gulax Cover underwriting, policies, and claims.",
+  index: false,
+})
 
-const TYPE_COLORS: Record<string, string> = {
-  General: "ins-badge-comp", Composite: "ins-badge-tpft", Life: "ins-badge-tpo",
-  Takaful: "ins-badge-act", "Re-insurer": "g-badge-gray",
-}
+/**
+ * Insurers this workspace actually deals with: the ones named on its policies, and the ones
+ * that authorised it to sell their cover on the insurance market. Nothing here is a typed-in
+ * list; an insurer appears once a policy names it or an authorisation exists.
+ */
+export default async function InsurersPage() {
+  const [policies, auths, ws] = await Promise.all([
+    listPolicies().catch(() => []),
+    listDistributors().catch(() => []),
+    getWorkspace().catch(() => null),
+  ])
 
-export default function InsurersPage() {
+  const byInsurer = new Map<string, { total: number; active: number; openClaims: number }>()
+  for (const { policy: p } of policies) {
+    const name = p.insurer.trim() || "Insurer not recorded"
+    const row = byInsurer.get(name) ?? { total: 0, active: 0, openClaims: 0 }
+    row.total += 1
+    if (p.status === "active") row.active += 1
+    row.openClaims += p.openClaimCount
+    byInsurer.set(name, row)
+  }
+  const onPolicies = [...byInsurer.entries()].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]))
+  // Only authorisations granted to this workspace, not ones it granted as an insurer.
+  const selling = auths.filter(a => a.distributor_tenant_id === ws?.company?.id && a.insurer_name)
+
   return (
     <>
-      <Header title="TIRA Licensed Insurers" badge={`${INSURERS.length} licensed`} />
-      <main className="g-main">
-        <p className="g-page-sub" style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 14px" }}>
-          <Shield size={14} aria-hidden="true" /> Source: TIRA tira.go.tz
-        </p>
+      <Header title="Insurers" />
+      <main className="g-main" style={{ display: "grid", gap: 16 }}>
+        <div className="jc-page-head"><div className="jc-page-head-inner">
+          <div>
+            <h2 className="jc-page-title">Insurers</h2>
+            <p className="jc-page-sub">The insurers on your policies, and those that let you sell their cover. Record a policy to add an insurer here; each insurer keeps its own profile on the market.</p>
+          </div>
+          <div className="jc-page-actions">
+            <Link href="/dashboard/insurance/policies/new" className="g-btn g-btn-primary"><Plus size={15} /> Record a policy</Link>
+            <Link href="/dashboard/insurance/market" className="g-btn g-btn-outline">Insurance market</Link>
+          </div>
+        </div></div>
 
-        <div className="ins-insurers-grid">
-          {INSURERS.map(ins => (
-            <div key={ins.name} className="g-card ins-insurer-card">
-              <div className="ins-insurer-name">{ins.name}</div>
-              <div className="ins-insurer-meta">
-                <span className={`ins-cover-badge ${TYPE_COLORS[ins.type] ?? "g-badge-gray"}`}>{ins.type}</span>
-                <span className="ins-insurer-spec">{ins.speciality}</span>
-              </div>
-              <div className="ins-insurer-status">
-                <span className="g-badge g-badge-green">Active 2026</span>
-              </div>
-            </div>
-          ))}
-        </div>
+        <section className="g-card g-table-wrap" style={{ padding: 0 }} aria-labelledby="ins-on-pol">
+          <div className="g-card-header" style={{ padding: "18px 20px 0" }}><h2 id="ins-on-pol">On your policies</h2><span className="g-td-muted">{onPolicies.length}</span></div>
+          {onPolicies.length === 0
+            ? <div className="g-empty"><div className="g-empty-title">No policies yet</div><p className="g-td-muted">Insurers appear here once a policy names them.</p></div>
+            : <table className="g-table">
+                <thead><tr><th>Insurer</th><th style={{ textAlign: "right" }}>Policies</th><th style={{ textAlign: "right" }}>Active</th><th style={{ textAlign: "right" }}>Open claims</th></tr></thead>
+                <tbody>{onPolicies.map(([name, r]) => (
+                  <tr key={name}><td><Shield size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />{name}</td>
+                    <td style={{ textAlign: "right" }}>{r.total}</td><td style={{ textAlign: "right" }}>{r.active}</td><td style={{ textAlign: "right" }}>{r.openClaims}</td></tr>))}
+                </tbody>
+              </table>}
+        </section>
 
-        <div className="ins-tira-note">
-          <Shield size={14} />
-          Regulated by the Tanzania Insurance Regulatory Authority (TIRA) · tira.go.tz · +255 26 232 1180
-        </div>
+        <section className="g-card g-table-wrap" style={{ padding: 0 }} aria-labelledby="ins-sell">
+          <div className="g-card-header" style={{ padding: "18px 20px 0" }}><h2 id="ins-sell">You sell cover for</h2><span className="g-td-muted">{selling.length}</span></div>
+          {selling.length === 0
+            ? <div className="g-empty"><div className="g-empty-title">No authorisations</div><p className="g-td-muted">An insurer on the market authorises your workspace to distribute its products. Ask the insurer to add you.</p></div>
+            : <table className="g-table">
+                <thead><tr><th>Insurer</th><th>Status</th><th style={{ textAlign: "right" }}>Commission</th><th>Premium</th></tr></thead>
+                <tbody>{selling.map(a => (
+                  <tr key={a.id}><td>{a.insurer_name}</td>
+                    <td><span className={`g-badge ${a.status === "active" ? "g-badge-green" : "g-badge-gray"}`}>{a.status}</span></td>
+                    <td style={{ textAlign: "right" }}>{Number(a.commission_pct)}%</td>
+                    <td className="g-td-sm">{a.may_collect_premium ? "You may collect it" : "The insurer collects it"}</td></tr>))}
+                </tbody>
+              </table>}
+        </section>
       </main>
     </>
   )

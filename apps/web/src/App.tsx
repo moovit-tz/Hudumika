@@ -390,6 +390,7 @@ const AppContentBody: React.FC = () => {
             <Route path="/tuma/*"      element={<TumaShell />} />
             <Route path="/lexcore/*"   element={<LexCoreShell />} />
             <Route path="/ngao/*"      element={<NgaoShell />} />
+            <Route path="/gulax/*" element={<GerejiShell />} />
             <Route path="/gereji/*"    element={<GerejiShell />} />
             <Route path="/zentra/*"    element={<ZentraShell />} />
             <Route path="/pulse/*"     element={<PulseShell />} />

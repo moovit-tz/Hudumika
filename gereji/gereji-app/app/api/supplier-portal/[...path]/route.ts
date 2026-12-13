@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Supplier portal, staff side (Hudumika /v1/gereji/supplier-portal/*). Roles are enforced there. */
+/** Supplier portal, staff side (Hudumika /v1/gulax/supplier-portal/*). Roles are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/supplier-portal/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/supplier-portal/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

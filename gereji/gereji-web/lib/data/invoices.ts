@@ -22,6 +22,7 @@ export type Invoice = {
   id: string; number: string; status: string; currency: string
   subtotal: number; taxAmount: number; total: number; received: number; balance: number
   dueDate: Date | null; createdAt: Date; notes: string | null; jobCardId: string | null; workReference: string
+  customerId: string | null; vehicleId: string | null
   fiscal: { status: string | null; receipt: string | null; qrUrl: string | null }
   customerName: string | null; plate: string | null; vehicleLabel: string | null
 }
@@ -35,6 +36,7 @@ function toInvoice(i: ApiInvoice): Invoice {
     balance: Math.max(0, Math.round((total - received) * 100) / 100),
     dueDate: i.due_date ? new Date(i.due_date) : null, createdAt: new Date(i.created_at), notes: i.notes,
     jobCardId: i.job_card_id, workReference: i.work_reference,
+    customerId: i.customer_id ?? null, vehicleId: i.vehicle_id ?? null,
     fiscal: { status: i.tra_status, receipt: i.tra_rctvnum, qrUrl: i.tra_qr_url },
     customerName: i.customer_name, plate: i.registration,
     vehicleLabel: i.registration ? [i.make, i.model].filter(Boolean).join(" ") : null,
@@ -49,7 +51,7 @@ export const INVOICE_BADGE: Record<string, string> = {
 export const OPEN_INVOICE_STATUSES = ["Draft", "Unpaid", "Partial", "Overdue"]
 
 export async function listInvoices(opts: { customerId?: string } = {}): Promise<Invoice[]> {
-  const { invoices } = await hudumika.get<{ invoices: ApiInvoice[] }>("/v1/gereji/invoices", { customer_id: opts.customerId, limit: 500 })
+  const { invoices } = await hudumika.get<{ invoices: ApiInvoice[] }>("/v1/gulax/invoices", { customer_id: opts.customerId, limit: 500 })
   return invoices.map(toInvoice)
 }
 
@@ -68,7 +70,7 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     const res = await hudumika.get<{
       invoice: ApiInvoice
       lines: { id: string; name: string; description: string | null; qty: number | string; rate: number | string; tax_pct: number | string; tax_code: string | null; tax_name: string | null }[]
-    }>(`/v1/gereji/invoices/${encodeURIComponent(id)}`)
+    }>(`/v1/gulax/invoices/${encodeURIComponent(id)}`)
     const i = res.invoice
     const items = res.lines.map(l => {
       const quantity = Number(l.qty); const unitPrice = Number(l.rate)

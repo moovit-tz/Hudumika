@@ -7,14 +7,14 @@ import type { UserRole } from "@/lib/permissions"
  * own: Hudumika is the one database. The session carries the Ondi identity
  * (user = Ondi sub, company = Hudumika tenant) plus the Ondi access and
  * refresh tokens, which lib/hudumika/client.ts sends as the user's Bearer
- * token to /v1/gereji/... Tokens live only in the encrypted session cookie;
+ * token to /v1/gulax/... Tokens live only in the encrypted session cookie;
  * session() never copies them to what the browser can read.
  */
 
 type OndiProfile = { sub: string; tenant_id: string; role: string; name?: string; email?: string }
 
 /** The API scopes Gulax's backend needs (Hudumika migrations 940, 942). */
-export const ONDI_SCOPES = "openid profile email gereji.read gereji.write gereji.delete gereji.export customers.read customers.write"
+export const ONDI_SCOPES = "openid profile email gereji.read gereji.write gereji.delete gereji.export customers.read customers.write customers.delete suppliers.read suppliers.write suppliers.delete invoices.write"
 
 /**
  * Hudumika role → Gulax role (lib/permissions.ts). Roles with no workshop
@@ -25,16 +25,33 @@ export function gerejiRoleFor(hudumikaRole: string | undefined): UserRole | null
     case "SUPER_ADMIN":
     case "TENANT_ADMIN":
     case "ADMIN":
+    case "OWNER":
       return "owner"
     case "MANAGER":
-      return "admin"
     case "FINANCE":
+      return "admin"
     case "SALES":
     case "OFFICER":
       return "receptionist"
     case "SENIOR":
     case "JUNIOR":
+    case "TECHNICIAN":
       return "mechanic"
+    case "INDEPENDENT_FUNDI":
+    case "CONTRACTOR":
+      return "independent_fundi"
+    case "FLEET_REP":
+      return "fleet_rep"
+    case "CUSTOMER":
+      return "customer"
+    case "SELLER":
+      return "seller"
+    case "INSURER":
+      return "insurer"
+    case "LENDER":
+      return "lender"
+    case "AVIATION_QUALITY":
+      return "aviation_quality"
     default:
       return null
   }
@@ -44,7 +61,7 @@ const apiBase = () => (process.env.HUDUMIKA_API_URL ?? "http://127.0.0.1:3001").
 
 /** The workspace (tenant) shown in the shell, read once at sign-in. */
 async function fetchWorkspace(accessToken: string): Promise<{ ok: true; name: string; slug: string; logoUrl: string | null } | { ok: false; status: number }> {
-  const res = await fetch(`${apiBase()}/v1/gereji/me`, { headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" })
+  const res = await fetch(`${apiBase()}/v1/gulax/me`, { headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" })
   if (!res.ok) return { ok: false, status: res.status }
   const body = (await res.json()) as { tenant: { name: string; slug: string; logo_url: string | null } | null }
   return { ok: true, name: body.tenant?.name ?? "", slug: body.tenant?.slug ?? "", logoUrl: body.tenant?.logo_url ?? null }
@@ -88,6 +105,7 @@ async function refresh(token: JWT): Promise<JWT> {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   session: { strategy: "jwt" },
   pages: { signIn: "/login", error: "/login" },
   providers: [
@@ -111,7 +129,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     /**
      * Anyone with a workshop role in a Hudumika workspace that has Gulax may
      * sign in. Whether the workspace has Gulax is Hudumika's answer
-     * (requireEntitlement('gereji') on /v1/gereji/me), not a list kept here.
+     * (requireEntitlement('gereji') on /v1/gulax/me), not a list kept here.
      */
     async signIn({ account, profile }) {
       if (account?.provider !== "ondi") return false

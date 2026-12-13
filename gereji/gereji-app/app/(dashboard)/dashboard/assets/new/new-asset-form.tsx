@@ -104,7 +104,7 @@ export function NewAssetForm({ branches, vehicles, customers, preselectVehicle }
             {input("acquired_meter", "Meter reading then", { inputMode: "decimal" })}
             {input("acquisition_cost", "Cost (optional)", { inputMode: "decimal" })}
           </div>
-          <button type="button" className="g-btn g-btn-primary" style={{ width: "100%" }} disabled={busy} onClick={save}><Save size={15} /> {busy ? "Saving…" : "Open passport"}</button>
+          <button type="button" className="g-btn g-btn-primary" style={{ width: "100%" }} disabled={busy} onClick={save}><Save size={15} /> {busy ? "Saving…" : "Add and open service record"}</button>
         </section>
       </aside>
     </div>

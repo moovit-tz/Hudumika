@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gereji — Geist Typography & Buildora-Inspired Clean SaaS UI
+   Gulax — Geist Typography & Buildora-Inspired Clean SaaS UI
    Scoped to [data-app="gereji"] and .gereji-page so other apps stay untouched.
    ========================================================================== */
 
@@ -180,7 +180,7 @@
   color: var(--ink2);
 }
 
-/* Buildora Welcome / Module Hero Strip (from standalone Gereji) */
+/* Buildora Welcome / Module Hero Strip (from standalone Gulax) */
 .g-hero-card {
   background: var(--card, var(--surface, #fff));
   border: 1px solid var(--border);
@@ -226,7 +226,7 @@
   color: var(--ink3);
 }
 
-/* Standalone Gereji 4-Module Service Cards — Beautified Buildora Style */
+/* Standalone Gulax 4-Module Service Cards — Beautified Buildora Style */
 .g-module-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

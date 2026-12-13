@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { UserCircle, Plus } from "lucide-react"
+import { NumberInput } from "@/components/ui/number-input"
 
 type AngaCustomer = {
   id: string
@@ -58,7 +59,7 @@ export function AngaCustomers({ initialCustomers, canManage }: { initialCustomer
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Airline <span className="jc-page-title-accent">Customers</span>.</h1>
+            <h2 className="jc-page-title">Airline <span className="jc-page-title-accent">Customers</span>.</h2>
             <p className="jc-page-sub">{customers.length} customer{customers.length === 1 ? "" : "s"}</p>
           </div>
           {canManage && (
@@ -103,7 +104,7 @@ export function AngaCustomers({ initialCustomers, canManage }: { initialCustomer
                 </div>
                 <div className="g-form-group">
                   <label className="g-label">Payment Terms (days)</label>
-                  <input className="g-input" type="number" min="0" value={form.paymentTermsDays}
+                  <NumberInput className="g-input" min="0" value={form.paymentTermsDays}
                     onChange={e => setForm(f => ({ ...f, paymentTermsDays: e.target.value }))} />
                 </div>
                 <div className="g-form-group">

@@ -7,9 +7,15 @@ import { getLoan, getMoneyAccounts, LOAN_STATUS } from "@/lib/data/financing"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { formatCurrency } from "@/lib/utils"
 import { ApproveLoan } from "./approve-loan"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { DisburseLoan, RecordRepayment, ReverseRepayment, RefundCredit } from "./loan-money"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Finance application" }
+export const metadata = buildPageMetadata({
+  title: "Finance application",
+  description: "Finance application workspace for Gulax Capital asset financing, schedules, and payoffs.",
+  index: false,
+})
 const d = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 export default async function LoanPage({ params }: { params: Promise<{ id: string }> }) {
@@ -37,12 +43,16 @@ export default async function LoanPage({ params }: { params: Promise<{ id: strin
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
             <Link href="/dashboard/store/finance/loans" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Applications</Link>
-            <h1 className="jc-page-title">{l.loan_number} · {l.customer_name ?? l.borrower_name}</h1>
+            <h2 className="jc-page-title">{l.loan_number} · {l.customer_name ?? l.borrower_name}</h2>
             <p className="jc-page-sub">{l.specifications.item ?? l.collateral_desc} · recorded {d(l.created_at)} · <span className={`g-badge ${LOAN_STATUS[l.status]?.[1] ?? "g-badge-gray"}`}>{LOAN_STATUS[l.status]?.[0] ?? l.status}</span>
               {l.approved_at && <> · approved {d(l.approved_at)}{l.approved_by_name ? ` by ${l.approved_by_name}` : ""}</>}</p>
           </div>
-          {l.status === "pending" && manager && <div className="jc-page-actions"><ApproveLoan id={l.id} /></div>}
+          {(l.status === "pending" || l.status === "approved") && !l.disbursed_at && manager && <div className="jc-page-actions">
+            {l.status === "pending" && <ApproveLoan id={l.id} />}
+            <DeleteRecordButton endpoint={`/api/financing/${l.id}/cancel`} method="POST" askReason size="md" label="Cancel application" confirmText="Cancel this application? Nothing has been paid out, so nothing is posted to the books." />
+          </div>}
         </div></div>
+        {l.specifications.cancel_reason && <div className="g-alert" role="note" style={{ marginBottom: 16 }}>Cancelled{l.specifications.cancelled_at ? ` ${d(l.specifications.cancelled_at)}` : ""}: {l.specifications.cancel_reason}</div>}
 
         {l.status === "approved" && (
           <div className="g-alert" role="note" style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 16, flexWrap: "wrap" }}>

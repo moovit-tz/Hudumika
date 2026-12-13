@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { auth } from "@/lib/auth"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
@@ -13,6 +14,10 @@ import { CustomSelectEnhancer } from "@/components/ui/custom-select-enhancer"
 import { SessionProvider } from "next-auth/react"
 import { CurrencyProvider } from "@/lib/currency-context"
 import { ModuleProvider } from "@/lib/module-context"
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false, nocache: true },
+}
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()

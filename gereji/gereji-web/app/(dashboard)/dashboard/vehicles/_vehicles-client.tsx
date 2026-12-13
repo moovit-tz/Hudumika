@@ -2,10 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect } from "react"
 import Link from "next/link"
-import {
-  LayoutGrid, List, X, Wrench, Calendar, Fuel, Gauge,
-  ArrowUpRight, Plus, ChevronLeft, ChevronRight,
-} from "lucide-react"
+import { X, Wrench, Plus, ChevronLeft, ChevronRight } from "lucide-react"
 import { CAR_LOGO_MAP, BRAND_COLORS } from "@/lib/car-images"
 import { PageBanner } from "@/components/layout/header"
 import { Glyph } from "@/components/ui/glyph"
@@ -17,15 +14,6 @@ export type VehicleItem = {
   notes: string | null; customerId: string | null
   customerName: string | null; customerPhone: string | null
   jobCount: number; lastServiceSec: number | null; activeJobStatus: string | null
-}
-
-const COLOR_MAP: Record<string, string> = {
-  white: "#f9fafb", black: "#111827", silver: "#c0c0c0", grey: "#9ca3af",
-  gray: "#9ca3af", red: "#dc2626", blue: "#2563eb", green: "#16a34a",
-  yellow: "#ca8a04", orange: "#ea580c", brown: "#92400e", purple: "#7c3aed",
-  gold: "#d97706", beige: "#d6ccb5", "sand beige": "#d6c5a3",
-  "pearl white": "#f6f4ee", "deep blue": "#1e3a5f", "graphite grey": "#4b5563",
-  navy: "#1e3a5f", maroon: "#7f1d1d",
 }
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -42,14 +30,12 @@ function fmtDate(sec: number | null) {
 }
 
 export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
-  const [view, setView]         = useState<"grid" | "list">("grid")
   const [search, setSearch]     = useState("")
   const [filterMake, setMake]   = useState("")
   const [filterFuel, setFuel]   = useState("")
   const [onlyActive, setActive] = useState(false)
   const [page, setPage]         = useState(1)
   const [pageSize, setPageSize] = useState(8)
-  const [gridCols, setGridCols] = useState(4)
   const stageRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -59,22 +45,15 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
       const w = el.clientWidth
       const h = el.clientHeight
       if (!w || !h) return
-      if (view === "list") {
-        const rowH = 68
-        setPageSize(Math.max(3, Math.floor((h - 8) / rowH)))
-      } else {
-        const cols = Math.max(1, Math.min(4, Math.floor((w + 14) / 280)))
-        const rows = Math.max(1, Math.floor((h + 14) / 242))
-        setGridCols(cols)
-        setPageSize(Math.max(cols, cols * rows))
-      }
+      // One list row is 68px; the page holds as many rows as fit, the rest go to the next page.
+      setPageSize(Math.max(3, Math.floor((h - 8) / 68)))
     }
     compute()
     const ro = new ResizeObserver(compute)
     ro.observe(el)
     window.addEventListener("resize", compute)
     return () => { ro.disconnect(); window.removeEventListener("resize", compute) }
-  }, [view])
+  }, [])
 
   useEffect(() => {
     function onFilter(e: Event) {
@@ -123,7 +102,7 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
 
   useEffect(() => {
     setPage(1)
-  }, [search, filterMake, filterFuel, onlyActive, view, pageSize])
+  }, [search, filterMake, filterFuel, onlyActive, pageSize])
 
   const hasFilters = Boolean(search || filterMake || filterFuel || onlyActive)
   function clear() { setSearch(""); setMake(""); setFuel(""); setActive(false); setPage(1) }
@@ -140,23 +119,13 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   return (
     <div className="veh-viewport-shell">
       <PageBanner
-        title="Your Vehicles"
-        crumb="Vehicles"
+        title="Customer Vehicles"
+        crumb="Customer Vehicles"
         badge={`${vehicles.length} Registered`}
         actions={
-          <>
-            <div className="veh-view-toggle" role="group" aria-label="View mode">
-              <button type="button" className={view === "grid" ? "is-active" : ""} onClick={() => setView("grid")} aria-label="Grid view" aria-pressed={view === "grid"}>
-                <LayoutGrid size={16} />
-              </button>
-              <button type="button" className={view === "list" ? "is-active" : ""} onClick={() => setView("list")} aria-label="List view" aria-pressed={view === "list"}>
-                <List size={16} />
-              </button>
-            </div>
-            <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary jc-new-btn">
-              <Plus size={15} /> Add Vehicle
-            </Link>
-          </>
+          <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary jc-new-btn">
+            <Plus size={15} /> Add Vehicle
+          </Link>
         }
       />
 
@@ -212,13 +181,6 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
               <div style={{ fontSize: 12.5, color: "var(--g-text-muted)", marginBottom: 14 }}>Try clearing your search or selecting another make/fuel type.</div>
               <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={clear}>Clear Filters</button>
             </div>
-          ) : view === "grid" ? (
-            <div
-              className="veh-iso-grid veh-iso-grid-paged"
-              style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))` }}
-            >
-              {pageItems.map(v => <VehicleCard key={v.id} v={v} />)}
-            </div>
           ) : (
             <div className="veh-iso-list veh-iso-list-paged">
               {pageItems.map(v => <VehicleRow key={v.id} v={v} />)}
@@ -269,70 +231,6 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
         </div>
       </div>
     </div>
-  )
-}
-
-function VehicleCard({ v }: { v: VehicleItem }) {
-  const logo  = CAR_LOGO_MAP[v.make]
-  const color = BRAND_COLORS[v.make] ?? "#2d200d"
-  const st    = v.activeJobStatus ? STATUS_META[v.activeJobStatus] : null
-  const swatch = v.color ? (COLOR_MAP[v.color.toLowerCase()] ?? "#9ca3af") : null
-
-  return (
-    <Link href={`/dashboard/vehicles/${v.id}`} className="veh-iso-card veh-iso-card-compact">
-      <div
-        className="veh-card-banner"
-        style={{
-          background: `linear-gradient(135deg, color-mix(in srgb, ${color} 55%, #1b150c), #2b1f0e)`,
-        }}
-      >
-        <div className="veh-card-brand-mark">
-          {logo ? (
-            <img src={logo} alt={v.make} style={{ width: 34, height: 34, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
-          ) : (
-            <span className="veh-card-monogram" style={{ fontSize: 22 }}>{v.make[0]}</span>
-          )}
-        </div>
-        <div className="veh-card-banner-badges">
-          {v.year && <span className="veh-year-pill">{v.year}</span>}
-          {swatch && <span className="veh-color-dot" style={{ background: swatch }} title={v.color ?? ""} />}
-        </div>
-      </div>
-
-      <div className="veh-card-body">
-        <div className="veh-plate-row">
-          <span className="veh-plate-badge veh-plate-sm">{v.plate}</span>
-          <ArrowUpRight size={14} className="veh-card-arr" aria-hidden="true" />
-        </div>
-
-        <div className="veh-card-title">{v.make} {v.model}</div>
-
-        <div className="veh-spec-chips">
-          {v.fuelType && <span className="veh-spec-chip"><Fuel size={10} aria-hidden="true" /> {v.fuelType}</span>}
-          {v.mileage != null && <span className="veh-spec-chip"><Gauge size={10} aria-hidden="true" /> {v.mileage.toLocaleString()} km</span>}
-        </div>
-
-        {v.customerName && (
-          <div className="veh-owner-row">
-            <span className="veh-owner-avatar">{v.customerName[0].toUpperCase()}</span>
-            <span className="veh-owner-name">{v.customerName}</span>
-          </div>
-        )}
-      </div>
-
-      <div className="veh-card-foot">
-        <span className="veh-foot-jobs">
-          <Wrench size={11} aria-hidden="true" /> {v.jobCount} {v.jobCount === 1 ? "job" : "jobs"}
-        </span>
-        {st ? (
-          <span className={`g-badge ${st.cls}`}>{st.label}</span>
-        ) : (
-          <span className="veh-foot-date">
-            <Calendar size={11} aria-hidden="true" /> {fmtDate(v.lastServiceSec)}
-          </span>
-        )}
-      </div>
-    </Link>
   )
 }
 

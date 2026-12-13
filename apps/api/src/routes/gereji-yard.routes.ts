@@ -1,7 +1,8 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { createHash, randomBytes } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
-import { withTenant } from '../db/client.js';
+import { dbPlatform, withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { computeParkingCharge, type Tariff } from '../lib/gereji-parking-fee.js';
 import { issueGerejiInvoice, type GerejiInvoiceLine } from '../lib/gereji-invoice.js';
@@ -9,7 +10,7 @@ import { prepareIndustryBilling, attachIndustryInvoice } from '../services/finan
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 
 /**
- * Gereji yard, parking, wash and visits (migration 951), /v1/gereji/yard.
+ * Gulax yard, parking, wash and visits (migration 951), /v1/gereji/yard.
  *
  * A visit follows one vehicle through a branch: arrival (booking or walk-in,
  * photos, keys, driver), every move between spaces, holds, and collection.
@@ -34,6 +35,16 @@ const NEXT_ACTION: Record<string, string> = {
 };
 const imageUrl = z.string().max(2000).refine(v => /^https:\/\//.test(v) || /^\/uploads\/[A-Za-z0-9._-]+$/.test(v), 'Photo must be an uploaded file or an https link');
 
+async function space(trx: any, tenantId: string, id: string) {
+  const r = await sql<any>`select * from gereji_yard_spaces where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+  if (!r.rows[0]) throw new HttpError(404, 'Space not found');
+  return r.rows[0];
+}
+async function nextVisitNumber(trx: any, tenantId: string) {
+  await sql`select pg_advisory_xact_lock(hashtext(${`gereji:visit:${tenantId}`}))`.execute(trx);
+  const r = await sql<{ n: number }>`select coalesce(max(substring(visit_number from 5)::int), 0)::int as n from gereji_visits where tenant_id = ${tenantId} and visit_number ~ '^VIS-[0-9]+$'`.execute(trx);
+  return `VIS-${String(Number(r.rows[0].n) + 1).padStart(6, '0')}`;
+}
 async function tenantTz(trx: any, tenantId: string): Promise<string> {
   const r = await sql<{ tz: string | null }>`select prefs->>'timezone' as tz from gereji_workspace_settings where tenant_id = ${tenantId}`.execute(trx);
   const tz = r.rows[0]?.tz;
@@ -63,11 +74,6 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
   async function branch(trx: any, tenantId: string, id: string) {
     const r = await sql<any>`select id, name, country from locations where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
     if (!r.rows[0]) throw new HttpError(404, 'Branch not found');
-    return r.rows[0];
-  }
-  async function space(trx: any, tenantId: string, id: string) {
-    const r = await sql<any>`select * from gereji_yard_spaces where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
-    if (!r.rows[0]) throw new HttpError(404, 'Space not found');
     return r.rows[0];
   }
   async function visit(trx: any, tenantId: string, id: string, lock = false) {
@@ -105,12 +111,6 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
     };
     const charge = computeParkingCharge({ intervals: await intervals(trx, tenantId, v, now), tariff, now, tz: await tenantTz(trx, tenantId), waived: v.parking_waived, lostTicket: v.lost_ticket });
     return { tariff: t, charge };
-  }
-
-  async function nextVisitNumber(trx: any, tenantId: string) {
-    await sql`select pg_advisory_xact_lock(hashtext(${`gereji:visit:${tenantId}`}))`.execute(trx);
-    const r = await sql<{ n: number }>`select coalesce(max(substring(visit_number from 5)::int), 0)::int as n from gereji_visits where tenant_id = ${tenantId} and visit_number ~ '^VIS-[0-9]+$'`.execute(trx);
-    return `VIS-${String(Number(r.rows[0].n) + 1).padStart(6, '0')}`;
   }
 
   async function moveInto(trx: any, tenantId: string, request: FastifyRequest, v: any, toSpaceId: string | null, notes?: string | null) {
@@ -208,6 +208,37 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
         values (${T(request)}, ${b.branch_id ?? null}, ${b.name}, ${b.size_class}, ${b.duration_minutes}, ${b.price}, ${b.currency.toUpperCase()}) returning *`.execute(trx);
       reply.status(201);
       return { service: r.rows[0] };
+    });
+  });
+
+  /** Edit or retire a wash service. Retired services stay on past bookings. */
+  server.patch('/wash/services/:id', { preHandler: managers }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ name: z.string().trim().min(2).max(120).optional(), duration_minutes: z.number().int().min(5).max(600).optional(),
+      price: z.number().min(0).max(1e10).optional(), active: z.boolean().optional() }).parse(request.body ?? {});
+    return withTenant(T(request), async trx => {
+      const sets = Object.entries(b).filter(([, v]) => v !== undefined).map(([k, v]) => sql`${sql.ref(k)} = ${v}`);
+      const r = sets.length
+        ? await sql<any>`update gereji_wash_services set ${sql.join(sets)} where tenant_id = ${T(request)} and id = ${id} returning *`.execute(trx)
+        : await sql<any>`select * from gereji_wash_services where tenant_id = ${T(request)} and id = ${id}`.execute(trx);
+      if (!r.rows[0]) throw new HttpError(404, 'Wash service not found');
+      return { service: r.rows[0] };
+    });
+  });
+
+  /** End a parking tariff today. One that never took effect is removed; one that did is kept for the visits it priced. */
+  server.post('/tariffs/:id/end', { preHandler: managers }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    return withTenant(T(request), async trx => {
+      const t = (await sql<any>`select id, effective_from, effective_to from gereji_parking_tariffs where tenant_id = ${T(request)} and id = ${id} for update`.execute(trx)).rows[0];
+      if (!t) throw new HttpError(404, 'Tariff not found');
+      const used = await sql<any>`select 1 from gereji_visits where tenant_id = ${T(request)} and tariff_id = ${id} limit 1`.execute(trx);
+      if (!used.rows.length && new Date(t.effective_from) > new Date()) {
+        await sql`delete from gereji_parking_tariffs where tenant_id = ${T(request)} and id = ${id}`.execute(trx);
+        return { removed: true };
+      }
+      await sql`update gereji_parking_tariffs set effective_to = greatest(effective_from, current_date) where tenant_id = ${T(request)} and id = ${id}`.execute(trx);
+      return { removed: false };
     });
   });
 
@@ -326,6 +357,43 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
       const { tariff, charge } = await chargeFor(trx, tenantId, v);
       return { visit: v, branch: br, customer: customer.rows[0] ?? null, job_card: job.rows[0] ?? null, movements: movements.rows, keys: keys.rows, photos: photos.rows,
         holds: holds.rows, washes: washes.rows, tariff, parking: charge };
+    });
+  });
+
+  /** Correct a visit's details. The registration is fixed once the vehicle is on site (it's on the photos, keys and ticket). */
+  server.patch('/visits/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({
+      registration: z.string().trim().min(2).max(20).optional(), driver_name: z.string().trim().max(120).nullable().optional(),
+      driver_phone: z.string().trim().max(40).nullable().optional(), expected_at: z.string().datetime({ offset: true }).nullable().optional(),
+      size_class: z.enum(['small', 'medium', 'large', 'heavy']).optional(), next_action: z.string().trim().max(200).nullable().optional(),
+    }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const v = await visit(trx, tenantId, id, true);
+      if (['collected', 'cancelled'].includes(v.status)) throw new HttpError(409, `A ${v.status} visit is kept as it was`);
+      if (b.registration !== undefined && v.status !== 'expected') throw new HttpError(409, 'The registration can only change before the vehicle arrives');
+      const sets = Object.entries(b).filter(([, val]) => val !== undefined)
+        .map(([k, val]) => k === 'registration' ? sql`registration = ${String(val).toUpperCase()}` : k === 'expected_at' ? sql`expected_at = ${val}::timestamptz` : sql`${sql.ref(k)} = ${val}`);
+      if (sets.length) await sql`update gereji_visits set ${sql.join(sets)}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { visit: await visit(trx, tenantId, id) };
+    });
+  });
+
+  /** Cancel a visit that never arrived. Its space reservations are released; paid wash bookings must be cancelled first. */
+  server.post('/visits/:id/cancel', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ reason: z.string().trim().min(3).max(500) }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const v = await visit(trx, tenantId, id, true);
+      if (v.status !== 'expected') throw new HttpError(409, v.status === 'cancelled' ? 'This visit is already cancelled' : 'Only a visit that has not arrived can be cancelled');
+      const paid = await sql<any>`select 1 from gereji_wash_bookings where tenant_id = ${tenantId} and visit_id = ${id} and status = 'booked' and (deposit_amount > 0 or invoice_id is not null) limit 1`.execute(trx);
+      if (paid.rows.length) throw new HttpError(409, 'This visit has a paid wash booking; cancel the wash first');
+      await sql`update gereji_wash_bookings set status = 'cancelled' where tenant_id = ${tenantId} and visit_id = ${id} and status = 'booked'`.execute(trx);
+      await sql`update gereji_space_reservations set status = 'released' where tenant_id = ${tenantId} and visit_id = ${id} and status = 'active'`.execute(trx);
+      await sql`update gereji_visits set status = 'cancelled', cancel_reason = ${b.reason}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { visit: await visit(trx, tenantId, id) };
     });
   });
 
@@ -507,6 +575,99 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
     });
   });
 
+  // ── Assign car to a space now OR reserve for a time window ───────────
+  server.post('/assign', async (request, reply) => {
+    const b = z.object({
+      branch_id: uuid,
+      space_id: uuid,
+      registration: z.string().trim().min(2).max(30),
+      vehicle_id: uuid.optional(),
+      customer_id: uuid.optional(),
+      visit_id: uuid.optional(),
+      size_class: z.enum(['small', 'medium', 'large', 'heavy']).default('medium'),
+      mode: z.enum(['now', 'reserve']).default('now'),
+      from: z.string().datetime({ offset: true }).optional(),
+      to: z.string().datetime({ offset: true }).optional(),
+      driver_name: z.string().trim().max(120).optional(),
+      driver_phone: z.string().trim().max(40).optional(),
+      notes: z.string().trim().max(500).optional(),
+      request_key: z.string().trim().min(8).max(120).optional(),
+    }).parse(request.body);
+    const tenantId = T(request);
+    const reg = b.registration.toUpperCase();
+    return withTenant(tenantId, async trx => {
+      await branch(trx, tenantId, b.branch_id);
+      const sp = await space(trx, tenantId, b.space_id);
+      if (sp.branch_id !== b.branch_id) throw new HttpError(400, 'Space belongs to another branch');
+      if (!sp.active || sp.blocked_reason) throw new HttpError(409, `Space ${sp.code} is blocked${sp.blocked_reason ? `: ${sp.blocked_reason}` : ''}`);
+
+      let v: any = null;
+      if (b.visit_id) {
+        v = await visit(trx, tenantId, b.visit_id, true);
+      } else {
+        const existing = await sql<any>`select * from gereji_visits where tenant_id = ${tenantId} and branch_id = ${b.branch_id}
+          and upper(regexp_replace(registration, '\s', '', 'g')) = upper(regexp_replace(${reg}, '\s', '', 'g'))
+          and status in ('expected', 'on_site', 'ready_collection') limit 1 for update`.execute(trx);
+        v = existing.rows[0] ?? null;
+      }
+
+      if (b.mode === 'reserve') {
+        if (!b.from || !b.to || new Date(b.to) <= new Date(b.from)) {
+          throw new HttpError(400, 'Choose an arrival and exit time where exit is after arrival');
+        }
+        if (!v) {
+          let customerId = b.customer_id ?? null;
+          let vehicleId = b.vehicle_id ?? null;
+          if (!vehicleId) {
+            const veh = await sql<any>`select id, customer_id from finance_vehicle_records where tenant_id = ${tenantId}
+              and upper(regexp_replace(registration, '\s', '', 'g')) = upper(regexp_replace(${reg}, '\s', '', 'g')) limit 1`.execute(trx);
+            if (veh.rows[0]) { vehicleId = veh.rows[0].id; customerId = customerId ?? veh.rows[0].customer_id; }
+          }
+          const number = await nextVisitNumber(trx, tenantId);
+          const ins = await sql<any>`insert into gereji_visits (tenant_id, visit_number, branch_id, customer_id, vehicle_id, registration, size_class, driver_name, driver_phone, arrival_type,
+              status, expected_at, next_action, request_key, created_by)
+            values (${tenantId}, ${number}, ${b.branch_id}, ${customerId}, ${vehicleId}, ${reg}, ${b.size_class}, ${b.driver_name ?? null}, ${b.driver_phone ?? null}, 'booking',
+              'expected', ${b.from}::timestamptz, ${`Reserved ${sp.code}`}, ${b.request_key ?? null}, ${request.user.sub}) returning *`.execute(trx);
+          v = ins.rows[0];
+        }
+        const res = await sql<any>`insert into gereji_space_reservations (tenant_id, space_id, visit_id, registration, period, created_by)
+          values (${tenantId}, ${b.space_id}, ${v.id}, ${reg}, tstzrange(${b.from}::timestamptz, ${b.to}::timestamptz, '[)'), ${request.user.sub}) returning *`.execute(trx);
+        reply.status(201);
+        return { visit: await visit(trx, tenantId, v.id), reservation: res.rows[0] };
+      }
+
+      // Immediate placement into b.space_id
+      if (v) {
+        if (v.status === 'expected') {
+          const tariff = v.tariff_id ? null : await tariffFor(trx, tenantId, v.branch_id, new Date());
+          await sql`update gereji_visits set status = 'on_site', arrived_at = now(), tariff_id = coalesce(tariff_id, ${tariff?.id ?? null}), updated_at = now()
+            where tenant_id = ${tenantId} and id = ${v.id}`.execute(trx);
+          v = { ...v, status: 'on_site' };
+        }
+        await moveInto(trx, tenantId, request, v, b.space_id, b.notes ?? 'Assigned via yard map');
+        return { visit: await visit(trx, tenantId, v.id) };
+      }
+
+      let customerId = b.customer_id ?? null;
+      let vehicleId = b.vehicle_id ?? null;
+      if (!vehicleId) {
+        const veh = await sql<any>`select id, customer_id from finance_vehicle_records where tenant_id = ${tenantId}
+          and upper(regexp_replace(registration, '\s', '', 'g')) = upper(regexp_replace(${reg}, '\s', '', 'g')) limit 1`.execute(trx);
+        if (veh.rows[0]) { vehicleId = veh.rows[0].id; customerId = customerId ?? veh.rows[0].customer_id; }
+      }
+      const tariff = await tariffFor(trx, tenantId, b.branch_id, new Date());
+      const number = await nextVisitNumber(trx, tenantId);
+      const ins = await sql<any>`insert into gereji_visits (tenant_id, visit_number, branch_id, customer_id, vehicle_id, registration, size_class, driver_name, driver_phone, arrival_type,
+          status, arrived_at, tariff_id, handover_acknowledged, request_key, created_by)
+        values (${tenantId}, ${number}, ${b.branch_id}, ${customerId}, ${vehicleId}, ${reg}, ${b.size_class}, ${b.driver_name ?? null}, ${b.driver_phone ?? null}, 'walk_in',
+          'on_site', now(), ${tariff?.id ?? null}, true, ${b.request_key ?? null}, ${request.user.sub}) returning *`.execute(trx);
+      v = ins.rows[0];
+      await moveInto(trx, tenantId, request, v, b.space_id, b.notes ?? 'Assigned via yard map');
+      reply.status(201);
+      return { visit: await visit(trx, tenantId, v.id) };
+    });
+  });
+
   // ── Space reservations ───────────────────────────────────────────────
   server.post('/spaces/:id/reservations', async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
@@ -533,25 +694,42 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
     });
   });
 
-  // ── Wash ─────────────────────────────────────────────────────────────
+  // ── Wash (hourly or 15-min slots) ────────────────────────────────────
   server.get('/wash/slots', async (request) => {
-    const q = z.object({ branch_id: uuid, service_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), open: z.string().regex(/^\d{2}:\d{2}$/).default('07:00'), close: z.string().regex(/^\d{2}:\d{2}$/).default('19:00') }).parse(request.query);
+    const q = z.object({
+      branch_id: uuid, service_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      open: z.string().regex(/^\d{2}:\d{2}$/).default('07:00'), close: z.string().regex(/^\d{2}:\d{2}$/).default('19:00'),
+      step_minutes: z.coerce.number().int().refine(v => [15, 30, 60].includes(v)).default(15),
+    }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const tz = await tenantTz(trx, tenantId);
       const svc = (await sql<any>`select * from gereji_wash_services where tenant_id = ${tenantId} and id = ${q.service_id} and active`.execute(trx)).rows[0];
       if (!svc) throw new HttpError(404, 'Wash service not found');
-      const lanes = await sql<any>`select id, code, size_class from gereji_yard_spaces where tenant_id = ${tenantId} and branch_id = ${q.branch_id} and space_type = 'wash_lane' and active and blocked_reason is null
+      const lanes = await sql<any>`select id, code, zone, size_class from gereji_yard_spaces where tenant_id = ${tenantId} and branch_id = ${q.branch_id} and space_type = 'wash_lane' and active and blocked_reason is null
         and array_position(array['small','medium','large','heavy'], size_class) >= array_position(array['small','medium','large','heavy'], ${svc.size_class}) order by code`.execute(trx);
-      // Candidate starts every 15 minutes inside opening hours (local), free on at least one lane.
+      const dur = Math.max(Number(svc.duration_minutes), q.step_minutes === 60 ? 60 : Number(svc.duration_minutes));
+      const stepStr = `${q.step_minutes} minutes`;
       const slots = await sql<any>`with c as (
-          select gs as starts from generate_series((${q.date}::date + ${q.open}::time) at time zone ${tz}, (${q.date}::date + ${q.close}::time) at time zone ${tz} - make_interval(mins => ${svc.duration_minutes}::int), interval '15 minutes') gs
+          select gs as starts from generate_series((${q.date}::date + ${q.open}::time) at time zone ${tz}, (${q.date}::date + ${q.close}::time) at time zone ${tz} - make_interval(mins => ${dur}::int), ${stepStr}::interval) gs
         )
         select c.starts, array_agg(l.id) filter (where not exists (select 1 from gereji_wash_bookings b where b.tenant_id = ${tenantId} and b.lane_space_id = l.id
-            and b.status in ('booked', 'in_progress') and b.slot && tstzrange(c.starts, c.starts + make_interval(mins => ${svc.duration_minutes}::int), '[)'))) as free_lanes
+            and b.status in ('booked', 'in_progress') and b.slot && tstzrange(c.starts, c.starts + make_interval(mins => ${dur}::int), '[)'))) as free_lanes
         from c cross join (select id from gereji_yard_spaces where id = any(${lanes.rows.map((l: any) => l.id)}::uuid[])) l
-        where c.starts > now() group by c.starts order by c.starts`.execute(trx);
-      return { service: svc, lanes: lanes.rows, slots: slots.rows.map((s: any) => ({ starts: s.starts, free_lanes: (s.free_lanes ?? []).filter(Boolean) })).filter((s: any) => s.free_lanes.length) };
+        where c.starts > now() - interval '5 minutes' group by c.starts order by c.starts`.execute(trx);
+      const bookings = await sql<any>`select b.id, b.lane_space_id, s.code as lane_code, b.registration, lower(b.slot) as starts, upper(b.slot) as ends, b.status,
+          b.source, b.customer_name, b.customer_phone, w.name as service_name
+        from gereji_wash_bookings b join gereji_yard_spaces s on s.id = b.lane_space_id join gereji_wash_services w on w.id = b.service_id
+        where b.tenant_id = ${tenantId} and b.branch_id = ${q.branch_id}
+          and b.slot && tstzrange((${q.date}::date + ${q.open}::time) at time zone ${tz}, (${q.date}::date + ${q.close}::time) at time zone ${tz}, '[)')
+          and b.status in ('booked', 'in_progress', 'completed')
+        order by lower(b.slot)`.execute(trx);
+      return {
+        service: svc,
+        lanes: lanes.rows,
+        bookings: bookings.rows,
+        slots: slots.rows.map((s: any) => ({ starts: s.starts, free_lanes: (s.free_lanes ?? []).filter(Boolean) })).filter((s: any) => s.free_lanes.length),
+      };
     });
   });
 
@@ -665,5 +843,193 @@ export async function gerejiYardRoutes(server: FastifyInstance) {
       packages: (await sql<any>`select p.*, p.total_washes - (select count(*)::int from gereji_wash_redemptions r where r.package_id = p.id) as remaining
         from gereji_wash_packages p where p.tenant_id = ${T(request)} and p.customer_id = ${customer_id} order by p.sold_at desc`.execute(trx)).rows,
     }));
+  });
+
+  // ── Customer Self-Service Booking Links (per branch) ─────────────────
+  server.get('/booking-links', async (request) => {
+    const { branch_id } = z.object({ branch_id: uuid }).parse(request.query);
+    return withTenant(T(request), async trx => ({
+      links: (await sql<any>`select id, branch_id, label, active, last_used_at, revoked_at, created_at
+        from gereji_yard_booking_links where tenant_id = ${T(request)} and branch_id = ${branch_id} order by created_at desc limit 20`.execute(trx)).rows,
+    }));
+  });
+
+  server.post('/booking-links', { preHandler: managers }, async (request, reply) => {
+    const b = z.object({ branch_id: uuid, label: z.string().trim().min(2).max(120).default('Customer wash & yard booking') }).parse(request.body);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      await branch(trx, tenantId, b.branch_id);
+      await sql`update gereji_yard_booking_links set active = false, revoked_at = now(), revoked_by = ${request.user.sub}
+        where tenant_id = ${tenantId} and branch_id = ${b.branch_id} and active = true and revoked_at is null`.execute(trx);
+      const token = randomBytes(24).toString('base64url');
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const r = await sql<any>`insert into gereji_yard_booking_links (tenant_id, branch_id, token_hash, label, created_by)
+        values (${tenantId}, ${b.branch_id}, ${tokenHash}, ${b.label}, ${request.user.sub}) returning id, branch_id, label, created_at`.execute(trx);
+      reply.status(201);
+      return { link: r.rows[0], token, path: `/book/${token}` };
+    });
+  });
+
+  server.post('/booking-links/:id/revoke', { preHandler: managers }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    return withTenant(T(request), async trx => {
+      const r = await sql`update gereji_yard_booking_links set active = false, revoked_at = now(), revoked_by = ${request.user.sub}
+        where tenant_id = ${T(request)} and id = ${id} and revoked_at is null returning id`.execute(trx);
+      if (!r.rows.length) throw new HttpError(404, 'Booking link not found');
+      return { ok: true };
+    });
+  });
+}
+
+// ── Public Customer Booking Routes (/v1/gereji-booking/:token) ───────────────
+export async function gerejiPublicBookingRoutes(server: FastifyInstance) {
+  const tokenParam = z.object({ token: z.string().min(20).max(100) });
+  const rateLimit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } } as Record<string, unknown>;
+  const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
+
+  server.setErrorHandler((error: any, _req, reply: FastifyReply) => {
+    if (error?.name === 'ZodError') return reply.status(400).send({ error: error.issues?.[0]?.message ?? 'Validation failed' });
+    if (error?.code === '23P01') return reply.status(409).send({ error: 'That bay and hour was just booked by someone else. Please pick another slot.' });
+    if (error?.code === '23505') return reply.status(409).send({ error: 'This booking reference has already been submitted.' });
+    const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
+    if (status >= 500) server.log.error(error);
+    return reply.status(status).send({ error: status < 500 ? error.message : 'Unable to complete booking right now.' });
+  });
+
+  async function linkFor(token: string) {
+    const l = await dbPlatform.selectFrom('gereji_yard_booking_links' as any).selectAll()
+      .where('token_hash', '=', hashToken(token)).executeTakeFirst() as any;
+    if (!l) throw new HttpError(404, 'This booking link is not valid.');
+    if (!l.active || l.revoked_at) throw new HttpError(410, 'This booking link was withdrawn. Contact the garage for a new link.');
+    return l as { id: string; tenant_id: string; branch_id: string; label: string };
+  }
+
+  server.get('/:token', rateLimit, async (req) => {
+    const { token } = tokenParam.parse(req.params);
+    const l = await linkFor(token);
+    return withTenant(l.tenant_id, async trx => {
+      await sql`update gereji_yard_booking_links set last_used_at = now() where tenant_id = ${l.tenant_id} and id = ${l.id}`.execute(trx);
+      const [br, company, services, spaces, tariffs] = await Promise.all([
+        sql<any>`select id, name, address, country from locations where tenant_id = ${l.tenant_id} and id = ${l.branch_id}`.execute(trx),
+        sql<any>`select name, logo_url from tenants where id = ${l.tenant_id}`.execute(trx),
+        sql<any>`select id, name, size_class, duration_minutes, price, currency from gereji_wash_services where tenant_id = ${l.tenant_id} and active
+          and (branch_id is null or branch_id = ${l.branch_id}) order by name, size_class`.execute(trx),
+        sql<any>`select s.id, s.code, s.zone, s.space_type, s.size_class,
+            exists(select 1 from gereji_visits v where v.tenant_id = s.tenant_id and v.current_space_id = s.id and v.status in ('on_site','ready_collection')) as occupied
+          from gereji_yard_spaces s where s.tenant_id = ${l.tenant_id} and s.branch_id = ${l.branch_id} and s.active and s.blocked_reason is null
+            and s.space_type in ('wash_lane', 'parking') order by s.zone, s.code`.execute(trx),
+        sql<any>`select id, name, currency, grace_minutes, hourly_rate, daily_cap from gereji_parking_tariffs where tenant_id = ${l.tenant_id} and branch_id = ${l.branch_id}
+          and effective_from <= current_date and (effective_to is null or effective_to >= current_date) order by effective_from desc limit 1`.execute(trx),
+      ]);
+      if (!br.rows[0]) throw new HttpError(404, 'Branch not found');
+      const ws = company.rows[0];
+      return {
+        branch: br.rows[0],
+        company: { name: ws?.name ?? 'Gulax Garage', logo_url: ws?.logo_url?.startsWith('data:') ? null : ws?.logo_url ?? null },
+        label: l.label,
+        services: services.rows,
+        lanes: spaces.rows.filter((s: any) => s.space_type === 'wash_lane'),
+        parking_spaces: spaces.rows.filter((s: any) => s.space_type === 'parking'),
+        tariff: tariffs.rows[0] ?? null,
+      };
+    });
+  });
+
+  server.get('/:token/slots', rateLimit, async (req) => {
+    const { token } = tokenParam.parse(req.params);
+    const q = z.object({ service_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(req.query);
+    const l = await linkFor(token);
+    return withTenant(l.tenant_id, async trx => {
+      const tz = await tenantTz(trx, l.tenant_id);
+      const svc = (await sql<any>`select * from gereji_wash_services where tenant_id = ${l.tenant_id} and id = ${q.service_id} and active`.execute(trx)).rows[0];
+      if (!svc) throw new HttpError(404, 'Wash service not found');
+      const lanes = await sql<any>`select id, code, zone, size_class from gereji_yard_spaces where tenant_id = ${l.tenant_id} and branch_id = ${l.branch_id}
+        and space_type = 'wash_lane' and active and blocked_reason is null
+        and array_position(array['small','medium','large','heavy'], size_class) >= array_position(array['small','medium','large','heavy'], ${svc.size_class}) order by code`.execute(trx);
+      // Hourly wash bay windows on the hour
+      const hours = Math.max(1, Math.ceil(Number(svc.duration_minutes) / 60));
+      const dur = hours * 60;
+      const slots = await sql<any>`with c as (
+          select gs as starts from generate_series((${q.date}::date + '07:00'::time) at time zone ${tz}, (${q.date}::date + '19:00'::time) at time zone ${tz} - make_interval(mins => ${dur}::int), interval '60 minutes') gs
+        )
+        select c.starts, array_agg(l.id) filter (where not exists (select 1 from gereji_wash_bookings b where b.tenant_id = ${l.tenant_id} and b.lane_space_id = l.id
+            and b.status in ('booked', 'in_progress') and b.slot && tstzrange(c.starts, c.starts + make_interval(mins => ${dur}::int), '[)'))) as free_lanes
+        from c cross join (select id from gereji_yard_spaces where id = any(${lanes.rows.map((ln: any) => ln.id)}::uuid[])) l
+        where c.starts > now() group by c.starts order by c.starts`.execute(trx);
+      return {
+        service: svc,
+        lanes: lanes.rows,
+        slots: slots.rows.map((s: any) => ({ starts: s.starts, free_lanes: (s.free_lanes ?? []).filter(Boolean) })).filter((s: any) => s.free_lanes.length),
+      };
+    });
+  });
+
+  server.post('/:token/wash', rateLimit, async (req, reply) => {
+    const { token } = tokenParam.parse(req.params);
+    const b = z.object({
+      lane_space_id: uuid,
+      service_id: uuid,
+      starts: z.string().datetime({ offset: true }),
+      hours: z.number().int().min(1).max(4).default(1),
+      registration: z.string().trim().min(2).max(30),
+      customer_name: z.string().trim().min(2).max(120),
+      customer_phone: z.string().trim().min(6).max(40),
+      notes: z.string().trim().max(400).optional(),
+      request_key: z.string().trim().min(8).max(120).optional(),
+    }).parse(req.body);
+    const l = await linkFor(token);
+    return withTenant(l.tenant_id, async trx => {
+      if (b.request_key) {
+        const prior = await sql<any>`select * from gereji_wash_bookings where tenant_id = ${l.tenant_id} and request_key = ${b.request_key}`.execute(trx);
+        if (prior.rows[0]) { return { booking: prior.rows[0], replayed: true }; }
+      }
+      const svc = (await sql<any>`select * from gereji_wash_services where tenant_id = ${l.tenant_id} and id = ${b.service_id} and active`.execute(trx)).rows[0];
+      if (!svc) throw new HttpError(404, 'Wash service not found');
+      const lane = await space(trx, l.tenant_id, b.lane_space_id);
+      if (lane.space_type !== 'wash_lane' || lane.branch_id !== l.branch_id) throw new HttpError(400, 'Please pick an open wash bay');
+      if (!lane.active || lane.blocked_reason) throw new HttpError(409, `Wash bay ${lane.code} is unavailable`);
+      const start = new Date(b.starts);
+      if (Number.isNaN(start.getTime()) || start.getTime() < Date.now() - 300_000) throw new HttpError(400, 'Choose an upcoming time slot');
+      const durMins = Math.max(Number(svc.duration_minutes), b.hours * 60);
+      const end = new Date(start.getTime() + durMins * 60_000);
+      const ins = await sql<any>`insert into gereji_wash_bookings (tenant_id, branch_id, lane_space_id, service_id, registration, slot, price, currency, status, request_key, source, customer_name, customer_phone, notes)
+        values (${l.tenant_id}, ${l.branch_id}, ${b.lane_space_id}, ${b.service_id}, ${b.registration.toUpperCase()},
+          tstzrange(${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, '[)'), ${Number(svc.price) * b.hours}, ${svc.currency}, 'booked',
+          ${b.request_key ?? null}, 'customer_app', ${b.customer_name}, ${b.customer_phone}, ${b.notes ?? null}) returning *`.execute(trx);
+      reply.status(201);
+      return { booking: ins.rows[0], lane_code: lane.code, service_name: svc.name, replayed: false };
+    });
+  });
+
+  server.post('/:token/parking', rateLimit, async (req, reply) => {
+    const { token } = tokenParam.parse(req.params);
+    const b = z.object({
+      space_id: uuid,
+      from: z.string().datetime({ offset: true }),
+      to: z.string().datetime({ offset: true }),
+      registration: z.string().trim().min(2).max(30),
+      size_class: z.enum(['small', 'medium', 'large', 'heavy']).default('medium'),
+      customer_name: z.string().trim().min(2).max(120),
+      customer_phone: z.string().trim().min(6).max(40),
+      request_key: z.string().trim().min(8).max(120).optional(),
+    }).refine(x => new Date(x.to) > new Date(x.from), 'Exit time must be after arrival time').parse(req.body);
+    const l = await linkFor(token);
+    const reg = b.registration.toUpperCase();
+    return withTenant(l.tenant_id, async trx => {
+      if (b.request_key) {
+        const prior = await sql<any>`select * from gereji_visits where tenant_id = ${l.tenant_id} and request_key = ${b.request_key}`.execute(trx);
+        if (prior.rows[0]) return { visit: prior.rows[0], replayed: true };
+      }
+      const sp = await space(trx, l.tenant_id, b.space_id);
+      if (sp.branch_id !== l.branch_id || !sp.active || sp.blocked_reason) throw new HttpError(409, `Space ${sp.code} is unavailable`);
+      const number = await nextVisitNumber(trx, l.tenant_id);
+      const vis = await sql<any>`insert into gereji_visits (tenant_id, visit_number, branch_id, registration, size_class, driver_name, driver_phone, arrival_type, status, expected_at, next_action, request_key, source)
+        values (${l.tenant_id}, ${number}, ${l.branch_id}, ${reg}, ${b.size_class}, ${b.customer_name}, ${b.customer_phone}, 'booking', 'expected', ${b.from}::timestamptz,
+          ${`Reserved ${sp.code}`}, ${b.request_key ?? null}, 'customer_app') returning *`.execute(trx);
+      const res = await sql<any>`insert into gereji_space_reservations (tenant_id, space_id, visit_id, registration, period)
+        values (${l.tenant_id}, ${b.space_id}, ${vis.rows[0].id}, ${reg}, tstzrange(${b.from}::timestamptz, ${b.to}::timestamptz, '[)')) returning *`.execute(trx);
+      reply.status(201);
+      return { visit: vis.rows[0], reservation: res.rows[0], space_code: sp.code, replayed: false };
+    });
   });
 }

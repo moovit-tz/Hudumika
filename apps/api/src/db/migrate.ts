@@ -33,7 +33,8 @@ async function runMigrations() {
     const migrationsDir = path.join(__dirname, 'migrations');
     const files = fs.readdirSync(migrationsDir)
       .filter(f => f.endsWith('.sql'))
-      .sort();
+      // Numeric prefix first: a plain string sort would run 1000_x before 101_x.
+      .sort((a, b) => (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b));
 
     console.log(`📁 Found ${files.length} migration files in src/db/migrations/`);
 

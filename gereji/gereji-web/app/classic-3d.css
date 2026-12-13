@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gereji — Classic skin, 3D set
+   Gulax — Classic skin, 3D set
 
    The Garage Management dashboard (gms-iso-*) already has the look: warm
    translucent surfaces with a white rim, a solid tan bottom edge that gives
@@ -42,15 +42,15 @@ html[data-gereji-skin="classic"] {
   --c3-ink: var(--g-text);
 }
 html[data-gereji-skin="classic"][data-theme="dark"] {
-  --c3-card-bg: linear-gradient(180deg, #22251f, #1c1f1a);
-  --c3-rim: rgba(255, 255, 255, 0.07);
+  --c3-card-bg: linear-gradient(180deg, #252822, #1b1e19);
+  --c3-rim: rgba(255, 250, 238, 0.11);
   --c3-edge: #0b0c0a;
   --c3-drop: rgba(0, 0, 0, 0.6);
-  --c3-key-bg: linear-gradient(180deg, #2a2e27, #22251f);
+  --c3-key-bg: linear-gradient(180deg, #2e322a, #232620);
   --c3-key: 0 3px 0 #0b0c0a, 0 7px 14px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --c3-key-down: 0 1px 0 #0b0c0a, 0 2px 4px -2px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --c3-accent-edge: #8a5000;
-  --c3-well-bg: #151713;
+  --c3-well-bg: #131511;
   --c3-well: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   --c3-track: inset 0 1px 3px rgba(0, 0, 0, 0.6);
   --c3-menu-bg: #1f221d;
@@ -115,16 +115,17 @@ html[data-gereji-skin="classic"] :is(.mkt2-tab-bar, .mkt2-tabs, .mode-tabs, .g-t
 html[data-gereji-skin="classic"] :is(
   .g-btn-outline, .g-btn-secondary, .ins-quick-btn, .ec-action-btn, .g-hdr-icon-btn, .kb-modal-close, .ec-modal-close,
   .mkt2-drawer-close, .mkt2-drawer-back, .vx-sidebar-close-mobile, .vx-sidebar-collapse, .vx-sb-foot-icon,
-  .vx-sb-lang-btn, .vx-mobile-menu-btn, .jc-pag-btn, .jc-pag-num, .jc-kpi-pill, .veh-kpi-pill,
+  .vx-sb-lang-btn, .vx-mobile-menu-btn, .jc-pag-btn, .jc-pag-num:not(.is-active), .jc-kpi-pill:not(.is-active), .veh-kpi-pill:not(.is-active),
   .njc-mode-tab, .vnew-chip, .kb-filter-chip, .njc-priority-btn, .mkt-cat, .mkt-vt, .ec-filter-chip,
   .vx-sb-profile-btn, .gms-hero-cta-ghost, .gms-iso-loc-btn
 ,
-  .g-btn:not(:is(.g-btn-primary, .g-btn-ghost, .g-btn-danger, .g-btn-success)), main form button[type="submit"]:not([class]):not([style]), .ins-cover-tile, .ins-incident-tile, .njc-check-item, .mkt2-add-btn, .loc-iso-act,
-  .ec-type-opt, .njw-lookup-btn, .ec-scan-btn, .yard-actions > a:not(.yard-primary), .yard-views > button, .ec-quick-link
+  :where(.g-btn:not(:is(.g-btn-primary, .g-btn-ghost, .g-btn-danger, .g-btn-success))), :where(main form button[type="submit"]:not([class]):not([style])), .ins-cover-tile, .ins-incident-tile, .njc-check-item, .mkt2-add-btn, .loc-iso-act,
+  .ec-type-opt, .njw-lookup-btn, .ec-scan-btn, :where(.yard-actions > a:not(.yard-primary)), :where(.yard-views > button), .ec-quick-link
 ) {
   background: var(--c3-key-bg) !important;
   border: 1px solid var(--c3-rim) !important;
   outline: 0 !important;
+  color: var(--c3-ink) !important;
   box-shadow: var(--c3-key) !important;
   transition: transform .08s ease, box-shadow .08s ease, color .15s ease !important;
 }
@@ -135,6 +136,16 @@ html[data-gereji-skin="classic"] :is(
 ) {
   background: var(--c3-accent-bg) !important;
   border: 1px solid #f08f00 !important;
+  color: #1a1204 !important;
+  box-shadow: var(--c3-accent) !important;
+}
+html[data-gereji-skin="classic"] :is(.jc-kpi-pill.is-active, .veh-kpi-pill.is-active) :is(.jc-kpi-val, .jc-kpi-label, .veh-kpi-val, .veh-kpi-lbl) {
+  color: #1a1204 !important;
+}
+html[data-gereji-skin="classic"][data-theme="dark"] :is(.jc-pag-num.is-active, .jc-pag-num[aria-current]) {
+  background: var(--c3-accent-bg) !important;
+  color: #1a1204 !important;
+  border-color: #f08f00 !important;
   box-shadow: var(--c3-accent) !important;
 }
 html[data-gereji-skin="classic"] .vx-sb-switcher .ws-drop-btn {
@@ -172,6 +183,7 @@ html[data-gereji-skin="classic"] :is(.jc-pag-num.is-active, .jc-pag-num[aria-cur
   background: var(--c3-key-bg) !important;
   color: var(--g-brand-text) !important;
   border-color: rgba(255, 153, 0, 0.45) !important;
+  color: var(--c3-ink) !important;
   box-shadow: var(--c3-key) !important;
 }
 
@@ -246,4 +258,25 @@ html[data-gereji-skin="classic"] :is(.g-table, .list-table, .team-table, .pay-ta
 
 @media (prefers-reduced-motion: reduce) {
   html[data-gereji-skin="classic"] * { transition: none !important; }
+}
+
+/* ── Shared tactile tokens ─────────────────────────────────────────────────
+   Page stylesheets that draw their own pieces (industries.css, cctv-wall.css…)
+   use these --sk-* names, so the same rule rises/sinks correctly in either skin.
+   atmosphere.css defines the same names. */
+html[data-gereji-skin="classic"] {
+  --sk-raise-bg: var(--c3-card-bg);
+  --sk-raise: var(--c3-card);
+  --sk-raise-hover: var(--c3-card-hover);
+  --sk-rim: var(--c3-rim);
+  --sk-well-bg: var(--c3-well-bg);
+  --sk-well: var(--c3-well);
+  --sk-key-bg: var(--c3-key-bg);
+  --sk-key: var(--c3-key);
+  --sk-key-down: var(--c3-key-down);
+  --sk-accent-bg: var(--c3-accent-bg);
+  --sk-accent: var(--c3-accent);
+  --sk-accent-down: var(--c3-accent-down);
+  --sk-chip: 0 2px 0 var(--c3-edge), var(--c3-tile-rim);
+  --sk-knob: 0 2px 0 var(--c3-edge), 0 3px 6px -2px var(--c3-drop), inset 0 1px 0 #ffffff;
 }

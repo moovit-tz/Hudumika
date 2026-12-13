@@ -3,21 +3,21 @@ import type { JWT } from "next-auth/jwt"
 import type { UserRole } from "@/lib/permissions"
 
 /**
- * Gereji signs in with Ondi only, and keeps no user or company records of its
+ * Gulax signs in with Ondi only, and keeps no user or company records of its
  * own: Hudumika is the one database. The session carries the Ondi identity
  * (user = Ondi sub, company = Hudumika tenant) plus the Ondi access and
  * refresh tokens, which lib/hudumika/client.ts sends as the user's Bearer
- * token to /v1/gereji/... Tokens live only in the encrypted session cookie;
+ * token to /v1/gulax/... Tokens live only in the encrypted session cookie;
  * session() never copies them to what the browser can read.
  */
 
 type OndiProfile = { sub: string; tenant_id: string; role: string; name?: string; email?: string }
 
-/** The API scopes Gereji's backend needs (Hudumika migrations 940, 942). */
+/** The API scopes Gulax's backend needs (Hudumika migrations 940, 942). */
 export const ONDI_SCOPES = "openid profile email gereji.read gereji.write gereji.delete gereji.export customers.read customers.write"
 
 /**
- * Hudumika role → Gereji role (lib/permissions.ts). Roles with no workshop
+ * Hudumika role → Gulax role (lib/permissions.ts). Roles with no workshop
  * meaning (CUSTOMER, ORG, GUEST) get null and are refused at sign-in.
  */
 export function gerejiRoleFor(hudumikaRole: string | undefined): UserRole | null {
@@ -44,7 +44,7 @@ const apiBase = () => (process.env.HUDUMIKA_API_URL ?? "http://127.0.0.1:3001").
 
 /** The workspace (tenant) shown in the shell, read once at sign-in. */
 async function fetchWorkspace(accessToken: string): Promise<{ ok: true; name: string; slug: string; logoUrl: string | null } | { ok: false; status: number }> {
-  const res = await fetch(`${apiBase()}/v1/gereji/me`, { headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" })
+  const res = await fetch(`${apiBase()}/v1/gulax/me`, { headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" })
   if (!res.ok) return { ok: false, status: res.status }
   const body = (await res.json()) as { tenant: { name: string; slug: string; logo_url: string | null } | null }
   return { ok: true, name: body.tenant?.name ?? "", slug: body.tenant?.slug ?? "", logoUrl: body.tenant?.logo_url ?? null }
@@ -109,9 +109,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     /**
-     * Anyone with a workshop role in a Hudumika workspace that has Gereji may
-     * sign in. Whether the workspace has Gereji is Hudumika's answer
-     * (requireEntitlement('gereji') on /v1/gereji/me), not a list kept here.
+     * Anyone with a workshop role in a Hudumika workspace that has Gulax may
+     * sign in. Whether the workspace has Gulax is Hudumika's answer
+     * (requireEntitlement('gereji') on /v1/gulax/me), not a list kept here.
      */
     async signIn({ account, profile }) {
       if (account?.provider !== "ondi") return false

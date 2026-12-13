@@ -38,7 +38,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     }
     modules = settings.modules
     branding = settings.branding
-  } catch { /* fall back to the Gereji defaults */ }
+  } catch { /* fall back to the Gulax defaults */ }
 
   // Permitted workspace customisation (Settings ▸ Branding), validated by Hudumika.
   const accent = /^#[0-9a-f]{6}$/i.test(branding.accent) ? branding.accent : "#ff9900"

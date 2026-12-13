@@ -51,7 +51,7 @@ export function GerejiVehicles() {
   const [saving, setSaving] = useState(false);
 
   const reload = useCallback(() => {
-    apiFetch('/v1/gereji/vehicles')
+    apiFetch('/v1/gulax/vehicles')
       .then((d) => {
         const live: Vehicle[] = d.vehicles ?? [];
         if (live.length > 0) {
@@ -119,8 +119,8 @@ export function GerejiVehicles() {
       color: draft.color.trim() || null, notes: draft.notes.trim() || null,
     };
     try {
-      if (editingId && !isDemo) await apiFetch(`/v1/gereji/vehicles/${editingId}`, { method: 'PATCH', body: JSON.stringify(body) });
-      else await apiFetch('/v1/gereji/vehicles', { method: 'POST', body: JSON.stringify(body) });
+      if (editingId && !isDemo) await apiFetch(`/v1/gulax/vehicles/${editingId}`, { method: 'PATCH', body: JSON.stringify(body) });
+      else await apiFetch('/v1/gulax/vehicles', { method: 'POST', body: JSON.stringify(body) });
       setOpen(false);
       reload();
     } catch (e: any) { showAlert(e.message || 'Failed to save vehicle.'); }

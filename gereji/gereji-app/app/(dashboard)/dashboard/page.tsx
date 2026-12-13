@@ -162,7 +162,7 @@ export default async function DashboardPage() {
             <div className="svc-sub-banner-main">
               <div className="svc-sub-banner-title">{planName} plan</div>
               <div className="svc-sub-banner-desc">
-                Gereji is synced with your Hudumika workspace ({company?.name ?? "Workspace"}) — customers, vehicles, job cards and FinOps invoicing share one ledger.
+                Gulax is synced with your Hudumika workspace ({company?.name ?? "Workspace"}) — customers, vehicles, job cards and FinOps invoicing share one ledger.
               </div>
             </div>
             <div style={{ display: "flex", gap: 8 }}>

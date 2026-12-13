@@ -43,7 +43,7 @@ export type AppId =
   | 'tuma'       // Tuma — parcel logistics: booking, dispatch, delivery, tracking, agents, floats
   | 'lexcore'    // LexCore — ERP for law firms: matters, time/billing, trust accounts, conflicts
   | 'ngao'       // Ngao — PDPC privacy/data-protection compliance: assessments, registers, incidents
-  | 'gereji'     // Gereji — automotive workshop: vehicle records, job cards, estimates, labour, parts
+  | 'gereji'     // Gulax — automotive workshop: vehicle records, job cards, estimates, labour, parts
   | 'zentra'     // Zentra — Trust, Risk, Audit & Compliance platform
   | 'pulse'      // Pulse — marketing: segments, campaigns, journeys, social, ads, attribution
   | 'lens';        // Internal developer record — SuperAdmin only, never customer-facing

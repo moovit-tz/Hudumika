@@ -47,7 +47,7 @@ export function GerejiAngaParts() {
 
   const reload = useCallback((query?: string) => {
     setLoading(true);
-    apiFetch(`/v1/gereji/anga/parts${query ? `?q=${encodeURIComponent(query)}` : ''}`)
+    apiFetch(`/v1/gulax/anga/parts${query ? `?q=${encodeURIComponent(query)}` : ''}`)
       .then((d) => {
         const live: Part[] = d.parts ?? [];
         if (live.length > 0 || query) {
@@ -73,7 +73,7 @@ export function GerejiAngaParts() {
     if (!pn.trim()) { showAlert('Enter a part number.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/parts', {
+      await apiFetch('/v1/gulax/anga/parts', {
         method: 'POST',
         body: JSON.stringify({
           pn: pn.trim(), description: description.trim() || undefined, manufacturer: manufacturer.trim() || undefined,

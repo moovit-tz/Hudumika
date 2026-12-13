@@ -7,8 +7,13 @@ import { can } from "@/lib/permissions"
 import { listBranches } from "@/lib/data/branches"
 import { getSpaces, getTariffs, getWashServices } from "@/lib/data/yard"
 import { YardSetup } from "./yard-setup"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Yard setup" }
+export const metadata = buildPageMetadata({
+  title: "Yard setup",
+  description: "Yard setup management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  index: false,
+})
 
 export default async function YardSetupPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   const session = await auth()
@@ -24,7 +29,7 @@ export default async function YardSetupPage({ searchParams }: { searchParams: Pr
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href={`/dashboard/yard?branch=${current.id}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Yard</Link>
-          <h1 className="jc-page-title">Yard setup · {current.name}</h1>
+          <h2 className="jc-page-title">Yard setup · {current.name}</h2>
           <p className="jc-page-sub">Spaces, parking tariff and wash services for this branch. A tariff change applies from its start date; visits keep the tariff they arrived under.</p>
         </div></div></div>
         <YardSetup branchId={current.id} spaces={spaces} tariffs={tariffs} services={services} />

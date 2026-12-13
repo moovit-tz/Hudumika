@@ -8,6 +8,7 @@ import {
 } from "lucide-react"
 import { useCart } from "@/lib/use-cart"
 import { Glyph } from "@/components/ui/glyph"
+import { NumberInput } from "@/components/ui/number-input"
 
 export type ShopProduct = {
   id: string
@@ -106,10 +107,10 @@ function PriceSlider({ min, max, value, onChange }: { min: number; max: number; 
   return (
     <div className="mkt2-price-range">
       <div className="mkt2-price-inputs">
-        <input type="number" className="mkt2-price-input" value={value[0]} min={min} max={value[1] - 1}
+        <NumberInput className="mkt2-price-input" value={value[0]} min={min} max={value[1] - 1}
           onChange={e => onChange([Math.max(min, Number(e.target.value)), value[1]])} />
         <span>—</span>
-        <input type="number" className="mkt2-price-input" value={value[1]} min={value[0] + 1} max={max}
+        <NumberInput className="mkt2-price-input" value={value[1]} min={value[0] + 1} max={max}
           onChange={e => onChange([value[0], Math.min(max, Number(e.target.value))])} />
       </div>
       <div className="mkt2-price-display">{fmt(value[0])} — {fmt(value[1])}</div>

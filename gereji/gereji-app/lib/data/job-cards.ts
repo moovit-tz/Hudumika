@@ -66,7 +66,7 @@ export type JobCardListItem = JobCard & {
 }
 
 export async function listJobCards(opts: { status?: HudumikaStage[]; vehicleId?: string; customerId?: string; q?: string } = {}): Promise<JobCardListItem[]> {
-  const { jobCards } = await hudumika.get<{ jobCards: ApiJobCard[] }>("/v1/gereji/job-cards", {
+  const { jobCards } = await hudumika.get<{ jobCards: ApiJobCard[] }>("/v1/gulax/job-cards", {
     status: opts.status?.join(","), vehicle_id: opts.vehicleId, customer_id: opts.customerId, q: opts.q, limit: 500,
   })
   return jobCards.map(j => ({
@@ -99,7 +99,7 @@ export async function getJobCard(id: string): Promise<JobCardDetail | null> {
       items: { id: string; type: JobItem["type"]; description: string; quantity: number; unit_price: number; total: number; approved: boolean; invoice_id: string | null }[]
       totals: JobCardDetail["totals"]
       invoice: { id: string; invoice_number: string; status: string; currency: string } | null
-    }>(`/v1/gereji/job-cards/${encodeURIComponent(id)}`)
+    }>(`/v1/gulax/job-cards/${encodeURIComponent(id)}`)
     return {
       job: { ...toJobCard(res.jobCard), estimatedCost: res.totals.total },
       vehicle: res.vehicle ? toVehicle(res.vehicle) : null,
@@ -160,14 +160,14 @@ export async function createJobCard(input: JobCardInput): Promise<{ id: string }
   if (input.customerId) body.customer_id = input.customerId
   if (!body.reported_fault) body.reported_fault = "General service"
   for (const k of Object.keys(body)) if (body[k] === null) delete body[k] // create takes optional, not null
-  return hudumika.post<{ id: string }>("/v1/gereji/job-cards", body)
+  return hudumika.post<{ id: string }>("/v1/gulax/job-cards", body)
 }
 
 /** UI statuses that name a stage unambiguously; anything else must already be a stage. */
 const STATUS_TO_STAGE: Record<string, HudumikaStage> = { pending: "received", completed: "ready" }
 
 export async function setStage(id: string, stage: string, mileageOut?: number | null): Promise<void> {
-  await hudumika.patch(`/v1/gereji/job-cards/${encodeURIComponent(id)}/status`, {
+  await hudumika.patch(`/v1/gulax/job-cards/${encodeURIComponent(id)}/status`, {
     status: STATUS_TO_STAGE[stage] ?? stage,
     ...(mileageOut != null ? { mileage_out: mileageOut } : {}),
   })
@@ -175,7 +175,7 @@ export async function setStage(id: string, stage: string, mileageOut?: number | 
 
 export async function updateJobCard(id: string, input: Partial<JobCardInput>): Promise<void> {
   const details = detailsToApi(input)
-  if (Object.keys(details).length > 0) await hudumika.patch(`/v1/gereji/job-cards/${encodeURIComponent(id)}`, details)
+  if (Object.keys(details).length > 0) await hudumika.patch(`/v1/gulax/job-cards/${encodeURIComponent(id)}`, details)
   if (input.status) {
     const current = await getJobCard(id)
     const target = STATUS_TO_STAGE[input.status] ?? input.status
@@ -191,7 +191,7 @@ export type ChargeTo = "customer" | "warranty" | "goodwill" | "internal"
  */
 export async function addJobItem(id: string, item: { type?: string; description: string; quantity?: number; unitPrice: number; chargeTo?: ChargeTo; warrantyClaimId?: string; componentId?: string }) {
   const type = item.type === "parts" ? "part" : item.type
-  return hudumika.post(`/v1/gereji/job-cards/${encodeURIComponent(id)}/lines`, {
+  return hudumika.post(`/v1/gulax/job-cards/${encodeURIComponent(id)}/lines`, {
     type: ["labour", "part", "sublet", "other"].includes(type ?? "") ? type : "labour",
     description: item.description, quantity: item.quantity ?? 1, unit_price: item.unitPrice,
     ...(item.chargeTo && item.chargeTo !== "customer" ? { charge_to: item.chargeTo } : {}),
@@ -201,17 +201,17 @@ export async function addJobItem(id: string, item: { type?: string; description:
 }
 
 export async function removeJobItem(id: string, lineId: string) {
-  await hudumika.delete(`/v1/gereji/job-cards/${encodeURIComponent(id)}/lines/${encodeURIComponent(lineId)}`)
+  await hudumika.delete(`/v1/gulax/job-cards/${encodeURIComponent(id)}/lines/${encodeURIComponent(lineId)}`)
 }
 
 /** Invoice the card's labour and parts in FinOps. The open lines are approved by whoever bills them. */
 export async function billJobCard(id: string): Promise<{ invoiceId: string; invoiceNumber: string }> {
-  const res = await hudumika.post<{ invoice: { id: string; invoice_number: string } }>(`/v1/gereji/job-cards/${encodeURIComponent(id)}/bill`, { approve_open_lines: true })
+  const res = await hudumika.post<{ invoice: { id: string; invoice_number: string } }>(`/v1/gulax/job-cards/${encodeURIComponent(id)}/bill`, { approve_open_lines: true })
   return { invoiceId: res.invoice.id, invoiceNumber: res.invoice.invoice_number }
 }
 
 export async function listTechnicians(): Promise<{ id: string; name: string; role: string; avatarUrl: string | null }[]> {
-  const { technicians } = await hudumika.get<{ technicians: { id: string; name: string; role: string; avatar_url: string | null }[] }>("/v1/gereji/technicians")
+  const { technicians } = await hudumika.get<{ technicians: { id: string; name: string; role: string; avatar_url: string | null }[] }>("/v1/gulax/technicians")
   return technicians.map(t => ({ id: t.id, name: t.name, role: t.role, avatarUrl: t.avatar_url }))
 }
 
@@ -230,16 +230,16 @@ const toIssued = (i: ApiIssue): IssuedPart => ({
   returnedAt: i.returned_at, createdAt: i.created_at, workLineId: i.work_line_id,
 })
 export async function listIssuedParts(jobCardId: string) {
-  const { parts } = await hudumika.get<{ parts: ApiIssue[] }>(`/v1/gereji/job-cards/${jobCardId}/parts`)
+  const { parts } = await hudumika.get<{ parts: ApiIssue[] }>(`/v1/gulax/job-cards/${jobCardId}/parts`)
   return parts.map(toIssued)
 }
 export async function issuePart(jobCardId: string, b: { productId: string; quantity: number; batchNo?: string; unitPrice?: number; requestKey: string }) {
-  const r = await hudumika.post<{ issue: ApiIssue; replayed: boolean }>(`/v1/gereji/job-cards/${jobCardId}/issue-part`, {
+  const r = await hudumika.post<{ issue: ApiIssue; replayed: boolean }>(`/v1/gulax/job-cards/${jobCardId}/issue-part`, {
     product_id: b.productId, quantity: b.quantity, batch_no: b.batchNo || undefined, unit_price: b.unitPrice, request_key: b.requestKey,
   })
   return { part: toIssued(r.issue), replayed: r.replayed }
 }
 export async function returnIssuedPart(jobCardId: string, issueId: string) {
-  const r = await hudumika.post<{ issue: ApiIssue }>(`/v1/gereji/job-cards/${jobCardId}/issue-part/${issueId}/return`)
+  const r = await hudumika.post<{ issue: ApiIssue }>(`/v1/gulax/job-cards/${jobCardId}/issue-part/${issueId}/return`)
   return toIssued(r.issue)
 }

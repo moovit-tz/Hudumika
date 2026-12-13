@@ -2,9 +2,12 @@
 
 import { Fragment, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { Header } from "@/components/layout/header"
-import { FileText, Plus, ChevronDown, ChevronRight, Clock, Copy } from "lucide-react"
+import { FileText, Plus, ChevronDown, ChevronRight, Clock, Copy, Pencil } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Quote = {
   id: string
@@ -184,7 +187,7 @@ export function AngaQuotes({ initialQuotes, initialItems, customers, rfqs, baseC
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Quotes<span className="jc-page-title-accent">.</span></h1>
+            <h2 className="jc-page-title">Quotes<span className="jc-page-title-accent">.</span></h2>
             <p className="jc-page-sub">{quotes.length} quote{quotes.length === 1 ? "" : "s"}</p>
           </div>
           {canManage && (
@@ -227,12 +230,12 @@ export function AngaQuotes({ initialQuotes, initialItems, customers, rfqs, baseC
                   <>
                     <div className="g-form-group">
                       <label className="g-label">FX Rate (1 {header.currency} = ? {baseCurrency})</label>
-                      <input className="g-input" type="number" step="0.0001" value={header.fxRate}
+                      <NumberInput className="g-input" step="0.0001" value={header.fxRate}
                         onChange={e => setHeader(h => ({ ...h, fxRate: e.target.value }))} />
                     </div>
                     <div className="g-form-group">
                       <label className="g-label">FX Buffer %</label>
-                      <input className="g-input" type="number" step="0.1" value={header.fxBufferPercent}
+                      <NumberInput className="g-input" step="0.1" value={header.fxBufferPercent}
                         onChange={e => setHeader(h => ({ ...h, fxBufferPercent: e.target.value }))} />
                     </div>
                   </>
@@ -259,21 +262,21 @@ export function AngaQuotes({ initialQuotes, initialItems, customers, rfqs, baseC
                       onChange={e => updateLine(i, { pnFreeText: e.target.value })} />
                     <input className="g-input" placeholder="Description" value={line.description}
                       onChange={e => updateLine(i, { description: e.target.value })} />
-                    <input className="g-input" type="number" min="1" placeholder="Qty" value={line.quantity}
+                    <NumberInput className="g-input" min="1" placeholder="Qty" value={line.quantity}
                       onChange={e => updateLine(i, { quantity: e.target.value })} />
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8 }}>
-                    <input className="g-input" type="number" step="0.01" placeholder="Part cost" value={line.partCostMinor}
+                    <NumberInput className="g-input" step="0.01" placeholder="Part cost" value={line.partCostMinor}
                       onChange={e => updateLine(i, { partCostMinor: e.target.value })} />
-                    <input className="g-input" type="number" step="0.01" placeholder="Freight" value={line.freightMinor}
+                    <NumberInput className="g-input" step="0.01" placeholder="Freight" value={line.freightMinor}
                       onChange={e => updateLine(i, { freightMinor: e.target.value })} />
-                    <input className="g-input" type="number" step="0.01" placeholder="Duty/VAT" value={line.dutyVatMinor}
+                    <NumberInput className="g-input" step="0.01" placeholder="Duty/VAT" value={line.dutyVatMinor}
                       onChange={e => updateLine(i, { dutyVatMinor: e.target.value })} />
-                    <input className="g-input" type="number" step="0.01" placeholder="Clearance" value={line.clearanceFeeMinor}
+                    <NumberInput className="g-input" step="0.01" placeholder="Clearance" value={line.clearanceFeeMinor}
                       onChange={e => updateLine(i, { clearanceFeeMinor: e.target.value })} />
-                    <input className="g-input" type="number" step="0.01" placeholder="Handling" value={line.handlingMinor}
+                    <NumberInput className="g-input" step="0.01" placeholder="Handling" value={line.handlingMinor}
                       onChange={e => updateLine(i, { handlingMinor: e.target.value })} />
-                    <input className="g-input" type="number" step="0.1" placeholder="Margin %" value={line.marginPercent}
+                    <NumberInput className="g-input" step="0.1" placeholder="Margin %" value={line.marginPercent}
                       onChange={e => updateLine(i, { marginPercent: e.target.value })} />
                   </div>
                   <button type="button" className="g-btn g-btn-outline g-btn-sm" style={{ marginTop: 8 }}
@@ -341,6 +344,10 @@ export function AngaQuotes({ initialQuotes, initialItems, customers, rfqs, baseC
                                 disabled={savingId === q.id} onClick={() => newVersion(q.id)}>
                                 <Copy size={12} />
                               </button>
+                              {q.status === "draft" && <>
+                                <Link href={`/dashboard/anga/quotes/${q.id}/edit`} className="g-btn g-btn-ghost g-btn-sm" aria-label={`Edit ${q.number}`}><Pencil size={12} /></Link>
+                                <DeleteRecordButton endpoint={`/api/anga/quotes/${q.id}`} label="Delete" confirmText={`Delete draft ${q.number}? Its lines go with it.`} />
+                              </>}
                             </td>
                           )}
                         </tr>

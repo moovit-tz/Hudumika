@@ -27,6 +27,13 @@ import { appIdForPath } from '../services/zentra-telemetry.service.js';
 import { currentAccessSession } from './staff-cases.routes.js';
 import { hasPlatformWideScope } from '../services/platform-admin-access.js';
 import { DEAD_LETTER_QUEUES, DeadLetterError, deadLetterHistory, discardDeadLetter, listDeadLetters, queueLabel, replayDeadLetter } from '../services/dead-letters.service.js';
+import {
+  createSuperAdminAssistedBooking,
+  getSuperAdminBookingAudit,
+  getSuperAdminTenantContext,
+  listSuperAdminBookings,
+  transitionSuperAdminAssistedBooking,
+} from '../services/staff-assisted-booking.service.js';
 
 const uuid = z.string().uuid();
 const APP_IDS = new Set<string>(ALL_APP_IDS.filter(a => a !== 'lens'));
@@ -830,5 +837,133 @@ export async function staffConsoleRoutes(fastify: FastifyInstance) {
       await staffAudit(ctx, { action: 'dead_letter.discarded', targetType: `dead_letter.${p.queue}`, targetId: p.id, tenantId: item.tenant_id, purpose: b.reason, detail: { label: item.label, error: item.error } });
       return { ok: true };
     } catch (e) { return deadLetterReply(reply, e); }
+  }));
+
+  // ── Platform Assisted Bookings (/v1/staff/bookings) ──────────────────────
+  fastify.get('/bookings/tenants', h(async req => {
+    const ctx = S(req); assertCan(ctx, 'customers.manage');
+    const q = z.object({ q: z.string().max(120).optional() }).parse(req.query);
+    const like = q.q ? `%${q.q}%` : null;
+    const rows = await dbPlatform
+      .selectFrom('tenants as t')
+      .select(['t.id', 't.name', 't.slug', 't.plan', 't.active', 't.country'])
+      .where(customerScopeSql(ctx, 't.id'))
+      .where(like ? sql<boolean>`(t.name ILIKE ${like} OR t.slug ILIKE ${like})` : sql<boolean>`true`)
+      .orderBy(sql`CASE WHEN t.slug LIKE 'hr-test-%' OR t.slug LIKE 'test-%' OR t.name LIKE 'HR Test Tenant%' THEN 1 ELSE 0 END`, 'asc')
+      .orderBy('t.name', 'asc')
+      .limit(500)
+      .execute();
+    return { tenants: rows };
+  }));
+
+  fastify.get('/bookings/tenant/:tenantId/context', h(async req => {
+    const ctx = S(req); assertCan(ctx, 'customers.manage');
+    const tenantId = uuid.parse((req.params as any).tenantId);
+    assertCustomer(ctx, tenantId);
+    const q = z.object({
+      q: z.string().max(120).optional(),
+      customer_id: uuid.optional(),
+      asset_id: uuid.optional(),
+      industry_key: z.string().max(64).optional(),
+    }).parse(req.query);
+    return getSuperAdminTenantContext(tenantId, q);
+  }));
+
+  fastify.get('/bookings', h(async req => {
+    const ctx = S(req); assertCan(ctx, 'customers.manage');
+    const q = z.object({ tenant_id: uuid }).parse(req.query);
+    assertCustomer(ctx, q.tenant_id);
+    return listSuperAdminBookings(q.tenant_id);
+  }));
+
+  fastify.get('/bookings/:id/audit', h(async req => {
+    const ctx = S(req); assertCan(ctx, 'customers.manage');
+    const bookingId = uuid.parse((req.params as any).id);
+    const q = z.object({ tenant_id: uuid }).parse(req.query);
+    assertCustomer(ctx, q.tenant_id);
+    return getSuperAdminBookingAudit(q.tenant_id, bookingId);
+  }));
+
+  fastify.post('/bookings', h(async (req, reply) => {
+    const ctx = S(req); assertCan(ctx, 'customers.manage');
+    const b = z.object({
+      tenant_id: uuid,
+      customer_id: uuid,
+      asset_id: uuid,
+      component_id: uuid.optional().nullable(),
+      industry_key: z.string().trim().default('cars'),
+      source_reminder_id: uuid.optional().nullable(),
+      primary_service_item_id: uuid.optional().nullable(),
+      requested_tasks: z.array(z.object({
+        service_item_id: uuid.optional().nullable(),
+        task_code: z.string().optional(),
+        title: z.string().min(2),
+      })).default([]),
+      selected_service_ids: z.array(uuid).default([]),
+      booking_channel: z.enum(['platform_support', 'phone', 'walk_in', 'workshop_admin']).default('platform_support'),
+      service_location_type: z.enum(['branch', 'mobile_site']).default('branch'),
+      branch_id: uuid.optional().nullable(),
+      mobile_site_address: z.string().trim().max(400).optional().nullable(),
+      preferred_date: isoDate.optional().nullable(),
+      slot_end_at: isoDate.optional().nullable(),
+      assigned_provider_id: uuid.optional().nullable(),
+      service_contact_name: z.string().trim().max(160).optional().nullable(),
+      service_contact_phone: z.string().trim().max(50).optional().nullable(),
+      financial_approver_user_id: uuid.optional().nullable(),
+      requires_customer_confirmation: z.boolean().default(false),
+      deposit_required: z.number().nonnegative().default(0),
+      customer_estimate_total: z.number().nonnegative().optional(),
+      customer_instructions: z.string().trim().max(2000).optional().nullable(),
+      staff_only_notes: z.string().trim().max(2000).optional().nullable(),
+      internal_notes: z.string().trim().max(2000).optional().nullable(),
+      verbal_approval: z.object({
+        scope: z.string().trim().min(2).max(500),
+        amount: z.number().nonnegative(),
+        channel: z.enum(['phone', 'walk_in', 'in_person', 'platform_support']).default('platform_support'),
+        note: z.string().trim().max(500).optional().nullable(),
+      }).optional().nullable(),
+      reserved_parts: z.array(z.object({ unit_id: uuid, quantity: z.number().positive().default(1) })).default([]),
+      reserved_rentals: z.array(z.object({ unit_id: uuid })).default([]),
+    }).parse(req.body);
+    assertCustomer(ctx, b.tenant_id);
+    const out = await createSuperAdminAssistedBooking(ctx, b);
+    await staffAudit(ctx, {
+      action: 'booking.assisted_created',
+      targetType: 'gereji_booking',
+      targetId: out.booking.id,
+      tenantId: b.tenant_id,
+      appId: 'gereji',
+      detail: {
+        booking_number: out.booking.booking_number,
+        customer_id: b.customer_id,
+        asset_id: b.asset_id,
+        channel: b.booking_channel,
+      },
+    });
+    reply.status(201);
+    return out;
+  }));
+
+  fastify.post('/bookings/:id/transition', h(async req => {
+    const ctx = S(req); assertCan(ctx, 'customers.manage');
+    const bookingId = uuid.parse((req.params as any).id);
+    const b = z.object({
+      tenant_id: uuid,
+      action: z.enum(['reschedule', 'cancel']),
+      preferred_date: isoDate.optional().nullable(),
+      slot_end_at: isoDate.optional().nullable(),
+      reason: z.string().trim().max(500).optional(),
+    }).parse(req.body);
+    assertCustomer(ctx, b.tenant_id);
+    const out = await transitionSuperAdminAssistedBooking(ctx, { ...b, booking_id: bookingId });
+    await staffAudit(ctx, {
+      action: `booking.assisted_${b.action}`,
+      targetType: 'gereji_booking',
+      targetId: bookingId,
+      tenantId: b.tenant_id,
+      appId: 'gereji',
+      purpose: b.reason ?? null,
+    });
+    return out;
   }));
 }

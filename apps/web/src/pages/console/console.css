@@ -155,6 +155,8 @@
 .console-form { display: flex; flex-direction: column; gap: 14px; max-width: 680px; }
 .console-form label, .console-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm, 12px); font-weight: 600; color: var(--ink2); }
 .console-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.console-select { height: 36px; width: 100%; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0 10px; background: var(--white); color: var(--ink); font: inherit; font-size: var(--text-base, 13px); }
+.console-select:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 
 /* ── Timeline (case history) ── */
 .console-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 12px; }

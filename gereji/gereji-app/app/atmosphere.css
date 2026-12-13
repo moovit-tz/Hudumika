@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gereji — "Atmosphere" skin (Chalk & Tangerine light / Graphite & Tangerine dark)
+   Gulax — "Atmosphere" skin (Chalk & Tangerine light / Graphite & Tangerine dark)
 
    Reference: atmosphere.jawad.work/demo — tactile neumorphism: sculpted raised
    cards, sunken wells for inputs, mechanical keycap buttons that travel 2px.
@@ -328,7 +328,7 @@ html[data-gereji-skin="atmosphere"] :is(.jc-page-title-accent, .g-page-title em,
 /* ── Sculpted raised surfaces ──────────────────────────────────────────── */
 html[data-gereji-skin="atmosphere"] :is(
   .vx-sidebar, .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card,
-  .gms-act, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-panel, .ec-form-card, .ec-order-card, .ec-module-gate,
+  .gms-act, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-cat-card, .ec-panel, .ec-form-card, .ec-order-card, .ec-module-gate,
   .ins-stat, .ins-card, .ins-panel, .ins-kpi-card, .njc-section, .njw-step, .mpi-section, .cust-card, .cust-stat,
   .kb-modal-side-card, .bl-pay-sum-card, .gms-chart-card, .gms-metric, .kb-card, .loc-card, .ws-card, .st-card,
   .mkt2-card, .mkt-card, .bld-kpi-card, .gms-hero, .jc-list-card, .veh-iso-card, .veh-iso-row, .veh-toolbar,
@@ -546,7 +546,7 @@ html[data-gereji-skin="atmosphere"] .vx-sb-noti-dot { background: var(--am-accen
    ground: fields, tracks, empty boxes), keycap (raised with a solid bottom
    edge that travels on press) and slab (flat: table rows, dense lists).
    Tones are roles, not colours: accent = tangerine, info = ice, good = sage,
-   warn = sun, bad = rose. Recreated for Gereji; no template code is copied.
+   warn = sun, bad = rose. Recreated for Gulax; no template code is copied.
    ========================================================================== */
 html[data-gereji-skin="atmosphere"] {
   --am-info: #2f8fe0;  --am-good: #2e9468;  --am-warn: #c99a0e;  --am-bad: #d2435a;
@@ -878,7 +878,7 @@ html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed :is(.vx-sb-foot-ico
 
 /* 20px corners on every raised card (the rail keeps 24px), including the page header card */
 html[data-gereji-skin="atmosphere"] :is(
-  .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card, .bl-card, .ec-stat-card, .ec-stat, .ec-card,
+  .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-cat-card,
   .ec-panel, .ec-form-card, .ec-order-card, .ins-stat, .ins-card, .ins-panel, .ins-kpi-card, .njc-section, .mpi-section,
   .cust-card, .cust-stat, .bl-pay-sum-card, .gms-chart-card, .gms-metric, .loc-card, .ws-card, .st-card, .mkt2-card, .mkt-card,
   .bld-kpi-card, .jc-list-card, .veh-iso-card, .gms-iso-kpi, .gms-iso-tile

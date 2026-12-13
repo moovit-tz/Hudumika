@@ -6,7 +6,7 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { STARTER_DIAGRAMS, STARTER_RIGHTS, assertSafeSvg } from '../lib/gereji-diagram-starters.js';
 
 /**
- * Gereji parts diagrams (migrations 943 + 950), /v1/gereji/diagrams.
+ * Gulax parts diagrams (migrations 943 + 950), /v1/gereji/diagrams.
  * Lifecycle: draft → published; publishing archives the previous published
  * revision, which stays readable forever (completed work may cite it).
  * Regions are rectangles/circles/polygons in percent of the artwork. A
@@ -293,6 +293,33 @@ export async function gerejiDiagramsRoutes(server: FastifyInstance) {
       if (!d.artwork_svg && !d.artwork_url) throw new HttpError(409, 'Add the artwork before publishing');
       await sql`update gereji_diagrams set status = 'archived', updated_at = now() where tenant_id = ${tenantId} and lower(code) = lower(${d.code}) and status = 'published'`.execute(trx);
       await sql`update gereji_diagrams set status = 'published', published_at = now(), published_by = ${request.user.sub}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { diagram: await loadDiagram(trx, tenantId, id), already: false };
+    });
+  });
+
+  /** Discard a draft revision. Drafts something was already quoted or booked from are kept. */
+  server.delete('/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const d = await loadDiagram(trx, tenantId, id, true);
+      if (d.status !== 'draft') throw new HttpError(409, 'Only a draft can be discarded; withdraw a published diagram instead');
+      const used = await sql`select 1 from gereji_diagram_revision_uses where tenant_id = ${tenantId} and diagram_id = ${id} limit 1`.execute(trx);
+      if (used.rows.length) throw new HttpError(409, 'Work was already recorded against this draft, so it is kept');
+      await sql`delete from gereji_diagrams where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { deleted: true };
+    });
+  });
+
+  /** Withdraw the published revision. It stays on the quotes and jobs that used it. */
+  server.post('/:id/archive', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const d = await loadDiagram(trx, tenantId, id, true);
+      if (d.status === 'archived') return { diagram: d, already: true };
+      if (d.status !== 'published') throw new HttpError(409, 'Only a published diagram can be withdrawn; discard a draft instead');
+      await sql`update gereji_diagrams set status = 'archived', updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       return { diagram: await loadDiagram(trx, tenantId, id), already: false };
     });
   });

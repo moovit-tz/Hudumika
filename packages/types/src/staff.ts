@@ -54,7 +54,7 @@ export const STAFF_PERMISSIONS = {
   'staff.manage': 'Grant and revoke staff roles, permissions and scopes',
   'settings.view': 'See platform settings',
   'settings.manage': 'Change platform settings (opens the SuperAdmin tools)',
-  // Data control plane (Gereji brief §8): monitoring, investigation and commercial use are separate.
+  // Data control plane (Gulax brief §8): monitoring, investigation and commercial use are separate.
   'data.monitor': 'See platform activity metrics (aggregates; tenant names only within your customer scope)',
   'data.investigate': 'Open a purpose-bound investigation of identifiable records (masked by default)',
   'data.unmask': 'Reveal masked fields inside an open investigation',
@@ -148,6 +148,7 @@ export const STAFF_SECTIONS: StaffSection[] = [
   { id: 'overview', label: 'Overview', path: '/console/overview', icon: 'monitor', anyOf: ['overview.platform', 'overview.operations', 'monitoring.view', 'security.view', 'billing.view'] },
   { id: 'my-work', label: 'My work', path: '/console/my-work', icon: 'inbox', anyOf: ['work.own'] },
   { id: 'customers', label: 'Customers', path: '/console/customers', icon: 'building', anyOf: ['customers.view'] },
+  { id: 'bookings', label: 'Bookings', path: '/console/bookings', icon: 'calendar', anyOf: ['customers.manage'] },
   { id: 'products', label: 'Products', path: '/console/products', icon: 'package', anyOf: ['products.view'] },
   { id: 'teams', label: 'Staff & teams', path: '/console/teams', icon: 'users', anyOf: ['teams.view', 'staff.view'] },
   { id: 'cases', label: 'Cases & incidents', path: '/console/cases', icon: 'alertCircle', anyOf: ['cases.view', 'incidents.view'] },

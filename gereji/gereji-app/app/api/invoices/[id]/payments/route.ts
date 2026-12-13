@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { errorResponse } from "@/lib/hudumika/client"
 import { payInvoice } from "@/lib/data/store"
 
-/** A cashier settling an existing Gereji invoice: a FinOps payment on it, never a new sale. */
+/** A cashier settling an existing Gulax invoice: a FinOps payment on it, never a new sale. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const b = (await req.json()) as { amount: number; method?: string; requestKey: string; note?: string }

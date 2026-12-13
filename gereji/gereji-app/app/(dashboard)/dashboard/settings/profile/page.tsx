@@ -10,7 +10,7 @@ export default async function ProfilePage() {
     <main className="g-main">
       <div className="jc-page-head"><div className="jc-page-head-inner"><div>
         <h1 className="jc-page-title">My profile</h1>
-        <p className="jc-page-sub">You sign in to Gereji with your Ondi account, so your profile is the same in every Hudumika app.</p>
+        <p className="jc-page-sub">You sign in to Gulax with your Ondi account, so your profile is the same in every Hudumika app.</p>
       </div></div></div>
       <div className="g-card" style={{ maxWidth: 720, marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 16, alignItems: "center" }}>

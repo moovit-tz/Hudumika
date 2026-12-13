@@ -9,8 +9,13 @@ import { HudumikaError } from "@/lib/hudumika/client"
 import { formatCurrency } from "@/lib/utils"
 import { ClaimActions } from "./claim-actions"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Warranty claim" }
+export const metadata = buildPageMetadata({
+  title: "Warranty claim",
+  description: "Warranty claim workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—")
 
 export default async function WarrantyClaimPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,7 +38,7 @@ export default async function WarrantyClaimPage({ params }: { params: Promise<{ 
           {["submitted", "under_review"].includes(c.status) && (
             <div style={{ marginBottom: 10 }}><DeleteRecordButton endpoint={`/api/warranty/${c.id}/review`} method="PATCH" body={{ status: "withdrawn" }} askReason reasonField="notes" label="Withdraw" confirmText="Withdraw this warranty claim? It is kept as withdrawn." /></div>
           )}
-          <h1 className="jc-page-title">{c.claim_number}</h1>
+          <h2 className="jc-page-title">{c.claim_number}</h2>
           <p className="jc-page-sub">{c.description} · <span className={`g-badge ${WARRANTY_STATUS[c.status][1]}`}>{WARRANTY_STATUS[c.status][0]}</span></p>
         </div></div></div>
         <div className="est-grid">
@@ -46,7 +51,7 @@ export default async function WarrantyClaimPage({ params }: { params: Promise<{ 
                   <div className="ins-dr"><span className="ins-dr-k">Recovered</span><span className="ins-dr-v"><strong>{money(c.recovered_amount)}</strong> on {d(c.recovered_on)}</span></div>
                   <div className="ins-dr"><span className="ins-dr-k">Into</span><span className="ins-dr-v">{c.recovered_into ?? "—"}{c.recovery_reference ? ` · ${c.recovery_reference}` : ""}</span></div>
                   <div className="ins-dr"><span className="ins-dr-k">Books</span><span className="ins-dr-v">{c.recovery_journal_id ? "Posted: cash in, direct costs reduced" : "Settled before recoveries were posted"}</span></div>
-                  <div className="ins-dr"><span className="ins-dr-k">Passport</span><span className="ins-dr-v">{c.recovery_asset_cost_id ? "Lifetime cost reduced on the vehicle's passport" : "No own-fleet passport for this vehicle"}</span></div>
+                  <div className="ins-dr"><span className="ins-dr-k">Service record</span><span className="ins-dr-v">{c.recovery_asset_cost_id ? "Lifetime cost reduced in the vehicle's service record" : "Not in your own fleet, so no service record to update"}</span></div>
                 </div>
               </section>)}
           </div>

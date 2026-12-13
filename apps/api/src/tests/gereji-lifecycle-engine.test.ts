@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { it } from 'vitest';
 import {
   compareFuelPeriods,
   computeCalcTotals,
@@ -7,6 +8,9 @@ import {
   computeParkingFee,
   summarizeBatchRecall,
 } from '../lib/gereji-lifecycle-engine.js';
+
+// Was a bare script (no Vitest suite), so `vitest run` reported it as a failed file (review 2026-12-12).
+it('Gulax lifecycle engine: fuel, TCO, parking, calculator and batch-recall maths (20 assertions)', () => {
 
 // 1. Journey J: 10.0 -> 12.5 L/100km over 4,000 km = +25% rise & 100 excess litres
 const baseFuel = [
@@ -93,4 +97,4 @@ assert.equal(recall.anonymous_sales, 1);
 assert.equal(recall.by_provenance.verified_genuine, 8);
 assert.equal(recall.by_provenance.supplier_declared, 4);
 
-console.log('ALL GEREJI LIFECYCLE ENGINE ASSERTIONS PASSED (20/20)');
+});

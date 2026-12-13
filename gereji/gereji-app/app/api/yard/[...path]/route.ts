@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Yard, visits and wash (Hudumika /v1/gereji/yard/*). Tenancy, roles and booking rules are enforced there. */
+/** Yard, visits and wash (Hudumika /v1/gulax/yard/*). Tenancy, roles and booking rules are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/yard/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/yard/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

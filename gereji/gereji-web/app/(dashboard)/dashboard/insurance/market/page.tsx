@@ -3,8 +3,13 @@ import { Plus, Building2, Inbox, BarChart3, ArrowLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listRequests, listClaims, REQUEST_STATUS, STAGE, CLAIM_STATUS, COVER_LABEL, type RequestRow } from "@/lib/data/insurance-market"
 import { formatCurrency } from "@/lib/utils"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Insurance marketplace" }
+export const metadata = buildPageMetadata({
+  title: "Insurance marketplace",
+  description: "Insurance marketplace workspace for Gulax Cover underwriting, policies, and claims.",
+  index: false,
+})
 
 const badge = (map: Record<string, [string, string]>, k: string | null | undefined) => k
   ? <span className={`g-badge ${map[k]?.[1] ?? "g-badge-gray"}`}>{map[k]?.[0] ?? k}</span> : null
@@ -37,7 +42,7 @@ export default async function InsuranceMarketPage() {
         <Link href="/dashboard/insurance" className="g-btn g-btn-ghost" style={{ marginBottom: 8 }}><ArrowLeft size={15} /> Insurance</Link>
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">Insurance <span className="jc-page-title-accent">marketplace</span></h1>
+            <h2 className="jc-page-title">Insurance <span className="jc-page-title-accent">marketplace</span></h2>
             <p className="jc-page-sub">Ask verified insurers for quotes with the customer&apos;s consent, accept one, and follow the policy through issue, claims and renewal. Insurers decide and issue in their own books.</p>
           </div>
           <div className="jc-page-actions">

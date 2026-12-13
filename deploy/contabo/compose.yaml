@@ -195,10 +195,39 @@ services:
       start_period: 30s
       retries: 5
 
-  # Gereji (gereji/gereji-app). Opt-in: `docker compose --profile gereji up -d`, with
+  # Gulax domain API (gereji/gereji-api). Opt-in: `docker compose --profile gereji up -d`.
+  gereji-api:
+    profiles: [gereji]
+    image: hudumika-gereji-api:${RELEASE_TAG:-local}
+    build: {context: ../.., dockerfile: deploy/contabo/Dockerfile, target: gereji-api}
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-Africa/Dar_es_Salaam}
+      PORT: '3003'
+      HOST: '0.0.0.0'
+      DATABASE_URL: postgresql://hudumika_app:${DB_APP_PASSWORD}@db:5432/hudumika
+      HUDUMIKA_API_URL: http://api:3001
+      CORS_ORIGINS: https://${GEREJI_DOMAIN:-gereji.invalid},https://${APP_DOMAIN}
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
+    networks: [private, edge]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: ${GEREJI_API_MEMORY:-512m}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3003/ready").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
+  # Gulax web (gereji/gereji-web). Opt-in: `docker compose --profile gereji up -d`, with
   # GEREJI_DOMAIN, GEREJI_AUTH_SECRET and the Ondi client (hudumika-gereji) secret set,
   # and https://GEREJI_DOMAIN/api/auth/callback/ondi registered as that client's
-  # redirect URI. It has no database: everything goes through the api container.
+  # redirect URI. Calls Hudumika api (:3001) + Gulax gereji-api (:3003).
   gereji:
     profiles: [gereji]
     image: hudumika-gereji:${RELEASE_TAG:-local}
@@ -209,6 +238,7 @@ services:
       NODE_ENV: production
       TZ: ${TZ:-Africa/Dar_es_Salaam}
       HUDUMIKA_API_URL: http://api:3001
+      GEREJI_API_URL: http://gereji-api:3003
       ONDI_ISSUER: https://${APP_DOMAIN}
       ONDI_CLIENT_ID: ${GEREJI_ONDI_CLIENT_ID:-hudumika-gereji}
       ONDI_CLIENT_SECRET: ${GEREJI_ONDI_CLIENT_SECRET:-}
@@ -216,13 +246,15 @@ services:
       AUTH_URL: https://${GEREJI_DOMAIN:-gereji.invalid}
       AUTH_TRUST_HOST: 'true'
       NEXT_PUBLIC_APP_URL: https://${GEREJI_DOMAIN:-gereji.invalid}
-    depends_on: {api: {condition: service_healthy}}
+    depends_on:
+      api: {condition: service_healthy}
+      gereji-api: {condition: service_healthy}
     networks: [edge]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     mem_limit: ${GEREJI_MEMORY:-512m}
     healthcheck:
-      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/login").then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))']
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/api/health").then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))']
       interval: 30s
       timeout: 10s
       start_period: 30s

@@ -6,6 +6,9 @@ import { isManager } from '../middleware/auth.js';
 import { BUILT_IN_INDUSTRIES, type BuiltInIndustryKey } from '../lib/industry-templates.js';
 
 const BUSINESS_MODES = ['solo_fundi', 'service_company', 'parts_seller', 'rental_operator', 'hybrid'] as const;
+const DESTINATION_VERIFIER_ROLES = new Set(['OWNER', 'SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'FINANCE']);
+const canVerifyDestination = (user: { role?: string }) =>
+  DESTINATION_VERIFIER_ROLES.has(String(user.role ?? '').toUpperCase());
 
 export async function industriesRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
@@ -28,6 +31,11 @@ export async function industriesRoutes(server: FastifyInstance) {
         ORDER BY is_verified DESC, method ASC
       `.execute(trx);
 
+      const defaultRow =
+        enabled.rows.find((r: any) => r.is_default && r.is_enabled) ??
+        enabled.rows.find((r: any) => r.is_enabled) ??
+        null;
+
       return {
         available_built_in: Object.values(BUILT_IN_INDUSTRIES).map((i) => ({
           industry_key: i.industry_key,
@@ -38,7 +46,7 @@ export async function industriesRoutes(server: FastifyInstance) {
           qualification_required: i.qualification_required,
         })),
         workspace_industries: enabled.rows,
-        default_industry: enabled.rows.find((r: any) => r.is_default)?.industry_key ?? enabled.rows[0]?.industry_key ?? 'cars',
+        default_industry: defaultRow?.industry_key ?? null,
         payment_destinations: destinations.rows,
       };
     });
@@ -66,14 +74,18 @@ export async function industriesRoutes(server: FastifyInstance) {
           type: z.enum(['text', 'number', 'select', 'boolean']).default('text'),
           options: z.array(z.string()).optional(),
         })).optional(),
-      })).min(1),
-      default_industry_key: z.string().trim().optional(),
+      })).default([]),
+      default_industry_key: z.string().trim().min(2).max(48).nullable().optional(),
     }).parse(request.body);
+
+    if (body.industries.length === 0 && !body.default_industry_key) {
+      return reply.status(400).send({ error: 'Provide at least one industry or default_industry_key' });
+    }
 
     const tenantId = request.gerejiUser.tenant_id;
     const actorId = request.gerejiUser.sub;
 
-    return withTenant(tenantId, async (trx) => {
+    const out = await withTenant(tenantId, async (trx) => {
       if (body.default_industry_key) {
         await sql`
           UPDATE gereji_workspace_industries
@@ -82,24 +94,32 @@ export async function industriesRoutes(server: FastifyInstance) {
         `.execute(trx);
       }
 
-      const saved: any[] = [];
       for (const item of body.industries) {
         const builtIn = BUILT_IN_INDUSTRIES[item.industry_key as BuiltInIndustryKey];
-        const isCustom = item.is_custom ?? !builtIn;
-        const displayName = item.display_name ?? builtIn?.display_name ?? item.industry_key;
-        const assetLabel = item.asset_identifier_label ?? builtIn?.asset_identifier_label ?? 'Equipment Serial / Tag';
-        const meterTypes = item.meter_types ?? builtIn?.meter_types ?? ['km'];
-        const terminology = item.terminology ?? builtIn?.terminology ?? {
+        const existingRow = await sql<any>`
+          SELECT * FROM gereji_workspace_industries
+          WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${item.industry_key}
+        `.execute(trx);
+        const existing = existingRow.rows[0];
+        const isCustom = item.is_custom ?? existing?.is_custom ?? !builtIn;
+        const displayName = item.display_name ?? existing?.display_name ?? builtIn?.display_name ?? item.industry_key;
+        const assetLabel = item.asset_identifier_label ?? existing?.asset_identifier_label ?? builtIn?.asset_identifier_label ?? 'Equipment Serial / Tag';
+        const meterTypes = item.meter_types ?? existing?.meter_types ?? builtIn?.meter_types ?? ['km'];
+        const terminology = item.terminology ?? existing?.terminology ?? builtIn?.terminology ?? {
           asset_singular: 'Equipment',
           asset_plural: 'Equipment',
           work_order_label: 'Service Order',
           technician_label: 'Technician',
         };
-        const isDefault = body.default_industry_key
-          ? item.industry_key === body.default_industry_key
-          : Boolean(item.is_default);
+        const isDefault = !item.is_enabled
+          ? false
+          : body.default_industry_key
+            ? item.industry_key === body.default_industry_key
+            : item.is_default !== undefined
+              ? item.is_default
+              : Boolean(existing?.is_default);
 
-        const res = await sql<any>`
+        await sql<any>`
           INSERT INTO gereji_workspace_industries (
             tenant_id, industry_key, display_name, is_custom, is_default, is_enabled,
             business_modes, terminology, asset_identifier_label, meter_types, custom_attributes, created_by
@@ -109,7 +129,7 @@ export async function industriesRoutes(server: FastifyInstance) {
             ${JSON.stringify(terminology)}::jsonb,
             ${assetLabel},
             ${JSON.stringify(meterTypes)}::jsonb,
-            ${JSON.stringify(item.custom_attributes ?? [])}::jsonb,
+            ${JSON.stringify(item.custom_attributes ?? existing?.custom_attributes ?? [])}::jsonb,
             ${actorId}::uuid
           )
           ON CONFLICT (tenant_id, industry_key) DO UPDATE SET
@@ -122,13 +142,62 @@ export async function industriesRoutes(server: FastifyInstance) {
             meter_types = EXCLUDED.meter_types,
             custom_attributes = EXCLUDED.custom_attributes,
             updated_at = now()
-          RETURNING *
         `.execute(trx);
-        saved.push(res.rows[0]);
       }
 
-      return { workspace_industries: saved };
+      if (body.default_industry_key) {
+        const target = await sql<any>`
+          SELECT industry_key, is_enabled FROM gereji_workspace_industries
+          WHERE tenant_id = ${tenantId}::uuid AND industry_key = ${body.default_industry_key}
+        `.execute(trx);
+        if (!target.rows[0] || !target.rows[0].is_enabled) {
+          return { errorStatus: 400 as const, errorMsg: `Industry ${body.default_industry_key} must be enabled before setting it as default` };
+        }
+        await sql`
+          UPDATE gereji_workspace_industries
+          SET is_default = (industry_key = ${body.default_industry_key}), updated_at = now()
+          WHERE tenant_id = ${tenantId}::uuid
+        `.execute(trx);
+      }
+
+      // Disabled rows can never remain marked default
+      await sql`
+        UPDATE gereji_workspace_industries
+        SET is_default = false, updated_at = now()
+        WHERE tenant_id = ${tenantId}::uuid AND is_enabled = false AND is_default = true
+      `.execute(trx);
+
+      const allRowsRes = await sql<any>`
+        SELECT * FROM gereji_workspace_industries
+        WHERE tenant_id = ${tenantId}::uuid
+        ORDER BY is_default DESC, display_name ASC
+      `.execute(trx);
+      let rows = allRowsRes.rows;
+
+      // Ensure single enabled default when at least one enabled industry exists
+      const enabledRows = rows.filter((r: any) => r.is_enabled);
+      const currentDefault = enabledRows.find((r: any) => r.is_default);
+      if (enabledRows.length > 0 && !currentDefault) {
+        await sql`
+          UPDATE gereji_workspace_industries
+          SET is_default = true, updated_at = now()
+          WHERE tenant_id = ${tenantId}::uuid AND id = ${enabledRows[0].id}::uuid
+        `.execute(trx);
+        rows = (await sql<any>`
+          SELECT * FROM gereji_workspace_industries
+          WHERE tenant_id = ${tenantId}::uuid
+          ORDER BY is_default DESC, display_name ASC
+        `.execute(trx)).rows;
+      }
+
+      const resolvedDefault = rows.find((r: any) => r.is_enabled && r.is_default)?.industry_key ?? null;
+      return { workspace_industries: rows, default_industry: resolvedDefault };
     });
+
+    if ('errorStatus' in out && typeof out.errorStatus === 'number') {
+      return reply.status(out.errorStatus).send({ error: out.errorMsg });
+    }
+    return out;
   });
 
   // Verified Workspace Payment Destinations (replaces hard-coded checkout payment numbers)
@@ -156,8 +225,12 @@ export async function industriesRoutes(server: FastifyInstance) {
       account_name: z.string().trim().min(2).max(140),
       account_number: z.string().trim().min(3).max(80),
       branch_or_instructions: z.string().trim().max(400).optional(),
-      is_verified: z.boolean().default(true),
+      is_verified: z.boolean().default(false),
     }).parse(request.body);
+
+    if (body.is_verified && !canVerifyDestination(request.gerejiUser)) {
+      return reply.status(403).send({ error: 'Only Owners, Admins, or Finance officers can create a pre-verified payment destination' });
+    }
 
     const tenantId = request.gerejiUser.tenant_id;
     const actorId = request.gerejiUser.sub;
@@ -178,5 +251,29 @@ export async function industriesRoutes(server: FastifyInstance) {
       return res.rows[0];
     });
     return reply.status(201).send({ destination: created });
+  });
+
+  server.patch('/payment-destinations/:id/verify', async (request, reply) => {
+    if (!canVerifyDestination(request.gerejiUser)) {
+      return reply.status(403).send({ error: 'Only Owners, Admins, or Finance officers can verify payment destinations' });
+    }
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const { is_verified } = z.object({ is_verified: z.boolean() }).parse(request.body);
+    const tenantId = request.gerejiUser.tenant_id;
+    const actorId = request.gerejiUser.sub;
+
+    const updated = await withTenant(tenantId, async (trx) => {
+      const res = await sql<any>`
+        UPDATE gereji_payment_destinations
+        SET is_verified = ${is_verified},
+            verified_by = ${is_verified ? actorId : null}::uuid,
+            verified_at = ${is_verified ? new Date().toISOString() : null}::timestamptz
+        WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid AND is_active = true
+        RETURNING *
+      `.execute(trx);
+      return res.rows[0];
+    });
+    if (!updated) return reply.status(404).send({ error: 'Payment destination not found' });
+    return { destination: updated };
   });
 }

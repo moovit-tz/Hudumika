@@ -7,14 +7,14 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { computeQuoteLine, computeQuoteTotals } from '../lib/anga-quote-costing.js';
 
 /**
- * Gereji port, Milestone 3 — ANGA RFQ intake + quote engine. Ported from the
- * standalone Gereji app's anga_rfq/anga_quote routes, with real validated
+ * Gulax port, Milestone 3 — ANGA RFQ intake + quote engine. Ported from the
+ * standalone Gulax app's anga_rfq/anga_quote routes, with real validated
  * status transitions (the source app's PATCH endpoint accepted any field
  * including status with no state-machine guard at all — elevated to match
- * every other ANGA/Gereji workflow in this codebase, not a literal port).
+ * every other ANGA/Gulax workflow in this codebase, not a literal port).
  */
 
-// Hudumika's and the Gereji app's RFQ states together (migration 948).
+// Hudumika's and the Gulax app's RFQ states together (migration 948).
 const RFQ_TRANSITIONS: Record<string, string[]> = {
   new: ['sourcing', 'quoted', 'lost', 'expired', 'cancelled'], sourcing: ['quoted', 'lost', 'expired', 'cancelled'],
   quoted: ['won', 'lost', 'expired', 'closed'], won: ['closed'], lost: [], expired: [], closed: [], cancelled: [],
@@ -35,7 +35,7 @@ async function nextNumber(trx: Transaction<Database>, tenantId: string, table: '
 export async function gerejiAngaQuotesRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
-  // Writes need a manager or above (the Gereji app's manage:anga).
+  // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
       return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });

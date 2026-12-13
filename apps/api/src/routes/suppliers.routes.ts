@@ -1,6 +1,7 @@
 import { requireAnyEntitlement } from '../middleware/entitlement.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { SUPPLIER_CATEGORY } from './gereji-supplier-crm.routes.js';
 import { withTenant } from '../db/client.js';
 import type { Transaction } from 'kysely';
 import type { Database } from '../db/client.js';
@@ -33,7 +34,8 @@ const supplierSchema = z.object({
   city: z.string().max(100).optional(),
   country: z.string().max(100).optional(),
   tax_id: z.string().max(50).optional(),
-  category: z.enum(['port_services', 'customs', 'freight', 'warehouse', 'transport', 'consulting', 'utility', 'other']).optional(),
+  // Gulax's garage/industry categories (migration 1011) share this column with FinOps' own.
+  category: SUPPLIER_CATEGORY.optional(),
   currency: z.string().max(10).optional(),
   payment_terms: z.enum(['cod', 'net_15', 'net_30', 'net_60', 'net_90', 'prepaid']).optional(),
   status: z.enum(['active', 'inactive', 'blocked']).optional(),

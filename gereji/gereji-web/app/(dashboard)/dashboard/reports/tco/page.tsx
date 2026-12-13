@@ -3,8 +3,13 @@ import { TrendingUp } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { fleetTco, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
 import { formatCurrency } from "@/lib/utils"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Fleet TCO & fuel" }
+export const metadata = buildPageMetadata({
+  title: "Running costs & fuel",
+  description: "Lifetime running costs, cost per km or hour, and fuel use across your fleet and equipment.",
+  index: false,
+})
 
 export default async function TcoReportPage({ searchParams }: { searchParams: Promise<{ class?: string }> }) {
   const sp = await searchParams
@@ -17,11 +22,11 @@ export default async function TcoReportPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Header title="TCO & fuel" />
+      <Header title="Running costs & fuel" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">Fleet <span className="jc-page-title-accent">TCO &amp; fuel</span></h1>
+            <h2 className="jc-page-title">Running costs <span className="jc-page-title-accent">&amp; fuel</span></h2>
             <p className="jc-page-sub">Lifetime cost per asset: recorded costs, fuel fills and invoices for its workshop vehicle (net of VAT), less recoveries and disposal proceeds. Deposits and loan principal are not costs. Per-unit cost uses only the use since the asset was taken on.</p>
           </div>
           <div className="jc-page-actions">
@@ -36,8 +41,8 @@ export default async function TcoReportPage({ searchParams }: { searchParams: Pr
           <div className="g-card g-empty">
             <span className="g-empty-icon"><TrendingUp size={22} /></span>
             <div className="g-empty-title">No assets to report on</div>
-            <p className="g-empty-desc">Open asset passports and log fuel and costs; this report adds them up.</p>
-            <Link href="/dashboard/assets" className="g-btn g-btn-primary">Asset passports</Link>
+            <p className="g-empty-desc">Add equipment and log its fuel and costs; this report adds them up.</p>
+            <Link href="/dashboard/assets" className="g-btn g-btn-primary">Fleet &amp; Equipment</Link>
           </div>
         ) : <>
           <div className="bld-kpi-grid" style={{ marginBottom: 16 }}>

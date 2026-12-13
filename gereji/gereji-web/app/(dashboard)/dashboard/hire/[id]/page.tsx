@@ -8,8 +8,13 @@ import { getMoneyAccounts } from "@/lib/data/financing"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { formatCurrency } from "@/lib/utils"
 import { HireActions } from "./hire-actions"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Hire contract" }
+export const metadata = buildPageMetadata({
+  title: "Hire contract",
+  description: "Hire contract for Gulax equipment & fleet hire contracts, rate cards, and deposits.",
+  index: false,
+})
 const dt = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—")
 const EVENT: Record<string, string> = {
   reserved: "Reserved", extended: "Extended", deposit_received: "Deposit received", out: "Went out", returned: "Returned", damage_assessed: "Damage assessed",
@@ -36,10 +41,12 @@ export default async function HireContractPage({ params }: { params: Promise<{ i
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/hire" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Hire</Link>
-          <h1 className="jc-page-title">{c.contract_number} · {asset.name}</h1>
+          <h2 className="jc-page-title">{c.contract_number} · {asset.name}</h2>
           <p className="jc-page-sub">{customer.name}{customer.phone ? ` · ${customer.phone}` : ""} · <span className={`g-badge ${HIRE_STATUS[c.status]?.[1] ?? "g-badge-gray"}`}>{HIRE_STATUS[c.status]?.[0] ?? c.status}</span>
             {c.status === "out" && new Date(c.agreed_end) < new Date() && <span className="g-badge g-badge-red" style={{ marginLeft: 6 }}>Overdue since {dt(c.agreed_end)}</span>}</p>
-        </div></div></div>
+        </div>
+        {c.status === "reserved" && <div className="jc-page-actions"><Link href={`/dashboard/hire/${c.id}/edit`} className="g-btn g-btn-outline">Edit reservation</Link></div>}
+        </div></div>
 
         <div className="est-grid">
           <div style={{ display: "grid", gap: 16, minWidth: 0, alignContent: "start" }}>

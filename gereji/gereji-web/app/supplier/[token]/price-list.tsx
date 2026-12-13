@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { Plus, Pencil } from "lucide-react"
 import { addListing, updateListing, type ListingInput } from "./actions"
+import { NumberInput } from "@/components/ui/number-input"
 
 export type Listing = {
   id: string; name: string; part_number: string | null; brand: string | null; category: string | null; description: string | null
@@ -46,9 +47,9 @@ export function PriceList({ token, currency, listings }: { token: string; curren
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Category</span><input name="category" maxLength={80} defaultValue={l?.category ?? ""} placeholder="e.g. Brakes" className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Condition</span>
         <select name="condition" defaultValue={l?.condition ?? "new"} className="g-input">{CONDITIONS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
-      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Unit price ({currency})</span><input name="unit_price" type="number" required min={0} step="0.01" defaultValue={l?.unit_price} className="g-input" /></label>
-      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Quantity available</span><input name="available_qty" type="number" min={0} step={1} defaultValue={l?.available_qty ?? ""} placeholder="Leave blank if unsure" className="g-input" /></label>
-      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Lead time (days)</span><input name="lead_time_days" type="number" min={0} max={365} step={1} defaultValue={l?.lead_time_days ?? ""} placeholder="0 = same day" className="g-input" /></label>
+      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Unit price ({currency})</span><NumberInput name="unit_price" required min={0} step="0.01" defaultValue={l?.unit_price} className="g-input" /></label>
+      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Quantity available</span><NumberInput name="available_qty" min={0} step={1} defaultValue={l?.available_qty ?? ""} placeholder="Leave blank if unsure" className="g-input" /></label>
+      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Lead time (days)</span><NumberInput name="lead_time_days" min={0} max={365} step={1} defaultValue={l?.lead_time_days ?? ""} placeholder="0 = same day" className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0, gridColumn: "1 / -1" }}><span className="g-label">Notes for the garage</span><textarea name="description" maxLength={2000} rows={2} defaultValue={l?.description ?? ""} className="g-input" /></label>
       <span style={{ display: "flex", gap: 8, gridColumn: "1 / -1" }}>
         <button className="g-btn g-btn-primary" disabled={pending}>{pending ? "Saving…" : l ? "Save changes" : "Add part"}</button>

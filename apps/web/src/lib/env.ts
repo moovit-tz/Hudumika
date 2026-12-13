@@ -20,6 +20,6 @@ export const ENV = {
   LEXCORE_URL: trimmed(vite ? vite.VITE_LEXCORE_URL : process.env.NEXT_PUBLIC_LEXCORE_URL),
   NGAO_URL: trimmed(vite ? vite.VITE_NGAO_URL : process.env.NEXT_PUBLIC_NGAO_URL),
   STRIDE_URL: trimmed(vite ? vite.VITE_STRIDE_URL : process.env.NEXT_PUBLIC_STRIDE_URL),
-  GEREJI_URL: trimmed(vite ? vite.VITE_GEREJI_URL : process.env.NEXT_PUBLIC_GEREJI_URL),
+  GEREJI_URL: trimmed(vite ? (vite.VITE_GULAX_URL ?? vite.VITE_GEREJI_URL) : (process.env.NEXT_PUBLIC_GULAX_URL ?? process.env.NEXT_PUBLIC_GEREJI_URL)),
   MAPBOX_TOKEN: trimmed(vite ? vite.VITE_MAPBOX_TOKEN : process.env.NEXT_PUBLIC_MAPBOX_TOKEN),
 };

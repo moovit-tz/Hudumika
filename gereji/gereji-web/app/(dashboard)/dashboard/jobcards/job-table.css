@@ -24,7 +24,7 @@
 /* header */
 .jc-list-card .jc-list-table:not(#\#) th {
   height: 44px;
-  padding: 0 14px !important;
+  padding: 0 10px !important;
   background: transparent !important;
   border: 0 !important;
   border-bottom: 1px solid var(--g-border) !important;
@@ -41,15 +41,17 @@
 /* rows: flat, one hairline between them */
 .jc-list-card .jc-list-table:not(#\#) tbody tr,
 .jc-list-card .jc-list-table:not(#\#) tbody tr:nth-child(n) {
+  display: table-row !important;
   height: 60px;
   background: transparent !important;
   box-shadow: none !important;
   transition: background-color .12s ease;
 }
 .jc-list-card .jc-list-table:not(#\#) td {
+  display: table-cell !important;
   height: 60px;
-  padding: 0 14px !important;
-  vertical-align: middle;
+  padding: 0 10px !important;
+  vertical-align: middle !important;
   background: transparent !important;
   border: 0 !important;
   border-bottom: 1px solid var(--g-row-line, var(--g-border)) !important;
@@ -80,6 +82,37 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .jc-list-card .jc-number-link:not(#\#):hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* clickable entity links across vehicle, customer, work and phone cells */
+.jc-list-card .jc-entity-link:not(#\#) {
+  color: inherit !important;
+  text-decoration: none;
+  cursor: pointer;
+}
+.jc-list-card .jc-entity-link:not(#\#):hover .jc-plate,
+.jc-list-card a.jc-customer.jc-entity-link:not(#\#):hover,
+.jc-list-card .jc-desc-link:not(#\#):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jc-list-card .jc-desc-link:not(#\#) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jc-list-card .jc-mech-link:not(#\#) {
+  display: block;
+  color: var(--g-text-muted) !important;
+  font-size: 12px !important;
+  text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.jc-list-card .jc-mech-link:not(#\#):hover {
+  color: var(--g-text) !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 /* vehicle: neutral logo tile, plate on top, make · model · km beneath */
 .jc-list-card .jc-vehicle-cell:not(#\#) { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -157,7 +190,8 @@
   content: ""; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
   background: var(--dot) !important; opacity: 1;
 }
-.jc-list-card .jc-list-table .g-badge-green:not(#\#)  { --dot: #2f9e6b; }
+.jc-list-card .jc-list-table .g-badge-green:not(#\#)  { --dot: #16a34a; }
+[data-theme="dark"] .jc-list-card .jc-list-table .g-badge-green:not(#\#)  { --dot: #22c55e; }
 .jc-list-card .jc-list-table .g-badge-blue:not(#\#)   { --dot: #4a86c5; }
 .jc-list-card .jc-list-table :is(.g-badge-yellow, .g-badge-amber):not(#\#) { --dot: #d3a21c; }
 .jc-list-card .jc-list-table .g-badge-orange:not(#\#) { --dot: #e07a2e; }
@@ -198,3 +232,38 @@
   .jc-list-card .jc-list-table:not(#\#) { min-width: 860px; }
   .jc-list-card .jc-pagination:not(#\#) { padding: 10px 12px; }
 }
+
+/* KPI stage strip: clean count + label without wide middle gap */
+.jc-viewport-shell .jc-kpi-pill:not(#\#) {
+  justify-content: flex-start !important;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.jc-viewport-shell .jc-kpi-pill:not(#\#) .jc-kpi-val {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.jc-viewport-shell .jc-kpi-pill:not(#\#) .jc-kpi-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* dates: keep inside table-cell alignment without cutting off year */
+.jc-list-card .jc-list-table:not(#\#) td.jc-date,
+.jc-list-card .jc-list-table:not(#\#) th:nth-last-child(2),
+.jc-list-card .jc-list-table:not(#\#) th:nth-last-child(3) {
+  overflow: visible !important; text-overflow: clip !important; text-transform: none !important; letter-spacing: normal !important;
+}
+.jc-list-card .jc-next { display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.jc-list-card .jc-next-day { color: var(--g-text); font-weight: 600; }
+.jc-list-card .jc-next-sub { font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; }
+.jc-list-card .jc-next-sub.is-late { color: var(--st-red, #b02840); font-weight: 600; }
+.jc-list-card .jc-next-set { font-size: 12.5px; font-weight: 600; color: var(--g-text-muted); text-decoration: underline dotted; text-underline-offset: 3px; }
+.jc-list-card .jc-next-set:hover { color: var(--g-text); }
+@media (max-width: 1024px) { .jc-list-card .jc-list-table:not(#\#) { min-width: 980px; } }

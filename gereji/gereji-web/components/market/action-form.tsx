@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 /**
  * Small inline forms for the marketplaces' step-by-step actions: one button opens a form, the form
@@ -35,7 +36,7 @@ export function Action({ label, icon, variant = "outline", children, run, submit
 }
 
 export const Field = ({ label, ...p }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
-  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><input className="g-input" {...p} /></label>
+  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span>{p.type === "number" ? <NumberInput className="g-input" {...(({ type: _t, value, defaultValue, ...r }) => ({ ...r, value: value as string | number | undefined, defaultValue: defaultValue as string | number | undefined }))(p)} /> : <input className="g-input" {...p} />}</label>
 )
 export const Text = ({ label, ...p }: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><textarea className="g-input" rows={3} {...p} /></label>

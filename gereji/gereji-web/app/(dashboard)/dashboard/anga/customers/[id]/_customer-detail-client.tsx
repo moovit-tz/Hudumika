@@ -96,7 +96,7 @@ export function AngaCustomerDetail({ customer, initialFleet, canManage }: {
 
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title" style={{ fontSize: 20 }}>Fleet <span className="jc-page-title-accent">Registry</span>.</h1>
+            <h2 className="jc-page-title" style={{ fontSize: 20 }}>Fleet <span className="jc-page-title-accent">Registry</span>.</h2>
             <p className="jc-page-sub">{fleet.length} aircraft</p>
           </div>
           {canManage && (

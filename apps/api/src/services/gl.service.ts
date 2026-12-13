@@ -39,7 +39,7 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   // distinct from 1100 so it doesn't get reported as money due now.
   // Backfilled to existing tenants by migration 738.
   { code: '1130', name: 'Retention Receivable', type: 'ASSET', subtype: 'CURRENT_ASSET', normalBalance: 'DEBIT' },
-  // Customer loans (FinOps lending, Gereji financing): Dr on disbursement, Cr by the principal
+  // Customer loans (FinOps lending, Gulax financing): Dr on disbursement, Cr by the principal
   // part of each repayment. Backfilled to existing tenants by migration 961.
   { code: '1140', name: 'Loans Receivable (Customer Financing)', type: 'ASSET', subtype: 'CURRENT_ASSET', normalBalance: 'DEBIT' },
   { code: '1200', name: 'Prepaid Expenses', type: 'ASSET', subtype: 'CURRENT_ASSET', normalBalance: 'DEBIT' },
@@ -65,10 +65,10 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '2150', name: 'Customer Credits Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2160', name: 'Gift Card Liability', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2170', name: 'Loyalty Points Liability', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
-  // Refundable deposits held (Gereji hire): Cr when received, Dr when applied to the invoice
+  // Refundable deposits held (Gulax hire): Cr when received, Dr when applied to the invoice
   // or refunded. Backfilled to existing tenants by migration 962.
   { code: '2180', name: 'Customer Deposits Held', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
-  // Gereji insurance marketplace: premium a distributor collected and still owes the insurer.
+  // Gulax insurance marketplace: premium a distributor collected and still owes the insurer.
   // Backfilled to existing tenants by migration 994 (as are 4620, 4630, 5720 and 5730).
   { code: '2190', name: 'Insurance Premiums Held for Insurers', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },
   { code: '2200', name: 'VAT Output (Payable)', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', normalBalance: 'CREDIT' },

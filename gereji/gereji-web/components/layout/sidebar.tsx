@@ -55,6 +55,7 @@ function buildNav(modules: Modules, role: string, workspace: Workspace): NavSect
   if (workspace === "marketplace") {
     const items: NavItem[] = [
       { href: "/dashboard/store",            label: "Overview",   Icon: ShoppingBag,  exact: true,  permission: "view:marketplace"   },
+      { href: "/dashboard/store/pos",        label: "POS", Icon: CreditCard, exact: false, permission: "view:marketplace"   },
       { href: "/dashboard/store/products",   label: "Products",   Icon: Package,      exact: false, permission: "view:marketplace"   },
       { href: "/dashboard/store/categories", label: "Categories", Icon: Tag,          exact: false, permission: "manage:marketplace" },
       { href: "/dashboard/store/orders",     label: "Orders",     Icon: ShoppingCart, exact: false, permission: "view:marketplace"   },

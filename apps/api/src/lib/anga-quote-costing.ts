@@ -1,5 +1,5 @@
 /**
- * ANGA quote cost build-up — ported from the standalone Gereji app's
+ * ANGA quote cost build-up — ported from the standalone Gulax app's
  * lib/anga/quote-costing.ts. Pure, no I/O. All *_minor fields are integer
  * minor units (never floats) — the quote total is always the sum of line
  * sell prices computed here, never a separately-entered figure that could

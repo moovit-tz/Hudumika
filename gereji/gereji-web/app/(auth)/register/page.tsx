@@ -1,7 +1,12 @@
 import { GulaxWordmark } from "@/components/ui/gulax-wordmark"
 import Link from "next/link"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Create an account" }
+export const metadata = buildPageMetadata({
+  title: "Create Account",
+  description: "Register for a Gulax workspace account powered by Ondi identity.",
+  index: false,
+})
 
 /**
  * Gulax has no accounts of its own. A business creates its workspace in

@@ -3,7 +3,7 @@ import { headers } from "next/headers"
 import { readSessionToken } from "./session-token"
 
 /**
- * Gereji's only data source: Hudumika's API, called as the signed-in user
+ * Gulax's only data source: Hudumika's API, called as the signed-in user
  * with their Ondi access token. Hudumika enforces everything (tenant,
  * role, the 'gereji' entitlement, Ondi scopes, RLS), so nothing here filters
  * by company: a token only ever sees its own workspace.

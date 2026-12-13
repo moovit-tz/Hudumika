@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Gereji catalogue ingestion — the pure part (no database):
+ * Gulax catalogue ingestion — the pure part (no database):
  * CSV parsing, column mapping, per-row validation/normalisation and a stable
  * content hash, so a rerun of the same feed is recognised row by row.
  * gereji-catalog.routes.ts stages, applies and rolls back batches with it.

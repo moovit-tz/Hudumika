@@ -3,7 +3,10 @@
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
-import { Plane, Plus, Search } from "lucide-react"
+import Link from "next/link"
+import { Plane, Plus, Search, Pencil } from "lucide-react"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { NumberInput } from "@/components/ui/number-input"
 
 type AngaPart = {
   id: string
@@ -75,7 +78,7 @@ export function AngaCatalogue({ initialParts, canManage }: { initialParts: AngaP
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Aviation Parts <span className="jc-page-title-accent">Catalogue</span>.</h1>
+            <h2 className="jc-page-title">Aviation Parts <span className="jc-page-title-accent">Catalogue</span>.</h2>
             <p className="jc-page-sub">{parts.length} part{parts.length === 1 ? "" : "s"}</p>
           </div>
           {canManage && (
@@ -138,7 +141,7 @@ export function AngaCatalogue({ initialParts, canManage }: { initialParts: AngaP
                 </div>
                 <div className="g-form-group">
                   <label className="g-label">Lead Time (days)</label>
-                  <input className="g-input" type="number" min="0" value={form.leadTimeDays}
+                  <NumberInput className="g-input" min="0" value={form.leadTimeDays}
                     onChange={e => setForm(f => ({ ...f, leadTimeDays: e.target.value }))} />
                 </div>
                 <div className="g-form-group" style={{ gridColumn: "1/-1", display: "flex", gap: 20, flexWrap: "wrap" }}>
@@ -179,7 +182,7 @@ export function AngaCatalogue({ initialParts, canManage }: { initialParts: AngaP
               <table className="g-table">
                 <thead>
                   <tr>
-                    <th>PN</th><th>Description</th><th>Manufacturer</th><th>ATA</th><th>UOM</th><th>Flags</th>
+                    <th>PN</th><th>Description</th><th>Manufacturer</th><th>ATA</th><th>UOM</th><th>Flags</th>{canManage && <th aria-label="Actions" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -198,6 +201,10 @@ export function AngaCatalogue({ initialParts, canManage }: { initialParts: AngaP
                         {p.exportControlled && <span className="g-badge g-badge-gray">Export-ctrl</span>}
                         {p.certificateRequired && <span className="g-badge g-badge-orange" style={{ marginLeft: 6 }}>Cert required</span>}
                       </td>
+                      {canManage && <td><div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                        <Link href={`/dashboard/anga/parts/${p.id}/edit`} className="g-btn g-btn-ghost g-btn-sm"><Pencil size={13} /> Edit</Link>
+                        <DeleteRecordButton endpoint={`/api/anga/parts/${p.id}`} confirmText={`Delete ${p.pn}? Parts already in stock, quotes, RFQs or receipts can't be deleted.`} />
+                      </div></td>}
                     </tr>
                   ))}
                 </tbody>

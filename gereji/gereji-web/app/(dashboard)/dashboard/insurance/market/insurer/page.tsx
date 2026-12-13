@@ -4,8 +4,13 @@ import { Header } from "@/components/layout/header"
 import { getProvider, listProducts, listDistributors, COVER_LABEL } from "@/lib/data/insurance-market"
 import { formatCurrency } from "@/lib/utils"
 import { ProviderForm, PublishToggle, NewProduct, ProductAction, AuthoriseDistributor } from "./insurer-setup"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Insurer set-up" }
+export const metadata = buildPageMetadata({
+  title: "Insurer set-up",
+  description: "Insurer set-up workspace for Gulax Cover underwriting, policies, and claims.",
+  index: false,
+})
 
 const VERIFY: Record<string, [string, string]> = { unverified: ["Not verified", "g-badge-gray"], pending: ["Awaiting platform verification", "g-badge-yellow"], verified: ["Verified", "g-badge-green"], rejected: ["Verification rejected", "g-badge-red"] }
 
@@ -19,7 +24,7 @@ export default async function InsurerSetupPage() {
       <main className="g-main">
         <Link href="/dashboard/insurance/market" className="g-btn g-btn-ghost" style={{ marginBottom: 8 }}><ArrowLeft size={15} /> Insurance marketplace</Link>
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <h1 className="jc-page-title">Insurer <span className="jc-page-title-accent">set-up</span></h1>
+          <h2 className="jc-page-title">Insurer <span className="jc-page-title-accent">set-up</span></h2>
           <p className="jc-page-sub">For workspaces that underwrite cover. Distributors see you only once the platform has verified your licence and you have published.</p>
         </div></div></div>
 

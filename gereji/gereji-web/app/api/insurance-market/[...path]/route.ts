@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Insurance marketplace (Hudumika /v1/gereji/insurance-market/*). Parties, roles and consent are enforced there. */
+/** Insurance marketplace (Hudumika /v1/gulax/insurance-market/*). Parties, roles and consent are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/insurance-market/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/insurance-market/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

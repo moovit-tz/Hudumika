@@ -5,8 +5,13 @@ import { can } from "@/lib/permissions"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { getDiagram } from "@/lib/data/diagrams"
 import { DiagramViewer } from "./viewer"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Parts diagram" }
+export const metadata = buildPageMetadata({
+  title: "Parts diagram",
+  description: "Parts diagram workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 export default async function DiagramPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ model?: string }> }) {
   const { id } = await params

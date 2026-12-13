@@ -7,8 +7,13 @@ import { Header } from "@/components/layout/header"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { getEstimate } from "@/lib/data/estimates"
 import { EstimateClient, ESTIMATE_BADGE } from "./estimate-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Estimate" }
+export const metadata = buildPageMetadata({
+  title: "Estimate",
+  description: "Estimate workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 export default async function EstimatePage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -25,7 +30,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
           <div className="jc-page-head-inner">
             <div>
               <Link href="/dashboard/estimates" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Estimates</Link>
-              <h1 className="jc-page-title">{estimate.estimate_number} <span className="jc-page-title-accent">rev {estimate.revision}</span></h1>
+              <h2 className="jc-page-title">{estimate.estimate_number} <span className="jc-page-title-accent">rev {estimate.revision}</span></h2>
               <p className="jc-page-sub">
                 {estimate.kind === "supplementary" ? "Supplementary estimate · " : ""}
                 {badge?.label ?? estimate.status}

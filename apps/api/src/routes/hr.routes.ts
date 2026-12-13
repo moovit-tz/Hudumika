@@ -4713,6 +4713,7 @@ export async function hrRoutes(fastify: FastifyInstance) {
         let q = trx.selectFrom('crm_tasks')
           .select(['id', 'title', 'subject_type', 'subject_id', 'done', 'assigned_to', 'created_by'])
           .where('tenant_id', '=', user.tenant_id)
+          .where('subject_type', 'in', ['deal', 'lead'])
           .where('done', '=', false)
           .orderBy('created_at', 'desc')
           .limit(30);

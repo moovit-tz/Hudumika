@@ -49,7 +49,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   'tuma': { prefixes: ['/tuma'] },
   'lexcore': { prefixes: ['/lexcore'] },
   'ngao': { prefixes: ['/ngao'] },
-  'gereji': { prefixes: ['/gereji'] },
+  'gereji': { prefixes: ['/gulax', '/gereji'] },
   'zentra': { prefixes: ['/zentra'] },
   'pulse': { prefixes: ['/pulse'] },
   'calendar': { prefixes: ['/calendar'] },

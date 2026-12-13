@@ -9,7 +9,7 @@ import {
 } from '../lib/gereji-catalog-import.js';
 
 /**
- * Gereji reference catalogue (migrations 943 + 949), /v1/gereji/catalog.
+ * Gulax reference catalogue (migrations 943 + 949), /v1/gereji/catalog.
  *
  * Imports are two-step: POST /imports/preview validates and stages rows
  * (nothing written to the catalogue), POST /imports/:id/apply writes them,
@@ -48,7 +48,7 @@ const VPIC_TYPES: [string, string][] = [['car', 'car'], ['mpv', 'car'], ['truck'
 const FREE_LICENCE = /^(cc0|cc[- ]by(-sa)?[- ]?\d(\.\d)?|cc[- ]by(-sa)?|public domain|pd\b|pd-)/i;
 
 async function fetchJson(url: string, timeoutMs = 20000): Promise<any> {
-  const res = await fetch(url, { headers: { 'user-agent': 'Hudumika-Gereji-Catalogue/1.0 (catalogue import)', accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+  const res = await fetch(url, { headers: { 'user-agent': 'Hudumika-Gulax-Catalogue/1.0 (catalogue import)', accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new HttpError(502, `Source answered ${res.status} for ${new URL(url).host}`);
   return res.json();
 }

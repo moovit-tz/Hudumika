@@ -5,8 +5,13 @@ import { formatCurrency } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import { listEstimates } from "@/lib/data/estimates"
 import { ESTIMATE_BADGE } from "./[id]/estimate-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Estimates" }
+export const metadata = buildPageMetadata({
+  title: "Estimates",
+  description: "Estimates workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 const FILTERS = [["", "All"], ["draft", "Drafts"], ["sent", "Awaiting customer"], ["approved,partially_approved", "Approved"], ["converted", "Job opened"], ["rejected,expired", "Declined / expired"]] as const
 
@@ -25,7 +30,7 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
             <div>
-              <h1 className="jc-page-title">Estimates</h1>
+              <h2 className="jc-page-title">Estimates</h2>
               <p className="jc-page-sub">Quote first, then open the job at the price the customer approved.</p>
             </div>
             <div className="jc-page-actions">
@@ -60,9 +65,31 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
                     const b = ESTIMATE_BADGE[e.status] ?? { label: e.status, cls: "g-badge-gray" }
                     return (
                       <tr key={e.id}>
-                        <td><Link href={`/dashboard/estimates/${e.id}`} className="g-link">{e.estimate_number}</Link>{e.revision > 1 && <span className="g-td-sm"> rev {e.revision}</span>}{e.kind === "supplementary" && <span className="g-td-sm"> · supplementary</span>}</td>
-                        <td><span className="g-plate-pill">{e.registration}</span> <span className="g-td-sm">{[e.make, e.model].filter(Boolean).join(" ")}</span></td>
-                        <td>{e.customer_name ?? "—"}</td>
+                        <td>
+                          <Link href={`/dashboard/estimates/${e.id}`} className="g-link">{e.estimate_number}</Link>
+                          {e.revision > 1 && <span className="g-td-sm"> rev {e.revision}</span>}
+                          {e.kind === "supplementary" && <span className="g-td-sm"> · supplementary</span>}
+                          {e.job_card_id && (
+                            <div>
+                              <Link href={`/dashboard/jobcards/${e.job_card_id}`} className="g-td-sm" style={{ color: "var(--g-brand-text)" }}>
+                                Open job card
+                              </Link>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <Link href={`/dashboard/vehicles/${e.vehicle_id}`} style={{ color: "inherit", textDecoration: "none" }}>
+                            <span className="g-plate-pill">{e.registration}</span>{" "}
+                            <span className="g-td-sm">{[e.make, e.model].filter(Boolean).join(" ")}</span>
+                          </Link>
+                        </td>
+                        <td>
+                          {e.customer_id && e.customer_name ? (
+                            <Link href={`/dashboard/customers/${e.customer_id}`} className="g-link">{e.customer_name}</Link>
+                          ) : (
+                            e.customer_name ?? "—"
+                          )}
+                        </td>
                         <td className="g-td-muted">{e.line_count ?? 0}</td>
                         <td><span className={`g-badge ${b.cls}`}>{b.label}</span></td>
                         <td style={{ fontWeight: 700 }}>{formatCurrency(e.grand_total, currency)}</td>

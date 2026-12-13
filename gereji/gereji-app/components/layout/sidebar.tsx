@@ -148,14 +148,14 @@ export function Sidebar({ logoUrl, companyName, modules = {} }: {
             <>
               <Image
                 src="/gereji-icon.svg"
-                alt="Gereji"
+                alt="Gulax"
                 width={26}
                 height={26}
                 priority
                 unoptimized
                 className="g-sidebar-brand-icon"
               />
-              <span className="g-sidebar-brand-name">{companyName ?? "Gereji"}</span>
+              <span className="g-sidebar-brand-name">{companyName ?? "Gulax"}</span>
             </>
           )}
         </Link>

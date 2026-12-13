@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { PackageCheck, Plus, ChevronDown, ChevronRight, Check, ShieldAlert, X } from "lucide-react"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Receipt = {
   id: string
@@ -163,7 +164,7 @@ export function AngaReceiving({ initialReceipts, initialLines, stockUnits, suppl
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Goods <span className="jc-page-title-accent">Receiving</span>.</h1>
+            <h2 className="jc-page-title">Goods <span className="jc-page-title-accent">Receiving</span>.</h2>
             <p className="jc-page-sub">{receipts.length} receipt{receipts.length === 1 ? "" : "s"}{!canQuality && " · inspection sign-off requires QA permission"}</p>
           </div>
           {canManage && (
@@ -208,7 +209,7 @@ export function AngaReceiving({ initialReceipts, initialLines, stockUnits, suppl
                   </select>
                   <input className="g-input" placeholder="Serial (if any)" value={line.serial} onChange={e => updateLine(i, { serial: e.target.value })} />
                   <input className="g-input" placeholder="Lot (if any)" value={line.lotNumber} onChange={e => updateLine(i, { lotNumber: e.target.value })} />
-                  <input className="g-input" type="number" min="1" placeholder="Qty" value={line.quantity} onChange={e => updateLine(i, { quantity: e.target.value })} />
+                  <NumberInput className="g-input" min="1" placeholder="Qty" value={line.quantity} onChange={e => updateLine(i, { quantity: e.target.value })} />
                   <select className="g-select" value={line.condition} onChange={e => updateLine(i, { condition: e.target.value })}>
                     <option value="NE">NE — new</option>
                     <option value="NS">NS — new surplus</option>

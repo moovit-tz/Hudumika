@@ -1,6 +1,6 @@
 /**
  * ANGA hire-reservation double-booking check — ported verbatim from the
- * standalone Gereji app's lib/anga/reservation-overlap.ts. Pure, no I/O.
+ * standalone Gulax app's lib/anga/reservation-overlap.ts. Pure, no I/O.
  *
  * The source app stood this in for a real exclusion constraint because
  * SQLite has neither the feature nor a range type. Hudumika runs real

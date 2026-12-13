@@ -3,8 +3,15 @@ import { Header } from "@/components/layout/header"
 import { RecordForm } from "@/components/ui/record-form"
 import { getRecall } from "@/lib/data/recalls"
 import { HudumikaError } from "@/lib/hudumika/client"
+import { buildPageMetadata } from "@/lib/seo"
 
 const SEVERITY = ["safety", "quality", "regulatory", "precautionary"].map(s => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))
+
+export const metadata = buildPageMetadata({
+  title: "Edit Recall Campaign",
+  description: "Modify manufacturer recall applicability, remedy actions, and affected serial ranges.",
+  index: false,
+})
 
 export default async function EditRecallPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

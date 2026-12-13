@@ -21,7 +21,7 @@ export default async function ComponentHistoryPage({ params }: { params: Promise
       <Header title={h.component.component_name} />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <Link href={`/dashboard/assets/${id}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Passport</Link>
+          <Link href={`/dashboard/assets/${id}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Service record</Link>
           <h1 className="jc-page-title">{h.component.component_name}</h1>
           <p className="jc-page-sub"><span className="g-mono">{h.component.position_code}</span> · S/N <span className="g-mono">{h.component.serial_number}</span> · {h.component.hours_since_new.toLocaleString("en-GB")} h since new</p>
         </div></div></div>

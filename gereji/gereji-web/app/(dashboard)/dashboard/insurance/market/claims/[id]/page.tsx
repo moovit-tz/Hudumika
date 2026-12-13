@@ -9,8 +9,13 @@ import { listJobCards } from "@/lib/data/job-cards"
 import { listInvoices } from "@/lib/data/invoices"
 import { formatCurrency } from "@/lib/utils"
 import { AddEvidence, RequestEvidence, Assess, DecideClaim, StartRepair, LinkInvoice, PayClaim, Receive, Dispute, CloseClaim, WithdrawClaim } from "./claim-actions"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Insurance claim" }
+export const metadata = buildPageMetadata({
+  title: "Insurance claim",
+  description: "Insurance claim workspace for Gulax Cover underwriting, policies, and claims.",
+  index: false,
+})
 
 const EVENT: Record<string, string> = {
   claim_reported: "Claim reported", evidence_requested: "Insurer asked for evidence", evidence_added: "Evidence added", assessed: "Assessment recorded",
@@ -41,7 +46,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
         <Link href="/dashboard/insurance/market" className="g-btn g-btn-ghost" style={{ marginBottom: 8 }}><ArrowLeft size={15} /> Insurance marketplace</Link>
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">Claim <span className="jc-page-title-accent">{c.claim_ref}</span></h1>
+            <h2 className="jc-page-title">Claim <span className="jc-page-title-accent">{c.claim_ref}</span></h2>
             <p className="jc-page-sub">{policy.holder_name} · {policy.asset_description}{policy.asset_identifier ? ` · ${policy.asset_identifier}` : ""} · policy {policy.policy_number} with {policy.insurer_name}</p>
           </div>
           <div className="jc-page-actions">

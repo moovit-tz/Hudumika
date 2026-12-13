@@ -26,6 +26,7 @@ const guess = (h: string, fields: string[]) => {
 export function ImportWorkspace({ initialImports, canManage }: { initialImports: Imp[]; canManage: boolean }) {
   const router = useRouter()
   const [imports, setImports] = useState(initialImports)
+  const [undoing, setUndoing] = useState<string | null>(null)
   const [kind, setKind] = useState<"models" | "parts" | "fitment">("parts")
   const [csv, setCsv] = useState("")
   const [fileName, setFileName] = useState("")
@@ -161,9 +162,16 @@ export function ImportWorkspace({ initialImports, canManage }: { initialImports:
                 <span className="g-td-sm">{i.kind} · {new Date(i.created_at).toLocaleString("en-GB")}</span>
                 <span className="g-td-sm">{i.rows_inserted} new · {i.rows_updated} changed · {i.rows_unchanged} same · {i.rows_rejected} rejected</span>
                 {i.status === "completed" && i.kind !== "images" && canManage && (
-                  <button type="button" className="g-btn g-btn-ghost g-btn-sm" style={{ justifySelf: "start" }} disabled={!!busy}
-                    onClick={async () => { if (!confirm("Undo this import? Records it added are removed and records it changed go back.")) return; setBusy(i.id); const d = await post(`imports/${i.id}/rollback`); setBusy(null); if (d) refresh() }}>
-                    <Undo2 size={14} /> Undo</button>
+                  undoing === i.id
+                    ? <div role="group" aria-label="Confirm undo" style={{ display: "grid", gap: 6 }}>
+                        <span className="g-td-sm">Records this import added are removed and records it changed go back.</span>
+                        <span style={{ display: "flex", gap: 6 }}>
+                          <button type="button" className="g-btn g-btn-danger g-btn-sm" disabled={!!busy} onClick={async () => { setBusy(i.id); const d = await post(`imports/${i.id}/rollback`); setBusy(null); setUndoing(null); if (d) refresh() }}>{busy === i.id ? "Undoing…" : "Undo import"}</button>
+                          <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setUndoing(null)}>Keep it</button>
+                        </span>
+                      </div>
+                    : <button type="button" className="g-btn g-btn-ghost g-btn-sm" style={{ justifySelf: "start" }} disabled={!!busy} onClick={() => setUndoing(i.id)}>
+                        <Undo2 size={14} /> Undo</button>
                 )}
               </div>
             ))}

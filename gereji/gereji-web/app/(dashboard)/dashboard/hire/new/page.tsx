@@ -4,8 +4,13 @@ import { Header } from "@/components/layout/header"
 import { listHireRates } from "@/lib/data/hire"
 import { listCustomers } from "@/lib/data/customers"
 import { NewHireForm } from "./new-hire-form"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "New hire" }
+export const metadata = buildPageMetadata({
+  title: "New hire",
+  description: "New hire for Gulax equipment & fleet hire contracts, rate cards, and deposits.",
+  index: false,
+})
 
 export default async function NewHirePage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const { asset } = await searchParams
@@ -16,7 +21,7 @@ export default async function NewHirePage({ searchParams }: { searchParams: Prom
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/hire" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Hire</Link>
-          <h1 className="jc-page-title">New <span className="jc-page-title-accent">hire</span></h1>
+          <h2 className="jc-page-title">New <span className="jc-page-title-accent">hire</span></h2>
           <p className="jc-page-sub">Reserve a unit for an agreed period. The unit can&apos;t be booked twice for the same time.</p>
         </div></div></div>
         {rates.length === 0

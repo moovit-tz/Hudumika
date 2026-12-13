@@ -61,8 +61,8 @@ export function GerejiJobCards() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/job-cards').catch(() => ({ jobCards: [] })),
-      apiFetch('/v1/gereji/vehicles').catch(() => ({ vehicles: [] })),
+      apiFetch('/v1/gulax/job-cards').catch(() => ({ jobCards: [] })),
+      apiFetch('/v1/gulax/vehicles').catch(() => ({ vehicles: [] })),
     ]).then(([j, v]) => {
       const liveJobs: JobCard[] = j.jobCards ?? [];
       const liveVeh: Vehicle[] = v.vehicles ?? [];
@@ -101,7 +101,7 @@ export function GerejiJobCards() {
     if (!fault.trim()) { showAlert('Describe the reported fault.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/job-cards', {
+      await apiFetch('/v1/gulax/job-cards', {
         method: 'POST',
         body: JSON.stringify({
           vehicle_id: vehicle.id, customer_id: vehicle.customer_id, reported_fault: fault.trim(),
@@ -122,7 +122,7 @@ export function GerejiJobCards() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/job-cards/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await apiFetch(`/v1/gulax/job-cards/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }
@@ -133,7 +133,7 @@ export function GerejiJobCards() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/job-cards/${id}/bill`, { method: 'POST' });
+      await apiFetch(`/v1/gulax/job-cards/${id}/bill`, { method: 'POST' });
       showAlert('Invoice created — view it in FinOps.', { variant: 'success' });
     } catch (e: any) { showAlert(e.message); }
   }

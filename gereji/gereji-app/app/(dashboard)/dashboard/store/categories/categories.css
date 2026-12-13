@@ -1,0 +1,469 @@
+/* Store Categories — Profile Directory + Live Metric Summary Panel.
+   Works identically in Gulax Classic and Atmosphere (light & dark). */
+
+.cat-shell {
+  display: grid;
+  grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* ── Left: Category Directory Card ─────────────────────────────────────── */
+.cat-dir-card:not(#\#) {
+  padding: 0 !important;
+  outline: 0 !important;
+  border: 1px solid var(--g-border) !important;
+  overflow: hidden;
+}
+
+.cat-dir-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.cat-dir-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+}
+
+.cat-dir-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-dir-list {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 2px;
+}
+
+.cat-dir-item:not(#\#) {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text);
+  text-align: left;
+  cursor: pointer;
+  transform: none !important;
+  transition: background-color .12s ease;
+}
+
+.cat-dir-item:not(#\#):hover {
+  background: var(--g-hover) !important;
+}
+
+.cat-dir-item.is-selected:not(#\#) {
+  background: var(--g-hover) !important;
+  box-shadow: inset 3px 0 0 var(--g-brand) !important;
+}
+
+.cat-dir-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--g-hover);
+  color: var(--g-text);
+  display: grid;
+  place-items: center;
+}
+
+.cat-dir-item.is-selected .cat-dir-icon {
+  color: var(--g-brand-text, var(--g-brand));
+}
+
+.cat-dir-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cat-dir-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-dir-desc {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-dir-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--g-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Right: Category Profile Card ──────────────────────────────────────── */
+.cat-prof-card:not(#\#) {
+  padding: 0 !important;
+  outline: 0 !important;
+  border: 1px solid var(--g-border) !important;
+  overflow: hidden;
+}
+
+.cat-prof-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 20px;
+  border-bottom: 1px solid var(--g-border);
+  flex-wrap: wrap;
+}
+
+.cat-prof-id {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cat-prof-avatar {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--g-hover);
+  color: var(--g-text);
+  display: grid;
+  place-items: center;
+}
+
+.cat-prof-title-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cat-prof-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cat-prof-name {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--g-text);
+}
+
+.cat-prof-slug {
+  font-size: 12px;
+  color: var(--g-text-muted);
+}
+
+.cat-prof-desc {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--g-text-muted);
+  line-height: 1.5;
+  max-width: 62ch;
+}
+
+.cat-prof-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cat-prof-btn:not(#\#) {
+  height: 36px;
+  min-height: 36px !important;
+  padding: 0 13px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--g-border) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text) !important;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transform: none !important;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+
+.cat-prof-btn:not(#\#):hover {
+  background: var(--g-hover) !important;
+  border-color: var(--g-text-muted) !important;
+}
+
+.cat-prof-btn-del:not(#\#) {
+  width: 36px;
+  padding: 0 !important;
+  justify-content: center;
+  color: var(--g-text-muted) !important;
+}
+
+.cat-prof-btn-del:not(#\#):hover {
+  background: rgba(210, 75, 69, 0.10) !important;
+  border-color: rgba(210, 75, 69, 0.35) !important;
+  color: #c83e39 !important;
+}
+
+/* Status pill */
+.cat-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--g-text);
+  white-space: nowrap;
+}
+
+.cat-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8b9099;
+}
+
+.cat-status.is-active::before {
+  background: #2f9e6b;
+}
+
+/* ── Metric Summary Grid inside Profile ────────────────────────────────── */
+.cat-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--g-border);
+}
+
+.cat-metric {
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--g-border);
+  min-width: 0;
+}
+
+.cat-metric:last-child {
+  border-right: 0;
+}
+
+.cat-metric-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--g-text-muted);
+}
+
+.cat-metric-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-metric-sub {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-metric-sub.is-warn {
+  color: #c87a19;
+}
+
+/* ── Products Section inside Profile ───────────────────────────────────── */
+.cat-prods-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px 10px;
+}
+
+.cat-prods-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--g-text);
+}
+
+.cat-prods-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  text-decoration: none;
+}
+
+.cat-prods-link:hover {
+  color: var(--g-text);
+}
+
+.cat-prods-list {
+  padding: 0 24px 16px;
+}
+
+.cat-prod-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--g-row-line, var(--g-border));
+  text-decoration: none;
+  color: var(--g-text);
+  transition: background-color .12s ease;
+}
+
+.cat-prod-row:last-child {
+  border-bottom: 0;
+}
+
+.cat-prod-row:hover {
+  background: var(--g-hover);
+}
+
+.cat-prod-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cat-prod-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-prod-sub {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-prod-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-prod-stock {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+}
+
+.cat-prod-stock.is-low {
+  color: #c87a19;
+  font-weight: 600;
+}
+
+.cat-prod-price {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+}
+
+.cat-prods-empty {
+  padding: 28px 24px 32px;
+  text-align: center;
+  color: var(--g-text-muted);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.cat-loading {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--g-text-muted);
+  font-size: 13px;
+}
+
+/* Tablet & Phone */
+@media (max-width: 980px) {
+  .cat-shell {
+    grid-template-columns: 1fr;
+  }
+  .cat-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cat-metric:nth-child(2) {
+    border-right: 0;
+  }
+  .cat-metric:nth-child(1),
+  .cat-metric:nth-child(2) {
+    border-bottom: 1px solid var(--g-border);
+  }
+}
+
+@media (max-width: 600px) {
+  .cat-prof-head {
+    padding: 16px;
+  }
+  .cat-metric {
+    padding: 14px 16px;
+  }
+  .cat-prods-head {
+    padding: 14px 16px 8px;
+  }
+  .cat-prods-list {
+    padding: 0 16px 12px;
+  }
+}

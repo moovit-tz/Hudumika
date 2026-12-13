@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gereji — Veylix Warm Glass UI + Geist headers and body
+   Gulax — Veylix Warm Glass UI + Geist headers and body
    ========================================================================== */
 
 :root {
@@ -73,9 +73,9 @@
   --row-lilac: rgba(192, 132, 252, 0.12);
   --row-peach: rgba(251, 146, 60, 0.12);
   --row-sand: rgba(215, 196, 170, 0.10);
-  --g-border: rgba(255, 255, 255, 0.09);
+  --g-border: rgba(255, 255, 255, 0.12);
   --g-text: #f3f2ec;
-  --g-text-muted: #9b9d92;
+  --g-text-muted: #acaea3;
   --g-brand: #ff9900;
   --g-brand-dark: #e68a00;
   --g-brand-ink: #1a1204;
@@ -182,7 +182,7 @@ code, pre, .g-mono, .g-plate-pill, .gms-clock-time {
 
 .svc-grid {
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)) !important;
   gap: 18px !important;
   margin-bottom: 0 !important;
 }
@@ -244,6 +244,13 @@ code, pre, .g-mono, .g-plate-pill, .gms-clock-time {
 .svc-welcome-name,
 .jc-page-title-accent {
   color: #ff9900 !important;
+}
+
+/* The name is part of the greeting: same face, size and weight, only the colour differs. */
+.svc-welcome-heading .svc-welcome-name {
+  font: inherit !important;
+  letter-spacing: inherit !important;
+  line-height: inherit !important;
 }
 
 /* Veylix Frosted Glass KPI Strip */
@@ -341,7 +348,8 @@ code, pre, .g-mono, .g-plate-pill, .gms-clock-time {
 }
 
 .svc-card-title {
-  font-size: 14.5px !important;
+  font-size: 18px !important;
+  line-height: 1.25 !important;
   color: var(--g-text) !important;
 }
 
@@ -520,7 +528,8 @@ code, pre, .g-mono, .g-plate-pill, .gms-clock-time {
 [data-theme="dark"] .g-input,
 [data-theme="dark"] .g-select,
 [data-theme="dark"] .g-textarea {
-  background: rgba(20, 23, 19, 0.85) !important;
+  /* Colour only: the shorthand reset the select arrow's position/size/repeat, tiling it across the field. */
+  background-color: rgba(20, 23, 19, 0.85) !important;
 }
 
 /* Pastel Status Badges */
@@ -2154,8 +2163,8 @@ html[data-vx-has-sidebar="true"] .g-layout,
 }
 
 .gms-iso-kpi-emerald .gms-iso-kpi-icon {
-  background: rgba(16, 185, 129, 0.15);
-  color: #047857;
+  background: rgba(140, 138, 132, 0.15);
+  color: #3f434b;
   box-shadow: 0 2px 0 rgba(4, 120, 87, 0.20);
 }
 
@@ -2195,7 +2204,7 @@ html[data-vx-has-sidebar="true"] .g-layout,
 }
 
 .gms-iso-kpi-emerald .gms-iso-kpi-fill {
-  background: linear-gradient(90deg, #10b981, #34d399);
+  background: linear-gradient(90deg, #3f434b, #e4e1da);
 }
 
 .gms-iso-kpi-sub {
@@ -2384,7 +2393,7 @@ html[data-vx-has-sidebar="true"] .g-layout,
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #10b981;
+  background: #3f434b;
   border: 2px solid #fffdf8;
 }
 
@@ -2900,6 +2909,14 @@ select:not([multiple]):not([size]) {
   color: #b86b00;
 }
 
+[data-theme="dark"] .veh-kpi-alert:not(.is-active) .veh-kpi-val {
+  color: #ffb84d;
+}
+
+[data-theme="dark"] .veh-kpi-pill:not(.is-active) .veh-kpi-lbl {
+  color: #b5b6ab;
+}
+
 .veh-toolbar {
   display: flex;
   gap: 10px;
@@ -3162,6 +3179,12 @@ select:not([multiple]):not([size]) {
   color: var(--g-text-muted);
 }
 
+[data-theme="dark"] .veh-spec-chip {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #d1d2c8;
+}
+
 .veh-owner-row {
   display: flex;
   align-items: center;
@@ -3214,6 +3237,14 @@ select:not([multiple]):not([size]) {
   color: var(--g-text-muted);
 }
 
+[data-theme="dark"] .veh-foot-jobs {
+  color: #d5d6cc;
+}
+
+[data-theme="dark"] .veh-foot-date {
+  color: #acaea3;
+}
+
 /* List View */
 .veh-iso-list {
   display: flex;
@@ -3250,6 +3281,11 @@ select:not([multiple]):not([size]) {
   border-radius: 14px;
   display: grid;
   place-items: center;
+}
+
+[data-theme="dark"] :is(.veh-row-emblem, .veh-card-emblem) {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 10px -4px rgba(0, 0, 0, 0.55);
 }
 
 .veh-row-main {
@@ -4343,8 +4379,8 @@ select:not([multiple]):not([size]) {
 }
 
 .gms-cam-dot.is-live {
-  background: #10b981;
-  box-shadow: 0 0 6px #10b981;
+  background: #3f434b;
+  box-shadow: 0 0 6px #3f434b;
 }
 
 .gms-cam-ts {
@@ -5074,7 +5110,6 @@ select:not([multiple]):not([size]) {
 
 .jc-list-table .jc-makemodel,
 .jc-list-table .jc-customer,
-.jc-list-table .jc-date,
 .jc-list-table .jc-number-link {
   white-space: nowrap;
   overflow: hidden;
@@ -5173,7 +5208,9 @@ select:not([multiple]):not([size]) {
 
 [data-theme="dark"] .jc-pag-btn,
 [data-theme="dark"] .jc-pag-num {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e9eae2;
 }
 
 .jc-pag-num {
@@ -6075,4 +6112,139 @@ html[data-vx-has-sidebar="true"] {
 .g-srch-float-row:hover .g-srch-pill-ic {
   background: rgba(255, 153, 0, 0.18);
   color: var(--g-text);
+}
+
+/* ── Overview home: fill the viewport, tablet-aware module grid ─────────────
+   The home fills the screen below the top bar: the module cards take up the
+   spare height, so there is no dead band under the plan banner on tall
+   screens. The module grid is flex-wrap so a row is never left with one
+   orphan card: one row on desktop, 3 + 2 (or 2 + 2) on iPad, stacked on phones. */
+.svc-home {
+  display: flex !important;
+  flex-direction: column !important;
+}
+.svc-home-content {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.svc-home-content > .svc-grid {
+  flex: 1 1 auto;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-content: stretch;
+}
+.svc-home-content > .svc-grid > .svc-card {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 190px;
+}
+
+.svc-grid .svc-card-desc {
+  flex: 0 0 auto;
+}
+.svc-card-artwork {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.svc-card-artwork img {
+  display: block;
+  width: min(100%, 240px);
+  height: clamp(86px, 13vh, 160px);
+  object-fit: contain;
+}
+
+/* iPad (portrait and landscape): three across, or two across when 2 or 4 cards. */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .svc-home {
+    padding: 12px 20px 24px !important;
+  }
+  .svc-home-content > .svc-grid > .svc-card {
+    flex: 1 1 calc((100% - 36px) / 3);
+  }
+  .svc-home-content > .svc-grid:has(> .svc-card:nth-child(2):last-child) > .svc-card,
+  .svc-home-content > .svc-grid:has(> .svc-card:nth-child(4):last-child) > .svc-card {
+    flex-basis: calc((100% - 18px) / 2);
+  }
+  .svc-home-content > .svc-grid > .svc-card {
+    min-height: 170px;
+  }
+}
+
+/* Phones: one per row, natural height. */
+@media (max-width: 640px) {
+  .svc-home-content > .svc-grid {
+    flex: 0 0 auto;
+  }
+  .svc-home-content > .svc-grid > .svc-card {
+    flex: 1 1 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(74px, 30%);
+    grid-template-areas: "icon art" "title art" "copy copy" "arrow arrow";
+  }
+  .svc-grid .svc-card-header { grid-area: icon; }
+  .svc-grid .svc-card-title { grid-area: title; }
+  .svc-grid .svc-card-desc { grid-area: copy; }
+  .svc-grid .svc-card-arrow { grid-area: arrow; }
+  .svc-card-artwork { grid-area: art; }
+  .svc-card-artwork img { height: auto; aspect-ratio: 4 / 3; }
+}
+
+/* iPad portrait: banner actions drop under the text instead of squeezing it. */
+@media (max-width: 900px) {
+  .svc-sub-banner-top {
+    flex-wrap: wrap;
+  }
+  .svc-sub-banner-main {
+    flex: 1 1 100%;
+  }
+}
+
+/* iPad top bar (769–1024px): give the search room by dropping the user's name and
+   role beside the avatar (the ≤768px rule in globals.css already does this), and
+   stop the search icon from being squashed when space is tight. */
+.vx-search-trigger > svg {
+  flex-shrink: 0;
+}
+@media (min-width: 769px) and (max-width: 1024px) {
+  .g-topbar-user-info,
+  .g-topbar-caret {
+    display: none;
+  }
+}
+
+/* ── Sidebar: taller section headers and menu items (open sidebar only) ─────
+   Section headers (Service desk, Customers & assets…) were 7px-padded 10.5px
+   labels; menu items were capped at 44px. Both grow to a 48px touch target.
+   The collapsed icon rail keeps its own sizing (.is-collapsed / .is-rail). */
+.vx-sidebar:not(.is-collapsed) .vx-sb-group-toggle:not(.is-rail) {
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 11.5px;
+  border-radius: 12px;
+}
+
+.vx-sidebar:not(.is-collapsed) .vx-sb-group-toggle:not(.is-rail) .vx-sb-group-count {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+.vx-sidebar:not(.is-collapsed) .vx-sb-link {
+  min-height: 48px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+}
+
+.vx-sidebar:not(.is-collapsed) .vx-sb-group:not(.is-group-closed) .vx-sb-list > li {
+  flex: 0 0 auto;
+  min-height: 48px;
+  max-height: none;
+}
+
+.vx-sidebar:not(.is-collapsed) .vx-sb-group:not(.is-group-closed) .vx-sb-link {
+  height: 48px;
+  min-height: 48px;
+  max-height: none;
 }

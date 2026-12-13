@@ -18,8 +18,8 @@ function pct(now: number, prev: number) {
   return (d >= 0 ? "+" : "") + d.toFixed(1) + "%"
 }
 function pctColor(now: number, prev: number) {
-  if (prev === 0) return now > 0 ? "#16a34a" : "#6b7280"
-  return now >= prev ? "#16a34a" : "#dc2626"
+  if (prev === 0) return now > 0 ? "#3f434b" : "#6b7280"
+  return now >= prev ? "#3f434b" : "#dc2626"
 }
 
 function KPICard({ title, value, sub, trend, trendColor, icon, iconBg }: {
@@ -126,7 +126,7 @@ function DonutChart({ data, size = 120 }: { data: { label: string; value: number
 
 const STATUS_COLORS: Record<string, string> = {
   pending: "#6b7280", in_progress: "#0971FE", awaiting_parts: "#ea580c",
-  ready: "#16a34a", completed: "#7c3aed", invoiced: "#0891b2", cancelled: "#dc2626",
+  ready: "#3f434b", completed: "#7c3aed", invoiced: "#0891b2", cancelled: "#dc2626",
 }
 
 export function AnalyticsClient({ kpis, monthlyRevenue, statusCounts, mechanics, invoiceStats, currency }: {
@@ -217,7 +217,7 @@ export function AnalyticsClient({ kpis, monthlyRevenue, statusCounts, mechanics,
                       <span style={{ fontSize: 12, color: "var(--g-text-muted)" }}>{m.completed}/{m.total} jobs</span>
                     </div>
                     <div style={{ height: 5, background: "var(--g-hover)", borderRadius: 10 }}>
-                      <div style={{ height: "100%", width: `${rate}%`, background: rate > 70 ? "#16a34a" : rate > 40 ? "#0971FE" : "#ea580c", borderRadius: 10, transition: "width 0.4s" }} />
+                      <div style={{ height: "100%", width: `${rate}%`, background: rate > 70 ? "#3f434b" : rate > 40 ? "#0971FE" : "#ea580c", borderRadius: 10, transition: "width 0.4s" }} />
                     </div>
                     <div style={{ fontSize: 11, color: "var(--g-text-muted)", marginTop: 3 }}>{rate}% completion rate</div>
                   </div>

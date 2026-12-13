@@ -4,6 +4,7 @@ import { formatCurrency, formatDate } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import Link from "next/link"
 import { Plus, Shield } from "lucide-react"
+import { buildPageMetadata } from "@/lib/seo"
 
 const COVER_LABELS: Record<string, string> = {
   comprehensive: "Comprehensive", tpft: "TPFT", tpo: "Third Party", act_only: "Act Only",
@@ -14,6 +15,12 @@ const COVER_COLORS: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   active: "g-badge-green", expired: "g-badge-gray", cancelled: "g-badge-red",
 }
+
+export const metadata = buildPageMetadata({
+  title: "Insurance Policies",
+  description: "Browse and track vehicle, premises, liability, and equipment insurance policies.",
+  index: false,
+})
 
 export default async function PoliciesPage() {
   const currency = await getCurrency()

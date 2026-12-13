@@ -4,6 +4,7 @@ import { GLService } from './gl.service.js';
 import { emitDomainEvent, type DomainEvent } from './domain-events.service.js';
 import { enqueueAccountingSync } from './accounting-outbox.service.js';
 import { invoiceGrandTotal } from './invoice-totals.js';
+import { assertPeriodOpenForJurisdictions, invoiceJurisdictions, isPeriodError } from './vat-period.service.js';
 
 export interface RecordInvoicePaymentInput {
   amount: number;
@@ -16,7 +17,7 @@ export interface RecordInvoicePaymentInput {
   /**
    * Where the money came from in the ledger. Defaults to 1010 (bank). A held deposit applied to
    * the invoice passes '2180' (Customer Deposits Held), so the deposit liability, not the bank,
-   * is what goes down (Gereji hire settlement, migration 962).
+   * is what goes down (Gulax hire settlement, migration 962).
    */
   debitAccount?: string | null;
 }
@@ -173,4 +174,236 @@ export async function recordInvoicePayment(
   await enqueueAccountingSync(trx, tenantId, 'INVOICE_PAYMENT', payment.id);
 
   return { outcome: 'recorded', received: totalPaid, status: newStatus, credit_issued: excessAmount, paymentId: payment.id, event };
+}
+
+export interface ReverseInvoicePaymentInput {
+  reason: string;
+  requestKey: string;
+  actorId: string;
+  actorName?: string | null;
+}
+
+export type ReverseInvoicePaymentResult =
+  | { outcome: 'not_found' }
+  | { outcome: 'payment_not_found' }
+  | { outcome: 'not_reversible'; message: string }
+  | { outcome: 'already_reversed'; reversalJournalEntryId: string | null }
+  | { outcome: 'request_key_conflict' }
+  | { outcome: 'period_closed'; message: string }
+  | { outcome: 'credit_already_applied'; message: string }
+  | {
+      outcome: 'replayed';
+      reversalPaymentId: string;
+      reversalJournalEntryId: string | null;
+      received: number;
+      status: string;
+      amount: number;
+    }
+  | {
+      outcome: 'reversed';
+      originalPaymentId: string;
+      reversalPaymentId: string;
+      originalJournalEntryId: string;
+      reversalJournalEntryId: string;
+      received: number;
+      status: string;
+      amount: number;
+    };
+
+/**
+ * Authoritative FinOps invoice payment reversal.
+ *
+ * Never mutates or deletes the original payment amount or original GL entry:
+ * inserts a compensating negative `invoice_payments` row linked via
+ * `reverses_payment_id`, voids the original `ar.payment:<id>` GL entry via
+ * `GLService.voidEntry` (posting its exact balanced mirror image with
+ * `reverses_entry_id`), updates `sales_invoices.received` & `status` from the
+ * remaining non-reversed payments, and enforces idempotency via `requestKey`.
+ */
+export async function reverseInvoicePayment(
+  trx: Transaction<Database>,
+  tenantId: string,
+  invoiceId: string,
+  paymentId: string,
+  input: ReverseInvoicePaymentInput,
+): Promise<ReverseInvoicePaymentResult> {
+  const inv = await trx.selectFrom('sales_invoices')
+    .selectAll()
+    .where('id', '=', invoiceId)
+    .where('tenant_id', '=', tenantId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!inv) return { outcome: 'not_found' };
+  if (inv.status === 'Draft' || inv.status === 'Void') {
+    return { outcome: 'not_reversible', message: `Cannot reverse a payment on a ${inv.status} invoice` };
+  }
+
+  const orig = await trx.selectFrom('invoice_payments')
+    .selectAll()
+    .where('id', '=', paymentId)
+    .where('invoice_id', '=', invoiceId)
+    .where('tenant_id', '=', tenantId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!orig) return { outcome: 'payment_not_found' };
+  if (orig.reverses_payment_id || Number(orig.amount) <= 0) {
+    return { outcome: 'not_reversible', message: 'Reversal rows cannot be reversed again' };
+  }
+
+  const priorByKey = await trx.selectFrom('invoice_payments')
+    .selectAll()
+    .where('tenant_id', '=', tenantId)
+    .where('invoice_id', '=', invoiceId)
+    .where('request_key', '=', input.requestKey)
+    .executeTakeFirst();
+  if (priorByKey) {
+    if (
+      priorByKey.reverses_payment_id === paymentId &&
+      (priorByKey.reversal_reason ?? orig.reversal_reason ?? '') === input.reason
+    ) {
+      return {
+        outcome: 'replayed',
+        reversalPaymentId: priorByKey.id,
+        reversalJournalEntryId: orig.reversal_journal_entry_id ?? priorByKey.reversal_journal_entry_id ?? null,
+        received: Number(inv.received),
+        status: inv.status,
+        amount: Math.abs(Number(priorByKey.amount)),
+      };
+    }
+    return { outcome: 'request_key_conflict' };
+  }
+
+  if (orig.reversed_at) {
+    return {
+      outcome: 'already_reversed',
+      reversalJournalEntryId: orig.reversal_journal_entry_id ?? null,
+    };
+  }
+
+  const payDate = orig.payment_date ?? inv.bill_date;
+  try {
+    await assertPeriodOpenForJurisdictions(trx, tenantId, payDate, await invoiceJurisdictions(trx, tenantId, invoiceId));
+  } catch (e) {
+    if (isPeriodError(e)) return { outcome: 'period_closed', message: e.message };
+    throw e;
+  }
+
+  const origJournal = await trx.selectFrom('journal_entries')
+    .select(['id', 'voided_at'])
+    .where('tenant_id', '=', tenantId)
+    .where('source_module', '=', 'AR')
+    .where('source_id', '=', invoiceId)
+    .where('posting_key', '=', `ar.payment:${paymentId}`)
+    .where('voided_at', 'is', null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!origJournal) {
+    return { outcome: 'not_reversible', message: 'Original active GL payment journal entry was not found or is already voided' };
+  }
+
+  // If this payment generated an overpayment customer credit that has already been applied to another invoice, block reversal.
+  const creditRow = await trx.selectFrom('customer_credits')
+    .select(['id', 'amount'])
+    .where('tenant_id', '=', tenantId)
+    .where('journal_entry_id', '=', origJournal.id)
+    .executeTakeFirst();
+  if (creditRow) {
+    const applied = await trx.selectFrom('customer_credit_applications')
+      .select('id')
+      .where('tenant_id', '=', tenantId)
+      .where('credit_id', '=', creditRow.id)
+      .executeTakeFirst();
+    if (applied) {
+      return {
+        outcome: 'credit_already_applied',
+        message: 'Overpayment credit from this payment has already been applied to an invoice; unapply it first.',
+      };
+    }
+  }
+
+  const reversalJournalId = await GLService.voidEntry(
+    tenantId,
+    origJournal.id,
+    input.actorId,
+    input.reason,
+    trx,
+  );
+
+  const absAmt = Math.abs(Number(orig.amount));
+  const reversalPayment = await trx.insertInto('invoice_payments').values({
+    request_key: input.requestKey,
+    tenant_id: tenantId,
+    invoice_id: invoiceId,
+    amount: -absAmt,
+    method: orig.method,
+    payment_date: new Date().toISOString().slice(0, 10),
+    note: `Reversal of payment ${paymentId}: ${input.reason}`,
+    reverses_payment_id: paymentId,
+    reversal_reason: input.reason,
+    reversal_journal_entry_id: reversalJournalId,
+    created_by: input.actorId,
+  }).returning('id').executeTakeFirstOrThrow();
+
+  await trx.updateTable('invoice_payments')
+    .set({
+      reversed_at: new Date(),
+      reversed_by: input.actorId,
+      reversal_reason: input.reason,
+      reversal_journal_entry_id: reversalJournalId,
+    })
+    .where('id', '=', paymentId)
+    .where('tenant_id', '=', tenantId)
+    .execute();
+
+  const payments = await trx.selectFrom('invoice_payments')
+    .select('amount')
+    .where('invoice_id', '=', invoiceId)
+    .where('tenant_id', '=', tenantId)
+    .execute();
+  const totalPaid = Math.max(0, Math.round(payments.reduce((s, p) => s + Number(p.amount), 0) * 100) / 100);
+
+  const lines = await trx.selectFrom('sales_invoice_lines').selectAll().where('invoice_id', '=', invoiceId).execute();
+  const grandTotal = invoiceGrandTotal(lines, inv.currency, Number(inv.exchange_rate) || 1);
+  const cnTotal = await sql<{ credited: string }>`
+    SELECT coalesce(round(sum(cl.rate * cl.qty * (1 + coalesce(cl.tax_pct, 0) / 100)), 2), 0) credited
+    FROM credit_note_lines cl JOIN credit_notes cn ON cn.id = cl.credit_note_id
+    WHERE cn.original_invoice_id = ${invoiceId}::uuid AND cn.status = 'POSTED' AND cn.tenant_id = ${tenantId}
+  `.execute(trx);
+  const creditedAmt = Number(cnTotal.rows[0]?.credited) || 0;
+  const effectiveTotal = Math.max(0, grandTotal - creditedAmt);
+
+  let newStatus: string;
+  if (totalPaid <= 0) newStatus = effectiveTotal <= 0 ? 'Credited' : 'Unpaid';
+  else if (totalPaid + 0.005 >= effectiveTotal) newStatus = 'Paid';
+  else newStatus = 'Partial';
+
+  await trx.updateTable('sales_invoices')
+    .set({ received: totalPaid, status: newStatus, updated_at: new Date() })
+    .where('id', '=', invoiceId)
+    .where('tenant_id', '=', tenantId)
+    .execute();
+
+  await trx.insertInto('invoice_activity_log').values({
+    tenant_id: tenantId,
+    invoice_id: invoiceId,
+    actor_id: input.actorId,
+    actor_name: input.actorName ?? null,
+    action: 'payment_reversed',
+    detail: `Reversed payment ${paymentId} (${absAmt.toLocaleString()}, GL ${origJournal.id} -> ${reversalJournalId}): ${input.reason}`,
+    created_at: new Date(),
+  }).execute();
+
+  await enqueueAccountingSync(trx, tenantId, 'INVOICE', invoiceId);
+  await enqueueAccountingSync(trx, tenantId, 'INVOICE_PAYMENT', reversalPayment.id);
+
+  return {
+    outcome: 'reversed',
+    originalPaymentId: paymentId,
+    reversalPaymentId: reversalPayment.id,
+    originalJournalEntryId: origJournal.id,
+    reversalJournalEntryId: reversalJournalId,
+    received: totalPaid,
+    status: newStatus,
+    amount: absAmt,
+  };
 }

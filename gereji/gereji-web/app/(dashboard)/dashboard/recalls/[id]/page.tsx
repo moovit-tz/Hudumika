@@ -6,8 +6,13 @@ import { auth } from "@/lib/auth"
 import { getRecall, listStockLocations, PROVENANCE_BADGE } from "@/lib/data/recalls"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { RecallActions, ContactButton, EvidenceForm } from "./recall-actions"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Recall" }
+export const metadata = buildPageMetadata({
+  title: "Recall",
+  description: "Recall workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 const dt = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
 const STATE: Record<string, [string, string]> = { on_shelf: ["On a sale shelf", "g-badge-red"], in_transit: ["In transit", "g-badge-yellow"], quarantined: ["Quarantined", "g-badge-gray"] }
 const ACTION: Record<string, string> = { opened: "Recall opened, batches put on hold", quarantined: "Moved to quarantine", outreach: "Customer contacted", unit_returned: "Unit returned",
@@ -32,7 +37,7 @@ export default async function RecallPage({ params }: { params: Promise<{ id: str
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/recalls" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Recalls</Link>
-          <h1 className="jc-page-title">{r.recall_number} · {item.name}</h1>
+          <h2 className="jc-page-title">{r.recall_number} · {item.name}</h2>
           <p className="jc-page-sub">Batches <span className="g-mono">{r.batch_nos.join(", ")}</span> · recalled by {r.issuer}{r.issuer_reference ? ` (${r.issuer_reference})` : ""} · {r.reason}
             {" "}<span className={`g-badge ${open ? "g-badge-red" : "g-badge-gray"}`}>{open ? "Open" : "Closed"}</span></p>
           {r.remedy && <p className="g-td-sm" style={{ margin: 0 }}>Remedy: {r.remedy}</p>}

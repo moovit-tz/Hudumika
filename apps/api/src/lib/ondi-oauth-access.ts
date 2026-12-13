@@ -14,6 +14,8 @@ export function oauthResourceForPath(path: string): string | null {
     ['/v1/contacts', 'contacts'],
     // FinOps customers (migration 942): read/write only.
     ['/v1/customers', 'customers'],
+    // FinOps suppliers (migration 999): Gulax's supplier list.
+    ['/v1/suppliers', 'suppliers'],
     ['/v1/notes', 'notes'],
     ['/v1/emails', 'email'],
     ['/v1/sms', 'sms'],
@@ -23,7 +25,7 @@ export function oauthResourceForPath(path: string): string | null {
     ['/v1/compliance', 'compliance'],
     ['/v1/shipments', 'orders'],
     ['/v1/documents', 'documents'],
-    // The standalone Gereji app's whole backend (migration 940), including
+    // The standalone Gulax app's whole backend (migration 940), including
     // /v1/gereji/anga.
     ['/v1/gereji', 'gereji'],
   ];

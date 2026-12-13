@@ -4,8 +4,13 @@ import { can } from "@/lib/permissions"
 import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { computeAogSla } from "@/lib/anga/aog-sla"
 import { AngaAogCases } from "./_aog-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Aviation Parts — AOG Cases" }
+export const metadata = buildPageMetadata({
+  title: "Aviation Parts — AOG Cases",
+  description: "Aviation Parts — AOG Cases workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 export const dynamic = "force-dynamic"
 
 export default async function AngaAogPage() {

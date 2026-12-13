@@ -299,7 +299,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                 <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 8 }}>
                   {company.logo && !logoFailed
                     ? <img src={company.logo} alt={`${company.name} logo`} onError={() => setLogoFailed(true)} style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 14, background: "var(--g-white)", border: "1px solid var(--g-border)" }} />
-                    : <span className="vx-brand-mark" style={{ width: 56, height: 56, borderRadius: 16 }}><Image src="/gereji-icon.svg" alt="Gereji" width={28} height={28} unoptimized /></span>}
+                    : <span className="vx-brand-mark" style={{ width: 56, height: 56, borderRadius: 16 }}><Image src="/gereji-icon.svg" alt="Gulax" width={28} height={28} unoptimized /></span>}
                   <div>
                     <div className="st-acct-name">{company.name}</div>
                     <div className="st-acct-email">{company.slug} · {company.country ?? "Country not set"} · {company.currency}</div>
@@ -515,7 +515,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         {/* ── Modules ── */}
         {active === "modules" && (
           <form onSubmit={handleSubmit("modules")}>
-            <SectionHeader title="Modules" desc="Enable or disable optional Gereji feature modules. Changes take effect immediately." />
+            <SectionHeader title="Modules" desc="Enable or disable optional Gulax feature modules. Changes take effect immediately." />
 
             <div className="st-subsec st-mb12">Core Modules</div>
             <div className="st-modules-grid st-mb28">
@@ -602,7 +602,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         {/* ── Branding ── */}
         {active === "branding" && (
           <form onSubmit={handleSubmit("branding")}>
-            <SectionHeader title="Branding" desc="Make Gereji feel like your workshop. The gold Gereji defaults stay underneath; an accent must keep button text readable." />
+            <SectionHeader title="Branding" desc="Make Gulax feel like your workshop. The gold Gulax defaults stay underneath; an accent must keep button text readable." />
             <fieldset className="gereji-theme-picker" disabled={!canEdit}>
               <legend className="g-label">Workspace theme</legend>
               {(["classic", "atmosphere"] as const).map(theme => (
@@ -615,7 +615,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                       setDeviceSkin(null)
                       applySkin(theme)
                     }} />
-                  {theme === "classic" ? "Gereji Classic" : "Atmosphere"}
+                  {theme === "classic" ? "Gulax Classic" : "Atmosphere"}
                 </label>
               ))}
             </fieldset>
@@ -651,7 +651,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                     style={{ width: 52, height: 44, borderRadius: 11, border: "1px solid var(--g-field-line)", background: "var(--g-field-bg)", padding: 4 }} />
                   <input className="g-input" aria-label="Accent hex value" value={branding.accent} onChange={e => setBranding(b => ({ ...b, accent: e.target.value }))} pattern="#[0-9a-fA-F]{6}" />
                 </div>
-                <div className="st-hint">Default #ff9900 (Gereji gold).</div>
+                <div className="st-hint">Default #ff9900 (Gulax gold).</div>
               </div>
               <div className="g-form-group">
                 <label className="g-label" htmlFor="br-radius">Card corners ({branding.cardRadius}px)</label>
@@ -671,7 +671,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
               </div>
             </div>
             <div className="st-save-row" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
-              <button type="button" className="g-btn g-btn-ghost" onClick={() => setBranding({ accent: "#ff9900", cardRadius: 18, density: "comfortable" })}>Restore Gereji defaults</button>
+              <button type="button" className="g-btn g-btn-ghost" onClick={() => setBranding({ accent: "#ff9900", cardRadius: 18, density: "comfortable" })}>Restore Gulax defaults</button>
             </div>
             <SaveBar saving={isSaving("branding")} saved={isSaved("branding")} error={error?.section === "branding" ? error.message : null} />
           </form>
@@ -688,7 +688,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
               <div className="st-plan-card">
                 <div className="st-plan-eyebrow">Current Plan</div>
                 <div className="st-plan-name" style={{ textTransform: "capitalize" }}>{company.plan}</div>
-                <div className="st-plan-sub">Your Hudumika plan includes Gereji</div>
+                <div className="st-plan-sub">Your Hudumika plan includes Gulax</div>
               </div>
               <div className="st-acct-card">
                 <div className="st-acct-eyebrow">Account</div>

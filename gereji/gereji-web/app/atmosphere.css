@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gereji — "Atmosphere" skin (Chalk & Tangerine light / Graphite & Tangerine dark)
+   Gulax — "Atmosphere" skin (Chalk & Tangerine light / Graphite & Tangerine dark)
 
    Reference: atmosphere.jawad.work/demo — tactile neumorphism: sculpted raised
    cards, sunken wells for inputs, mechanical keycap buttons that travel 2px.
@@ -249,7 +249,7 @@ html[data-gereji-skin="atmosphere"] {
   --row-peach: #f8ebe3;
   --row-sand: #edf1f5;
 
-  --st-green: #1e6845;  --st-green-bg: #dcf0e5;  --st-green-line: #b5dfc8;
+  --st-green: #2b2f36;  --st-green-bg: #e6e4df;  --st-green-line: #cfcbc3;
   --st-red: #b02840;    --st-red-bg: #fbe1e5;    --st-red-line: #f2bcc5;
   --st-amber: #7a5a05;  --st-amber-bg: #fcf0cc;  --st-amber-line: #f2dc97;
   --st-orange: #a8380a; --st-orange-bg: #ffe7da; --st-orange-line: #ffc8a9;
@@ -260,23 +260,23 @@ html[data-gereji-skin="atmosphere"] {
 
 /* ── Tokens: Graphite & Tangerine (dark) ───────────────────────────────── */
 html[data-gereji-skin="atmosphere"][data-theme="dark"] {
-  --am-bg: #1e222a;
-  --am-inset: #171b21;
-  --am-well-bg: #171b21;
-  --am-ink: #e9eef5;
-  --am-ink-2: #b6c0ce;
-  --am-muted: #98a3b2;
-  --am-subtle: #6e7887;
-  --am-accent-text: #ff8447;
+  --am-bg: #1c2028;
+  --am-inset: #151920;
+  --am-well-bg: #151920;
+  --am-ink: #eef2f7;
+  --am-ink-2: #c2cbd7;
+  --am-muted: #a6b0bf;
+  --am-subtle: #808b9b;
+  --am-accent-text: #ff8e53;
   --am-accent-wash: #3a2418;
   --am-accent-glow: #ff6a1f66;
-  --am-rule: #ffffff12;
-  --am-raise-bg: linear-gradient(160deg, #2e343d, #262b33);
+  --am-rule: #ffffff19;
+  --am-raise-bg: linear-gradient(160deg, #313741, #242931);
   --am-raise-shadow: 0 0 3px #0000004d, -6px -6px 14px #ffffff0d, 10px 12px 28px #0000008c, inset 0 1px 0 #ffffff17;
   --am-raise-sm: 0 0 2px #0000004d, -3px -3px 8px #ffffff0a, 5px 6px 14px #00000073, inset 0 1px 0 #ffffff17;
   --am-well-shadow: inset 0 0 3px #0000004d, inset 5px 5px 12px #00000099, inset -4px -4px 10px #ffffff0b;
   --am-well-sm: inset 0 0 2px #0000004d, inset 3px 3px 7px #00000080, inset -3px -3px 7px #ffffff0b;
-  --am-key-bg: linear-gradient(180deg, #303742, #262b33);
+  --am-key-bg: linear-gradient(180deg, #323945, #262b33);
   --am-key-shadow: 0 3px 0 #101319, 0 6px 12px #00000073, inset 0 1px 0 #ffffff17;
   --am-key-shadow-down: 0 1px 0 #101319, 0 2px 4px #00000073, inset 0 1px 0 #ffffff17;
   --am-key-accent-shadow: 0 3px 0 #7a2a05, 0 8px 18px #ff6a1f66, inset 0 1px 0 #ffffff59;
@@ -300,7 +300,7 @@ html[data-gereji-skin="atmosphere"][data-theme="dark"] {
   --row-peach: #ff6a1f12;
   --row-sand: #ffffff08;
 
-  --st-green: #7fd3a8;  --st-green-bg: #3fae7e24;  --st-green-line: #3fae7e52;
+  --st-green: #e4e1da;  --st-green-bg: rgba(228, 225, 218, 0.12);  --st-green-line: rgba(228, 225, 218, 0.28);
   --st-red: #f28a9b;    --st-red-bg: #e2566b26;    --st-red-line: #e2566b57;
   --st-amber: #f5c232;  --st-amber-bg: #f5c23221;  --st-amber-line: #f5c2324d;
   --st-orange: #ff8447; --st-orange-bg: #ff6a1f26; --st-orange-line: #ff6a1f52;
@@ -328,7 +328,7 @@ html[data-gereji-skin="atmosphere"] :is(.jc-page-title-accent, .g-page-title em,
 /* ── Sculpted raised surfaces ──────────────────────────────────────────── */
 html[data-gereji-skin="atmosphere"] :is(
   .vx-sidebar, .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card,
-  .gms-act, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-panel, .ec-form-card, .ec-order-card, .ec-module-gate,
+  .gms-act, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-cat-card, .ec-panel, .ec-form-card, .ec-order-card, .ec-module-gate,
   .ins-stat, .ins-card, .ins-panel, .ins-kpi-card, .njc-section, .njw-step, .mpi-section, .cust-card, .cust-stat,
   .kb-modal-side-card, .bl-pay-sum-card, .gms-chart-card, .gms-metric, .kb-card, .loc-card, .ws-card, .st-card,
   .mkt2-card, .mkt-card, .bld-kpi-card, .gms-hero, .jc-list-card, .veh-iso-card, .veh-iso-row, .veh-toolbar,
@@ -386,7 +386,7 @@ html[data-gereji-skin="atmosphere"] :is(.bld-usage-fill, .g-progress-fill, .prog
 html[data-gereji-skin="atmosphere"] :is(
   .g-btn-outline, .g-btn-secondary, .ins-quick-btn, .ec-action-btn, .g-hdr-icon-btn, .kb-modal-close, .ec-modal-close,
   .mkt2-drawer-close, .mkt2-drawer-back, .vx-sidebar-close-mobile, .vx-sidebar-collapse, .vx-sb-foot-icon,
-  .vx-sb-lang-btn, .vx-mobile-menu-btn, .jc-pag-btn, .jc-pag-num, .jc-kpi-pill, .veh-kpi-pill,
+  .vx-sb-lang-btn, .vx-mobile-menu-btn, .jc-pag-btn, .jc-pag-num:not(.is-active), .jc-kpi-pill:not(.is-active), .veh-kpi-pill:not(.is-active),
   .njc-mode-tab, .vnew-chip, .kb-filter-chip, .njc-priority-btn, .mkt-cat, .mkt-vt, .ec-filter-chip,
   .vx-sb-switcher .ws-drop-btn, .vx-sb-profile-btn, .gms-hero-cta-ghost
 ) {
@@ -456,7 +456,7 @@ html[data-gereji-skin="atmosphere"] :is(.vx-brand-mark, .vx-sb-avatar) {
   color: #1f2733 !important;
   box-shadow: 0 2px 0 var(--am-accent-edge), 0 6px 12px var(--am-accent-glow) !important;
 }
-html[data-gereji-skin="atmosphere"] .vx-sb-status-dot { background: #3fae7e; border-color: #f3f6f9; }
+html[data-gereji-skin="atmosphere"] .vx-sb-status-dot { background: #3f434b; border-color: #f3f6f9; }
 html[data-gereji-skin="atmosphere"][data-theme="dark"] .vx-sb-status-dot { border-color: #2a2f38; }
 html[data-gereji-skin="atmosphere"] .ws-drop-icon { border-radius: 10px; }
 
@@ -537,7 +537,15 @@ html[data-gereji-skin="atmosphere"] :is(.svc-icon-wrap, .gms-act-icon, .gms-mi-i
   .njw-step-num, .gms-hero-icon) {
   border-color: transparent !important;
 }
-html[data-gereji-skin="atmosphere"] .veh-kpi-alert .veh-kpi-val { color: var(--am-accent-text) !important; }
+html[data-gereji-skin="atmosphere"][data-theme="dark"] :is(.g-plate-pill, .kb-card-plate, .kb-modal-plate, .veh-plate-badge, .veh-plate-sm) {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+html[data-gereji-skin="atmosphere"][data-theme="dark"] :is(.jc-km-chip, .veh-spec-chip, .veh-year-pill) {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #c6cfdb !important;
+}
+html[data-gereji-skin="atmosphere"] .veh-kpi-alert:not(.is-active) .veh-kpi-val { color: var(--am-accent-text) !important; }
 html[data-gereji-skin="atmosphere"] .vx-sb-noti-dot { background: var(--am-accent) !important; }
 
 /* ==========================================================================
@@ -546,18 +554,18 @@ html[data-gereji-skin="atmosphere"] .vx-sb-noti-dot { background: var(--am-accen
    ground: fields, tracks, empty boxes), keycap (raised with a solid bottom
    edge that travels on press) and slab (flat: table rows, dense lists).
    Tones are roles, not colours: accent = tangerine, info = ice, good = sage,
-   warn = sun, bad = rose. Recreated for Gereji; no template code is copied.
+   warn = sun, bad = rose. Recreated for Gulax; no template code is copied.
    ========================================================================== */
 html[data-gereji-skin="atmosphere"] {
   --am-info: #2f8fe0;  --am-good: #2e9468;  --am-warn: #c99a0e;  --am-bad: #d2435a;
   --am-knob: radial-gradient(circle at 35% 30%, #ffffff, #e3e8ee 55%, #c9d1db);
   --am-knob-shadow: 0 1px 0 #ffffffcc inset, 0 2px 3px #1f273340, 0 4px 8px #1f273326;
   --am-spring: cubic-bezier(.34, 1.56, .64, 1);
-  --g-chart-1: var(--am-accent); --g-chart-2: #3fae7e; --g-chart-3: #f5c232;
+  --g-chart-1: var(--am-accent); --g-chart-2: #3f434b; --g-chart-3: #f5c232;
   --g-chart-4: #5bb8ff; --g-chart-5: #e2566b; --g-chart-6: #9b8cff; --g-chart-neutral: #8b95a3;
 }
 html[data-gereji-skin="atmosphere"][data-theme="dark"] {
-  --am-info: #5bb8ff;  --am-good: #3fae7e;  --am-warn: #f5c232;  --am-bad: #e2566b;
+  --am-info: #5bb8ff;  --am-good: #3f434b;  --am-warn: #f5c232;  --am-bad: #e2566b;
   --am-knob: radial-gradient(circle at 35% 30%, #c4ccd6, #8e98a5 60%, #6b7581);
   --am-knob-shadow: 0 1px 0 #ffffff40 inset, 0 2px 3px #00000099, 0 4px 10px #00000066;
 }
@@ -716,7 +724,7 @@ html[data-gereji-skin="atmosphere"] [data-tooltip]::after {
 
 /* ── Navigation: pagination keys; the current page is pressed in and carved ── */
 html[data-gereji-skin="atmosphere"] :is(.jc-pag-num.is-active, .jc-pag-num[aria-current]) {
-  background: var(--am-inset) !important; border-color: transparent !important;
+  background: var(--am-inset) !important; border: 1px solid rgba(255, 132, 71, 0.45) !important;
   color: var(--am-accent-text) !important; box-shadow: var(--am-well-sm) !important; transform: none !important;
 }
 html[data-gereji-skin="atmosphere"] :is(.jc-pag-btn, .jc-pag-num):disabled { opacity: .45; box-shadow: var(--am-key-shadow-down) !important; }
@@ -815,7 +823,7 @@ html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed .vx-sb-link {
 html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed .vx-sb-link:hover { color: var(--am-ink) !important; transform: translateY(-1px); }
 html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed .vx-sb-link:active { transform: translateY(2px); box-shadow: var(--am-key-shadow-down) !important; }
 html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed .vx-sb-link.active {
-  background: var(--am-inset) !important; border-color: transparent !important;
+  background: var(--am-inset) !important; border: 1px solid rgba(255, 132, 71, 0.45) !important;
   box-shadow: var(--am-well-shadow) !important; color: var(--am-ink) !important; transform: none;
 }
 html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed .vx-sb-link.active::before {
@@ -878,7 +886,7 @@ html[data-gereji-skin="atmosphere"] .vx-sidebar.is-collapsed :is(.vx-sb-foot-ico
 
 /* 20px corners on every raised card (the rail keeps 24px), including the page header card */
 html[data-gereji-skin="atmosphere"] :is(
-  .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card, .bl-card, .ec-stat-card, .ec-stat, .ec-card,
+  .vx-page-banner, .g-card, .g-stat, .svc-card, .svc-sub-banner, .svc-help-card, .gms-stat-card, .bl-card, .ec-stat-card, .ec-stat, .ec-card, .ec-cat-card,
   .ec-panel, .ec-form-card, .ec-order-card, .ins-stat, .ins-card, .ins-panel, .ins-kpi-card, .njc-section, .mpi-section,
   .cust-card, .cust-stat, .bl-pay-sum-card, .gms-chart-card, .gms-metric, .loc-card, .ws-card, .st-card, .mkt2-card, .mkt-card,
   .bld-kpi-card, .jc-list-card, .veh-iso-card, .gms-iso-kpi, .gms-iso-tile
@@ -891,6 +899,9 @@ html[data-gereji-skin="atmosphere"][data-theme="dark"] :is(.ec-modal-overlay, .k
 html[data-gereji-skin="atmosphere"][data-theme="dark"] select:not([multiple]):not([size]),
 html[data-gereji-skin="atmosphere"][data-theme="dark"] select.g-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398a3b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 16px 16px !important;
 }
 
 @media print {
@@ -898,4 +909,22 @@ html[data-gereji-skin="atmosphere"][data-theme="dark"] select.g-select {
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-gereji-skin="atmosphere"] * { transform: none !important; }
+}
+
+/* ── Shared tactile tokens (same names as classic-3d.css) ─────────────────── */
+html[data-gereji-skin="atmosphere"] {
+  --sk-raise-bg: var(--am-raise-bg);
+  --sk-raise: var(--am-raise-sm);
+  --sk-raise-hover: var(--am-raise-shadow);
+  --sk-rim: transparent;
+  --sk-well-bg: var(--am-well-bg);
+  --sk-well: var(--am-well-sm);
+  --sk-key-bg: var(--am-key-bg);
+  --sk-key: var(--am-key-shadow);
+  --sk-key-down: var(--am-key-shadow-down);
+  --sk-accent-bg: var(--am-key-accent-bg);
+  --sk-accent: var(--am-key-accent-shadow);
+  --sk-accent-down: var(--am-key-accent-down);
+  --sk-chip: var(--am-key-shadow-down);
+  --sk-knob: var(--am-knob-shadow);
 }

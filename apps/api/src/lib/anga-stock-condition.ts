@@ -1,6 +1,6 @@
 /**
  * ANGA stock unit condition axis — ported verbatim from the standalone
- * Gereji app's lib/anga/stock-condition.ts. Pure, no I/O.
+ * Gulax app's lib/anga/stock-condition.ts. Pure, no I/O.
  */
 export const CONDITION_STATES = ['NE', 'NS', 'OH', 'SV', 'IN', 'RP', 'AR', 'US', 'SCRAP'] as const;
 export type Condition = typeof CONDITION_STATES[number];

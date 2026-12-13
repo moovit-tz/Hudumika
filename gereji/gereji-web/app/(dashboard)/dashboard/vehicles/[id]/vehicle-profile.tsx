@@ -1,0 +1,214 @@
+"use client"
+
+import { useState } from "react"
+import Link from "next/link"
+import { Car, ClipboardList, Gauge, Pencil, Plus, Calendar, Phone, Mail, Wrench, CalendarClock } from "lucide-react"
+import { ProfileHero, ProfileTabbedCard, ProfileSection, ProfileField } from "@/components/ui/entity-profile"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { CAR_LOGO_MAP } from "@/lib/car-images"
+import { formatDate } from "@/lib/utils"
+import { DueNextPanel, ServiceCardsPanel } from "@/components/equipment/service-panels"
+import type { ScheduleItem, ServiceCard } from "@/lib/data/equipment-service"
+
+/** The vehicle's service record in Fleet & Equipment: undefined = couldn't be checked, null = none started yet. */
+type ServiceRecordInfo = { assetId: string; industryKey: string; schedule: ScheduleItem[] | null; cards: ServiceCard[] | null } | null | undefined
+
+type VehicleInfo = {
+  id: string; plate: string; make: string; model: string; year: number | null; color: string | null
+  vin: string | null; engineSize: string | null; fuelType: string; mileage: number | null; notes: string | null
+}
+type OwnerInfo = { id: string; name: string; phone: string | null; email: string | null } | null
+type VehicleJob = {
+  id: string; number: string; status: string; stage: string; description: string | null
+  mileageIn: number | null; checkinAt: string
+}
+
+const statusBadge: Record<string, string> = {
+  pending: "g-badge-yellow", in_progress: "g-badge-blue", awaiting_parts: "g-badge-orange",
+  completed: "g-badge-green", invoiced: "g-badge-gray", cancelled: "g-badge-red",
+}
+
+export function VehicleProfile({
+  vehicle: v,
+  customer: c,
+  jobs,
+  serviceRecord,
+  canManage = false,
+}: {
+  vehicle: VehicleInfo
+  customer: OwnerInfo
+  jobs: VehicleJob[]
+  serviceRecord?: ServiceRecordInfo
+  canManage?: boolean
+}) {
+  const attention = serviceRecord?.schedule?.filter(i => ["overdue", "due"].includes(i.evaluated?.status)).length ?? 0
+  const [tab, setTab] = useState("overview")
+  const logo = CAR_LOGO_MAP[v.make]
+  const activeJob = jobs.find(j => ["pending", "in_progress", "awaiting_parts"].includes(j.status))
+  const lastJob = jobs[0]
+
+  return (
+    <div className="g-prof-root">
+      {/* One head card: back · breadcrumbs · search, identity + owner contact, live figures.
+          Specs live only in the Specifications panel below, so nothing is shown twice. */}
+      <ProfileHero
+        crumb={v.plate}
+        backHref="/dashboard/vehicles"
+        backLabel="All Vehicles"
+        avatarIsLogo={Boolean(logo)}
+        avatar={logo ? <img src={logo} alt={v.make} /> : <span>{v.make?.[0] ?? "V"}</span>}
+        statusDot={activeJob ? "warn" : "active"}
+        title={`${v.make} ${v.model}`.trim() || v.plate}
+        status={{ label: activeJob ? activeJob.stage.replaceAll("_", " ") : "Ready", tone: activeJob ? "amber" : "green" }}
+        tags={[v.plate]}
+        subtitle={
+          c ? (
+            <span>Owner: <Link href={`/dashboard/customers/${c.id}`} className="g-link">{c.name}</Link></span>
+          ) : (
+            <span>No owner linked</span>
+          )
+        }
+        meta={[
+          ...(c?.phone ? [{ icon: <Phone size={13} />, label: c.phone, href: `tel:${c.phone}` }] : []),
+          ...(c?.email ? [{ icon: <Mail size={13} />, label: c.email, href: `mailto:${c.email}` }] : []),
+        ]}
+        actions={
+          <>
+            <Link href={`/dashboard/vehicles/${v.id}/edit`} className="g-prof-act-btn">
+              <Pencil size={13} /> Edit
+            </Link>
+            <DeleteRecordButton endpoint={`/api/vehicles/${v.id}`} doneHref="/dashboard/vehicles" confirmText="Delete this vehicle?" />
+            <Link href="/dashboard/jobcards/new" className="g-prof-act-btn is-primary">
+              <Plus size={14} /> Open Job Card
+            </Link>
+          </>
+        }
+        kpis={[
+          { label: "Odometer", value: v.mileage != null ? `${v.mileage.toLocaleString()} km` : "—", sub: "Recorded mileage", icon: <Gauge size={14} /> },
+          { label: "Service Visits", value: jobs.length, sub: jobs.length === 0 ? "No visits yet" : "All time", icon: <ClipboardList size={14} /> },
+          { label: "Last Service", value: lastJob ? formatDate(new Date(lastJob.checkinAt)) : "None", sub: lastJob?.number ?? "No visit recorded", icon: <Calendar size={14} /> },
+          { label: "Open Work", value: activeJob ? activeJob.number : "None", sub: activeJob ? activeJob.stage.replaceAll("_", " ") : "Nothing in the workshop", tone: activeJob ? "amber" : "default", icon: <Wrench size={14} /> },
+        ]}
+      />
+
+      <ProfileTabbedCard
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "overview", label: "Overview & Specs", icon: <Car size={14} /> },
+          { id: "history", label: "Service History", count: jobs.length, icon: <ClipboardList size={14} /> },
+          { id: "plan", label: "Service Plan & Cards", ...(attention ? { count: attention } : {}), icon: <CalendarClock size={14} /> },
+        ]}
+      >
+        {tab === "overview" && (
+          <div className="g-prof-grid-2">
+            <ProfileSection flat title="Specifications" icon={<Car size={15} />}>
+              <div className="g-prof-fields">
+                <ProfileField label="Year" value={v.year} />
+                <ProfileField label="Colour" value={v.color} />
+                <ProfileField label="Fuel Type" value={v.fuelType} />
+                <ProfileField label="Engine Size" value={v.engineSize} />
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <ProfileField label="VIN / Chassis" value={v.vin} />
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <ProfileField label="Notes" value={v.notes} />
+                </div>
+              </div>
+            </ProfileSection>
+
+            <ProfileSection flat title="Recent Service Visits" icon={<ClipboardList size={15} />} padded={false}>
+              {jobs.length === 0 ? (
+                <div className="g-prof-empty">
+                  <span>No service history recorded yet.</span>
+                  <Link href="/dashboard/jobcards/new" className="g-prof-act-btn is-primary">Open First Job Card</Link>
+                </div>
+              ) : (
+                <div className="g-prof-table-wrap">
+                  <table className="g-prof-table">
+                    <thead>
+                      <tr>
+                        <th>Job #</th>
+                        <th>Work</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {jobs.slice(0, 8).map(job => (
+                        <tr key={job.id}>
+                          <td><Link href={`/dashboard/jobcards/${job.id}`} className="g-link">{job.number}</Link></td>
+                          <td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.description ?? "—"}</td>
+                          <td><span className={`g-badge ${statusBadge[job.status] ?? "g-badge-gray"}`}>{job.stage.replaceAll("_", " ")}</span></td>
+                          <td className="g-td-sm">{formatDate(new Date(job.checkinAt))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </ProfileSection>
+          </div>
+        )}
+
+      {tab === "history" && (
+        <ProfileSection flat title="Full Service History" icon={<ClipboardList size={15} />} padded={false}>
+          {jobs.length === 0 ? (
+            <div className="g-prof-empty">No service history yet.</div>
+          ) : (
+            <div className="g-prof-table-wrap">
+              <table className="g-prof-table">
+                <thead>
+                  <tr>
+                    <th>Job #</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th>Mileage In</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jobs.map(job => (
+                    <tr key={job.id}>
+                      <td><Link href={`/dashboard/jobcards/${job.id}`} className="g-link">{job.number}</Link></td>
+                      <td style={{ maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.description ?? "—"}</td>
+                      <td><span className={`g-badge ${statusBadge[job.status] ?? "g-badge-gray"}`}>{job.stage.replaceAll("_", " ")}</span></td>
+                      <td>{job.mileageIn ? `${job.mileageIn.toLocaleString()} km` : "—"}</td>
+                      <td className="g-td-sm">{formatDate(new Date(job.checkinAt))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ProfileSection>
+      )}
+      {tab === "plan" && (
+        serviceRecord === undefined ? (
+          <div className="g-prof-empty">The service record couldn&apos;t be loaded right now.</div>
+        ) : serviceRecord === null ? (
+          <div className="g-prof-empty" style={{ display: "grid", gap: 10, justifyItems: "center", textAlign: "center" }}>
+            <span>
+              No service record yet. Start one to track what&apos;s due next (oil, brakes, tyres…), signed service cards,
+              fitted parts and lifetime cost.
+            </span>
+            {canManage
+              ? <Link href={`/dashboard/assets/new?vehicle=${v.id}`} className="g-prof-act-btn is-primary"><Plus size={14} /> Start service record</Link>
+              : <span className="g-td-sm">A workshop owner or admin can start it.</span>}
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 12 }}>
+            <div className="g-prof-grid-2">
+              <DueNextPanel assetId={serviceRecord.assetId} items={serviceRecord.schedule} canStart={canManage} industryKey={serviceRecord.industryKey} compact />
+              <ServiceCardsPanel assetId={serviceRecord.assetId} cards={serviceRecord.cards} compact />
+            </div>
+            <Link href={`/dashboard/assets/${serviceRecord.assetId}`} className="g-link" style={{ justifySelf: "start", fontSize: 13 }}>
+              Open the full service record: components, meter readings, fuel and lifetime cost
+            </Link>
+          </div>
+        )
+      )}
+      </ProfileTabbedCard>
+    </div>
+  )
+}

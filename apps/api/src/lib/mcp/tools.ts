@@ -691,7 +691,7 @@ const projects: McpTool[] = [
   }),
 ];
 
-// ── Travel, Tuma, LexCore, Ngao, Gereji ──────────────────────────────────
+// ── Travel, Tuma, LexCore, Ngao, Gulax ──────────────────────────────────
 const travel: McpTool[] = [
   listTool({
     id: 'travel.list_trips', app: 'travel', entitlement: 'travel',

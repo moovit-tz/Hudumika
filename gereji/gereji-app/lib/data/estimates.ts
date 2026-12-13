@@ -1,7 +1,7 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Estimates on Hudumika (/v1/gereji/estimates, migrations 658 + 947). */
+/** Estimates on Hudumika (/v1/gulax/estimates, migrations 658 + 947). */
 export type EstimateLine = {
   id: string; line_type: "labour" | "part" | "sublet" | "misc"; description: string; quantity: number; unit_price: number; total: number
   part_number: string | null; product_id: string | null; decision: "pending" | "approved" | "declined"
@@ -26,7 +26,7 @@ function norm(e: Estimate): Estimate {
     revisions: e.revisions?.map(r => ({ ...r, grand_total: Number(r.grand_total), approved_amount: N(r.approved_amount) })),
   }
 }
-const E = "/v1/gereji/estimates"
+const E = "/v1/gulax/estimates"
 
 export async function listEstimates(q: { status?: string; vehicleId?: string; q?: string } = {}) {
   const { estimates } = await hudumika.get<{ estimates: Estimate[] }>(E, { status: q.status, vehicle_id: q.vehicleId, q: q.q, limit: 200 })

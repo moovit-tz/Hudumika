@@ -5,7 +5,7 @@ import { hudumika } from "@/lib/hudumika/client"
  * Workshop invoices are Hudumika FinOps sales invoices on automotive work
  * orders (raised by a job card's "Create Invoice"). Status is FinOps's own
  * (Draft, Unpaid, Partial, Paid, Overdue, Void); payment, tax treatment and
- * TRA fiscalisation all live there, so Gereji only reads them.
+ * TRA fiscalisation all live there, so Gulax only reads them.
  */
 
 type ApiInvoice = {
@@ -49,7 +49,7 @@ export const INVOICE_BADGE: Record<string, string> = {
 export const OPEN_INVOICE_STATUSES = ["Draft", "Unpaid", "Partial", "Overdue"]
 
 export async function listInvoices(opts: { customerId?: string } = {}): Promise<Invoice[]> {
-  const { invoices } = await hudumika.get<{ invoices: ApiInvoice[] }>("/v1/gereji/invoices", { customer_id: opts.customerId, limit: 500 })
+  const { invoices } = await hudumika.get<{ invoices: ApiInvoice[] }>("/v1/gulax/invoices", { customer_id: opts.customerId, limit: 500 })
   return invoices.map(toInvoice)
 }
 
@@ -68,7 +68,7 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     const res = await hudumika.get<{
       invoice: ApiInvoice
       lines: { id: string; name: string; description: string | null; qty: number | string; rate: number | string; tax_pct: number | string; tax_code: string | null; tax_name: string | null }[]
-    }>(`/v1/gereji/invoices/${encodeURIComponent(id)}`)
+    }>(`/v1/gulax/invoices/${encodeURIComponent(id)}`)
     const i = res.invoice
     const items = res.lines.map(l => {
       const quantity = Number(l.qty); const unitPrice = Number(l.rate)

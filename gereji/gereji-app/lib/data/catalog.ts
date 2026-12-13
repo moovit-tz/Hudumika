@@ -1,7 +1,7 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Reference catalogue (Hudumika /v1/gereji/catalog). Shapes are the API's own (snake_case). */
+/** Reference catalogue (Hudumika /v1/gulax/catalog). Shapes are the API's own (snake_case). */
 export type CatalogModel = {
   id: string; asset_class: string; make: string; model: string; generation: string | null; market: string
   prod_year_from: number | null; prod_year_to: number | null; trim: string | null; engine_code: string | null
@@ -18,7 +18,7 @@ export type CatalogPart = {
 }
 export type FitmentRow = CatalogPart & { fitment_id: string; fits: boolean; engine_code: string | null; year_from: number | null; year_to: number | null; serial_from: string | null; serial_to: string | null; evidence_note: string | null; evidence_source: string | null }
 
-const C = "/v1/gereji/catalog"
+const C = "/v1/gulax/catalog"
 export const searchModels = (q: Record<string, string | number | undefined>) => hudumika.get<{ models: CatalogModel[] }>(`${C}/models`, q).then(r => r.models)
 export const getModel = (id: string) => hudumika.get<{ model: CatalogModel; images: MediaItem[]; compatible: FitmentRow[]; incompatible: FitmentRow[] }>(`${C}/models/${id}`)
 export const searchParts = (q: Record<string, string | number | undefined>) => hudumika.get<{ parts: CatalogPart[]; exact: boolean }>(`${C}/parts`, q)

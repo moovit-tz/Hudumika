@@ -25,12 +25,16 @@ declare module 'fastify' {
 export const MANAGER_ROLES = new Set(['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN', 'OWNER']);
 export const STAFF_ROLES = new Set([
   'SUPER_ADMIN', 'TENANT_ADMIN', 'ADMIN', 'OWNER', 'MANAGER',
-  'FINANCE', 'SALES', 'OFFICER', 'SENIOR', 'JUNIOR', 'TECHNICIAN', 'FUNDI',
+  'FINANCE', 'SALES', 'OFFICER', 'SENIOR', 'JUNIOR', 'TECHNICIAN',
 ]);
 export const AVIATION_QUALITY_ROLES = new Set(['SUPER_ADMIN', 'TENANT_ADMIN', 'ADMIN', 'OWNER', 'MANAGER', 'AVIATION_QUALITY']);
 
 export function isManager(user: GerejiJwtUser): boolean {
   return MANAGER_ROLES.has(String(user.role).toUpperCase());
+}
+
+export function isStaff(user: GerejiJwtUser): boolean {
+  return STAFF_ROLES.has(String(user.role).toUpperCase());
 }
 
 export function isCustomerOrFleet(user: GerejiJwtUser): boolean {

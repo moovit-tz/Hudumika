@@ -64,8 +64,8 @@ export function GerejiEstimates() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/estimates').catch(() => ({ estimates: [] })),
-      apiFetch('/v1/gereji/vehicles').catch(() => ({ vehicles: [] })),
+      apiFetch('/v1/gulax/estimates').catch(() => ({ estimates: [] })),
+      apiFetch('/v1/gulax/vehicles').catch(() => ({ vehicles: [] })),
     ]).then(([e, v]) => {
       const liveEst: Estimate[] = e.estimates ?? [];
       const liveVeh: Vehicle[] = v.vehicles ?? [];
@@ -90,7 +90,7 @@ export function GerejiEstimates() {
     if (lines.some((l) => !l.description.trim())) { showAlert('Every line needs a description.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/estimates', {
+      await apiFetch('/v1/gulax/estimates', {
         method: 'POST',
         body: JSON.stringify({ vehicle_id: vehicleId, notes: notes || undefined, lines: lines.map((l, i) => ({ ...l, sort_order: i })) }),
       });
@@ -108,7 +108,7 @@ export function GerejiEstimates() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/estimates/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await apiFetch(`/v1/gulax/estimates/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }
@@ -120,7 +120,7 @@ export function GerejiEstimates() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/estimates/${id}/convert`, { method: 'POST' });
+      await apiFetch(`/v1/gulax/estimates/${id}/convert`, { method: 'POST' });
       showAlert('Job card created — view it in the Job Cards page.', { variant: 'success' });
       reload();
     } catch (e: any) { showAlert(e.message); }
@@ -135,7 +135,7 @@ export function GerejiEstimates() {
       return;
     }
     try {
-      const d = await apiFetch(`/v1/gereji/estimates/${id}`);
+      const d = await apiFetch(`/v1/gulax/estimates/${id}`);
       setExpandedLines(d.lines ?? []);
     } catch { setExpandedLines([]); }
   }
@@ -246,7 +246,7 @@ export function GerejiEstimates() {
                                 {r.status === 'sent' && <DropdownMenuItem onClick={() => transition(r.id, 'approved')}>Approve</DropdownMenuItem>}
                                 {r.status === 'sent' && <DropdownMenuItem onClick={() => transition(r.id, 'rejected')}>Reject</DropdownMenuItem>}
                                 {r.status === 'approved' && !r.job_card_id && <DropdownMenuItem onClick={() => convert(r.id)}>Convert to Job Card</DropdownMenuItem>}
-                                {r.job_card_id && <DropdownMenuItem onClick={() => navigate('/gereji/job-cards')}>View Job Card</DropdownMenuItem>}
+                                {r.job_card_id && <DropdownMenuItem onClick={() => navigate('/gulax/job-cards')}>View Job Card</DropdownMenuItem>}
                                 {r.job_card_id && <DropdownMenuItem onClick={() => navigate('/finops/journal')}>View costs in FinOps</DropdownMenuItem>}
                                 {['rejected', 'expired'].includes(r.status) && <DropdownMenuItem onClick={() => transition(r.id, 'draft')}>Revert to draft</DropdownMenuItem>}
                               </DropdownMenuContent>

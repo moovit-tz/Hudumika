@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Gulax",
+    "slug": "gulax-mobile",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "scheme": "gulax",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "tz.co.hudumika.gulax"
+    },
+    "android": {
+      "package": "tz.co.hudumika.gulax",
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
+    },
+    "extra": {
+      "product": "Gulax Mobile (Service, Fundi, Passport, Parts)"
+    }
+  }
+}

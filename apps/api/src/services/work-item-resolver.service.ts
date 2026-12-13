@@ -86,7 +86,7 @@ export async function resolveAdditionalWorkItem(
   if (appId === 'crm' && type === 'task') {
     const cTask = await trx.selectFrom('crm_tasks')
       .select(['id', 'title', 'done', 'assigned_to', 'created_by'])
-      .where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+      .where('tenant_id', '=', tenantId).where('id', '=', id).where('subject_type', 'in', ['deal', 'lead']).executeTakeFirst();
     if (!cTask || cTask.done) throw Object.assign(new Error('CRM task not found or already done.'), { statusCode: 404 });
     if (cTask.assigned_to !== userId && cTask.created_by !== userId && !elevated) {
       throw Object.assign(new Error('You are not assigned to this CRM task.'), { statusCode: 403 });

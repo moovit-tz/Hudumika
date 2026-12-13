@@ -1,7 +1,7 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Yard, visits and wash (Hudumika /v1/gereji/yard). Shapes are the API's (snake_case). */
+/** Yard, visits and wash (Hudumika /v1/gulax/yard). Shapes are the API's (snake_case). */
 export type Space = {
   id: string; branch_id: string; zone: string; code: string; space_type: string; size_class: string; active: boolean; blocked_reason: string | null
   visit_id: string | null; occupant: string | null; visit_number: string | null; reserved_for: string | null; next_reservation_at: string | null
@@ -35,7 +35,7 @@ export type VisitDetail = {
   tariff: { name: string; currency: string } | null
   parking: ParkingCharge | null
 }
-const Y = "/v1/gereji/yard"
+const Y = "/v1/gulax/yard"
 export const getBoard = (branchId: string) => hudumika.get<Board>(`${Y}/board`, { branch_id: branchId })
 export const getSpaces = (branchId: string) => hudumika.get<{ spaces: Space[] }>(`${Y}/spaces`, { branch_id: branchId }).then(r => r.spaces)
 export const getVisit = (id: string) => hudumika.get<VisitDetail>(`${Y}/visits/${id}`)

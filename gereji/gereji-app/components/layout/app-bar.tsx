@@ -230,7 +230,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
       {searchOpen && (
         <>
           <div className="g-srch-backdrop" onClick={() => setSearchOpen(false)} aria-hidden="true" />
-          <div className="g-srch-stack" role="dialog" aria-modal="true" aria-label="Search Gereji">
+          <div className="g-srch-stack" role="dialog" aria-modal="true" aria-label="Search Gulax">
             {/* Piece 1: Floating Double-Rimmed Input Capsule */}
             <div className="g-srch-top-rim">
               <div className="g-srch-box">
@@ -379,9 +379,9 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
                     {[
                       { label: "Active Job Cards & Workshop Intake", href: "/dashboard/jobcards" },
-                      { label: "Registered Vehicles & Fleet History", href: "/dashboard/vehicles" },
+                      { label: "Customer Vehicles & Service History", href: "/dashboard/vehicles" },
                       { label: "Customer Directory & Accounts", href: "/dashboard/customers" },
-                      { label: "Asset Passports & Lifetime TCO", href: "/dashboard/assets" },
+                      { label: "Fleet & Equipment · Service Records", href: "/dashboard/assets" },
                     ].slice(0, Math.max(2, 4 - recent.length)).map(item => (
                       <Link
                         key={item.href}
@@ -416,16 +416,16 @@ export function AppBar({ logoUrl, companyName }: Props) {
               {logoUrl && !logoFailed ? (
                 <img
                   src={logoUrl}
-                  alt={companyName ?? "Gereji"}
+                  alt={companyName ?? "Gulax"}
                   className="g-topbar-co-logo"
                   onError={() => setLogoFailed(true)}
                 />
               ) : (
                 <>
                   <span className="vx-brand-mark" aria-hidden="true">
-                    <Image src="/gereji-icon.svg" alt="Gereji" width={24} height={24} priority unoptimized />
+                    <Image src="/gereji-icon.svg" alt="Gulax" width={24} height={24} priority unoptimized />
                   </span>
-                  <span className="g-topbar-name">{companyName ?? "Gereji"}</span>
+                  <span className="g-topbar-name">{companyName ?? "Gulax"}</span>
                 </>
               )}
             </Link>

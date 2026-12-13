@@ -4,8 +4,13 @@ import { Header } from "@/components/layout/header"
 import { listBranches } from "@/lib/data/branches"
 import { getWashServices, getVisit } from "@/lib/data/yard"
 import { WashBooking } from "./wash-booking"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Book a wash" }
+export const metadata = buildPageMetadata({
+  title: "Book a wash",
+  description: "Book a wash management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  index: false,
+})
 
 export default async function WashPage({ searchParams }: { searchParams: Promise<{ branch?: string; visit?: string; reg?: string }> }) {
   const sp = await searchParams
@@ -19,7 +24,7 @@ export default async function WashPage({ searchParams }: { searchParams: Promise
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href={`/dashboard/yard${branch ? `?branch=${branch.id}` : ""}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Yard</Link>
-          <h1 className="jc-page-title">Book a wash</h1>
+          <h2 className="jc-page-title">Book a wash</h2>
           <p className="jc-page-sub">{visit ? `For visit ${visit.visit.visit_number} (${visit.visit.registration}); it is billed with the visit.` : "A stand-alone wash is billed on its own when it is finished."}</p>
         </div></div></div>
         {!branch ? <p>Add a branch first.</p> : services.length === 0

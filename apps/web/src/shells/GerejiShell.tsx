@@ -29,38 +29,38 @@ import { GerejiAngaRental } from '../pages/gereji/GerejiAngaRental.js';
 const NAV: SidebarSection[] = [
   {
     items: [
-      { label: 'Overview',   icon: 'grid',       path: '/gereji',            exact: true },
-      { label: 'Job Cards',  icon: 'clipboard',   path: '/gereji/job-cards'   },
-      { label: 'Vehicles',   icon: 'truck',       path: '/gereji/vehicles'    },
-      { label: 'Estimates',  icon: 'fileText',    path: '/gereji/estimates'   },
+      { label: 'Overview',   icon: 'grid',       path: '/gulax',            exact: true },
+      { label: 'Job Cards',  icon: 'clipboard',   path: '/gulax/job-cards'   },
+      { label: 'Vehicles',   icon: 'truck',       path: '/gulax/vehicles'    },
+      { label: 'Estimates',  icon: 'fileText',    path: '/gulax/estimates'   },
     ],
   },
   {
     title: 'After-Sales',
     items: [
-      { label: 'Warranty',   icon: 'shield', path: '/gereji/warranty'   },
-      { label: 'Insurance',  icon: 'shield', path: '/gereji/insurance'  },
+      { label: 'Warranty',   icon: 'shield', path: '/gulax/warranty'   },
+      { label: 'Insurance',  icon: 'shield', path: '/gulax/insurance'  },
     ],
   },
   {
     title: 'ANGA PartsOS',
     items: [
-      { label: 'AOG Desk',   icon: 'alertTriangle', path: '/gereji/anga/aog'  },
-      { label: 'RFQs',       icon: 'fileText', path: '/gereji/anga/rfqs'      },
-      { label: 'Quotes',     icon: 'invoice',  path: '/gereji/anga/quotes'    },
-      { label: 'Parts',      icon: 'package',  path: '/gereji/anga/parts'     },
-      { label: 'Customers',  icon: 'users',    path: '/gereji/anga/customers' },
-      { label: 'Suppliers',  icon: 'truck',    path: '/gereji/anga/suppliers' },
-      { label: 'Locations',  icon: 'mapPin',   path: '/gereji/anga/locations' },
-      { label: 'Goods Receipts', icon: 'package', path: '/gereji/anga/goods-receipts' },
-      { label: 'Stock Units',    icon: 'layers',   path: '/gereji/anga/stock-units'    },
-      { label: 'Rental',         icon: 'calendar', path: '/gereji/anga/rental'        },
+      { label: 'AOG Desk',   icon: 'alertTriangle', path: '/gulax/anga/aog'  },
+      { label: 'RFQs',       icon: 'fileText', path: '/gulax/anga/rfqs'      },
+      { label: 'Quotes',     icon: 'invoice',  path: '/gulax/anga/quotes'    },
+      { label: 'Parts',      icon: 'package',  path: '/gulax/anga/parts'     },
+      { label: 'Customers',  icon: 'users',    path: '/gulax/anga/customers' },
+      { label: 'Suppliers',  icon: 'truck',    path: '/gulax/anga/suppliers' },
+      { label: 'Locations',  icon: 'mapPin',   path: '/gulax/anga/locations' },
+      { label: 'Goods Receipts', icon: 'package', path: '/gulax/anga/goods-receipts' },
+      { label: 'Stock Units',    icon: 'layers',   path: '/gulax/anga/stock-units'    },
+      { label: 'Rental',         icon: 'calendar', path: '/gulax/anga/rental'        },
     ],
   },
 ];
 
 /**
- * Gereji lives in its own app (gereji/gereji-app, on this API). When that app is configured,
+ * Gulax lives in its own app (gereji/gereji-app, on this API). When that app is configured,
  * any /gereji/* link hands over to the matching page there, signed in through Ondi. Without
  * it (a build with no VITE_GEREJI_URL), the older pages below still serve.
  */
@@ -103,7 +103,7 @@ export function GerejiShell() {
                 <Route path="anga/stock-units" element={<GerejiAngaStockUnits />} />
                 <Route path="anga/rental" element={<GerejiAngaRental />} />
               </Route>
-              <Route path="*" element={<Navigate to="/gereji" replace />} />
+              <Route path="*" element={<Navigate to="/gulax" replace />} />
             </Routes>
           </div>
         </div>

@@ -3,8 +3,13 @@ import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { listComponentJobs, listCertifyingStaff } from "@/lib/data/specialist"
 import { NewComponentJob, GrantAuthorisation } from "./component-job-forms"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Component jobs" }
+export const metadata = buildPageMetadata({
+  title: "Component jobs",
+  description: "Component jobs workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 const STATUS: Record<string, [string, string]> = { open: ["Open", "g-badge-yellow"], work_complete: ["Awaiting release", "g-badge-blue"], released: ["Released", "g-badge-green"], scrapped: ["Scrapped", "g-badge-gray"] }
 
 export default async function ComponentJobsPage() {
@@ -18,7 +23,7 @@ export default async function ComponentJobsPage() {
       <Header title="Component jobs" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <h1 className="jc-page-title">Component <span className="jc-page-title-accent">jobs</span></h1>
+          <h2 className="jc-page-title">Component <span className="jc-page-title-accent">jobs</span></h2>
           <p className="jc-page-sub">Inspection, repair and overhaul of aviation components. Release to service needs every finding closed and a certifying engineer, other than whoever did the work, authorised for the form and ATA chapter.</p>
         </div></div></div>
         <div className="est-grid">

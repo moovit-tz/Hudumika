@@ -6,6 +6,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { Shield, AlertTriangle, Plus, Edit } from "lucide-react"
+import { buildPageMetadata } from "@/lib/seo"
 
 const COVER_LABELS: Record<string, string> = {
   comprehensive: "Comprehensive", tpft: "Third Party Fire & Theft",
@@ -20,6 +21,12 @@ const CLAIM_STATUS_COLORS: Record<string, string> = {
   lodged: "g-badge-yellow", inspecting: "g-badge-blue",
   approved: "g-badge-green", rejected: "g-badge-red", settled: "g-badge-gray",
 }
+
+export const metadata = buildPageMetadata({
+  title: "Policy Details",
+  description: "Inspect policy cover limits, endorsements, renewal schedule, and linked claims.",
+  index: false,
+})
 
 export default async function PolicyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

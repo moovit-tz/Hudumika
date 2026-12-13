@@ -27,7 +27,8 @@ const T = (r: FastifyRequest) => r.user.tenant_id;
 class HttpError extends Error { constructor(public statusCode: number, message: string) { super(message); } }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const n = (v: unknown) => (v == null ? null : Number(v));
-const ASSET_CLASSES = ['car', 'motorcycle', 'three_wheeler', 'truck', 'bus', 'trailer', 'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'compressor', 'other'] as const;
+const ASSET_CLASSES = ['car', 'motorcycle', 'three_wheeler', 'truck', 'bus', 'trailer', 'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'compressor', 'premises', 'tools', 'workshop', 'inventory', 'other'] as const;
+const FACILITY_KINDS = ['asset_purchase', 'equipment', 'repair', 'merchant_inventory', 'supplier_invoice'] as const;
 const DOC_KINDS = ['national_id', 'driving_licence', 'payslip', 'bank_statement', 'proforma_invoice', 'guarantor_id', 'insurance_certificate', 'deposit_receipt', 'other'] as const;
 export const CONSENT_TEXT_VERSION = 'gereji-finance-consent-2026-12';
 
@@ -292,14 +293,16 @@ export async function gerejiFinanceMarketRoutes(server: FastifyInstance) {
   server.post('/applications', async (request, reply) => {
     try {
       const b = z.object({ customer_id: uuid, asset_id: uuid.optional(), vehicle_description: z.string().trim().min(3).max(300), vehicle_identifier: z.string().trim().max(80).optional(),
-        asset_class: z.enum(ASSET_CLASSES), currency: z.string().length(3).toUpperCase(), cash_price: z.number().positive(), deposit: z.number().min(0),
+        asset_class: z.enum(ASSET_CLASSES), facility_kind: z.enum(FACILITY_KINDS).default('asset_purchase'),
+        job_card_id: uuid.optional(), source_invoice_id: uuid.optional(),
+        currency: z.string().length(3).toUpperCase(), cash_price: z.number().positive(), deposit: z.number().min(0),
         requested_term_months: z.number().int().min(1).max(360), applicant_id_number: z.string().trim().max(60).optional(), monthly_income: z.number().positive().optional(),
         employment: z.string().trim().max(200).optional(), guarantor_name: z.string().trim().max(200).optional(), guarantor_phone: z.string().trim().max(40).optional(),
         request_key: z.string().uuid() }).parse(request.body);
       if (b.deposit >= b.cash_price) throw new HttpError(400, 'The deposit must be less than the price');
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
-        const again = await trx.selectFrom('gereji_finance_applications' as any).select(['id', 'application_number']).where('origin_tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst() as any;
+        const again = await trx.selectFrom('gereji_finance_applications' as any).select(['id', 'application_number', 'facility_kind']).where('origin_tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst() as any;
         if (again) return { ...again, replayed: true };
         const c = await trx.selectFrom('customers').select(['id', 'name', 'phone', 'email']).where('tenant_id', '=', tenantId).where('id', '=', b.customer_id).executeTakeFirst();
         if (!c) throw new HttpError(404, 'Customer not found');
@@ -307,15 +310,25 @@ export async function gerejiFinanceMarketRoutes(server: FastifyInstance) {
           const asset = (await sql<any>`select id from gereji_assets where tenant_id = ${tenantId} and id = ${b.asset_id}`.execute(trx)).rows[0];
           if (!asset) throw new HttpError(404, 'Asset not found');
         }
+        if (b.job_card_id) {
+          const jc = (await sql<any>`select id from finance_job_cards where tenant_id = ${tenantId} and id = ${b.job_card_id}`.execute(trx)).rows[0];
+          if (!jc) throw new HttpError(404, 'Job card not found in your workspace');
+        }
+        if (b.source_invoice_id) {
+          const si = (await sql<any>`select id from sales_invoices where tenant_id = ${tenantId} and id = ${b.source_invoice_id}`.execute(trx)).rows[0];
+          if (!si) throw new HttpError(404, 'Source invoice not found in your workspace');
+        }
         const number = await nextNumber(trx, 'gereji_finance_applications', 'application_number', 'origin_tenant_id', tenantId, 'FA');
         const a = await trx.insertInto('gereji_finance_applications' as any).values({ origin_tenant_id: tenantId, application_number: number, customer_id: c.id, applicant_name: c.name,
           applicant_phone: (c as any).phone ?? null, applicant_email: (c as any).email ?? null, applicant_id_number: b.applicant_id_number ?? null, asset_id: b.asset_id ?? null,
-          vehicle_description: b.vehicle_description, vehicle_identifier: b.vehicle_identifier ?? null, asset_class: b.asset_class, seller_tenant_id: tenantId, currency: b.currency,
+          vehicle_description: b.vehicle_description, vehicle_identifier: b.vehicle_identifier ?? null, asset_class: b.asset_class,
+          facility_kind: b.facility_kind, job_card_id: b.job_card_id ?? null, source_invoice_id: b.source_invoice_id ?? null,
+          seller_tenant_id: tenantId, currency: b.currency,
           cash_price: b.cash_price, deposit: b.deposit, requested_amount: r2(b.cash_price - b.deposit), requested_term_months: b.requested_term_months, monthly_income: b.monthly_income ?? null,
           employment: b.employment ?? null, guarantor_name: b.guarantor_name ?? null, guarantor_phone: b.guarantor_phone ?? null, request_key: b.request_key, created_by: request.user.sub })
-          .returning(['id', 'application_number', 'origin_tenant_id']).executeTakeFirstOrThrow() as any;
-        await event(trx, a, null, tenantId, request.user.sub, 'application_drafted', { vehicle: b.vehicle_description }, 'customer');
-        return { id: a.id, application_number: a.application_number, replayed: false };
+          .returning(['id', 'application_number', 'origin_tenant_id', 'facility_kind']).executeTakeFirstOrThrow() as any;
+        await event(trx, a, null, tenantId, request.user.sub, 'application_drafted', { vehicle: b.vehicle_description, facility_kind: b.facility_kind }, 'customer');
+        return { id: a.id, application_number: a.application_number, facility_kind: a.facility_kind, replayed: false };
       });
       reply.status(out.replayed ? 200 : 201);
       return out;
@@ -604,13 +617,58 @@ export async function gerejiFinanceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const g = await loadAgreement(trx, tenantId, id, 'dealer');
         if (!['contracted', 'conditions_met'].includes(g.stage)) throw new HttpError(409, `The agreement is ${g.stage}`);
-        await trx.updateTable('gereji_finance_agreements' as any).set({ insurance_evidence: JSON.stringify(b), insurance_confirmed_at: new Date(), updated_at: new Date() }).where('id', '=', id).execute();
+        await trx.updateTable('gereji_finance_agreements' as any).set({
+          insurance_evidence: JSON.stringify(b),
+          insurance_binding_id: b.kind === 'policy' ? b.policy_id ?? null : null,
+          insurance_confirmed_at: new Date(),
+          updated_at: new Date(),
+        }).where('id', '=', id).execute();
         await event(trx, { id: g.application_id, origin_tenant_id: g.origin_tenant_id }, g.provider_tenant_id, tenantId, request.user.sub, 'insurance_recorded',
           { insurer: b.insurer, policy_number: b.policy_number, kind: b.kind }, 'lender');
         return { ok: true };
       });
     } catch (e) { return send(reply, e); }
   });
+
+  async function assertAgreementCoverValid(g: any, insuranceRequired: boolean) {
+    if (!insuranceRequired) return;
+    if (!g.insurance_confirmed_at || !g.insurance_evidence) {
+      throw new HttpError(409, 'Insurance naming the lender as interested party is required before funding');
+    }
+    const ev = typeof g.insurance_evidence === 'string' ? JSON.parse(g.insurance_evidence) : g.insurance_evidence;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (!ev?.valid_to || String(ev.valid_to).slice(0, 10) <= todayIso) {
+      throw new HttpError(409, 'Insurance cover has expired before disbursement; update cover before funding');
+    }
+    const bindingLookupId = g.insurance_binding_id ?? ev?.binding_id ?? ev?.policy_id ?? null;
+    if (bindingLookupId && g.origin_tenant_id) {
+      const insBind = await withTenant(g.origin_tenant_id, async (tTrx) => (await sql<any>`
+        SELECT stage, cover_end FROM gereji_ins_bindings
+        WHERE id = ${bindingLookupId}::uuid OR policy_id = ${bindingLookupId}::uuid
+        LIMIT 1
+      `.execute(tTrx)).rows[0]);
+      if (insBind) {
+        if (!['issued', 'delivered', 'bound'].includes(insBind.stage)) {
+          throw new HttpError(409, `Linked insurance policy is ${insBind.stage}; valid active cover is required before funding`);
+        }
+        if (String(insBind.cover_end).slice(0, 10) <= todayIso) {
+          throw new HttpError(409, 'Linked insurance policy has expired before disbursement');
+        }
+      }
+    }
+    if (ev?.policy_id) {
+      for (const tid of [g.origin_tenant_id, g.provider_tenant_id].filter(Boolean)) {
+        const bookPol = await withTenant(tid, async (tTrx) => (await sql<any>`
+          SELECT status, coverage_end FROM finance_insurance_policies
+          WHERE tenant_id = ${tid}::uuid AND id = ${ev.policy_id}::uuid
+          LIMIT 1
+        `.execute(tTrx)).rows[0]);
+        if (bookPol && (bookPol.status !== 'active' || String(bookPol.coverage_end).slice(0, 10) <= todayIso)) {
+          throw new HttpError(409, `Linked policy status is ${bookPol.status}; cannot fund without active cover`);
+        }
+      }
+    }
+  }
 
   server.post('/agreements/:id/confirm-conditions', async (request, reply) => {
     try {
@@ -626,6 +684,7 @@ export async function gerejiFinanceMarketRoutes(server: FastifyInstance) {
         if (!g.deposit_confirmed_at) missing.push('evidence the deposit was paid');
         if (p?.insurance_required && !g.insurance_confirmed_at) missing.push('insurance naming you as interested party');
         if (missing.length) throw new HttpError(409, `Still waiting for: ${missing.join('; ')}`);
+        await assertAgreementCoverValid(g, Boolean(p?.insurance_required));
         await trx.updateTable('gereji_finance_agreements' as any).set({ stage: 'conditions_met', updated_at: new Date() }).where('id', '=', id).execute();
         await event(trx, { id: g.application_id, origin_tenant_id: g.origin_tenant_id }, g.provider_tenant_id, tenantId, request.user.sub, 'conditions_met', {}, 'lender');
         return { stage: 'conditions_met' };
@@ -655,6 +714,9 @@ export async function gerejiFinanceMarketRoutes(server: FastifyInstance) {
         if (g.stage !== 'conditions_met') throw new HttpError(409, g.stage === 'contracted' ? 'Confirm the conditions first' : `The agreement is ${g.stage}`);
         const a = await loadApp(trx, tenantId, g.application_id);
         const o = await trx.selectFrom('gereji_finance_offers' as any).selectAll().where('id', '=', g.offer_id).executeTakeFirstOrThrow() as any;
+        const prodInsReq = (await sql<any>`select p.insurance_required from gereji_finance_shares s join gereji_finance_products p on p.id = s.product_id where s.id = ${o.share_id}`.execute(trx)).rows[0];
+        const fullAgree = (await sql<any>`select origin_tenant_id, provider_tenant_id, insurance_evidence, insurance_confirmed_at, insurance_binding_id from gereji_finance_agreements where id = ${id}`.execute(trx)).rows[0];
+        await assertAgreementCoverValid(fullAgree, Boolean(prodInsReq?.insurance_required));
         let custId = g.lender_customer_id as string | null;
         if (!custId) {
           custId = (await trx.insertInto('customers').values({ tenant_id: tenantId, name: a.applicant_name, phone: a.applicant_phone, email: a.applicant_email } as any)

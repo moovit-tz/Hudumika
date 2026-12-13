@@ -1,7 +1,7 @@
 /**
- * Starter parts diagrams for the five classes the Gereji brief requires.
+ * Starter parts diagrams for the five classes the Gulax brief requires.
  *
- * The artwork is original: simple technical illustrations drawn for Gereji
+ * The artwork is original: simple technical illustrations drawn for Gulax
  * as SVG, not traced or copied from any manufacturer's material. They are
  * GENERIC (is_generic = true): regions name assemblies, never part numbers,
  * and selecting one never implies that a part fits a specific model. Real

@@ -1,6 +1,6 @@
 /**
  * ANGA rental rate-card pricing — ported verbatim from the standalone
- * Gereji app's lib/anga/rate-card-pricing.ts. Pure, no I/O. Duration-tier
+ * Gulax app's lib/anga/rate-card-pricing.ts. Pure, no I/O. Duration-tier
  * discount is a step function over the whole billed duration.
  */
 export type RateCardPricingInput = {

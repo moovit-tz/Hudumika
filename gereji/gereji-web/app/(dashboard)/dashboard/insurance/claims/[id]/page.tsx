@@ -6,6 +6,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ClaimActions } from "./claim-actions"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { buildPageMetadata } from "@/lib/seo"
 
 const STATUS_STEPS = ["lodged","inspecting","approved","settled"] as const
 const STATUS_COLORS: Record<string, string> = {
@@ -16,6 +17,12 @@ const INCIDENT_LABELS: Record<string, string> = {
   accident: "Accident", theft: "Theft", fire: "Fire",
   vandalism: "Vandalism", flood: "Flood", other: "Other",
 }
+
+export const metadata = buildPageMetadata({
+  title: "Claim Details",
+  description: "Review assessment findings, workshop repair authorization, and interim/final settlements.",
+  index: false,
+})
 
 export default async function ClaimDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

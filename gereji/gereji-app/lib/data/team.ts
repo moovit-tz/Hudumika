@@ -7,7 +7,7 @@ type ApiMember = { id: string; name: string | null; email: string | null; role: 
 export type Member = { id: string; name: string | null; email: string | null; hudumikaRole: string; role: string | null; avatarUrl: string | null; active: boolean; createdAt: string; openJobs: number }
 
 export async function listTeam(): Promise<Member[]> {
-  const { members } = await hudumika.get<{ members: ApiMember[] }>("/v1/gereji/team")
+  const { members } = await hudumika.get<{ members: ApiMember[] }>("/v1/gulax/team")
   return members.map(m => ({
     id: m.id, name: m.name, email: m.email, hudumikaRole: m.role, role: gerejiRoleFor(m.role), avatarUrl: m.avatar_url,
     active: m.active, createdAt: m.created_at, openJobs: m.open_jobs ?? 0,

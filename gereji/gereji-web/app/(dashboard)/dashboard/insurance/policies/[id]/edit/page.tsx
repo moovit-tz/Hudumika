@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { RecordForm } from "@/components/ui/record-form"
 import { getPolicy } from "@/lib/data/insurance"
+import { buildPageMetadata } from "@/lib/seo"
 
 const COVER = [
   { value: "comprehensive", label: "Comprehensive" },
@@ -10,6 +11,12 @@ const COVER = [
   { value: "act_only", label: "Act only" },
 ]
 const STATUS = ["draft", "active", "lapsed", "expired", "cancelled"].map(s => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))
+
+export const metadata = buildPageMetadata({
+  title: "Edit Policy",
+  description: "Amend policy cover dates, insured sum, endorsements, or renewal terms.",
+  index: false,
+})
 
 export default async function EditPolicyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

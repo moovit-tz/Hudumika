@@ -5,6 +5,13 @@ import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { Header } from "@/components/layout/header"
 import { RecordForm } from "@/components/ui/record-form"
+import { buildPageMetadata } from "@/lib/seo"
+
+export const metadata = buildPageMetadata({
+  title: "Edit Aviation Customer",
+  description: "Update airline or operator contacts, AOC references, and billing settings.",
+  index: false,
+})
 
 export const dynamic = "force-dynamic"
 const or404 = (e: unknown): never => { if (e instanceof HudumikaError && e.status === 404) notFound(); throw e }

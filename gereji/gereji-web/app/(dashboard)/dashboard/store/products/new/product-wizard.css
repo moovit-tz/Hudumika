@@ -1,0 +1,85 @@
+/* Add product wizard: extras on top of the shared wizard layout (assets/new/asset-wizard.css, aw-*). pw- prefix. */
+
+.pw-what { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.pw-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pw-kinds .aw-type { min-height: 118px; }
+
+.pw-inds { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+
+.pw-ind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-key-bg, transparent);
+  box-shadow: var(--sk-key, none);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pw-ind > span:nth-child(2) { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-ind.is-on { border-color: var(--g-brand); background: color-mix(in srgb, var(--g-brand) 14%, var(--sk-key-bg, transparent)); }
+.pw-ind:active { transform: translateY(1px); box-shadow: var(--sk-key-down, none); }
+
+.pw-ind-dot {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--g-brand-text, var(--g-text));
+  background: color-mix(in srgb, var(--g-brand) 14%, transparent);
+}
+
+.pw-ta { resize: none; }
+.pw-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+.pw-cur { font-size: 12px; font-weight: 600; color: var(--g-text-muted); }
+
+.pw-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); grid-auto-rows: 110px; gap: 10px; margin-bottom: 12px; }
+.pw-photos figure { position: relative; margin: 0; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--g-text) 5%, transparent); }
+.pw-photos figure.is-main { outline: 2px solid var(--g-brand); outline-offset: -2px; }
+.pw-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pw-photos figure button { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; }
+.pw-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; border: 1.5px dashed var(--g-border); background: transparent; color: var(--g-text-muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+
+.pw-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.pw-tags .g-input { flex: 1 1 160px; min-width: 0; height: 34px; }
+.pw-tag { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--g-text); background: color-mix(in srgb, var(--g-text) 7%, transparent); }
+.pw-tag button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 999px; background: transparent; color: var(--g-text-muted); cursor: pointer; }
+
+.pw-pubrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+.pw-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+.pw-seg > button { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pw-seg > button.is-on { color: var(--g-text); background: var(--sk-key-bg, var(--g-white)); box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand); }
+
+.pw-feat { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--g-text); cursor: pointer; }
+.pw-feat input { width: 18px; height: 18px; accent-color: var(--g-brand); }
+
+@media (max-width: 960px) {
+  .pw-what, .pw-cols { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+
+@media (max-width: 640px) {
+  .pw-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pw-kinds .aw-type-meta { display: none; }
+  .pw-inds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

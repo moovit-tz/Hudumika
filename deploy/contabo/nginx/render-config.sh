@@ -118,9 +118,9 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
 $hsts
-  # Supplier price-list links carry their token in the path; keep them out of other sites' logs.
-  # (add_header here replaces the server's, so nosniff and HSTS are repeated.)
-  location ^~ /supplier/ {
+  # Token-bearing public portals (supplier quotes, shared passports, customer yard booking):
+  # strip referrer and block search indexing on all of them.
+  location ~ ^/(supplier|shared|book)/ {
     add_header X-Content-Type-Options nosniff always;
   $hsts
     add_header Referrer-Policy no-referrer always;
@@ -128,6 +128,14 @@ $hsts
     resolver 127.0.0.11 valid=30s ipv6=off;
     set \$gereji_upstream gereji:3000;
     proxy_pass http://\$gereji_upstream;
+    include /etc/nginx/hudumika/proxy-headers.conf;
+  }
+  # Mobile/API proxy path to separated Gulax domain API container
+  location ^~ /v1/gulax/ {
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    set \$gereji_api_upstream gereji-api:3003;
+    rewrite ^/v1/gulax/(.*)$ /v1/gereji/$1 break;
+    proxy_pass http://\$gereji_api_upstream;
     include /etc/nginx/hudumika/proxy-headers.conf;
   }
   location / {

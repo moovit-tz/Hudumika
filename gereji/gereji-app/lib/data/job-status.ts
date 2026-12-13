@@ -1,6 +1,6 @@
 /**
  * Hudumika's job-card lifecycle (finance_job_cards.status) shown in the
- * standalone Gereji vocabulary its screens and badges were built around.
+ * standalone Gulax vocabulary its screens and badges were built around.
  * The full stage is still shown where it matters (the job card page).
  */
 export type HudumikaStage = "received" | "diagnosing" | "awaiting_parts" | "in_progress" | "quality_check" | "ready" | "delivered" | "cancelled"

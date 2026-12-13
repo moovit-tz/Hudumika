@@ -66,7 +66,7 @@ import { gerejiPlatformRoutes } from './routes/gereji-platform.routes.js';
 import { gerejiAngaExtraRoutes } from './routes/gereji-anga-extra.routes.js';
 import { gerejiCatalogRoutes } from './routes/gereji-catalog.routes.js';
 import { gerejiDiagramsRoutes } from './routes/gereji-diagrams.routes.js';
-import { gerejiYardRoutes } from './routes/gereji-yard.routes.js';
+import { gerejiYardRoutes, gerejiPublicBookingRoutes } from './routes/gereji-yard.routes.js';
 import { gerejiAssetRoutes } from './routes/gereji-assets.routes.js';
 import { sealDockRoutes } from './routes/seal-dock.routes.js';
 import { sealSlottingRoutes } from './routes/seal-slotting.routes.js';
@@ -346,6 +346,8 @@ import { installOutboundTimeout } from './lib/outbound-timeout.js';
 installOutboundTimeout();
 
 const server = fastify({
+  // Route both product names through the existing entitlement, OAuth and audit hooks.
+  rewriteUrl: req => (req.url ?? '/').replace(/^\/v1\/gulax(?=\/|\?|$|-(?:booking|share|supplier-link)(?:\/|\?|$))/, '/v1/gereji'),
   logger: {
     level: env.LOG_LEVEL,
     redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-api-key"]', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]'],
@@ -713,6 +715,8 @@ export async function registerApp() {
     await server.register(gerejiShareLinkRoutes, { prefix: '/v1/gereji-share' });
     // Public: the supplier's private link (no login; token-scoped). See gereji-supplier-portal.routes.ts.
     await server.register(gerejiSupplierLinkRoutes, { prefix: '/v1/gereji-supplier-link' });
+    // Public: customer self-booking for hourly wash bays & parking (no login; token-scoped). See gereji-yard.routes.ts.
+    await server.register(gerejiPublicBookingRoutes, { prefix: '/v1/gereji-booking' });
     await server.register(gerejiAngaRoutes, { prefix: '/v1/gereji/anga' });
     await server.register(gerejiAngaQuotesRoutes, { prefix: '/v1/gereji/anga' });
     await server.register(gerejiAngaAogRoutes, { prefix: '/v1/gereji/anga' });
@@ -960,7 +964,7 @@ export async function registerApp() {
     await server.register(staffConsoleRoutes, { prefix: '/v1/staff' });
     await server.register(staffEntryRoutes, { prefix: '/v1/staff-entry' });
     await server.register(staffCaseRoutes, { prefix: '/v1/staff' });
-    // Data control plane and data products (Gereji brief §8, migration 996).
+    // Data control plane and data products (Gulax brief §8, migration 996).
     await server.register(staffDataRoutes, { prefix: '/v1/staff/data' });
     await server.register(dataSharingRoutes, { prefix: '/v1/data-sharing' });
     await server.register(dataProductBuyerRoutes, { prefix: '/v1/data-products' });

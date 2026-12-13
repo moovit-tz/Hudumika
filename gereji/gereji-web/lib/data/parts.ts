@@ -17,7 +17,7 @@ export type Part = {
   unit: string; quantity: number; minStock: number; buyPrice: number; sellPrice: number; status: string
   trackInventory: boolean; inStore: boolean; updatedAt: string
 }
-const P = "/v1/gereji/store/products"
+const P = "/v1/gulax/store/products"
 const Q = { channel: "gereji_parts" }
 
 const channelsOf = (v: unknown): string[] => (Array.isArray(v) ? v as string[] : typeof v === "string" ? (() => { try { return JSON.parse(v) } catch { return [] } })() : [])

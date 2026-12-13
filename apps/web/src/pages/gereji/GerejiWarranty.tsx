@@ -62,8 +62,8 @@ export function GerejiWarranty() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/warranty').catch(() => ({ claims: [] })),
-      apiFetch('/v1/gereji/vehicles').catch(() => ({ vehicles: [] })),
+      apiFetch('/v1/gulax/warranty').catch(() => ({ claims: [] })),
+      apiFetch('/v1/gulax/vehicles').catch(() => ({ vehicles: [] })),
     ]).then(([w, v]) => {
       const liveClaims: Claim[] = w.claims ?? [];
       const liveVeh: Vehicle[] = v.vehicles ?? [];
@@ -89,7 +89,7 @@ export function GerejiWarranty() {
     if (!amount || Number(amount) <= 0) { showAlert('Enter a valid claimed amount.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/warranty', {
+      await apiFetch('/v1/gulax/warranty', {
         method: 'POST',
         body: JSON.stringify({
           vehicle_id: vehicleId,
@@ -115,7 +115,7 @@ export function GerejiWarranty() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/warranty/${id}/review`, {
+      await apiFetch(`/v1/gulax/warranty/${id}/review`, {
         method: 'PATCH',
         body: JSON.stringify({ status, ...(approvedAmount !== undefined ? { approved_amount: approvedAmount } : {}) }),
       });

@@ -19,7 +19,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@gulax/contracts": ["../packages/contracts/src/index.ts"],
+      "@gulax/contracts/*": ["../packages/contracts/src/*"]
     }
   },
   "include": [

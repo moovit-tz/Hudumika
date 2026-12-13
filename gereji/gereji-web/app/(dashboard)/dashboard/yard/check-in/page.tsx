@@ -4,6 +4,13 @@ import { Header } from "@/components/layout/header"
 import { listBranches } from "@/lib/data/branches"
 import { getSpaces } from "@/lib/data/yard"
 import { CheckIn } from "./check-in"
+import { buildPageMetadata } from "@/lib/seo"
+
+export const metadata = buildPageMetadata({
+  title: "Yard Check-In",
+  description: "Check a vehicle into a yard slot or wash bay queue with tariff assignment.",
+  index: false,
+})
 
 export default async function CheckInPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   const { branch } = await searchParams

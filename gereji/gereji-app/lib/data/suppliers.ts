@@ -1,7 +1,7 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Supplier portal, staff side (Hudumika /v1/gereji/supplier-portal, migration 960). */
+/** Supplier portal, staff side (Hudumika /v1/gulax/supplier-portal, migration 960). */
 export type PortalSupplier = {
   id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; currency: string; status: string
   active_listings: number; listings_updated_at: string | null
@@ -15,6 +15,6 @@ export type SupplierListing = {
 export const CONDITION_LABEL: Record<SupplierListing["condition"], string> = {
   new: "New", oem: "Genuine (OEM)", aftermarket: "Aftermarket", used: "Used", refurbished: "Refurbished",
 }
-export const listPortalSuppliers = () => hudumika.get<PortalSupplier[]>("/v1/gereji/supplier-portal/suppliers")
+export const listPortalSuppliers = () => hudumika.get<PortalSupplier[]>("/v1/gulax/supplier-portal/suppliers")
 export const listSupplierListings = (q: { supplier_id?: string; q?: string; active?: "true" | "false" | "all" } = {}) =>
-  hudumika.get<SupplierListing[]>("/v1/gereji/supplier-portal/listings", q)
+  hudumika.get<SupplierListing[]>("/v1/gulax/supplier-portal/listings", q)

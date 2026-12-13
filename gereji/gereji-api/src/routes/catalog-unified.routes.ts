@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
-import { canSignOffAviationQuality } from '../middleware/auth.js';
+import { canSignOffAviationQuality, isManager } from '../middleware/auth.js';
 
 const uuid = z.string().uuid();
 
@@ -312,22 +312,191 @@ export async function catalogUnifiedRoutes(server: FastifyInstance) {
     });
   });
 
-  // Aviation migration reconciliation summary (pre/post record counts across ANGA & unified tables)
+  // Aviation migration reconciliation summary (pre/post identifiers, quantities, restrictions, commitments & money)
   server.get('/reconciliation', async (request) => {
     const tenantId = request.gerejiUser.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const counts = await sql<any>`
         SELECT
-          (SELECT count(*)::int FROM anga_parts WHERE tenant_id = ${tenantId}::uuid) AS anga_parts_count,
-          (SELECT count(*)::int FROM anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_units_count,
-          (SELECT count(*)::int FROM anga_rfqs WHERE tenant_id = ${tenantId}::uuid) AS anga_rfqs_count,
-          (SELECT count(*)::int FROM anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_count,
-          (SELECT count(*)::int FROM anga_aog_cases WHERE tenant_id = ${tenantId}::uuid) AS anga_aog_cases_count,
+          (SELECT count(*)::int FROM gereji_anga_parts WHERE tenant_id = ${tenantId}::uuid) AS anga_parts_count,
+          (SELECT count(*)::int FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_units_count,
+          (SELECT coalesce(sum(quantity), 0)::numeric::float8 FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS anga_stock_qty_total,
+          (SELECT coalesce(sum(stock_quantity), 0)::numeric::float8 FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS migrated_stock_qty_total,
+          (SELECT count(*)::int FROM gereji_anga_stock_units su JOIN gereji_anga_parts p ON p.id = su.part_id WHERE su.tenant_id = ${tenantId}::uuid AND p.prohibited = true) AS anga_prohibited_units_count,
+          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL AND prohibited_flag = true) AS migrated_prohibited_units_count,
+          (SELECT count(*)::int FROM gereji_anga_hire_reservations WHERE tenant_id = ${tenantId}::uuid AND status IN ('held','confirmed','out')) AS anga_open_commitments_count,
+          (SELECT count(*)::int FROM gereji_unit_commitments c JOIN gereji_transactable_units u ON u.id = c.unit_id WHERE c.tenant_id = ${tenantId}::uuid AND c.status = 'active' AND u.anga_stock_unit_id IS NOT NULL) AS migrated_open_commitments_count,
+          (SELECT count(*)::int FROM gereji_anga_rfqs WHERE tenant_id = ${tenantId}::uuid) AS anga_rfqs_count,
+          (SELECT count(*)::int FROM gereji_anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_count,
+          (SELECT coalesce(sum(total_minor), 0)::bigint::text FROM gereji_anga_quotes WHERE tenant_id = ${tenantId}::uuid) AS anga_quotes_total_minor,
+          (SELECT count(*)::int FROM gereji_anga_aog_cases WHERE tenant_id = ${tenantId}::uuid) AS anga_aog_cases_count,
           (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid) AS unified_units_count,
+          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS migrated_anga_units_count,
           (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND industry_key = 'aviation') AS unified_aviation_units_count,
           (SELECT count(*)::int FROM gereji_workspace_industries WHERE tenant_id = ${tenantId}::uuid AND industry_key = 'aviation' AND is_enabled = true) AS aviation_industry_enabled
       `.execute(trx);
-      return { reconciliation: counts.rows[0] };
+      const r = counts.rows[0];
+      return {
+        reconciliation: {
+          ...r,
+          all_reconciled:
+            Number(r.anga_stock_units_count) === Number(r.migrated_anga_units_count) &&
+            Number(r.anga_stock_qty_total) === Number(r.migrated_stock_qty_total) &&
+            Number(r.anga_prohibited_units_count) === Number(r.migrated_prohibited_units_count),
+        },
+      };
+    });
+  });
+
+  // Idempotent migration of gereji_anga_stock_units & active holds into gereji_transactable_units (never alters source rows)
+  server.post('/reconcile-anga', async (request, reply) => {
+    if (!isManager(request.gerejiUser) && !canSignOffAviationQuality(request.gerejiUser)) {
+      return reply.status(403).send({ error: 'Manager or aviation quality authority required to run ANGA reconciliation' });
+    }
+    const tenantId = request.gerejiUser.tenant_id;
+    const actorId = request.gerejiUser.sub;
+    return withTenant(tenantId, async (trx) => {
+      const units = (await sql<any>`
+        SELECT u.*, p.pn, p.description, p.prohibited
+        FROM gereji_anga_stock_units u
+        JOIN gereji_anga_parts p ON p.id = u.part_id AND p.tenant_id = u.tenant_id
+        WHERE u.tenant_id = ${tenantId}::uuid
+          AND NOT EXISTS (
+            SELECT 1 FROM gereji_transactable_units tu
+            WHERE tu.tenant_id = u.tenant_id AND tu.anga_stock_unit_id = u.id
+          )
+      `.execute(trx)).rows;
+
+      let migrated = 0;
+      let commitmentsMigrated = 0;
+      for (const u of units) {
+        const mappedState = u.availability === 'AVAILABLE' ? 'available'
+          : u.availability === 'RESERVED' || u.availability === 'ALLOCATED' ? 'reserved'
+          : u.availability === 'ON_LOAN' ? 'rented'
+          : u.availability === 'SOLD' ? 'sold'
+          : u.availability === 'SCRAPPED' ? 'retired'
+          : u.availability === 'IN_REPAIR' ? 'maintenance_hold'
+          : 'quarantined';
+        const cert = (await sql<any>`
+          SELECT coalesce(form_number, document_url, id::text) AS ref
+          FROM gereji_anga_certificates
+          WHERE tenant_id = ${tenantId}::uuid AND stock_unit_id = ${u.id}::uuid
+          ORDER BY created_at DESC LIMIT 1
+        `.execute(trx)).rows[0];
+        const inserted = (await sql<any>`
+          INSERT INTO gereji_transactable_units (
+            tenant_id, sku, name, anga_stock_unit_id, serial_number, lot_number,
+            industry_key, compatible_industries, transaction_mode, availability_state,
+            condition_code, quality_approved, prohibited_flag, certificate_ref,
+            stock_quantity, created_by
+          ) VALUES (
+            ${tenantId}::uuid, ${u.pn}, ${u.description || u.pn}, ${u.id}::uuid,
+            ${u.serial ?? null}, ${u.lot_number ?? null},
+            'aviation', '["aviation"]'::jsonb,
+            ${u.ownership === 'LOANED_IN' ? 'rental_only' : 'sale_or_rental'},
+            ${mappedState}, ${u.condition ?? 'NE'},
+            ${u.availability === 'AVAILABLE' && !u.prohibited},
+            ${Boolean(u.prohibited)}, ${cert?.ref ?? null},
+            ${Number(u.quantity ?? 1)}, ${actorId}::uuid
+          )
+          RETURNING *
+        `.execute(trx)).rows[0];
+
+        const activeRes = (await sql<any>`
+          SELECT * FROM gereji_anga_hire_reservations
+          WHERE tenant_id = ${tenantId}::uuid AND stock_unit_id = ${u.id}::uuid
+            AND status IN ('held', 'confirmed', 'out')
+          ORDER BY created_at DESC LIMIT 1
+        `.execute(trx)).rows[0];
+
+        if (activeRes) {
+          await sql`
+            INSERT INTO gereji_unit_commitments (
+              tenant_id, unit_id, commitment_type, reference_id, reference_number, status,
+              starts_at, ends_at, notes, committed_by
+            ) VALUES (
+              ${tenantId}::uuid, ${inserted.id}::uuid,
+              ${activeRes.status === 'out' ? 'rental_out' : 'rental_reservation'},
+              ${activeRes.id}::uuid, ${'ANGA-RES-' + activeRes.id.slice(0, 8)},
+              'active', ${activeRes.start_date}::timestamptz, ${activeRes.end_date}::timestamptz,
+              ${activeRes.notes ?? 'Migrated ANGA hire reservation'}, ${actorId}::uuid
+            )
+            ON CONFLICT DO NOTHING
+          `.execute(trx);
+          commitmentsMigrated++;
+        } else if (['quarantined', 'maintenance_hold', 'reserved', 'rented'].includes(mappedState)) {
+          const cType = mappedState === 'quarantined' ? 'quarantine'
+            : mappedState === 'maintenance_hold' ? 'maintenance_hold'
+              : mappedState === 'rented' ? 'rental_out'
+                : 'rental_reservation';
+          await sql`
+            INSERT INTO gereji_unit_commitments (
+              tenant_id, unit_id, commitment_type, reference_id, status, notes, committed_by
+            ) VALUES (
+              ${tenantId}::uuid, ${inserted.id}::uuid, ${cType},
+              ${u.id}::uuid, 'active', ${'Migrated ANGA state: ' + u.availability}, ${actorId}::uuid
+            )
+            ON CONFLICT DO NOTHING
+          `.execute(trx);
+          commitmentsMigrated++;
+        }
+
+        migrated++;
+      }
+
+      const totals = (await sql<any>`
+        SELECT
+          (SELECT count(*)::int FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS source_units,
+          (SELECT coalesce(sum(quantity), 0)::numeric::float8 FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid) AS source_quantity,
+          (SELECT count(*)::int FROM gereji_anga_stock_units su JOIN gereji_anga_parts p ON p.id = su.part_id WHERE su.tenant_id = ${tenantId}::uuid AND p.prohibited = true) AS source_prohibited,
+          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS target_migrated_units,
+          (SELECT coalesce(sum(stock_quantity), 0)::numeric::float8 FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL) AS target_quantity,
+          (SELECT count(*)::int FROM gereji_transactable_units WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL AND prohibited_flag = true) AS target_prohibited
+      `.execute(trx)).rows[0];
+
+      return {
+        migrated_now: migrated,
+        commitments_migrated: commitmentsMigrated,
+        source_units: totals.source_units,
+        target_migrated_units: totals.target_migrated_units,
+        source_quantity: totals.source_quantity,
+        target_quantity: totals.target_quantity,
+        source_prohibited: totals.source_prohibited,
+        target_prohibited: totals.target_prohibited,
+        counts_match: totals.source_units === totals.target_migrated_units && totals.source_quantity === totals.target_quantity && totals.source_prohibited === totals.target_prohibited,
+      };
+    });
+  });
+
+  // Safe migration rollback rehearsal: removes ONLY migrated target rows while keeping legacy ANGA source tables intact
+  server.post('/rollback-anga', async (request, reply) => {
+    if (!isManager(request.gerejiUser) && !canSignOffAviationQuality(request.gerejiUser)) {
+      return reply.status(403).send({ error: 'Manager or aviation quality authority required to rollback ANGA migration' });
+    }
+    const tenantId = request.gerejiUser.tenant_id;
+    return withTenant(tenantId, async (trx) => {
+      const deletedCommitments = await sql<any>`
+        DELETE FROM gereji_unit_commitments
+        WHERE tenant_id = ${tenantId}::uuid
+          AND unit_id IN (
+            SELECT id FROM gereji_transactable_units
+            WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL
+          )
+        RETURNING id
+      `.execute(trx);
+      const deletedUnits = await sql<any>`
+        DELETE FROM gereji_transactable_units
+        WHERE tenant_id = ${tenantId}::uuid AND anga_stock_unit_id IS NOT NULL
+        RETURNING id
+      `.execute(trx);
+      const sourceCount = (await sql<{ c: number }>`
+        SELECT count(*)::int AS c FROM gereji_anga_stock_units WHERE tenant_id = ${tenantId}::uuid
+      `.execute(trx)).rows[0].c;
+      return {
+        rolled_back_units: deletedUnits.rows.length,
+        rolled_back_commitments: deletedCommitments.rows.length,
+        source_units_preserved: sourceCount,
+      };
     });
   });
 }

@@ -6,7 +6,7 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { disburseLoan, recordLoanRepayment, reverseLoanRepayment, refundLoanCredit, payoffLoan } from '../services/industry-domains.service.js';
 
 /**
- * Gereji asset-finance applications, /v1/gereji/financing.
+ * Gulax asset-finance applications, /v1/gereji/financing.
  *
  * Applications are real FinOps lending records: a `finance_industry_work` (industry 'lending')
  * plus a `finance_loans` row, both written in one transaction. Staff record and price an
@@ -196,6 +196,24 @@ export async function gerejiFinancingRoutes(server: FastifyInstance) {
       const r = await sql<any>`update finance_loans set status = 'approved', approved_by = ${request.user.sub}, approved_at = now(), updated_at = now()
         where tenant_id = ${tenantId} and id = ${id} returning id, status, approved_at`.execute(trx);
       return { loan: r.rows[0] };
+    });
+  });
+
+  /** Cancel an application before any money moves. The loan closes undisbursed; its work record is cancelled with the reason. */
+  server.post('/:id/cancel', async (request) => {
+    if (!isManager(request)) throw new HttpError(403, 'Cancelling finance needs a manager or above');
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const l = (await sql<any>`select id, status, work_id, disbursed_at from finance_loans where tenant_id = ${tenantId} and id = ${id} for update`.execute(trx)).rows[0];
+      if (!l) throw new HttpError(404, 'Application not found');
+      if (!['pending', 'approved'].includes(l.status) || l.disbursed_at) throw new HttpError(409, `Only an application not yet disbursed can be cancelled (this one is ${l.status})`);
+      await sql`update finance_loans set status = 'closed', updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      await sql`update finance_industry_work set status = 'cancelled', updated_at = now(),
+          specifications = specifications || ${JSON.stringify({ cancel_reason: reason, cancelled_by: request.user.sub, cancelled_at: new Date().toISOString() })}::jsonb
+        where tenant_id = ${tenantId} and id = ${l.work_id}`.execute(trx);
+      return { loan: { id, status: 'closed' } };
     });
   });
 

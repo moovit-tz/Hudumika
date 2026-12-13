@@ -379,9 +379,9 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
                     {[
                       { label: "Active Job Cards & Workshop Intake", href: "/dashboard/jobcards" },
-                      { label: "Registered Vehicles & Fleet History", href: "/dashboard/vehicles" },
+                      { label: "Customer Vehicles & Service History", href: "/dashboard/vehicles" },
                       { label: "Customer Directory & Accounts", href: "/dashboard/customers" },
-                      { label: "Asset Passports & Lifetime TCO", href: "/dashboard/assets" },
+                      { label: "Fleet & Equipment · Service Records", href: "/dashboard/assets" },
                     ].slice(0, Math.max(2, 4 - recent.length)).map(item => (
                       <Link
                         key={item.href}

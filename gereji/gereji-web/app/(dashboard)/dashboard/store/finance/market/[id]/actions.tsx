@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Send, FilePlus2, X, Check, HandCoins, Banknote, KeyRound, RefreshCw, ShieldCheck } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { fm } from "../_call"
+import { NumberInput } from "@/components/ui/number-input"
 
 /** The exact wording the customer agrees to; its version is recorded with the consent. */
 const CONSENT_TEXT_VERSION = "gereji-finance-consent-2026-12"
@@ -41,7 +42,7 @@ function Action({ label, icon, variant = "outline", children, run, submitLabel }
   )
 }
 const Field = ({ label, ...p }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
-  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><input className="g-input" {...p} /></label>
+  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span>{p.type === "number" ? <NumberInput className="g-input" {...(({ type: _t, value, defaultValue, ...r }) => ({ ...r, value: value as string | number | undefined, defaultValue: defaultValue as string | number | undefined }))(p)} /> : <input className="g-input" {...p} />}</label>
 )
 const Text = ({ label, ...p }: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span><textarea className="g-input" rows={3} {...p} /></label>

@@ -1,0 +1,51 @@
+/* ==========================================================================
+   Lists without lines — every list table, both skins, light and dark.
+
+   Rows are separated by their pastel fill and the gap between them, never by
+   borders: no cell borders (a bottom border on a rounded row curves up at the
+   ends and reads as an outline), no header rule, and no rim or accent bar on
+   hover. Hover tints the row instead.
+
+   Imported last in app/layout.tsx so it wins over globals, buildora-theme,
+   veylix-polish, atmosphere and classic-3d; :not(#\#):not(#\#) lifts it above their
+   skin-scoped selectors and page stylesheets that use one :not(#\#).
+   ========================================================================== */
+
+html :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table,
+  .jc-list-table, .jc-table, .g-prof-table, .ec-items-table, .ec-prod-table) :is(th, td):not(#\#):not(#\#) {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table,
+  .jc-list-table, .jc-table, .g-prof-table, .ec-items-table, .ec-prod-table):not(#\#):not(#\#) {
+  border: 0 !important;
+  outline: 0 !important;
+}
+
+html :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table,
+  .jc-list-table, .jc-table, .g-prof-table, .ec-items-table, .ec-prod-table) tbody tr:not(#\#):not(#\#),
+html :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table,
+  .jc-list-table, .jc-table, .g-prof-table, .ec-items-table, .ec-prod-table) tbody tr:hover:not(#\#):not(#\#) {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Hover: a light tint over the row's own colour, no lines. */
+html :is(.g-table, .list-table, .team-table, .pay-table, .prod-table, .role-table,
+  .jc-list-table, .jc-table, .ec-items-table, .ec-prod-table) tbody tr:hover td:not(#\#):not(#\#) {
+  background-image: linear-gradient(color-mix(in srgb, var(--g-text) 4%, transparent), color-mix(in srgb, var(--g-text) 4%, transparent)) !important;
+}
+
+/* The table's frame (wrapper) stays, but without its own outline. */
+html :is(.g-table-wrap, .jc-table-wrap):not(#\#):not(#\#) { border: 0 !important; outline: 0 !important; }
+
+/* Lists built from rows instead of a <table>: same rule, no outlines or dividers.
+   (The skins' depth shadow on raised rows stays; only the lines go.) */
+html :is(.veh-iso-row, .veh-row, .vl-row, .ins-row, .ins-list-row, .gms-job-row, .gmsc-queue-item,
+  .gmsc-vehicle-item, .gmsc-alert-row, .gmsc-ledger-row, .gmsc-mini-row, .cat-prod-row, .ec-prod-row,
+  .cat-dir-item, .loc-item, .st-cam-row, .bl-pay-row, .yp-list-item):not(#\#):not(#\#) {
+  border: 0 !important;
+  outline: 0 !important;
+}

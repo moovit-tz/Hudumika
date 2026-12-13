@@ -1,0 +1,307 @@
+/* ==========================================================================
+   Insurance overview (/dashboard/insurance). One card filling the screen:
+   figures strip · tabs + search · list (rows page to fit; ROW_H 60) · pager.
+   Theme colours only (--g-*, skin --sk-* with flat fallbacks). ino- prefix.
+   ========================================================================== */
+
+.g-layout:has(.ino) { height: 100dvh; min-height: 0 !important; }
+html .g-main.ino-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+html .g-card.ino:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Toolbar ─────────────────────────────────────────────────────────────── */
+.ino-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.ino-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+.ino-seg > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--g-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ino-seg > button.is-on {
+  color: var(--g-text);
+  background: var(--sk-key-bg, var(--g-white));
+  box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand);
+}
+
+.ino-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--g-text) 8%, transparent);
+}
+
+.ino-search {
+  flex: 1 1 220px;
+  max-width: 420px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--g-text-muted);
+  background: var(--sk-well-bg, transparent);
+  box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
+}
+
+.ino-search:focus-within { box-shadow: var(--sk-well, none), 0 0 0 2px var(--g-brand); }
+html .ino-search input:not(#\#) { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0 !important; color: var(--g-text); font: inherit; font-size: 13.5px; }
+.ino-search button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+
+/* ── List ────────────────────────────────────────────────────────────────── */
+.ino-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 4px 16px 6px; }
+
+.ino-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--g-text-muted);
+  font-size: 13.5px;
+}
+
+html .ino-table:not(#\#) {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+html .ino-table thead th:not(#\#) {
+  height: 36px;
+  padding: 4px 10px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 10%, transparent);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+  text-align: left;
+  white-space: nowrap;
+}
+html .ino-table tbody tr:not(#\#) {
+  background: transparent !important;
+  transition: background-color 0.12s ease;
+}
+html .ino-table tbody tr:hover:not(#\#) td {
+  background: color-mix(in srgb, var(--g-text) 4%, transparent) !important;
+}
+html .ino-table td:not(#\#) {
+  height: 54px;
+  padding: 6px 10px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent);
+  vertical-align: middle;
+  color: var(--g-text);
+}
+html .ino-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
+.ino-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.ino-row { cursor: pointer; }
+.ino-row:focus-visible { outline: 2px solid var(--g-brand); outline-offset: -2px; }
+
+.ino-two { min-width: 0; display: flex; flex-direction: column; }
+.ino-two strong { font-size: 13.5px; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ino-two strong.is-light { font-weight: 550; }
+.ino-two small { font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+
+/* ── Footer ──────────────────────────────────────────────────────────────── */
+.ino-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--g-border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ino-pager { display: inline-flex; align-items: center; gap: 8px; }
+.ino-pager span { min-width: 48px; text-align: center; color: var(--g-text); }
+
+.ino-pager button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-key-bg, transparent);
+  box-shadow: var(--sk-key, none);
+  color: var(--g-text);
+  cursor: pointer;
+}
+
+.ino-pager button:disabled { opacity: 0.35; cursor: default; }
+
+/* ── Toast ───────────────────────────────────────────────────────────────── */
+.ino-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 9px 9px 14px;
+  border-radius: 12px;
+  background: var(--g-text);
+  color: var(--g-bg, #fff);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.45);
+}
+
+.ino-toast.is-err { background: var(--st-red, #b91c1c); color: #fff; }
+.ino-toast button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+
+/* ── Figures strip ───────────────────────────────────────────────────────── */
+.ino-stats {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 16px 0;
+}
+
+.ino-stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--g-text);
+  background: var(--sk-raise-bg, transparent);
+  box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+
+button.ino-stat { cursor: pointer; }
+button.ino-stat:hover { box-shadow: var(--sk-raise-hover, var(--sk-raise, none)), inset 0 0 0 1px var(--g-brand); }
+.ino-stat > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.ino-stat strong { font-size: 17px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ino-stat small { font-size: 11.5px; font-weight: 600; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ino-stat-ic {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--g-text-muted);
+  background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent));
+}
+
+.ino-stat.is-warn .ino-stat-ic { color: var(--g-brand); }
+
+/* ── Toolbar extras ──────────────────────────────────────────────────────── */
+.ino-seg-sm > button { padding: 0 10px; }
+.ino-links { display: inline-flex; gap: 2px; margin-left: auto; }
+.ino-search { margin-left: 0; }
+
+/* ── Columns ─────────────────────────────────────────────────────────────── */
+.ino-table th:nth-child(1), .ino-table td:nth-child(1) { width: 20%; }
+.ino-table th:nth-child(6), .ino-table td:nth-child(6) { width: 120px; }
+.ino-t-claims th:nth-child(5), .ino-t-claims td:nth-child(5) { width: 140px; }
+.ino-t-pol .ino-col-cover { width: 170px; }
+.ino-t-pol .ino-col-prem { width: 130px; }
+.ino-col-cust, .ino-col-ins { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ino-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--g-text);
+  background: color-mix(in srgb, var(--g-text) 7%, transparent);
+}
+
+/* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 1200px) {
+  .ino-links span { display: none; }
+}
+
+@media (max-width: 1100px) {
+  .ino-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ino-stats > :nth-child(n + 4) { display: none; }
+  .ino-col-ins, .ino-t-pol .ino-col-cover { display: none; }
+}
+
+@media (max-width: 900px) {
+  .ino-col-cust, .ino-col-prem { display: none; }
+}
+
+@media (max-width: 640px) {
+  .ino-stats { gap: 6px; padding: 10px 12px 0; }
+  .ino-stat { padding: 8px; gap: 0; }
+  .ino-stat-ic { display: none; }
+  .ino-stat strong { font-size: 15px; }
+  .ino-toolbar { padding: 10px 12px; gap: 8px; }
+  .ino-seg:not(.ino-seg-sm) { width: 100%; }
+  .ino-seg:not(.ino-seg-sm) > button { flex: 1 1 0; justify-content: center; padding: 0 6px; font-size: 12px; }
+  .ino-search { max-width: none; flex-basis: 100%; }
+  .ino-links { margin-left: 0; }
+  .ino-body { padding: 4px 12px 6px; }
+  .ino-table th:nth-child(1), .ino-table td:nth-child(1) { width: 38%; }
+  .ino-t-claims th:nth-child(5), .ino-t-claims td:nth-child(5) { display: none; }
+  .ino-table th:nth-child(6), .ino-table td:nth-child(6) { width: 96px; }
+}

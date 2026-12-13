@@ -1,5 +1,5 @@
 /**
- * The Gereji workspaces (the switcher, the sidebar title and the breadcrumb all read this, so
+ * The Gulax workspaces (the switcher, the sidebar title and the breadcrumb all read this, so
  * they can never disagree about where the user is or what the workspace is called).
  */
 export type WorkspaceId = "gms" | "marketplace" | "finance" | "insurance" | "anga" | "admin"

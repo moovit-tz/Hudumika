@@ -1,7 +1,12 @@
 import { GulaxWordmark } from "@/components/ui/gulax-wordmark"
 import Link from "next/link"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Reset password" }
+export const metadata = buildPageMetadata({
+  title: "Reset Password",
+  description: "Recover and reset access to your Ondi identity account for Gulax.",
+  index: false,
+})
 
 /** Passwords belong to the Ondi account. */
 export default function ForgotPasswordPage() {

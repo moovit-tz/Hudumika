@@ -55,7 +55,7 @@ export function GerejiAngaSuppliers() {
   const [phone, setPhone] = useState('');
 
   const reload = useCallback(() => {
-    apiFetch('/v1/gereji/anga/suppliers')
+    apiFetch('/v1/gulax/anga/suppliers')
       .then((d) => {
         const live: Supplier[] = d.suppliers ?? [];
         if (live.length > 0) {
@@ -90,7 +90,7 @@ export function GerejiAngaSuppliers() {
     if (!name.trim()) { showAlert('Enter the supplier name.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/suppliers', {
+      await apiFetch('/v1/gulax/anga/suppliers', {
         method: 'POST',
         body: JSON.stringify({ name: name.trim(), contact_email: email.trim() || undefined, contact_phone: phone.trim() || undefined }),
       });
@@ -108,7 +108,7 @@ export function GerejiAngaSuppliers() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/suppliers/${id}/approval`, { method: 'PATCH', body: JSON.stringify({ approval_status }) });
+      await apiFetch(`/v1/gulax/anga/suppliers/${id}/approval`, { method: 'PATCH', body: JSON.stringify({ approval_status }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }
@@ -122,7 +122,7 @@ export function GerejiAngaSuppliers() {
       setCerts(found?.certifications ?? []);
       return;
     }
-    const d = await apiFetch(`/v1/gereji/anga/suppliers/${id}/certifications`).catch(() => ({ certifications: [] }));
+    const d = await apiFetch(`/v1/gulax/anga/suppliers/${id}/certifications`).catch(() => ({ certifications: [] }));
     setCerts(d.certifications ?? []);
   }
 
@@ -134,8 +134,8 @@ export function GerejiAngaSuppliers() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/suppliers/${supplierId}/certifications`, { method: 'POST', body: JSON.stringify({ type: certType.trim(), reference: certRef.trim() || undefined }) });
-      const d = await apiFetch(`/v1/gereji/anga/suppliers/${supplierId}/certifications`);
+      await apiFetch(`/v1/gulax/anga/suppliers/${supplierId}/certifications`, { method: 'POST', body: JSON.stringify({ type: certType.trim(), reference: certRef.trim() || undefined }) });
+      const d = await apiFetch(`/v1/gulax/anga/suppliers/${supplierId}/certifications`);
       setCerts(d.certifications ?? []);
       setCertType(''); setCertRef('');
     } catch (e: any) { showAlert(e.message || 'Failed to add certification.'); }

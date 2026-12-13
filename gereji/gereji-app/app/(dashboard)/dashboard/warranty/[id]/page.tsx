@@ -42,7 +42,7 @@ export default async function WarrantyClaimPage({ params }: { params: Promise<{ 
                   <div className="ins-dr"><span className="ins-dr-k">Recovered</span><span className="ins-dr-v"><strong>{money(c.recovered_amount)}</strong> on {d(c.recovered_on)}</span></div>
                   <div className="ins-dr"><span className="ins-dr-k">Into</span><span className="ins-dr-v">{c.recovered_into ?? "—"}{c.recovery_reference ? ` · ${c.recovery_reference}` : ""}</span></div>
                   <div className="ins-dr"><span className="ins-dr-k">Books</span><span className="ins-dr-v">{c.recovery_journal_id ? "Posted: cash in, direct costs reduced" : "Settled before recoveries were posted"}</span></div>
-                  <div className="ins-dr"><span className="ins-dr-k">Passport</span><span className="ins-dr-v">{c.recovery_asset_cost_id ? "Lifetime cost reduced on the vehicle's passport" : "No own-fleet passport for this vehicle"}</span></div>
+                  <div className="ins-dr"><span className="ins-dr-k">Service record</span><span className="ins-dr-v">{c.recovery_asset_cost_id ? "Lifetime cost reduced in the vehicle's service record" : "Not in your own fleet, so no service record to update"}</span></div>
                 </div>
               </section>)}
           </div>

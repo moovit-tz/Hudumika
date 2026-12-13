@@ -3,8 +3,13 @@ import { Plus, Landmark, Inbox } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listApplications, APP_STATUS, STAGE_LABEL, type AppRow } from "@/lib/data/finance-market"
 import { formatCurrency } from "@/lib/utils"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Finance marketplace" }
+export const metadata = buildPageMetadata({
+  title: "Finance marketplace",
+  description: "Finance marketplace workspace for Gulax Capital asset financing, schedules, and payoffs.",
+  index: false,
+})
 
 const WAITING: Record<string, string> = { dealer: "You (dealer)", lender: "Lender", customer: "Customer" }
 
@@ -36,7 +41,7 @@ export default async function FinanceMarketPage() {
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">Finance <span className="jc-page-title-accent">marketplace</span></h1>
+            <h2 className="jc-page-title">Finance <span className="jc-page-title-accent">marketplace</span></h2>
             <p className="jc-page-sub">Send a customer&apos;s vehicle purchase to verified lenders, with the customer&apos;s consent; compare their offers; the chosen lender pays out from its own books.</p>
           </div>
           <div className="jc-page-actions">

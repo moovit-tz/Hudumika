@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth"
 import { listAssets, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
 import { isAssetManager } from "./roles"
 
-export const metadata = { title: "Asset passports" }
+export const metadata = { title: "Fleet & Equipment" }
 
 const STATUS: Record<string, [string, string]> = { active: ["Active", "g-badge-green"], off_road: ["Off road", "g-badge-yellow"], disposed: ["Disposed", "g-badge-gray"] }
 
@@ -19,16 +19,16 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <Header title="Asset passports" />
+      <Header title="Fleet & Equipment" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">Asset <span className="jc-page-title-accent">passports</span></h1>
-            <p className="jc-page-sub">One permanent record per vehicle, machine or vessel: custody, plates, meter, fitted components, fuel and what it has cost over its life.</p>
+            <h1 className="jc-page-title">Fleet &amp; <span className="jc-page-title-accent">Equipment</span></h1>
+            <p className="jc-page-sub">Everything your business looks after, from vehicles to generators, boats and aircraft. Each has a service record for life: who holds it, plates, meter, fitted parts, fuel and what it has cost.</p>
           </div>
           <div className="jc-page-actions">
-            <Link href="/dashboard/reports/tco" className="g-btn g-btn-outline">Fleet TCO</Link>
-            {manager && <Link href="/dashboard/assets/new" className="g-btn g-btn-primary"><Plus size={15} /> New passport</Link>}
+            <Link href="/dashboard/reports/tco" className="g-btn g-btn-outline">Running costs</Link>
+            {manager && <Link href="/dashboard/assets/new" className="g-btn g-btn-primary"><Plus size={15} /> Add equipment</Link>}
           </div>
         </div></div>
 
@@ -51,9 +51,9 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
         {assets.length === 0 ? (
           <div className="g-card g-empty">
             <span className="g-empty-icon"><Shield size={22} /></span>
-            <div className="g-empty-title">{filtered ? "No asset matches" : "No passports yet"}</div>
-            <p className="g-empty-desc">{filtered ? "Try another search or clear the filters." : "Open a passport for a vehicle, generator, plant or boat to track its custody, meter, components, fuel and lifetime cost."}</p>
-            {manager && !filtered && <Link href="/dashboard/assets/new" className="g-btn g-btn-primary"><Plus size={15} /> New passport</Link>}
+            <div className="g-empty-title">{filtered ? "Nothing matches" : "No equipment yet"}</div>
+            <p className="g-empty-desc">{filtered ? "Try another search or clear the filters." : "Add a vehicle, generator, plant or boat to keep its service record: who holds it, meter, fitted parts, fuel and lifetime cost."}</p>
+            {manager && !filtered && <Link href="/dashboard/assets/new" className="g-btn g-btn-primary"><Plus size={15} /> Add equipment</Link>}
           </div>
         ) : (
           <div className="g-card g-table-wrap" style={{ padding: 0 }}>

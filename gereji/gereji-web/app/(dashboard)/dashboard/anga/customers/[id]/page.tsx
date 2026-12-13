@@ -4,8 +4,13 @@ import { can } from "@/lib/permissions"
 import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { AngaCustomerDetail } from "./_customer-detail-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Aviation Parts — Customer" }
+export const metadata = buildPageMetadata({
+  title: "Aviation Parts — Customer",
+  description: "Aviation Parts — Customer workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 const or404 = (e: unknown): never => { if (e instanceof HudumikaError && e.status === 404) notFound(); throw e }
 
 export const dynamic = "force-dynamic"

@@ -1,0 +1,89 @@
+/* ==========================================================================
+   Job report (components/job-report.tsx) — a document, styled for screen and
+   for print / "Save as PDF". It reads as paper in every skin; printing hides
+   everything else on the page (.jrp-print-root marks what to keep).
+   ========================================================================== */
+
+.jrp {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 36px;
+  background: #fff;
+  color: #1c1917;
+  border-radius: 14px;
+  box-shadow: 0 10px 40px -18px rgba(0, 0, 0, 0.35);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.jrp h1 { margin: 2px 0 4px; font-size: 24px; letter-spacing: -0.02em; }
+.jrp h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #57534e; }
+.jrp p { margin: 0 0 6px; }
+
+.jrp-head { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 16px; border-bottom: 2px solid #f59e0b; flex-wrap: wrap; }
+.jrp-eyebrow { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #b45309; }
+.jrp-sub { color: #57534e; }
+
+.jrp-facts { display: grid; gap: 6px; margin: 0; min-width: 220px; }
+.jrp-facts > div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+.jrp-facts dt { color: #78716c; font-size: 12px; }
+.jrp-facts dd { margin: 0; font-weight: 700; }
+.jrp-facts small { display: block; font-weight: 500; color: #57534e; }
+
+.jrp-sec { padding: 16px 0; border-bottom: 1px solid #e7e5e4; break-inside: avoid; }
+.jrp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+.jrp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.jrp-step { padding: 10px 12px; border-radius: 10px; background: #fafaf9; break-inside: avoid; }
+.jrp-step.is-current { background: #fffbeb; outline: 1px solid #fcd34d; }
+.jrp-step.is-future { background: transparent; padding: 4px 12px; color: #a8a29e; }
+.jrp-step-head { display: flex; align-items: center; gap: 8px; }
+.jrp-step-no { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 999px; background: #e7e5e4; font-size: 11px; font-weight: 800; }
+.jrp-step.is-done .jrp-step-no { background: #3f434b; color: #fff; }
+.jrp-step.is-current .jrp-step-no { background: #f59e0b; color: #1c1917; }
+.jrp-tag { margin-left: auto; font-size: 11px; font-weight: 700; color: #b45309; }
+.jrp-ticks { list-style: none; margin: 6px 0 0 30px; padding: 0; }
+.jrp-ticks span, .jrp-note span, .jrp-files span { color: #78716c; font-size: 12px; }
+.jrp-note { margin: 6px 0 0 30px; font-style: italic; }
+.jrp-line { margin: 6px 0 0 30px; }
+
+.jrp-proof { margin: 8px 0 0 30px; display: grid; gap: 6px; }
+.jrp-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.jrp-photos figure { margin: 0; }
+.jrp-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
+.jrp-photos figcaption { font-size: 11px; color: #57534e; margin-top: 2px; }
+.jrp-files { margin: 0; padding-left: 16px; }
+.jrp-files a { color: #b45309; font-weight: 600; }
+
+.jrp-table { width: 100%; border-collapse: collapse; }
+.jrp-table th, .jrp-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e7e5e4; vertical-align: top; }
+.jrp-table th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #78716c; }
+.jrp-table .num { text-align: right; white-space: nowrap; }
+.jrp-table tfoot td { border-bottom: 0; font-weight: 700; }
+
+.jrp-checkin { list-style: none; margin: 6px 0 0; padding: 0; columns: 2; font-size: 12.5px; }
+.jrp-checkin li.is-fail { color: #b91c1c; }
+.jrp-map { max-width: 100%; max-height: 260px; border-radius: 8px; background: #f5f5f4; }
+
+.jrp-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 28px; }
+.jrp-sign { border-top: 1px solid #a8a29e; padding-top: 4px; font-size: 12px; color: #78716c; margin-top: 30px; }
+.jrp-foot .jrp-muted { grid-column: 1 / -1; }
+.jrp-muted { color: #78716c; }
+
+/* Toolbar shown above the report on screen only. */
+.jrp-toolbar { max-width: 880px; margin: 0 auto 12px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+@media (max-width: 640px) {
+  .jrp { padding: 20px 16px; border-radius: 0; }
+  .jrp-two, .jrp-foot { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .jrp-print-root, .jrp-print-root * { visibility: visible !important; }
+  .jrp-print-root { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  .jrp-toolbar { display: none !important; }
+  .jrp { box-shadow: none; max-width: none; padding: 0; border-radius: 0; }
+  .jrp a { color: inherit; text-decoration: none; }
+}

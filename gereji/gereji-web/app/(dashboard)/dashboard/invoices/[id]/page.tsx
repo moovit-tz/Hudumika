@@ -4,13 +4,28 @@ import { notFound } from "next/navigation"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import { PrintButton } from "./print-button"
+import { auth } from "@/lib/auth"
+import { can } from "@/lib/permissions"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Invoice" }
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const detail = await getInvoice(id).catch(() => null)
+  const label = detail?.invoice?.number
+    ? `Invoice ${detail.invoice.number}${detail.customer?.name ? ` · ${detail.customer.name}` : ""}`
+    : "Invoice"
+  return buildPageMetadata({
+    title: label,
+    description: "Printable workshop tax invoice, line items, and payment settlement details.",
+    index: false,
+  })
+}
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const currency = await getCurrency()
-  const [detail, ws] = await Promise.all([getInvoice(id), getWorkspace()])
+  const [detail, ws, session] = await Promise.all([getInvoice(id), getWorkspace(), auth()])
   if (!detail) notFound()
   const { invoice, items, job, vehicle, customer, taxRate } = detail
   // Contact details live in Hudumika's company settings.
@@ -29,7 +44,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <PrintButton />
-          <a href={`/dashboard/invoices/${id}/edit`} className="g-btn g-btn-outline g-btn-sm">Edit</a>
+          {invoice.status !== "Void" && session && can(session.user.role, "manage:invoices") && (
+            <DeleteRecordButton endpoint={`/api/invoices/${id}/void`} method="POST" askReason label="Void" confirmText={`Void ${invoice.number}? Its ledger entries are reversed and it stays on record as Void. Only admins and finance staff can void, and not in a closed period.`} />
+          )}
         </div>
       </div>
 
@@ -45,7 +62,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </div>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontSize: 13, opacity: 0.7, textTransform: "uppercase", letterSpacing: 1 }}>Invoice</div>
-            <div style={{ fontSize: 26, fontWeight: 800, fontFamily: "var(--font-heading)" }}>{invoice.number}</div>
+            <h1 style={{ fontSize: 26, fontWeight: 800, fontFamily: "var(--font-heading)", margin: 0 }}>{invoice.number}</h1>
             <div style={{ fontSize: 13, opacity: 0.85, marginTop: 4 }}>Date: {formatDate(invoice.createdAt!)}</div>
             {invoice.dueDate && <div style={{ fontSize: 13, opacity: 0.85 }}>Due: {formatDate(invoice.dueDate)}</div>}
           </div>

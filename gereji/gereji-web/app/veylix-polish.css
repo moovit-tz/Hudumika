@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gereji — Veylix polish layer (loaded last)
+   Gulax — Veylix polish layer (loaded last)
 
    Reference: veylix-vue-tau.vercel.app/overview. Brand stays as it is:
    Geist body and headings, var(--g-brand) amber on warm parchment glass.
@@ -25,7 +25,7 @@
   --g-icon-ink: #8a5300;
 
   /* Veylix status palette: muted, never neon. fg = text/line, bg = tint */
-  --st-green: #2f7352;  --st-green-bg: #e5f4e9;  --st-green-line: #bfe3cb;
+  --st-green: #2b2f36;  --st-green-bg: #e6e4df;  --st-green-line: #cfcbc3;
   --st-red: #a44839;    --st-red-bg: #fae5df;    --st-red-line: #efc4b8;
   --st-amber: #8a6212;  --st-amber-bg: #fff0cb;  --st-amber-line: #f2dca0;
   --st-orange: #a6531f; --st-orange-bg: #fbe9dc; --st-orange-line: #f1cdb2;
@@ -46,13 +46,13 @@
   --g-icon-tile: linear-gradient(135deg, rgba(255, 153, 0, 0.20), rgba(255, 184, 77, 0.10));
   --g-icon-ink: #ffb84d;
 
-  --st-green: #7fd3a4;  --st-green-bg: rgba(68, 191, 129, 0.14);  --st-green-line: rgba(68, 191, 129, 0.32);
+  --st-green: #e4e1da;  --st-green-bg: rgba(228, 225, 218, 0.12);  --st-green-line: rgba(228, 225, 218, 0.28);
   --st-red: #f29c8a;    --st-red-bg: rgba(224, 112, 92, 0.15);    --st-red-line: rgba(224, 112, 92, 0.34);
   --st-amber: #f5c56a;  --st-amber-bg: rgba(246, 183, 39, 0.14);  --st-amber-line: rgba(246, 183, 39, 0.32);
   --st-orange: #f3a26b; --st-orange-bg: rgba(239, 138, 76, 0.15); --st-orange-line: rgba(239, 138, 76, 0.32);
   --st-blue: #a3c3d8;   --st-blue-bg: rgba(111, 143, 165, 0.18);  --st-blue-line: rgba(111, 143, 165, 0.36);
   --st-purple: #c9ade3; --st-purple-bg: rgba(155, 123, 196, 0.18); --st-purple-line: rgba(155, 123, 196, 0.36);
-  --st-gray: #b5b1a4;   --st-gray-bg: rgba(255, 255, 255, 0.06);  --st-gray-line: rgba(255, 255, 255, 0.12);
+  --st-gray: #cac7bc;   --st-gray-bg: rgba(255, 255, 255, 0.09);  --st-gray-line: rgba(255, 255, 255, 0.16);
 }
 
 ::selection { background: rgba(255, 153, 0, 0.28); color: inherit; }
@@ -239,7 +239,7 @@ summary:focus-visible {
 .g-btn-danger { background: var(--st-red-bg) !important; color: var(--st-red) !important; border: 1px solid var(--st-red-line) !important; box-shadow: none !important; }
 .g-btn-danger:hover { background: #b3452f !important; color: #fff !important; border-color: #b3452f !important; }
 .g-btn-success { background: var(--st-green-bg) !important; color: var(--st-green) !important; border: 1px solid var(--st-green-line) !important; box-shadow: none !important; }
-.g-btn-success:hover { background: #2f8a5c !important; color: #fff !important; border-color: #2f8a5c !important; }
+.g-btn-success:hover { background: #3f434b !important; color: #fff !important; border-color: #3f434b !important; }
 .g-btn:disabled, .g-btn[aria-disabled="true"], .btn:disabled { opacity: .5 !important; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
 
 /* round glass icon buttons (Veylix .icon-button / notification trigger) */
@@ -655,7 +655,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--g-brand); }
 .njw-step-num, .gms-hero-icon, .ec-cat-card-icon, .ec-type-opt-icon, .ins-it-icon, .mkt-card-emoji, .v-empty-icon {
   background-image: none !important;
   box-shadow: none !important;
-  border: 1px solid rgba(255, 153, 0, 0.18) !important;
+  border: 0 !important;
   text-shadow: none !important;
   filter: none !important;
 }

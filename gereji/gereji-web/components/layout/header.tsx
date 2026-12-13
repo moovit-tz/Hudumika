@@ -1,10 +1,12 @@
 "use client"
 
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronRight, Home, Search } from "lucide-react"
-import { WORKSPACES, workspaceFor } from "@/lib/workspaces"
+import { useModules } from "@/lib/module-context"
+import { useSession } from "next-auth/react"
+import { workspaceHref, workspaceFor } from "@/lib/workspaces"
 import { useI18n } from "@/lib/i18n"
 
 export type PageBannerProps = {
@@ -81,11 +83,30 @@ function useDockedActionsCentred(bannerRef: RefObject<HTMLElement | null>) {
   }, [bannerRef])
 }
 
-export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBannerProps) {
+/** Gulax › workspace › current page. Shared by the page banner and pages that draw their own head card. */
+export function PageCrumbs({ current, className = "" }: { current: string; className?: string }) {
   const path = usePathname()
   const { t } = useI18n()
-  const wsId = workspaceFor(path)
-  const ws = WORKSPACES[wsId]
+  const { data: session } = useSession()
+  const role = session?.user?.role ?? "mechanic"
+  const context = workspaceFor(path, useModules(), role)
+  const wsId = context === "anga" ? "gms" : context
+
+  return (
+    <nav className={`vx-breadcrumb vx-banner-crumbs ${className}`.trim()} aria-label="Breadcrumb">
+      <Link href="/dashboard" className="vx-crumb-link">
+        <Home size={12} aria-hidden="true" />
+        <span>Gulax</span>
+      </Link>
+      <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
+      <Link href={workspaceHref(wsId, role)} className="vx-crumb-link">{t(`ws.${wsId}`)}</Link>
+      <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
+      <span className="vx-crumb-current" aria-current="page">{current}</span>
+    </nav>
+  )
+}
+
+export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBannerProps) {
   const [lead, accent] = splitTitle(title)
   const bannerRef = useRef<HTMLElement>(null)
   useDockedActionsCentred(bannerRef)
@@ -103,16 +124,7 @@ export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBan
           {badge && <span className="vx-banner-badge">{badge}</span>}
         </div>
 
-        <nav className="vx-breadcrumb vx-banner-crumbs" aria-label="Breadcrumb">
-          <Link href="/dashboard" className="vx-crumb-link">
-            <Home size={12} aria-hidden="true" />
-            <span>Gulax</span>
-          </Link>
-          <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
-          <Link href={ws.href} className="vx-crumb-link">{t(`ws.${wsId}`)}</Link>
-          <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
-          <span className="vx-crumb-current">{crumb ?? title}</span>
-        </nav>
+        <PageCrumbs current={crumb ?? title} />
       </div>
 
       <div className="vx-page-banner-actions">
@@ -141,6 +153,11 @@ export function Header({ title, subtitle, badge, actions }: {
   actions?: ReactNode
 }) {
   const path = usePathname()
+  useEffect(() => {
+    if (title && path !== "/dashboard" && typeof document !== "undefined") {
+      document.title = `${title} | Gulax`
+    }
+  }, [title, path])
   if (!title || path === "/dashboard") return null
 
   return (

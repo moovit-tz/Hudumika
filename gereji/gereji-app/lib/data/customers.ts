@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * Gereji customers are Hudumika's FinOps customers (/v1/customers), the same
+ * Gulax customers are Hudumika's FinOps customers (/v1/customers), the same
  * records invoices, CRM and every other app use. Shape kept as the
  * standalone app's (camelCase) so its components didn't change.
  */

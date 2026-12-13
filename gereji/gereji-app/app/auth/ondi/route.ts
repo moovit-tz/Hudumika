@@ -1,7 +1,7 @@
 import { signIn } from "@/lib/auth"
 
 /**
- * The one entry into Ondi sign-in: Hudumika's Gereji tile, the proxy and the
+ * The one entry into Ondi sign-in: Hudumika's Gulax tile, the proxy and the
  * home page all send the browser here. `next` must be a same-origin path, so
  * this can't be used to bounce a signed-in user to another site.
  */

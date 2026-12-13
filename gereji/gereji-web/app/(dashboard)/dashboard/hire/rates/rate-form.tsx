@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 
 import Link from "next/link"
 import type { HireRate } from "@/lib/data/hire"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Asset = { id: string; label: string; hours: boolean }
 
@@ -34,7 +35,7 @@ export function RateForm({ assets, currency, editing }: { assets: Asset[]; curre
     router.refresh()
   }
 
-  if (assets.length === 0) return <div className="g-card" style={{ padding: 16 }}>Add an asset passport first; any asset can be hired out.</div>
+  if (assets.length === 0) return <div className="g-card" style={{ padding: 16 }}>Add the equipment under Fleet &amp; Equipment first; anything there can be hired out.</div>
   return (
     <form onSubmit={submit} className="g-card" style={{ display: "grid", gap: 10, padding: 16 }} aria-label="Set a hire rate">
       <strong>{editing ? `Edit rate: ${editing.asset_name}` : "Set a rate"}</strong>
@@ -47,12 +48,12 @@ export function RateForm({ assets, currency, editing }: { assets: Asset[]; curre
           {hours && <option value="meter_hour">By meter hour (hours run)</option>}
         </select></label>
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))" }}>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Rate per {unit}</span><input name="rate" type="number" min="0" step="0.01" required className="g-input" defaultValue={editing?.rate} /></label>
+        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Rate per {unit}</span><NumberInput name="rate" min="0" step="0.01" required className="g-input" defaultValue={editing?.rate} /></label>
         <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Currency</span><input name="currency" defaultValue={editing?.currency ?? currency} maxLength={3} className="g-input" style={{ textTransform: "uppercase" }} /></label>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Minimum {unit}s</span><input key={`min-${basis}`} name="minimum_units" type="number" min="0" step="0.5" defaultValue={editing?.minimum_units ?? (basis === "day" ? 1 : 0)} className="g-input" /></label>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Late rate per {unit}</span><input name="late_rate" type="number" min="0" step="0.01" placeholder="Same as rate" className="g-input" defaultValue={editing?.late_rate} /></label>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Grace (minutes)</span><input key={`grace-${basis}`} name="grace_minutes" type="number" min="0" max="1440" defaultValue={editing?.grace_minutes ?? (basis === "day" ? 60 : 15)} className="g-input" /></label>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Deposit</span><input name="deposit_amount" type="number" min="0" step="0.01" defaultValue={editing?.deposit_amount ?? 0} className="g-input" /></label>
+        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Minimum {unit}s</span><NumberInput key={`min-${basis}`} name="minimum_units" min="0" step="0.5" defaultValue={editing?.minimum_units ?? (basis === "day" ? 1 : 0)} className="g-input" /></label>
+        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Late rate per {unit}</span><NumberInput name="late_rate" min="0" step="0.01" placeholder="Same as rate" className="g-input" defaultValue={editing?.late_rate} /></label>
+        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Grace (minutes)</span><NumberInput key={`grace-${basis}`} name="grace_minutes" min="0" max="1440" defaultValue={editing?.grace_minutes ?? (basis === "day" ? 60 : 15)} className="g-input" /></label>
+        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Deposit</span><NumberInput name="deposit_amount" min="0" step="0.01" defaultValue={editing?.deposit_amount ?? 0} className="g-input" /></label>
       </div>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Part {unit}s</span>
         <select key={`round-${basis}`} name="rounding" className="g-input" defaultValue={editing?.rounding ?? (basis === "day" ? "half_up" : "up")}>

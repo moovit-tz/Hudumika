@@ -2,8 +2,13 @@ import Link from "next/link"
 import { Plus } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listRecalls } from "@/lib/data/recalls"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Recalls" }
+export const metadata = buildPageMetadata({
+  title: "Recalls",
+  description: "Recalls workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 const d = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 export default async function RecallsPage() {
@@ -13,7 +18,7 @@ export default async function RecallsPage() {
       <Header title="Recalls" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
-          <div><h1 className="jc-page-title">Part <span className="jc-page-title-accent">recalls</span></h1>
+          <div><h2 className="jc-page-title">Part <span className="jc-page-title-accent">recalls</span></h2>
             <p className="jc-page-sub">Opening a recall stops the batch being sold or fitted anywhere, then traces every unit: on shelves, in transit, sold, fitted, returned.</p></div>
           <div className="jc-page-actions"><Link href="/dashboard/recalls/new" className="g-btn g-btn-primary"><Plus size={15} /> Open a recall</Link></div>
         </div></div>

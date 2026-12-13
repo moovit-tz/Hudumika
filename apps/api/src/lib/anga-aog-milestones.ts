@@ -1,5 +1,5 @@
 /**
- * ANGA AOG case milestone chain — ported verbatim from the standalone Gereji
+ * ANGA AOG case milestone chain — ported verbatim from the standalone Gulax
  * app's lib/anga/aog-milestones.ts. Pure, no I/O. Linear, no skipping.
  */
 export const MILESTONE_ORDER = [

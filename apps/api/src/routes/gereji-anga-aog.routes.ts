@@ -7,8 +7,8 @@ import { MILESTONE_ORDER, nextMilestone, assertCanAdvance, isMilestone, InvalidM
 import { computeAogSla } from '../lib/anga-aog-sla.js';
 
 /**
- * Gereji port, Milestone 4 — ANGA AOG (Aircraft On Ground) case & SLA
- * engine. Ported from the standalone Gereji app's aog-cases routes, which
+ * Gulax port, Milestone 4 — ANGA AOG (Aircraft On Ground) case & SLA
+ * engine. Ported from the standalone Gulax app's aog-cases routes, which
  * already delegate the hard logic to pure, well-tested functions
  * (lib/anga-aog-milestones.ts, lib/anga-aog-sla.ts) — this route layer is a
  * close, deliberate port of that behaviour: advancing is blocked while a
@@ -24,7 +24,7 @@ const PAUSE_REASONS = ['AWAITING_CUSTOMER', 'PUBLIC_HOLIDAY', 'CARRIER_DELAY', '
 export async function gerejiAngaAogRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
-  // Writes need a manager or above (the Gereji app's manage:anga).
+  // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
       return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });

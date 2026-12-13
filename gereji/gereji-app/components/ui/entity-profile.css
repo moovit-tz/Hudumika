@@ -1,0 +1,627 @@
+/* ==========================================================================
+   Gulax — Unified CRM 360 Entity Profile System
+   Adapted from Hudumika CRM CustomerDetailPage (Master Hero + Integrated
+   KPI Ribbon + Tab Navigation Strip + Structured Field Grids & Neutral Lists).
+   Works seamlessly in Gulax Classic and Atmosphere (light & dark).
+   ========================================================================== */
+
+.g-prof-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.g-prof-back-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.g-prof-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  text-decoration: none;
+  padding: 4px 10px 4px 6px;
+  border-radius: 9px;
+  transition: background-color .12s ease, color .12s ease;
+}
+
+.g-prof-back-link:hover {
+  background: var(--g-hover);
+  color: var(--g-text);
+}
+
+/* ── Unified Master Hero Card ──────────────────────────────────────────── */
+.g-prof-hero:not(#\#) {
+  padding: 0 !important;
+  outline: 0 !important;
+  border: 1px solid var(--g-border) !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.g-prof-hero-head {
+  padding: 22px 24px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.g-prof-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
+}
+
+.g-prof-avatar-frame {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.g-prof-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  background: var(--g-hover);
+  color: var(--g-text);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.g-prof-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.g-prof-avatar.is-logo img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.g-prof-status-dot {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #2f9e6b;
+  border: 2.5px solid var(--g-white);
+}
+
+.g-prof-status-dot.is-warn { background: #d3a21c; }
+.g-prof-status-dot.is-danger { background: #d24b45; }
+.g-prof-status-dot.is-muted { background: #8b9099; }
+
+.g-prof-details {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.g-prof-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.g-prof-title {
+  margin: 0;
+  font-size: clamp(20px, 1.8vw, 24px);
+  line-height: 1.2;
+  color: var(--g-text);
+}
+
+.g-prof-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--g-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.g-prof-status-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8b9099;
+}
+
+.g-prof-status-pill.tone-green::before { background: #2f9e6b; }
+.g-prof-status-pill.tone-amber::before { background: #d3a21c; }
+.g-prof-status-pill.tone-red::before   { background: #d24b45; }
+.g-prof-status-pill.tone-blue::before  { background: #4a86c5; }
+
+.g-prof-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--g-hover);
+  color: var(--g-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.g-prof-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--g-text-muted);
+  line-height: 1.4;
+}
+
+.g-prof-subtitle strong {
+  color: var(--g-text);
+  font-weight: 600;
+}
+
+.g-prof-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--g-text-muted);
+  margin-top: 2px;
+}
+
+.g-prof-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--g-text-muted);
+  text-decoration: none;
+  min-width: 0;
+}
+
+a.g-prof-meta-item:hover {
+  color: var(--g-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.g-prof-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.g-prof-act-btn:not(#\#) {
+  height: 36px;
+  min-height: 36px !important;
+  padding: 0 13px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--g-border) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text) !important;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transform: none !important;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+
+.g-prof-act-btn:not(#\#):hover {
+  background: var(--g-hover) !important;
+  border-color: var(--g-text-muted) !important;
+}
+
+.g-prof-act-btn.is-primary:not(#\#) {
+  background: var(--g-brand) !important;
+  border-color: var(--g-brand) !important;
+  color: var(--g-brand-ink, #1f2733) !important;
+  font-weight: 600;
+}
+
+.g-prof-act-btn.is-danger:not(#\#) {
+  color: var(--g-text-muted) !important;
+}
+
+.g-prof-act-btn.is-danger:not(#\#):hover {
+  background: rgba(210, 75, 69, 0.10) !important;
+  border-color: rgba(210, 75, 69, 0.35) !important;
+  color: #c83e39 !important;
+}
+
+/* ── Integrated Live KPI Ribbon (CRM 360 style) ────────────────────────── */
+.g-prof-kpi-bar {
+  display: grid;
+  grid-template-columns: repeat(var(--kpi-cols, 4), minmax(0, 1fr));
+  border-top: 1px solid var(--g-border);
+}
+
+.g-prof-kpi {
+  padding: 15px 22px;
+  border-right: 1px solid var(--g-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  transition: background-color .12s ease;
+}
+
+.g-prof-kpi:last-child {
+  border-right: 0;
+}
+
+.g-prof-kpi:hover {
+  background: var(--g-hover);
+}
+
+.g-prof-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.g-prof-kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g-prof-kpi-ic {
+  color: var(--g-text-muted);
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.g-prof-kpi-val {
+  font-size: clamp(16px, 1.45vw, 20px);
+  font-weight: 700;
+  color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g-prof-kpi-val.tone-green { color: #2f9e6b; }
+.g-prof-kpi-val.tone-amber { color: #c87a19; }
+.g-prof-kpi-val.tone-red   { color: #c83e39; }
+
+.g-prof-kpi-sub {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Horizontal Tab Strip (CRM 360 style) ──────────────────────────────── */
+.g-prof-tabs:not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 18px !important;
+  outline: 0 !important;
+  border: 1px solid var(--g-border) !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: 48px;
+}
+
+.g-prof-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.g-prof-tab-btn:not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 13px 14px !important;
+  min-height: 46px !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text-muted) !important;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none !important;
+  transition: color .12s ease, border-color .12s ease;
+}
+
+.g-prof-tab-btn:not(#\#):hover {
+  color: var(--g-text) !important;
+}
+
+.g-prof-tab-btn[data-active="true"]:not(#\#) {
+  color: var(--g-text) !important;
+  border-bottom-color: var(--g-brand) !important;
+  font-weight: 700;
+}
+
+.g-prof-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--g-hover);
+  color: var(--g-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-prof-tab-btn[data-active="true"] .g-prof-tab-badge {
+  color: var(--g-text);
+}
+
+/* ── Profile Content Grids, Sections & ViewFields ──────────────────────── */
+.g-prof-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.g-prof-section:not(#\#) {
+  padding: 0 !important;
+  outline: 0 !important;
+  border: 1px solid var(--g-border) !important;
+  overflow: hidden;
+}
+
+.g-prof-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.g-prof-section-title {
+  margin: 0;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--g-text);
+}
+
+.g-prof-section-body {
+  padding: 18px 22px;
+}
+
+.g-prof-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.g-prof-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--g-text-muted);
+  margin-bottom: 4px;
+}
+
+.g-prof-field-val {
+  font-size: 13.5px;
+  color: var(--g-text);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.g-prof-field-val.is-empty {
+  color: var(--g-text-muted);
+}
+
+/* Neutral hairline table inside profile sections */
+.g-prof-table-wrap {
+  padding: 4px 22px 12px;
+  overflow-x: auto;
+}
+
+.g-prof-table:not(#\#) {
+  width: 100%;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  font-size: 13.5px;
+}
+
+.g-prof-table:not(#\#) th {
+  height: 40px;
+  padding: 0 12px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--g-border) !important;
+  box-shadow: none !important;
+  color: var(--g-text-muted) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.g-prof-table:not(#\#) tbody tr,
+.g-prof-table:not(#\#) tbody tr:nth-child(n) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.g-prof-table:not(#\#) td {
+  padding: 12px !important;
+  vertical-align: middle;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--g-row-line, var(--g-border)) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--g-text);
+}
+
+.g-prof-table:not(#\#) tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+.g-prof-table:not(#\#) tbody tr:hover td,
+.g-prof-table:not(#\#) tbody tr:hover td:first-child {
+  background: var(--g-hover) !important;
+  box-shadow: none !important;
+}
+
+/* Related item rows inside profile */
+.g-prof-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.g-prof-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--g-row-line, var(--g-border));
+  text-decoration: none;
+  color: var(--g-text);
+  transition: background-color .12s ease;
+}
+
+.g-prof-list-row:last-child {
+  border-bottom: 0;
+}
+
+.g-prof-list-row:hover {
+  background: var(--g-hover);
+}
+
+.g-prof-list-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.g-prof-list-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.g-prof-list-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g-prof-list-sub {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g-prof-empty {
+  padding: 32px 22px;
+  text-align: center;
+  color: var(--g-text-muted);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .g-prof-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .g-prof-kpi-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .g-prof-kpi {
+    border-bottom: 1px solid var(--g-border);
+  }
+  .g-prof-kpi:nth-child(2n) {
+    border-right: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .g-prof-hero-head {
+    padding: 16px;
+    flex-direction: column;
+  }
+  .g-prof-kpi {
+    padding: 12px 16px;
+  }
+  .g-prof-fields {
+    grid-template-columns: 1fr;
+  }
+  .g-prof-section-head,
+  .g-prof-section-body,
+  .g-prof-list-row {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

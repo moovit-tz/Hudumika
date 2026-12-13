@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Gereji catalogue (Hudumika /v1/gereji/catalog/*): roles, tenancy and validation are enforced there. */
+/** Gulax catalogue (Hudumika /v1/gulax/catalog/*): roles, tenancy and validation are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/catalog/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/catalog/${path.map(encodeURIComponent).join("/")}`
 
 export async function GET(req: NextRequest, { params }: Ctx) {
   try {

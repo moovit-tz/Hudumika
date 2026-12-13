@@ -8,9 +8,15 @@ import { moneyAccount } from '../services/industry-domains.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 import { issueGerejiInvoice } from '../lib/gereji-invoice.js';
 import { priceHire, HirePricingError, type HireTerms } from '../lib/gereji-hire-pricing.js';
+import {
+  commitUnitInTrx,
+  findUnitIdForAsset,
+  transitionUnitByReferenceInTrx,
+  UnitCommitmentError,
+} from '../services/gereji-unit-commitment.service.js';
 
 /**
- * Gereji hire, /v1/gereji/hire (migration 962).
+ * Gulax hire, /v1/gereji/hire (migration 962).
  *
  * Any asset passport can be hired out (a replacement generator, a tool, a component) on a rate
  * card by elapsed hour, meter hour or day. A contract copies the terms; the database refuses two
@@ -162,7 +168,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
   });
 
   server.post('/contracts', async (request, reply) => {
-    const b = z.object({ asset_id: uuid, customer_id: uuid, basis: z.enum(['elapsed_hour', 'meter_hour', 'day']), agreed_start: when, agreed_end: when,
+    const b = z.object({ asset_id: uuid, unit_id: uuid.optional().nullable(), customer_id: uuid, basis: z.enum(['elapsed_hour', 'meter_hour', 'day']), agreed_start: when, agreed_end: when,
       notes: z.string().trim().max(2000).optional(), request_key: z.string().uuid() }).parse(request.body);
     const tenantId = T(request);
     const out = await withTenant(tenantId, async trx => {
@@ -177,18 +183,72 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       await sql`select pg_advisory_xact_lock(hashtext(${'gereji_hire_no:' + tenantId}))`.execute(trx);
       const n = (await sql<{ n: number }>`select coalesce(max(substring(contract_number from ${4}::int)::int), 0) + 1 as n from gereji_hire_contracts
         where tenant_id = ${tenantId} and contract_number ~ '^HC-[0-9]+$'`.execute(trx)).rows[0].n;
+      const contractNo = `HC-${String(n).padStart(5, '0')}`;
       const c = await trx.insertInto('gereji_hire_contracts').values({
-        tenant_id: tenantId, contract_number: `HC-${String(n).padStart(5, '0')}`, asset_id: b.asset_id, customer_id: b.customer_id, rate_id: rate.id,
+        tenant_id: tenantId, contract_number: contractNo, asset_id: b.asset_id, customer_id: b.customer_id, rate_id: rate.id,
         basis: rate.basis, rate: rate.rate, currency: rate.currency, minimum_units: rate.minimum_units, rounding: rate.rounding, grace_minutes: rate.grace_minutes,
         late_rate: rate.late_rate, deposit_required: rate.deposit_amount, agreed_start: start, agreed_end: end,
         booked: sql`tstzrange(${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, '[)')` as any,
         request_key: b.request_key, notes: b.notes ?? null, created_by: request.user.sub,
       }).returning(['id']).executeTakeFirstOrThrow();
+
+      const targetUnitId = b.unit_id ?? await findUnitIdForAsset(trx, tenantId, b.asset_id);
+      if (targetUnitId) {
+        try {
+          await commitUnitInTrx(trx, tenantId, targetUnitId, {
+            commitmentType: 'rental_reservation',
+            referenceId: c.id,
+            referenceNumber: contractNo,
+            actorId: request.user.sub,
+            requestKey: b.request_key,
+            startsAt: start.toISOString(),
+            endsAt: end.toISOString(),
+            notes: b.notes ?? contractNo,
+            initialState: 'reserved',
+          });
+        } catch (err) {
+          if (err instanceof UnitCommitmentError) throw new HttpError(err.statusCode, err.message);
+          throw err;
+        }
+      }
+
       await event(trx, tenantId, c.id, request.user.sub, 'reserved', { agreed_start: start, agreed_end: end, basis: rate.basis, rate: Number(rate.rate) });
       return { id: c.id, replayed: false };
     });
     reply.status(out.replayed ? 200 : 201);
     return out;
+  });
+
+  /** Correct a reservation before it goes out: dates, notes, and the customer while no deposit is held. */
+  server.patch('/contracts/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ agreed_start: when.optional(), agreed_end: when.optional(), notes: z.string().trim().max(2000).nullable().optional(), customer_id: uuid.optional() })
+      .parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const c = await lockContract(trx, tenantId, id);
+      if (c.status !== 'reserved') throw new HttpError(409, 'Only a reservation can be changed; once out, extend it instead');
+      const start = b.agreed_start ? new Date(b.agreed_start) : new Date(c.agreed_start);
+      const end = b.agreed_end ? new Date(b.agreed_end) : new Date(c.agreed_end);
+      if (end <= start) throw new HttpError(400, 'The end must be after the start');
+      if (b.customer_id && b.customer_id !== c.customer_id) {
+        if (Number(c.deposit_held ?? 0) > 0) throw new HttpError(409, 'A deposit is held for this customer; refund it or cancel the reservation instead');
+        const cust = (await sql<any>`select id from customers where tenant_id = ${tenantId} and id = ${b.customer_id}`.execute(trx)).rows[0];
+        if (!cust) throw new HttpError(400, 'Choose a customer in this workspace');
+      }
+      const changed: Record<string, unknown> = {};
+      if (b.agreed_start && start.getTime() !== new Date(c.agreed_start).getTime()) changed.agreed_start = { from: c.agreed_start, to: start };
+      if (b.agreed_end && end.getTime() !== new Date(c.agreed_end).getTime()) changed.agreed_end = { from: c.agreed_end, to: end };
+      if (b.notes !== undefined && (b.notes ?? null) !== (c.notes ?? null)) changed.notes = true;
+      if (b.customer_id && b.customer_id !== c.customer_id) changed.customer_id = { from: c.customer_id, to: b.customer_id };
+      if (!Object.keys(changed).length) return { contract: { id, changed: [] } };
+      await trx.updateTable('gereji_hire_contracts').set({
+        agreed_start: start, agreed_end: end, booked: sql`tstzrange(${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, '[)')` as any,
+        ...(b.notes !== undefined ? { notes: b.notes } : {}), ...(b.customer_id ? { customer_id: b.customer_id } : {}), updated_at: new Date(),
+      }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await event(trx, tenantId, id, request.user.sub, 'amended', changed);
+      return { contract: { id, changed: Object.keys(changed) } };
+    });
   });
 
   // Extend (or shorten before it starts). The overlap rule still applies.
@@ -255,6 +315,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       const outAt = b.out_at ? new Date(b.out_at) : new Date();
       await trx.updateTable('gereji_hire_contracts').set({ status: 'out', out_at: outAt, out_meter: b.out_meter ?? null, out_by: request.user.sub, updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await transitionUnitByReferenceInTrx(trx, tenantId, id, 'rented', { notes: `Hire out ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'out', { out_at: outAt, out_meter: b.out_meter ?? null, without_deposit_reason: b.without_deposit_reason ?? null });
       return { status: 'out', out_at: outAt };
     });
@@ -276,6 +337,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       // Once returned the contract no longer holds the booking (the overlap rule covers reserved/out only).
       await trx.updateTable('gereji_hire_contracts').set({ status: 'returned', returned_at: at, return_meter: b.return_meter ?? null, returned_by: request.user.sub,
         return_condition: b.condition ?? null, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: b.condition ?? `Returned ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'returned', { returned_at: at, return_meter: b.return_meter ?? null, condition: b.condition ?? null });
       const fresh = await trx.selectFrom('gereji_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirstOrThrow();
       const q = await quote(trx, tenantId, fresh);
@@ -383,6 +445,7 @@ export async function gerejiHireRoutes(server: FastifyInstance) {
       }
       await trx.updateTable('gereji_hire_contracts').set({ status: 'cancelled', deposit_refunded: r2(Number(c.deposit_refunded) + held), updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: b.reason });
       await event(trx, tenantId, id, request.user.sub, 'cancelled', { reason: b.reason });
       return { status: 'cancelled', deposit_refunded: held };
     });

@@ -63,3 +63,15 @@ export async function updateCustomer(id: string, input: Partial<CustomerInput>):
 export async function archiveCustomer(id: string): Promise<void> {
   await hudumika.delete(`/v1/customers/${encodeURIComponent(id)}`)
 }
+
+/** What the CRM keeps about each customer (same customers rows as Gulax). Keyed by customer id. */
+export type CustomerCrm = {
+  id: string; category: string | null; account_status: string | null; contact_name: string | null; preferred_channel: string | null
+  ref_code: string | null; officer_name: string | null; open_deals: number; open_value: number; deal_currency: string | null
+  last_activity_at: string | null; last_activity_type: string | null; tags: { name: string; color: string }[] | null
+}
+
+export async function getCustomersCrm(): Promise<CustomerCrm[]> {
+  const res = await hudumika.get<{ customers: CustomerCrm[] }>("/v1/gulax/customers/crm-summary")
+  return res.customers
+}

@@ -36,7 +36,7 @@ export function WashBooking({ branchId, services, visit, defaultReg }: {
   useEffect(() => {
     if (!serviceId) return
     let gone = false
-    fetch(`/api/yard/wash/slots?branch_id=${branchId}&service_id=${serviceId}&date=${date}`).then(r => r.json()).then(d => {
+    fetch(`/api/yard/wash/slots?branch_id=${branchId}&service_id=${serviceId}&date=${date}&step_minutes=60`).then(r => r.json()).then(d => {
       if (gone) return
       setSlots(d.slots ?? []); setLanes(d.lanes ?? []); setPick(null)
     }).catch(() => {})

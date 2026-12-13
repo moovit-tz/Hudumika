@@ -12,14 +12,14 @@ export default async function SupplierLinkPage({ params }: { params: Promise<{ t
   let problem = ""
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) problem = "This link is not valid."
   else {
-    try { view = await publicRequest<View>("GET", `/v1/gereji-supplier-link/${token}`) }
+    try { view = await publicRequest<View>("GET", `/v1/gulax-supplier-link/${token}`) }
     catch (e) { problem = e instanceof HudumikaError && e.status < 500 ? e.message : "We couldn't load your price list just now. Please try again shortly." }
   }
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--g-bg)" }}>
       <header className="g-header" style={{ marginLeft: 0, gap: 8 }}>
-        <img src="/gereji-logo.svg" alt="Gereji" height={28} />
+        <img src="/gereji-logo.svg" alt="Gulax" height={28} />
         <span style={{ fontSize: 13, color: "var(--g-text-muted)" }}>Supplier price list</span>
       </header>
       <main style={{ padding: "24px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1100, margin: "0 auto" }}>

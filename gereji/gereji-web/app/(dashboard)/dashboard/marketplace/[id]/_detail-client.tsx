@@ -155,7 +155,7 @@ export function DetailClient({
           </div>
 
           {/* Product name */}
-          <h1 className="mkt2-detail-name">{p.name}</h1>
+          <h2 className="mkt2-detail-name">{p.name}</h2>
 
           {/* SKU */}
           {p.sku && (

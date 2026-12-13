@@ -1,6 +1,6 @@
 /**
  * ANGA stock unit availability axis — ported verbatim from the standalone
- * Gereji app's lib/anga/stock-availability.ts. Pure, no I/O.
+ * Gulax app's lib/anga/stock-availability.ts. Pure, no I/O.
  */
 export const AVAILABILITY_STATES = ['AVAILABLE', 'RESERVED', 'ALLOCATED', 'ON_LOAN', 'IN_REPAIR', 'QUARANTINE', 'SOLD', 'SCRAPPED'] as const;
 export type Availability = typeof AVAILABILITY_STATES[number];

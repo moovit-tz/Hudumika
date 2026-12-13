@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft, Gauge, Fuel, Wrench, History, Coins } from "lucide-react"
+import { ArrowLeft, Gauge, Fuel, Wrench, History, Coins, ShieldCheck } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { getPassport, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
@@ -13,8 +13,17 @@ import { listBranches } from "@/lib/data/branches"
 import { listCustomers } from "@/lib/data/customers"
 import { isAssetManager } from "../roles"
 import { PassportActions, VoidCost, RemoveComponent } from "./passport-actions"
+import { buildPageMetadata } from "@/lib/seo"
+import { equipmentType, needsLicensedSignOff } from "@/lib/equipment-types"
+import { getSchedule, listServiceCards } from "@/lib/data/equipment-service"
+import { SpecsPanel } from "@/components/equipment/specs-panel"
+import { DueNextPanel, ServiceCardsPanel } from "@/components/equipment/service-panels"
 
-export const metadata = { title: "Asset passport" }
+export const metadata = buildPageMetadata({
+  title: "Service record",
+  description: "Service record for one machine: identity, meters, components, costs and history.",
+  index: false,
+})
 
 const EVENT: Record<string, string> = {
   acquisition: "Taken on", custody_change: "Custody changed", plate_change: "Plate changed", owner_change: "Owner changed", meter_reading: "Meter reading",
@@ -36,8 +45,14 @@ export default async function PassportPage({ params, searchParams }: { params: P
   if (!p) notFound()
   const session = await auth()
   const manager = isAssetManager(session?.user.role)
-  const [branches, customers] = manager ? await Promise.all([listBranches(), listCustomers()]) : [[], []]
+  const [[branches, customers], schedule, cards] = await Promise.all([
+    manager ? Promise.all([listBranches(), listCustomers()]) : Promise.resolve([[], []] as [Awaited<ReturnType<typeof listBranches>>, Awaited<ReturnType<typeof listCustomers>>]),
+    getSchedule(id),
+    listServiceCards(id),
+  ])
   const a = p.asset
+  const kind = equipmentType(a.industry_key)
+  const licensed = needsLicensedSignOff(a.industry_key, a.asset_class, a.specialist_meta)
   const unit = METER_LABEL[a.meter_type] ?? a.meter_type
   const money = (n: number) => formatCurrency(n, p.currency)
   const closed = a.status === "disposed"
@@ -51,17 +66,26 @@ export default async function PassportPage({ params, searchParams }: { params: P
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <Link href="/dashboard/assets" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Passports</Link>
-            <h1 className="jc-page-title">{a.name}</h1>
+            <Link href="/dashboard/assets" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Fleet &amp; Equipment</Link>
+            <h2 className="jc-page-title">{a.name}</h2>
             <p className="jc-page-sub">
-              <span className="g-mono">{a.permanent_code}</span> · {Object.fromEntries(ASSET_CLASSES)[a.asset_class] ?? a.asset_class}
+              <span className="g-mono">{a.permanent_code}</span> · {a.industry_key ? kind.singular : (Object.fromEntries(ASSET_CLASSES)[a.asset_class] ?? a.asset_class)}
+              {a.station_name && <> · {a.station_name}</>}
               {a.registration_or_hull && <> · <span className="g-mono">{a.registration_or_hull}</span></>}
               {a.serial_or_vin && <> · VIN/serial <span className="g-mono">{a.serial_or_vin}</span></>}
               {closed && <> · <span className="g-badge g-badge-gray">Disposed {a.disposed_on ? d(a.disposed_on) : ""}</span></>}
               {a.status === "off_road" && <> · <span className="g-badge g-badge-yellow">Off road</span></>}
+              {licensed && <> · <span className="g-badge g-badge-yellow" title="Service must be signed off by someone with a verified, current licence for this industry (Settings ▸ Team & Staff)"><ShieldCheck size={11} /> Licensed sign-off</span></>}
             </p>
           </div>
-          {a.vehicle_record_id && <div className="jc-page-actions"><Link href={`/dashboard/vehicles/${a.vehicle_record_id}`} className="g-btn g-btn-outline">Workshop vehicle</Link></div>}
+          <div className="jc-page-actions">
+            {manager && !closed && (
+              <Link href={`/dashboard/bookings?action=new&customerId=${a.owner_customer_id ?? ""}&assetId=${a.id}`} className="g-btn g-btn-primary">
+                Book for customer
+              </Link>
+            )}
+            {a.vehicle_record_id && <Link href={`/dashboard/vehicles/${a.vehicle_record_id}`} className="g-btn g-btn-outline">Workshop vehicle</Link>}
+          </div>
         </div></div>
 
         <div className="bld-kpi-grid" style={{ marginBottom: 16 }}>
@@ -87,6 +111,10 @@ export default async function PassportPage({ params, searchParams }: { params: P
 
         <div className="est-grid">
           <div style={{ display: "grid", gap: 16, alignContent: "start", minWidth: 0 }}>
+            <SpecsPanel asset={a} canEdit={manager && !closed} />
+            <DueNextPanel assetId={id} customerId={a.owner_customer_id} items={schedule} canStart={manager && !closed && !asOf} industryKey={a.industry_key ?? "custom"} />
+            <ServiceCardsPanel assetId={id} cards={cards} />
+
             <section className="g-card" aria-labelledby="pp-cost">
               <div className="g-card-header"><h2 id="pp-cost">Lifetime cost</h2><span className="g-td-muted">{money(p.tco.gross_operating_cost)} spent{p.tco.recoveries_and_disposal ? ` · ${money(p.tco.recoveries_and_disposal)} recovered` : ""}</span></div>
               <div className="ins-detail-rows">

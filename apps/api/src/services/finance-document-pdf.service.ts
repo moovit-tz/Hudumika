@@ -335,16 +335,19 @@ export async function renderExpensePdf(tenantId: string, id: string): Promise<Bu
 export async function renderInvoicePaymentPdf(tenantId: string, id: string): Promise<Buffer> {
   const spec = await withTenant(tenantId, async (trx): Promise<TableSpec> => {
     const p = await trx.selectFrom('invoice_payments').selectAll().where('id', '=', id).where('tenant_id', '=', tenantId).executeTakeFirst();
+    const isReversalRow = Boolean(p?.reverses_payment_id || Number(p?.amount) < 0);
+    const isReversed = Boolean(p?.reversed_at);
+    const statusLabel = isReversalRow ? `Reversal of RCPT-${String(p?.reverses_payment_id).slice(0, 8).toUpperCase()}` : isReversed ? `REVERSED on ${dateFmt(p?.reversed_at)} (${p?.reversal_reason ?? 'FinOps reversal'})` : 'Posted';
     if (!p) throw new Error('Payment not found');
     const inv = await trx.selectFrom('sales_invoices').select(['invoice_number', 'client_name']).where('id', '=', p.invoice_id).where('tenant_id', '=', tenantId).executeTakeFirst();
     const co = await company(trx, tenantId);
     return {
-      title: 'PAYMENT RECEIPT', number: `RCPT-${String(p.id).slice(0, 8).toUpperCase()}`, companyName: co.name, companyAddress: co.address,
+      title: isReversalRow ? 'PAYMENT REVERSAL RECEIPT' : isReversed ? 'PAYMENT RECEIPT [REVERSED]' : 'PAYMENT RECEIPT', number: isReversalRow ? `RVSL-${String(p.id).slice(0, 8).toUpperCase()}` : `RCPT-${String(p.id).slice(0, 8).toUpperCase()}`, companyName: co.name, companyAddress: co.address,
       meta: [
         ['Received from', inv?.client_name ?? ''], ['Against invoice', inv?.invoice_number ?? ''],
-        ['Payment date', dateFmt(p.payment_date)], ['Method', p.method ?? ''],
+        ['Payment date', dateFmt(p.payment_date)], ['Method', p.method ?? ''], ['Receipt status', statusLabel], ...(p.reversal_journal_entry_id ? [['Reversal journal', String(p.reversal_journal_entry_id)]] as [string, string][] : []),
       ],
-      columns: [], rows: [], summary: [['Amount received', money(Number(p.amount))]], notes: p.note,
+      columns: [], rows: [], summary: [[isReversalRow ? 'Amount reversed' : 'Amount received', money(Number(p.amount))]], notes: p.note,
     };
   });
   return renderTableSpec(spec);

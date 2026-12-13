@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Banknote, HandCoins, Undo2 } from "lucide-react"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Account = { code: string; name: string }
 
@@ -45,7 +46,7 @@ export function DisburseLoan({ id, amount, currency, accounts, foreign }: { id: 
       <AccountSelect name="paid_from" label="Paid from" accounts={accounts} />
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Payout date</span><input type="date" name="disbursed_on" defaultValue={today()} max={today()} required className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Transfer or cheque reference</span><input name="reference" maxLength={100} className="g-input" /></label>
-      {foreign && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Exchange rate used (1 {currency} = ? in your books&apos; currency)</span><input type="number" name="exchange_rate" min="0" step="any" required className="g-input" /></label>}
+      {foreign && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Exchange rate used (1 {currency} = ? in your books&apos; currency)</span><NumberInput name="exchange_rate" min="0" step="any" required className="g-input" /></label>}
       <p className="g-td-sm" style={{ margin: 0 }}>Posts to the ledger: Loans Receivable up, the chosen account down. The repayment schedule is dated from this payout.</p>
       {error && <span role="alert" style={{ color: "var(--st-red)" }}>{error}</span>}
       <span style={{ display: "flex", gap: 8 }}>
@@ -76,13 +77,13 @@ export function RecordRepayment({ id, suggested, currency, accounts, foreign }: 
   if (!open) return <button type="button" className="g-btn g-btn-primary" onClick={() => setOpen(true)}><HandCoins size={15} /> Record repayment</button>
   return (
     <form onSubmit={submit} className="g-card" style={{ display: "grid", gap: 10, padding: 16, maxWidth: 420 }}>
-      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount received ({currency})</span><input type="number" name="amount" min="0.01" step="0.01" required defaultValue={suggested ?? undefined} className="g-input" /></label>
+      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount received ({currency})</span><NumberInput name="amount" min="0.01" step="0.01" required defaultValue={suggested ?? undefined} className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Date received</span><input type="date" name="payment_date" defaultValue={today()} max={today()} required className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Method</span>
         <select name="payment_method" className="g-input" defaultValue="mobile_money"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option></select></label>
       <AccountSelect name="received_into" label="Received into" accounts={accounts} />
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Receipt or transaction number</span><input name="reference" maxLength={100} placeholder={key} className="g-input" /></label>
-      {foreign && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Exchange rate used (1 {currency} = ?)</span><input type="number" name="exchange_rate" min="0" step="any" required className="g-input" /></label>}
+      {foreign && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Exchange rate used (1 {currency} = ?)</span><NumberInput name="exchange_rate" min="0" step="any" required className="g-input" /></label>}
       <p className="g-td-sm" style={{ margin: 0 }}>Interest is settled before principal, oldest instalment first. Anything beyond the full balance is held as a credit for the customer.</p>
       {error && <span role="alert" style={{ color: "var(--st-red)" }}>{error}</span>}
       <span style={{ display: "flex", gap: 8 }}>

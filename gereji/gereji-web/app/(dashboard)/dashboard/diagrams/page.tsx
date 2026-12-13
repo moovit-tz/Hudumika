@@ -5,8 +5,13 @@ import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { listDiagrams, diagramCoverage } from "@/lib/data/diagrams"
 import { InstallStarters } from "./install-starters"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Parts diagrams" }
+export const metadata = buildPageMetadata({
+  title: "Parts diagrams",
+  description: "Parts diagrams workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 const CLASS_LABEL: Record<string, string> = {
   car: "Cars", motorcycle: "Motorcycles", commercial: "Commercial", trailer: "Trailers", tractor: "Tractors", implement: "Implements", plant: "Plant",
@@ -30,7 +35,7 @@ export default async function DiagramsPage({ searchParams }: { searchParams: Pro
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">Parts diagrams</h1>
+            <h2 className="jc-page-title">Parts diagrams</h2>
             <p className="jc-page-sub">Tap a region to see its parts, fitment for the chosen model, stock and price. Generic diagrams are labelled and never confirm fitment on their own.</p>
           </div>
           <div className="jc-page-actions">

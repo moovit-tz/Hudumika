@@ -66,10 +66,10 @@ export function GerejiAngaRental() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/anga/rate-cards').catch(() => ({ rateCards: [] })),
-      apiFetch('/v1/gereji/anga/hire-reservations').catch(() => ({ reservations: [] })),
-      apiFetch('/v1/gereji/anga/stock-units').catch(() => ({ stockUnits: [] })),
-      apiFetch('/v1/gereji/anga/customers').catch(() => ({ customers: [] })),
+      apiFetch('/v1/gulax/anga/rate-cards').catch(() => ({ rateCards: [] })),
+      apiFetch('/v1/gulax/anga/hire-reservations').catch(() => ({ reservations: [] })),
+      apiFetch('/v1/gulax/anga/stock-units').catch(() => ({ stockUnits: [] })),
+      apiFetch('/v1/gulax/anga/customers').catch(() => ({ customers: [] })),
     ]).then(([rc, res, su, cust]) => {
       const liveCards: RateCard[] = rc.rateCards ?? [];
       const liveRes: Reservation[] = res.reservations ?? [];
@@ -100,7 +100,7 @@ export function GerejiAngaRental() {
     if (!cardName.trim() || !dailyRate) { showAlert('Enter a name and daily rate.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/rate-cards', {
+      await apiFetch('/v1/gulax/anga/rate-cards', {
         method: 'POST',
         body: JSON.stringify({
           name: cardName.trim(), daily_rate_minor: Math.round(Number(dailyRate) * 100),
@@ -119,7 +119,7 @@ export function GerejiAngaRental() {
     if (!stockUnitId || !startDate || !endDate) { showAlert('Select a unit and both dates.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/hire-reservations', {
+      await apiFetch('/v1/gulax/anga/hire-reservations', {
         method: 'POST',
         body: JSON.stringify({ stock_unit_id: stockUnitId, customer_id: customerId || undefined, start_date: startDate, end_date: endDate }),
       });
@@ -137,7 +137,7 @@ export function GerejiAngaRental() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/hire-reservations/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await apiFetch(`/v1/gulax/anga/hire-reservations/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }

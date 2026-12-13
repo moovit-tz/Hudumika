@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "1.1.0",
+  "generatedAt": "2026-12-11T19:45:00+03:00",
+  "baselineCommit": "5717e2fd",
+  "classification": "READY_FOR_STAGING",
+  "monorepoPackages": [
+    "gereji/packages/contracts",
+    "gereji/gereji-web",
+    "gereji/gereji-api",
+    "gereji/gereji-mobile"
+  ],
+  "weightedScore": 88.5,
+  "targetThreshold": 99.0,
+  "verificationCounts": {
+    "gerejiApi": { "filesPassed": 4, "testsPassed": 37, "skipped": 0, "failed": 0 },
+    "gerejiWeb": { "filesPassed": 12, "testsPassed": 252, "skipped": 0, "failed": 0 },
+    "gerejiMobile": { "filesPassed": 2, "testsPassed": 9, "skipped": 0, "failed": 0 },
+    "appsApiGulaxAndXapp": { "filesPassed": 13, "testsPassed": 89, "skipped": 0, "failed": 0 },
+    "playwrightOndiPersonasPassed": 7,
+    "dockerStagingLocalChecks": "passed"
+  },
+  "categories": [
+    {
+      "id": "security_authz",
+      "weight": 15,
+      "verifiedPoints": 13.0,
+      "verifiedRatio": 0.8667,
+      "criteria": [
+        { "name": "Tenant isolation (RLS + FORCE RLS + explicit tenant_id)", "max": 5.0, "earned": 5.0 },
+        { "name": "ReBAC / role & license gating (403 checks)", "max": 4.0, "earned": 4.0 },
+        { "name": "Live Ondi OAuth2 PKCE + 7-role SSO + CustomerPortalShell + device revocation", "max": 4.0, "earned": 4.0 },
+        { "name": "Production WAF / external pen-test / TLS secret rotation", "max": 2.0, "earned": 0.0, "blocker": "Deferred to Contabo production cutover" }
+      ]
+    },
+    {
+      "id": "financial_inventory",
+      "weight": 15,
+      "verifiedPoints": 15.0,
+      "verifiedRatio": 1.0,
+      "criteria": [
+        { "name": "Verified payment immutability, FinOps reversal GL/receipt & request_key idempotency", "max": 5.0, "earned": 5.0 },
+        { "name": "Verified destination gating & server trade price tamper defense", "max": 3.0, "earned": 3.0 },
+        { "name": "Single authoritative serialized commitment across Store/Hire/Workshop + 1x201/9x409 contention", "max": 4.0, "earned": 4.0 },
+        { "name": "Cover clawback/interim-final settlements & Capital pre-disbursement cover gate + payoff/release", "max": 3.0, "earned": 3.0 }
+      ]
+    },
+    {
+      "id": "functional_completeness",
+      "weight": 12,
+      "verifiedPoints": 10.5,
+      "verifiedRatio": 0.875,
+      "criteria": [
+        { "name": "Split web/api/mobile/contracts, 13+ custom industries, modes, GMS & Yard/Wash", "max": 4.0, "earned": 4.0 },
+        { "name": "Fundi onboarding, service-to-passport cards, multi-rule schedules & ANGA rollback rehearsal", "max": 4.0, "earned": 4.0 },
+        { "name": "Cover 4 non-vehicle garage lines & Capital 4 facility kinds", "max": 2.5, "earned": 2.5 },
+        { "name": "Live SMS carrier delivery & physical Android/iOS app store binary execution", "max": 1.5, "earned": 0.0, "blocker": "No live SMS carrier creds or Android emulator/Xcode on host" }
+      ]
+    },
+    {
+      "id": "backend_db",
+      "weight": 10,
+      "verifiedPoints": 10.0,
+      "verifiedRatio": 1.0,
+      "criteria": [
+        { "name": "Migrations 974-977 & Postgres Vitest suites (37 + 89, 0 skips)", "max": 5.0, "earned": 5.0 },
+        { "name": "Deterministic 4-tenant double-seed idempotency (:5433 & restored :15433)", "max": 2.5, "earned": 2.5 },
+        { "name": "Real pg_dump -> isolated pg_restore (895 migrations) & DDL rollback drill", "max": 2.5, "earned": 2.5 }
+      ]
+    },
+    {
+      "id": "frontend_ux",
+      "weight": 10,
+      "verifiedPoints": 8.5,
+      "verifiedRatio": 0.85,
+      "criteria": [
+        { "name": "gereji-web Vitest (252/252), Next 16 standalone build & npm run verify clean", "max": 4.0, "earned": 4.0 },
+        { "name": "Playwright 1440px/390px zero overflow, Classic/Atmosphere Light/Dark, keyboard Tab & 503 Retry recovery", "max": 4.5, "earned": 4.5 },
+        { "name": "Physical Android/iOS mobile device UX verification", "max": 1.5, "earned": 0.0, "blocker": "No physical mobile device / Android emulator / iOS Simulator on Windows host" }
+      ]
+    },
+    {
+      "id": "automated_e2e",
+      "weight": 10,
+      "verifiedPoints": 9.0,
+      "verifiedRatio": 0.9,
+      "criteria": [
+        { "name": "387 passing automated checks across 4 workspaces (0 failed, 0 skipped)", "max": 5.0, "earned": 5.0 },
+        { "name": "Authenticated 7-role Ondi Playwright E2E + E2E-A..R & XAPP-01..14 DB/browser coverage", "max": 4.0, "earned": 4.0 },
+        { "name": "External carrier sandbox & native Detox/Maestro device E2E", "max": 1.0, "earned": 0.0, "blocker": "External credentials & mobile hardware required" }
+      ]
+    },
+    {
+      "id": "integrations",
+      "weight": 8,
+      "verifiedPoints": 6.0,
+      "verifiedRatio": 0.75,
+      "criteria": [
+        { "name": "Hudumika XAPP-01..14 platform integrations (Ondi/CRM/Calendar/Drive/Sign/Freight/Studio/Dev/Support/Audit)", "max": 4.5, "earned": 4.5 },
+        { "name": "Reminder dispatch opt-out/quota/missing-provider/retry/callback contract tests", "max": 1.5, "earned": 1.5 },
+        { "name": "Live third-party SMS gateway & regulated TIRA insurer / bank partner API adapters", "max": 2.0, "earned": 0.0, "blocker": "SMS_WEBHOOK_SECRET unset; partner APIs remain manual" }
+      ]
+    },
+    {
+      "id": "deployment_recovery",
+      "weight": 8,
+      "verifiedPoints": 6.5,
+      "verifiedRatio": 0.8125,
+      "criteria": [
+        { "name": "Split Docker images, nginx proxy routing, /api/health proxy.ts fix, internal DNS, container restart & 504->200 recovery", "max": 4.5, "earned": 4.5 },
+        { "name": "Isolated pg_dump (196.7 MB) -> pg_restore & rollback drill", "max": 2.0, "earned": 2.0 },
+        { "name": "Live Contabo remote VPS TLS deploy & Restic S3 restore check", "max": 1.5, "earned": 0.0, "blocker": "Remote production VPS outside local run" }
+      ]
+    },
+    {
+      "id": "performance",
+      "weight": 5,
+      "verifiedPoints": 4.0,
+      "verifiedRatio": 0.8,
+      "criteria": [
+        { "name": "Measured API latency p50/p95/p99 & RPS across fleet/catalog/templates/last-unit contention", "max": 4.0, "earned": 4.0 },
+        { "name": "Multi-replica Contabo staging soak test", "max": 1.0, "earned": 0.0, "blocker": "Pending remote Contabo staging rollout" }
+      ]
+    },
+    {
+      "id": "privacy_governance",
+      "weight": 5,
+      "verifiedPoints": 4.0,
+      "verifiedRatio": 0.8,
+      "criteria": [
+        { "name": "PII-redacted public passport shares (410 revoke), Data Products suppression/consent/expiry & SHA-256 audit CSV", "max": 4.0, "earned": 4.0 },
+        { "name": "Formal legal/TIRA/PDPA regulatory sign-off", "max": 1.0, "earned": 0.0, "blocker": "Requires external compliance/legal reviewer" }
+      ]
+    },
+    {
+      "id": "docs_ops",
+      "weight": 2,
+      "verifiedPoints": 2.0,
+      "verifiedRatio": 1.0,
+      "criteria": [
+        { "name": "Criterion-level §20 Scorecard, E2E-A..R & XAPP-01..14 Traceability, Integration Register & Demo Seed guide", "max": 2.0, "earned": 2.0 }
+      ]
+    }
+  ],
+  "externalBlockers": [
+    {
+      "blocker": "Live SMS carrier delivery confirmation",
+      "prerequisite": "Configure tenant SMS provider credentials and SMS_WEBHOOK_SECRET in Hudumika env",
+      "owner": "Platform / Tenant Operations",
+      "remainingAcceptanceTest": "Trigger reminder evaluation -> dispatch to consented sandbox handset -> assert delivered webhook callback & counter update"
+    },
+    {
+      "blocker": "Regulated Insurer / TIRA / Bank partner API automation",
+      "prerequisite": "External partner API credentials & sandbox endpoints (manual partner workflow verified today)",
+      "owner": "External Insurance & Lending Partners",
+      "remainingAcceptanceTest": "Automated quote/bind callback & disbursement webhook round-trip against partner sandboxes"
+    },
+    {
+      "blocker": "Physical Android/iOS Expo binary build & offline sync walkthrough",
+      "prerequisite": "Android Studio Emulator / macOS Xcode / EAS build environment",
+      "owner": "Mobile Engineering / QA",
+      "remainingAcceptanceTest": "Clean device boot, sign in -> record offline reading -> restart -> switch account & workspace -> return online -> verify 1 reading & due rule update"
+    },
+    {
+      "blocker": "Remote Contabo staging VPS TLS & Restic S3 restore check",
+      "prerequisite": "SSH/CI access to Contabo staging/production host and Restic S3 credentials",
+      "owner": "Infrastructure / DevOps",
+      "remainingAcceptanceTest": "Execute deploy/contabo/restore-check.sh and HTTPS smoke check against remote Contabo host"
+    },
+    {
+      "blocker": "Legal / TIRA / PDPA production compliance sign-off",
+      "prerequisite": "Formal legal & regulatory review of Cover, Capital & Data Product terms",
+      "owner": "Legal & Compliance",
+      "remainingAcceptanceTest": "Signed production readiness sign-off artifact"
+    }
+  ]
+}

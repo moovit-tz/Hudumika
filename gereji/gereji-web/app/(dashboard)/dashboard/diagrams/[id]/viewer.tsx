@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowUpLeft, Search, CheckCircle2, XCircle, HelpCircle, Imag
 import { useCurrency } from "@/lib/currency-context"
 import type { DiagramDetail, DiagramPart } from "@/lib/data/diagrams"
 import { DiagramCanvas, artworkSrc, type Region } from "../_canvas"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 
 const FIT: Record<DiagramPart["fitment"], { label: string; cls: string; Icon: typeof CheckCircle2 }> = {
   fits: { label: "Fits this model", cls: "g-badge-green", Icon: CheckCircle2 },
@@ -64,6 +65,8 @@ export function DiagramViewer({ detail, canEdit }: { detail: DiagramDetail; canE
         </div>
         <div className="jc-page-actions">
           {canEdit && <Link href={`/dashboard/diagrams/${d.id}/edit`} className="g-btn g-btn-outline"><Pencil size={15} /> {d.status === "published" ? "New revision" : "Edit draft"}</Link>}
+          {canEdit && d.status === "draft" && <DeleteRecordButton endpoint={`/api/diagrams/${d.id}`} label="Discard draft" size="md" confirmText={`Discard draft revision ${d.revision}? Its regions go with it.`} doneHref="/dashboard/diagrams" />}
+          {canEdit && d.status === "published" && <DeleteRecordButton endpoint={`/api/diagrams/${d.id}/archive`} method="POST" label="Withdraw" size="md" confirmText="Withdraw this diagram? It stops appearing for new work; quotes and jobs that used it keep it." />}
         </div>
       </div></div>
 

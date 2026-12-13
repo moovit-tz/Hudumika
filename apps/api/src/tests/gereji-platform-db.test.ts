@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
+import { it } from 'vitest';
 import { sql } from 'kysely';
 import { db, withTenant } from '../db/client.js';
 
-// Real-DB integration test for Migration 943 (disposable tenants, cleaned up at end)
-async function main() {
+// Real-DB integration test for Migrations 943/949/951 (949 made source_name/licence/territory explicit) (disposable tenants, cleaned up at end).
+// Was a bare script (no Vitest suite), so `vitest run` reported it as a failed file (review 2026-12-12).
+it('Gulax platform DB guards: catalogue RLS, serial lock, wash-lane overlap, offline replay', async () => {
   const slug = `gereji-life-${Date.now()}`;
-  const t1 = (await sql<{ id: string }>`INSERT INTO tenants (name, slug) VALUES ('Gereji Lifecycle QA 1', ${slug}) RETURNING id`.execute(db)).rows[0].id;
-  const t2 = (await sql<{ id: string }>`INSERT INTO tenants (name, slug) VALUES ('Gereji Lifecycle QA 2', ${slug + '-b'}) RETURNING id`.execute(db)).rows[0].id;
+  const t1 = (await sql<{ id: string }>`INSERT INTO tenants (name, slug) VALUES ('Gulax Lifecycle QA 1', ${slug}) RETURNING id`.execute(db)).rows[0].id;
+  const t2 = (await sql<{ id: string }>`INSERT INTO tenants (name, slug) VALUES ('Gulax Lifecycle QA 2', ${slug + '-b'}) RETURNING id`.execute(db)).rows[0].id;
 
   try {
     // 1. Model Catalog + RLS isolation across tenants
     const model = await withTenant(t1, async (trx) => {
       const r = await sql<{ id: string }>`
-        INSERT INTO gereji_model_catalog (tenant_id, asset_class, make, model, market, engine_code)
-        VALUES (${t1}::uuid, 'car', 'Toyota', 'Prado 150', 'East Africa', '1GD-FTV') RETURNING id
+        INSERT INTO gereji_model_catalog (tenant_id, asset_class, make, model, market, engine_code, source_name, source_license, source_territory)
+        VALUES (${t1}::uuid, 'car', 'Toyota', 'Prado 150', 'East Africa', '1GD-FTV', 'QA fixture', 'Internal / Permitted', 'EAC / Central Africa') RETURNING id
       `.execute(trx);
       return r.rows[0].id;
     });
@@ -75,9 +77,7 @@ async function main() {
 
     console.log('ALL REAL-DB POSTGRES INTEGRATION ASSERTIONS PASSED (RLS + Serial Lock + Wash Concurrency + Offline Idempotency)');
   } finally {
+    // No db.destroy(): vitest runs files with isolate:false, so the pool is shared with later files.
     await sql`DELETE FROM tenants WHERE id IN (${t1}::uuid, ${t2}::uuid)`.execute(db);
-    await db.destroy();
   }
-}
-
-main().catch((e) => { console.error(e); process.exit(1); });
+}, 120_000);

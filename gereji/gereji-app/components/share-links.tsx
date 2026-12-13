@@ -42,7 +42,7 @@ export function ShareLinks({ kind, targetId, auditKind }: { kind: "passport" | "
   const live = (links ?? []).filter(l => !l.revoked_at && new Date(l.expires_at) > new Date())
   return (
     <section className="g-card" aria-labelledby={`share-${kind}`} style={{ display: "grid", gap: 10 }}>
-      <div className="g-card-header"><h2 id={`share-${kind}`}>{kind === "passport" ? "Share this passport" : "Outside contractor"}</h2>
+      <div className="g-card-header"><h2 id={`share-${kind}`}>{kind === "passport" ? "Share this service record" : "Outside contractor"}</h2>
         {auditKind && <a className="g-btn g-btn-ghost g-btn-sm" href={`/api/audit-export?kind=${auditKind}&id=${targetId}`}>Audit export (CSV)</a>}</div>
       {url && (
         <div style={{ display: "grid", gap: 6, padding: "0 16px" }}>

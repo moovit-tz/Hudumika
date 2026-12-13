@@ -15,7 +15,7 @@ import { tenantHasEnabledFinanceCapability } from '../services/finance-capabilit
 import { requireFinanceCapability } from '../middleware/finance-capability.js';
 import { prepareIndustryBilling, attachIndustryInvoice } from '../services/finance-industry-work.service.js';
 import { getActiveGateway, getConfiguredGateways } from '../lib/payment-gateway.js';
-import { recordInvoicePayment } from '../services/invoice-payment.service.js';
+import { recordInvoicePayment, reverseInvoicePayment } from '../services/invoice-payment.service.js';
 
 // Real values — Billing.tsx's own `Status` type.
 const INVOICE_STATUS = ['Draft', 'Partial', 'Paid', 'Credited', 'Unpaid', 'Overdue'] as const;
@@ -1294,6 +1294,78 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
     });
     if (committedEvent && !reply.sent) dispatchDomainEvent(user.tenant_id, committedEvent);
     return result;
+  });
+
+  // POST /v1/invoices/:id/payments/:paymentId/reverse — authorized FinOps payment reversal
+  fastify.post('/:id/payments/:paymentId/reverse', { preHandler: requireRole('SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'FINANCE', 'MANAGER') }, async (request, reply) => {
+    const user = request.user;
+    const { id, paymentId } = z.object({ id: z.string().uuid(), paymentId: z.string().uuid() }).parse(request.params);
+    const { reason, request_key: bodyKey } = z.object({
+      reason: z.string().trim().min(3).max(500),
+      request_key: z.string().trim().min(8).max(128).optional(),
+    }).parse(request.body ?? {});
+    const headerKey = z.string().trim().min(8).max(128).optional().parse(request.headers['idempotency-key']);
+    const requestKey = bodyKey ?? headerKey;
+    if (!requestKey) {
+      return reply.status(400).send({ error: 'request_key (or Idempotency-Key header) is required to reverse a payment.' });
+    }
+
+    return withTenant(user.tenant_id, async (trx) => {
+      const outcome = await reverseInvoicePayment(trx, user.tenant_id, id, paymentId, {
+        reason,
+        requestKey,
+        actorId: user.sub,
+        actorName: user.name || user.email,
+      });
+      switch (outcome.outcome) {
+        case 'not_found': return reply.status(404).send({ error: 'Invoice not found' });
+        case 'payment_not_found': return reply.status(404).send({ error: 'Payment not found' });
+        case 'request_key_conflict': return reply.status(409).send({ error: 'Reversal request key was already used with different details.' });
+        case 'already_reversed': return reply.status(409).send({ error: 'This payment has already been reversed.' });
+        case 'not_reversible':
+        case 'period_closed':
+        case 'credit_already_applied':
+          return reply.status(409).send({ error: outcome.message });
+        case 'replayed':
+          return {
+            success: true,
+            replayed: true,
+            reversal_payment_id: outcome.reversalPaymentId,
+            reversal_journal_entry_id: outcome.reversalJournalEntryId,
+            received: outcome.received,
+            status: outcome.status,
+            amount: outcome.amount,
+          };
+        case 'reversed': {
+          // Keep linked store order verification status synchronized when net received falls to 0.
+          if (outcome.received <= 0) {
+            await trx.updateTable('gereji_store_orders')
+              .set({
+                payment_verification_status: 'reversed',
+                payment_reversed_at: new Date(),
+                payment_reversed_by: user.sub,
+                payment_reversal_reason: reason,
+                updated_at: new Date(),
+              })
+              .where('tenant_id', '=', user.tenant_id)
+              .where('invoice_id', '=', id)
+              .where('payment_verification_status', 'in', ['verified', 'not_required'])
+              .execute();
+          }
+          return {
+            success: true,
+            replayed: false,
+            original_payment_id: outcome.originalPaymentId,
+            reversal_payment_id: outcome.reversalPaymentId,
+            original_journal_entry_id: outcome.originalJournalEntryId,
+            reversal_journal_entry_id: outcome.reversalJournalEntryId,
+            received: outcome.received,
+            status: outcome.status,
+            amount: outcome.amount,
+          };
+        }
+      }
+    });
   });
 
   // ── POST /v1/invoices/:id/submit-to-tra ──────────────────────────────────────

@@ -60,8 +60,8 @@ export function GerejiAngaRfqs() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/anga/rfqs').catch(() => ({ rfqs: [] })),
-      apiFetch('/v1/gereji/anga/customers').catch(() => ({ customers: [] })),
+      apiFetch('/v1/gulax/anga/rfqs').catch(() => ({ rfqs: [] })),
+      apiFetch('/v1/gulax/anga/customers').catch(() => ({ customers: [] })),
     ]).then(([r, c]) => {
       const liveRfqs: Rfq[] = r.rfqs ?? [];
       const liveCust: Customer[] = c.customers ?? [];
@@ -96,7 +96,7 @@ export function GerejiAngaRfqs() {
     if (items.some((it) => !it.pn_free_text.trim())) { showAlert('Every item needs a part number.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/rfqs', {
+      await apiFetch('/v1/gulax/anga/rfqs', {
         method: 'POST',
         body: JSON.stringify({
           customer_id: customerId || undefined, aircraft_reg: aircraftReg.trim() || undefined, aog_flag: aogFlag,
@@ -117,7 +117,7 @@ export function GerejiAngaRfqs() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/rfqs/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await apiFetch(`/v1/gulax/anga/rfqs/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }

@@ -1,5 +1,5 @@
 /**
- * Staff data control plane — /v1/staff/data/* (Gereji brief §8).
+ * Staff data control plane — /v1/staff/data/* (Gulax brief §8).
  *
  * Three separately authorised activities:
  *   monitoring     data.monitor           aggregates, customer scope applied in SQL

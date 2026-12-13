@@ -5,8 +5,14 @@ import { Header } from "@/components/layout/header"
 import { getComponentJob } from "@/lib/data/specialist"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { JobActions } from "../component-job-forms"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Component job" }
+export const metadata = buildPageMetadata({
+  title: "Component job",
+  description: "Component job workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 const dt = (s: string | null) => (s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—")
 
 export default async function ComponentJobPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,10 +27,15 @@ export default async function ComponentJobPage({ params }: { params: Promise<{ i
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/anga/component-jobs" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Component jobs</Link>
-          <h1 className="jc-page-title">{j.job_number} · <span className="g-mono">{j.pn}</span>{j.serial ? ` S/N ${j.serial}` : ""}</h1>
+          <h2 className="jc-page-title">{j.job_number} · <span className="g-mono">{j.pn}</span>{j.serial ? ` S/N ${j.serial}` : ""}</h2>
           <p className="jc-page-sub">{j.part_description} · ATA {j.ata_chapter ?? "—"} · {j.work_type} · condition <span className="g-mono">{j.condition}</span></p>
           <p className="g-td-sm" style={{ margin: 0 }}>{j.work_scope}</p>
-        </div></div></div>
+        </div>
+        {j.status === "open" && <div className="jc-page-actions">
+          <Link href={`/dashboard/anga/component-jobs/${j.id}/edit`} className="g-btn g-btn-outline">Edit work order</Link>
+          {findings.length === 0 && attempts.length === 0 && <DeleteRecordButton endpoint={`/api/specialist/anga/component-jobs/${j.id}`} size="md" confirmText={`Remove ${j.job_number}? Nothing has been recorded on it yet.`} doneHref="/dashboard/anga/component-jobs" />}
+        </div>}
+        </div></div>
         <div className="est-grid">
           <div style={{ display: "grid", gap: 16, alignContent: "start", minWidth: 0 }}>
             <JobActions id={j.id} status={j.status} findings={findings} />

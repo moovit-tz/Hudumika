@@ -14,7 +14,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
 }
 
-/** Branches carry stock, visits and invoices, so they are never deleted from Gereji. */
+/** Branches carry stock, visits and invoices, so they are never deleted from Gulax. */
 export async function DELETE() {
   return Response.json({ error: "Branches can't be deleted: they hold stock, visits and history. Rename it instead." }, { status: 409 })
 }

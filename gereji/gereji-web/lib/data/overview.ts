@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 import { uiStatus, type HudumikaStage } from "./job-status"
 
-/** The workshop overview (GMS dashboard), from Hudumika's /v1/gereji/overview. */
+/** The workshop overview (GMS dashboard), from Hudumika's /v1/gulax/overview. */
 type ApiOverview = {
   active_jobs: number; pending_jobs: number; overdue_jobs: number; vehicles_in_bay: number; completed_today: number
   total_customers: number; total_vehicles: number; low_stock_items: number
@@ -11,7 +11,7 @@ type ApiOverview = {
 }
 
 export async function getOverview(days = 14) {
-  const o = await hudumika.get<ApiOverview>("/v1/gereji/overview", { days })
+  const o = await hudumika.get<ApiOverview>("/v1/gulax/overview", { days })
   return {
     stats: {
       activeJobs: o.active_jobs, completedToday: o.completed_today, pendingJobs: o.pending_jobs, overdueJobs: o.overdue_jobs,

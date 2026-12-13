@@ -1,0 +1,181 @@
+/* ==========================================================================
+   POS (/dashboard/store/pos) — one screen, no page scroll.
+
+   Left card: Sell / Pay an invoice, Parts / Services, search, category, and
+   tiles (or invoices) paged to fit. Right card: the sale — lines paged to fit,
+   totals, customer, payment and Charge always in view. Theme colours and skin
+   tokens (--sk-*) with flat fallbacks. pox- prefix (no shared names).
+   ========================================================================== */
+
+.g-layout:has(.pox) { height: 100dvh; min-height: 0 !important; }
+html .g-main.pox-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+.pox { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.pox-cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; }
+
+html :is(.g-card.pox-left, .g-card.pox-right):not(#\#) { margin: 0 !important; padding: 0 !important; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Left: bar, tools, area, pager ───────────────────────────────────────── */
+.pox-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); }
+.pox-sales { margin-left: auto; }
+
+.pox-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent)); box-shadow: var(--sk-well, none); }
+.pox-seg > button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.pox-seg.is-sm > button { height: 32px; font-size: 12.5px; }
+.pox-seg > button.is-on { color: var(--g-text); background: var(--sk-key-bg, var(--g-white)); box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand); }
+.pox-count { min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 11px; text-align: center; background: color-mix(in srgb, var(--g-text) 9%, transparent); color: var(--g-text-muted); font-variant-numeric: tabular-nums; }
+
+.pox-tools { flex-shrink: 0; display: flex; gap: 10px; padding: 12px 14px 0; }
+.pox-search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 12px; color: var(--g-text-muted); background: var(--sk-well-bg, transparent); box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border)); }
+.pox-search:focus-within { box-shadow: var(--sk-well, none), 0 0 0 2px var(--g-brand); }
+html .pox-search input:not(#\#) { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0 !important; color: var(--g-text); font: inherit; font-size: 14px; }
+.pox-search button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+.pox-cat { width: auto; min-width: 160px; max-width: 220px; height: 44px; }
+
+.pox-area { flex: 1 1 auto; min-height: 0; padding: 12px 14px; overflow: hidden; }
+
+.pox-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; color: var(--g-text-muted); font-size: 13px; }
+.pox-empty strong { color: var(--g-text); font-size: 14px; }
+.pox-empty.is-sm { height: 100%; }
+
+/* Product / service tiles: compact rows, 76px, so many fit per page */
+.pox-tiles { display: grid; gap: 10px; align-content: start; }
+
+.pox-tile {
+  position: relative;
+  min-width: 0;
+  height: 76px;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 10px;
+  border-radius: 14px;
+  border: 1px solid var(--sk-rim, color-mix(in srgb, var(--g-text) 8%, transparent));
+  background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 2.5%, transparent));
+  box-shadow: var(--sk-raise, none);
+  color: var(--g-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.pox-tile:hover:not(:disabled) { border-color: color-mix(in srgb, var(--g-brand) 55%, transparent); }
+.pox-tile:active:not(:disabled) { transform: translateY(2px); }
+.pox-tile:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.pox-tile:disabled { opacity: 0.5; cursor: not-allowed; }
+.pox-tile.is-in { border-color: var(--g-brand); box-shadow: var(--sk-raise, none), inset 0 0 0 1px var(--g-brand); }
+
+.pox-thumb { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 10px; overflow: hidden; color: var(--g-text-muted); background: color-mix(in srgb, var(--g-text) 6%, transparent); }
+.pox-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pox-tile-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pox-tile-main strong { font-size: 13.5px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.pox-tile-main small { font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pox-tile-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.pox-tile-side b { font-size: 13.5px; }
+.pox-tile-side small { font-size: 11.5px; color: var(--g-text-muted); }
+.pox-tile-side small.is-warn { color: #b45309; font-weight: 700; }
+.pox-tile-side small.is-bad { color: var(--st-red, #b91c1c); font-weight: 700; }
+[data-theme="dark"] .pox-tile-side small.is-warn { color: #fcd34d; }
+
+.pox-incart { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--g-brand); color: #1a1204; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
+
+/* Invoices (Pay an invoice) */
+.pox-invs { display: flex; flex-direction: column; }
+.pox-inv { height: 52px; display: grid; grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.4fr) auto; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--g-text); font: inherit; text-align: left; cursor: pointer; }
+.pox-inv:hover { background: var(--g-hover); }
+.pox-inv.is-on { background: color-mix(in srgb, var(--g-brand) 14%, transparent); box-shadow: inset 3px 0 0 var(--g-brand); }
+.pox-inv-no { font-weight: 800; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pox-inv-who { min-width: 0; display: flex; flex-direction: column; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pox-inv-who small { font-size: 11.5px; color: var(--g-text-muted); }
+.pox-inv b { font-variant-numeric: tabular-nums; }
+
+/* Pager */
+.pox-pager { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-top: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); font-size: 12.5px; font-weight: 600; color: var(--g-text-muted); font-variant-numeric: tabular-nums; }
+.pox-pager-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.pox-pager-ctl b { min-width: 44px; text-align: center; color: var(--g-text); }
+.pox-pager-ctl button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--sk-rim, var(--g-border)); background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, none); color: var(--g-text); cursor: pointer; }
+.pox-pager-ctl button:disabled { opacity: 0.35; cursor: default; }
+
+/* ── Right: the sale ─────────────────────────────────────────────────────── */
+.pox-right .pox-empty { padding: 20px; }
+.pox-sale { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+.pox-head { flex-shrink: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pox-head strong { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--g-text); }
+.pox-head small { display: block; font-size: 12px; color: var(--g-text-muted); }
+.pox-owed { font-weight: 800; color: var(--g-text); font-variant-numeric: tabular-nums; }
+.pox-ok { color: #3f434b; }
+.pox-spacer { flex: 1 1 auto; }
+
+.pox-lines { flex: 1 1 auto; min-height: 62px; overflow: hidden; margin: 0 -14px; padding: 0 14px; }
+.pox-right .pox-pager { margin: -6px -14px 0; padding: 4px 14px; border-top: 0; }
+
+.pox-line { height: 62px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 30px; align-items: center; gap: 8px; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent); }
+.pox-line-main { min-width: 0; display: flex; flex-direction: column; }
+.pox-line-main strong { font-size: 13px; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pox-line-main small { font-size: 11.5px; color: var(--g-text-muted); }
+.pox-line-total { font-size: 13px; text-align: right; min-width: 72px; font-variant-numeric: tabular-nums; }
+
+.pox-qty { display: inline-flex; align-items: center; border-radius: 10px; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent)); box-shadow: var(--sk-well, none); }
+.pox-qty button { width: 30px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; color: var(--g-text); cursor: pointer; }
+.pox-qty button:disabled { opacity: 0.4; cursor: default; }
+html .pox-qty input:not(#\#) { width: 38px; height: 32px; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; text-align: center; font: inherit; font-size: 13px; font-weight: 700; color: var(--g-text); }
+.pox-x { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-muted); cursor: pointer; }
+.pox-x:hover:not(:disabled) { color: var(--st-red, #b91c1c); background: var(--g-hover); }
+
+.pox-sum { flex-shrink: 0; margin: 0; display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent)); box-shadow: var(--sk-well, none); font-variant-numeric: tabular-nums; }
+.pox-sum > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.pox-sum dt { color: var(--g-text-muted); }
+.pox-sum dd { margin: 0; font-weight: 700; color: var(--g-text); }
+.pox-sum .is-total dt { color: var(--g-text); font-weight: 800; }
+.pox-sum .is-total dd { font-size: 22px; font-weight: 800; color: var(--g-brand-text, var(--g-text)); }
+.pox-sum .is-change dd { color: #3f434b; }
+
+.pox-pay { flex-shrink: 0; display: grid; gap: 6px; }
+.pox-k { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--g-text-muted); }
+.pox-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 11px; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent)); box-shadow: var(--sk-well, none); }
+.pox-methods > button { height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; }
+.pox-methods > button.is-on { color: var(--g-text); background: var(--sk-key-bg, var(--g-white)); box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand); }
+
+.pox-cash { flex-shrink: 0; display: grid; gap: 6px; }
+.pox-cash-row { display: flex; gap: 6px; align-items: center; }
+.pox-cash-row .g-input { flex: 1 1 auto; min-width: 0; }
+.pox-chip { flex-shrink: 0; height: 36px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--sk-rim, var(--g-border)); background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, none); color: var(--g-text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pox-change { font-weight: 800; color: #3f434b; font-size: 13.5px; }
+
+html .pox-go:not(#\#) { flex-shrink: 0; width: 100%; min-height: 52px; justify-content: center; font-size: 15px !important; }
+.pox-note { margin: 0; font-size: 12px; color: var(--g-text-muted); }
+
+.pox-receipt-lines { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.pox-rline { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent); }
+.pox-actions { flex-shrink: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.pox-actions .g-btn-primary { margin-left: auto; }
+
+/* ── Toast ───────────────────────────────────────────────────────────────── */
+.pox-toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; max-width: min(640px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--g-text); color: var(--g-bg, #fff); font-size: 13px; font-weight: 600; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45); }
+.pox-toast.is-err { background: var(--st-red, #b91c1c); color: #fff; }
+.pox-toast button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+
+/* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .pox-cols { grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+  .pox-cat { min-width: 130px; }
+}
+
+@media (max-width: 860px) {
+  /* Stack: catalogue on top, the sale below (each keeps its own paging). */
+  .pox-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .pox-sales { display: none; }
+  .pox-tools { padding: 10px 12px 0; }
+  .pox-cat { display: none; }
+  .pox-sale { padding: 10px 12px 12px; gap: 8px; }
+  .pox-methods { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .pox-seg > button { padding: 0 9px; font-size: 12px; }
+  .pox-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pox-chip:nth-of-type(n + 3) { display: none; }
+}

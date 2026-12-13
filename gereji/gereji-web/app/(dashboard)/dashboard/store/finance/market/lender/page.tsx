@@ -4,8 +4,13 @@ import { Header } from "@/components/layout/header"
 import { getProvider, listProducts, listDealerAuths, ASSET_CLASSES, DOC_KINDS } from "@/lib/data/finance-market"
 import { formatCurrency } from "@/lib/utils"
 import { ProviderForm, PublishToggle, NewProduct, ProductAction, AuthoriseDealer } from "./lender-setup"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Lending set-up" }
+export const metadata = buildPageMetadata({
+  title: "Lending set-up",
+  description: "Lending set-up workspace for Gulax Capital asset financing, schedules, and payoffs.",
+  index: false,
+})
 
 const VERIFY: Record<string, [string, string]> = { unverified: ["Not verified", "g-badge-gray"], pending: ["Awaiting platform verification", "g-badge-yellow"], verified: ["Verified", "g-badge-green"], rejected: ["Verification refused", "g-badge-red"] }
 
@@ -20,7 +25,7 @@ export default async function LenderSetupPage() {
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/store/finance/market" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Marketplace</Link>
-          <h1 className="jc-page-title">Lending <span className="jc-page-title-accent">set-up</span></h1>
+          <h2 className="jc-page-title">Lending <span className="jc-page-title-accent">set-up</span></h2>
           <p className="jc-page-sub">For a workspace that lends: your public profile, your published terms, and the dealers allowed to send you applications. Hudumika&apos;s platform team verifies your licence before you appear to dealers.</p>
         </div></div></div>
 

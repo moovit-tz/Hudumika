@@ -49,23 +49,47 @@ USER node
 EXPOSE 3000
 CMD ["node", "apps/next/server.js"]
 
-# Gereji (gereji/gereji-app): its own Next.js app with its own lockfile, outside the
-# npm workspaces. No database of its own: it calls the api container as the signed-in
-# Ondi user. Opt-in: compose profile "gereji".
-FROM node:24-bookworm-slim AS gereji-build
+# Gulax domain API (gereji/gereji-api, port 3003). Opt-in: compose profile "gereji".
+FROM node:24-bookworm-slim AS gereji-api-build
 WORKDIR /app
-COPY gereji/gereji-app/package.json gereji/gereji-app/package-lock.json ./
+COPY --from=build /app/packages/types ./packages/types
+COPY gereji/packages/contracts ./gereji/packages/contracts
+COPY gereji/gereji-api/package.json ./gereji/gereji-api/package.json
+WORKDIR /app/gereji/gereji-api
+RUN npm install --no-audit --no-fund
+COPY gereji/gereji-api/ ./
+RUN npm run build
+
+FROM node:24-bookworm-slim AS gereji-api
+WORKDIR /app/gereji/gereji-api
+ENV NODE_ENV=production PORT=3003 HOST=0.0.0.0
+COPY --from=gereji-api-build /app/packages/types /app/packages/types
+COPY --from=gereji-api-build /app/gereji/packages/contracts /app/gereji/packages/contracts
+COPY --from=gereji-api-build /app/gereji/gereji-api/package.json ./package.json
+COPY --from=gereji-api-build /app/gereji/gereji-api/node_modules ./node_modules
+COPY --from=gereji-api-build /app/gereji/gereji-api/dist ./dist
+USER node
+EXPOSE 3003
+CMD ["node", "dist/index.js"]
+
+# Gulax web (gereji/gereji-web): its own Next.js 16 app with its own lockfile, outside
+# the root npm workspaces. Calls Hudumika API (:3001) + Gulax domain API (:3003).
+# Opt-in: compose profile "gereji".
+FROM node:24-bookworm-slim AS gereji-build
+WORKDIR /app/gereji-web
+COPY gereji/gereji-web/package.json gereji/gereji-web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY gereji/gereji-app/ ./
+COPY gereji/packages/contracts /app/packages/contracts
+COPY gereji/gereji-web/ ./
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:24-bookworm-slim AS gereji
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
-COPY --from=gereji-build --chown=node:node /app/.next/standalone ./
-COPY --from=gereji-build --chown=node:node /app/.next/static ./.next/static
-COPY --from=gereji-build --chown=node:node /app/public ./public
+COPY --from=gereji-build --chown=node:node /app/gereji-web/.next/standalone ./
+COPY --from=gereji-build --chown=node:node /app/gereji-web/.next/static ./.next/static
+COPY --from=gereji-build --chown=node:node /app/gereji-web/public ./public
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

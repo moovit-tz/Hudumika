@@ -4,8 +4,13 @@ import { Package, Plus, AlertTriangle } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import { listParts } from "@/lib/data/parts"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Parts Inventory" }
+export const metadata = buildPageMetadata({
+  title: "Parts Inventory",
+  description: "Parts Inventory workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 export default async function PartsPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string }> }) {
   const { q, low } = await searchParams
@@ -22,7 +27,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
             <div>
-              <h1 className="jc-page-title">Parts <span className="jc-page-title-accent">Inventory</span></h1>
+              <h2 className="jc-page-title">Parts <span className="jc-page-title-accent">Inventory</span></h2>
               <p className="jc-page-sub">{rows.length} parts{lowStock.length > 0 ? ` · ${lowStock.length} low on stock` : ""}</p>
             </div>
             <div className="jc-page-actions">

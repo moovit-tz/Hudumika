@@ -29,7 +29,7 @@ export function RateForm({ assets, currency }: { assets: Asset[]; currency: stri
     setMsg({ ok: true, text: "Saved. New hires use this rate." }); router.refresh()
   }
 
-  if (assets.length === 0) return <div className="g-card" style={{ padding: 16 }}>Add an asset passport first; any asset can be hired out.</div>
+  if (assets.length === 0) return <div className="g-card" style={{ padding: 16 }}>Add the equipment under Fleet &amp; Equipment first; anything there can be hired out.</div>
   return (
     <form onSubmit={submit} className="g-card" style={{ display: "grid", gap: 10, padding: 16 }} aria-label="Set a hire rate">
       <strong>Set a rate</strong>

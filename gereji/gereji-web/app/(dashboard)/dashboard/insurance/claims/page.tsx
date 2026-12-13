@@ -4,6 +4,7 @@ import { formatCurrency, formatDate } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import Link from "next/link"
 import { Plus, FileText } from "lucide-react"
+import { buildPageMetadata } from "@/lib/seo"
 
 const STATUS_LABELS: Record<string, string> = {
   lodged: "Lodged", inspecting: "Inspecting", approved: "Approved",
@@ -17,6 +18,12 @@ const INCIDENT_LABELS: Record<string, string> = {
   accident: "Accident", theft: "Theft", fire: "Fire",
   vandalism: "Vandalism", flood: "Flood", other: "Other",
 }
+
+export const metadata = buildPageMetadata({
+  title: "Insurance Claims",
+  description: "Track workshop repair claims from incident intake and assessment through settlement.",
+  index: false,
+})
 
 export default async function ClaimsPage() {
   const currency = await getCurrency()

@@ -47,7 +47,7 @@ export function ClaimActions({ id, status, claimed, approved, currency, accounts
       void go("POST", "settle", { recovered_amount: Number(f.get("amount")), received_into: f.get("into"), recovered_on: f.get("on") || undefined, reference: f.get("reference") || undefined })
     }}>
       <strong>Record the recovery</strong>
-      <p className="g-td-sm" style={{ margin: 0 }}>When the money (or credit note) arrives. It is posted as cash in and a reduction of direct costs, and lowers the lifetime cost of the vehicle&apos;s passport if it is your own fleet.</p>
+      <p className="g-td-sm" style={{ margin: 0 }}>When the money (or credit note) arrives. It is posted as cash in and a reduction of direct costs, and lowers the vehicle&apos;s lifetime cost in its service record if it is in your own fleet.</p>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount received ({currency}), up to {(approved ?? claimed).toLocaleString()}</span>
         <input name="amount" type="number" min="0.01" max={approved ?? claimed} step="0.01" required defaultValue={approved ?? claimed} className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Received into</span>

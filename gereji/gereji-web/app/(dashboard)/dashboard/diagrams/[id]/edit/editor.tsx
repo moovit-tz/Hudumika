@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { PenSquare, Save, Send, Trash2, Plus, Search, GitBranch, Upload } from "lucide-react"
 import type { DiagramDetail } from "@/lib/data/diagrams"
 import { DiagramCanvas, artworkSrc, type Region, type Shape } from "../../_canvas"
+import { NumberInput } from "@/components/ui/number-input"
 
 type EPart = { part_id: string; name: string; oem_pn: string; role: "assembly" | "component" | "consumable" | "fastener"; quantity: number; position: string }
 type ERegion = Region & { assembly_name: string; child_diagram_code: string; notes: string; parts: EPart[] }
@@ -178,7 +179,7 @@ export function DiagramEditor({ detail }: { detail: DiagramDetail }) {
                   <div style={{ display: "flex", gap: 6 }}>
                     <select className="g-select" aria-label="Role" value={p.role} onChange={e => patchSel({ parts: sel.parts.map((x, j) => j === i ? { ...x, role: e.target.value as EPart["role"] } : x) })}>
                       {["component", "assembly", "consumable", "fastener"].map(r => <option key={r} value={r}>{r}</option>)}</select>
-                    <input className="g-input" aria-label="Quantity" type="number" min="0.001" step="any" value={p.quantity} style={{ width: 90 }} onChange={e => patchSel({ parts: sel.parts.map((x, j) => j === i ? { ...x, quantity: Number(e.target.value) } : x) })} />
+                    <NumberInput className="g-input" aria-label="Quantity" min="0.001" step="any" value={p.quantity} style={{ width: 90 }} onChange={e => patchSel({ parts: sel.parts.map((x, j) => j === i ? { ...x, quantity: Number(e.target.value) } : x) })} />
                     <input className="g-input" aria-label="Position" value={p.position} placeholder="Position" onChange={e => patchSel({ parts: sel.parts.map((x, j) => j === i ? { ...x, position: e.target.value } : x) })} />
                   </div>
                 </div>

@@ -57,10 +57,10 @@ export function GerejiAngaGoodsReceipts() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/anga/goods-receipts').catch(() => ({ receipts: [] })),
-      apiFetch('/v1/gereji/anga/parts').catch(() => ({ parts: [] })),
-      apiFetch('/v1/gereji/anga/suppliers').catch(() => ({ suppliers: [] })),
-      apiFetch('/v1/gereji/anga/locations').catch(() => ({ locations: [] })),
+      apiFetch('/v1/gulax/anga/goods-receipts').catch(() => ({ receipts: [] })),
+      apiFetch('/v1/gulax/anga/parts').catch(() => ({ parts: [] })),
+      apiFetch('/v1/gulax/anga/suppliers').catch(() => ({ suppliers: [] })),
+      apiFetch('/v1/gulax/anga/locations').catch(() => ({ locations: [] })),
     ]).then(([r, p, s, l]) => {
       const liveRec: Receipt[] = r.receipts ?? [];
       const liveParts: Part[] = p.parts ?? [];
@@ -90,7 +90,7 @@ export function GerejiAngaGoodsReceipts() {
     if (draftLines.some((l) => !l.part_id)) { showAlert('Select a part for every line.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/goods-receipts', {
+      await apiFetch('/v1/gulax/anga/goods-receipts', {
         method: 'POST',
         body: JSON.stringify({
           supplier_id: supplierId || undefined, po_reference: poReference.trim() || undefined,
@@ -112,7 +112,7 @@ export function GerejiAngaGoodsReceipts() {
       setLines(found?.lines ?? []);
       return;
     }
-    const d = await apiFetch(`/v1/gereji/anga/goods-receipts/${id}`).catch(() => ({ lines: [] }));
+    const d = await apiFetch(`/v1/gulax/anga/goods-receipts/${id}`).catch(() => ({ lines: [] }));
     setLines(d.lines ?? []);
   }
 
@@ -130,11 +130,11 @@ export function GerejiAngaGoodsReceipts() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/goods-receipts/${inspectDialog.receiptId}/lines/${inspectDialog.lineId}/inspect`, {
+      await apiFetch(`/v1/gulax/anga/goods-receipts/${inspectDialog.receiptId}/lines/${inspectDialog.lineId}/inspect`, {
         method: 'POST', body: JSON.stringify({ outcome }),
       });
       setInspectDialog(null);
-      const d = await apiFetch(`/v1/gereji/anga/goods-receipts/${inspectDialog.receiptId}`);
+      const d = await apiFetch(`/v1/gulax/anga/goods-receipts/${inspectDialog.receiptId}`);
       setLines(d.lines ?? []);
     } catch (e: any) { showAlert(e.message || 'Inspection failed.'); }
   }
@@ -145,7 +145,7 @@ export function GerejiAngaGoodsReceipts() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/goods-receipts/${receiptId}/lines/${lineId}/putaway`, {
+      await apiFetch(`/v1/gulax/anga/goods-receipts/${receiptId}/lines/${lineId}/putaway`, {
         method: 'POST', body: JSON.stringify({ location_id: locationId }),
       });
       showAlert('Unit placed in bin.', { variant: 'success' });

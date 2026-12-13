@@ -1,6 +1,6 @@
 /**
  * ANGA certificate & traceability gate — ported verbatim from the
- * standalone Gereji app's lib/anga/certificate-gate.ts. Pure, no I/O.
+ * standalone Gulax app's lib/anga/certificate-gate.ts. Pure, no I/O.
  * Wired into the ALLOCATED -> SOLD availability transition.
  */
 export const ACCEPTED_CERTIFICATE_TYPES = [

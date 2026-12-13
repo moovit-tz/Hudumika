@@ -2,8 +2,17 @@ import { publicRequest } from "@/lib/hudumika/public"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { GulaxWordmark } from "@/components/ui/gulax-wordmark"
 import { ContractorReport } from "./contractor-report"
+import { JobReport, type ReportData } from "@/components/job-report"
+import { PrintButton } from "@/components/print-button"
+import type { Workflow } from "@/lib/job-workflow"
 
-export const metadata = { title: "Shared from the workshop", robots: { index: false, follow: false } }
+import { buildPageMetadata } from "@/lib/seo"
+
+export const metadata = buildPageMetadata({
+  title: "Shared from the workshop",
+  description: "Read-only service record or contractor job, shared securely from Gulax.",
+  index: false,
+})
 
 type Work = { description: string; kind: string; amount?: number; charged?: boolean }
 type Passport = {
@@ -13,7 +22,15 @@ type Passport = {
   service: { reference: string; date: string; meter_in: number | null; reported: string; status: string; work: Work[]; total?: number }[]
   privacy: { owners_before_current_redacted: boolean; costs_shown: boolean }
 }
-type Shared = { kind: "passport" | "contractor_job"; shared_by: string; recipient: string; purpose: string; expires_at: string; passport?: Passport
+type SharedReport = {
+  job_id: string; reference: string; status: string; priority: string | null; opened_at: string
+  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null }; customer_name: string | null
+  reported_fault: string | null; diagnosis: string | null; mileage_in: number | null; mileage_out: number | null; fuel_level: number | null
+  checkin_items: Record<string, boolean> | null; scratch_map: string | null; workflow: Workflow
+  items: { id: string; type: string; description: string; quantity: number; unit_price?: number; total?: number }[]
+  currency?: string; total?: number; costs_shown: boolean
+}
+type Shared = { kind: "passport" | "contractor_job" | "job_report"; shared_by: string; recipient: string; purpose: string; expires_at: string; passport?: Passport; report?: SharedReport
   job?: { reference: string; status: string; vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null }; reported_fault: string; diagnosis: string | null; work_requested: string }
   reports?: { at: string; summary: string; charge: number; hours: number | null }[] }
 
@@ -27,7 +44,7 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
   let problem = ""
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) problem = "This link is not valid."
   else {
-    try { data = await publicRequest<Shared>("GET", `/v1/gereji-share/${token}`) }
+    try { data = await publicRequest<Shared>("GET", `/v1/gulax-share/${token}`) }
     catch (e) { problem = e instanceof HudumikaError && e.status < 500 ? e.message : "We couldn't load this just now. Please try again shortly." }
   }
   return (
@@ -37,10 +54,16 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
         <span style={{ fontSize: 13, color: "var(--g-text-muted)" }}>{data ? `Shared by ${data.shared_by}` : "Shared link"}</span>
       </header>
       <main style={{ padding: "24px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1000, margin: "0 auto", display: "grid", gap: 16 }}>
-        {!data ? <div className="g-card g-empty"><div className="g-empty-title">Link unavailable</div><p className="g-empty-desc">{problem}</p></div> : (
+        {!data ? <div className="g-card g-empty"><h1 className="g-empty-title">Link unavailable</h1><p className="g-empty-desc">{problem}</p></div> : (
           <>
             <p className="g-td-sm" style={{ margin: 0 }}>For {data.recipient} · {data.purpose} · available until {d(data.expires_at)}. Each visit is recorded.</p>
             {data.passport && <PassportView p={data.passport} />}
+            {data.report && (
+              <div className="jrp-print-root">
+                <div className="jrp-toolbar"><PrintButton label="Save as PDF" /></div>
+                <JobReport data={sharedToReport(data.report, data.shared_by)} fileUrl={f => `/api/shared/${token}/evidence/${f}`} />
+              </div>
+            )}
             {data.job && (
               <>
                 <section className="g-card" style={{ padding: 16, display: "grid", gap: 8 }}>
@@ -89,11 +112,23 @@ function PassportView({ p }: { p: Passport }) {
             <tbody>{p.components.map(c => <tr key={c.serial_number + c.installed_at}><td className="g-mono">{c.position_code}</td><td>{c.component_name}</td><td className="g-mono">{c.serial_number}</td>
               <td className="g-td-sm">{d(c.installed_at)}{c.removed_at ? ` → ${d(c.removed_at)}` : ""}</td><td style={{ textAlign: "right" }}>{c.hours_since_new}</td></tr>)}</tbody></table>
         </section>)}
-      <section className="g-card" style={{ padding: 16 }} aria-label="Passport history"><strong>Passport history</strong>
+      <section className="g-card" style={{ padding: 16 }} aria-label="Service history"><strong>Service history</strong>
         <ol style={{ margin: "8px 0 0", paddingLeft: 18, display: "grid", gap: 4 }}>
           {p.history.map((h, i) => <li key={i}>{d(h.at)} · {EVENT[h.event] ?? h.event}{h.from || h.to ? `: ${h.from ?? "—"} → ${h.to ?? "—"}` : ""}{h.notes ? <span className="g-td-sm"> · {h.notes}</span> : null}</li>)}
         </ol>
       </section>
     </>
   )
+}
+
+/** The customer link's report payload (Hudumika sharedJobReport) as the shared report component's data. */
+function sharedToReport(r: SharedReport, workshop: string): ReportData {
+  return {
+    reference: r.reference, status: r.status, priority: r.priority, openedAt: r.opened_at, workshop,
+    vehicle: r.vehicle, customerName: r.customer_name, complaint: r.reported_fault, diagnosis: r.diagnosis,
+    mileageIn: r.mileage_in, mileageOut: r.mileage_out, fuelLevel: r.fuel_level, checkin: r.checkin_items, scratchMap: r.scratch_map,
+    workflow: r.workflow ?? {},
+    items: r.items.map(i => ({ id: i.id, type: i.type, description: i.description, quantity: i.quantity, unitPrice: i.unit_price, total: i.total })),
+    showPrices: r.costs_shown, currency: r.currency ?? null, total: r.total ?? null,
+  }
 }

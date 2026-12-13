@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
-import { ArrowLeft, Plus, FileText, Link2, Printer } from "lucide-react"
+import { ArrowLeft, Plus, FileText, Link2, Printer, Pencil } from "lucide-react"
 import { ACCEPTED_CERTIFICATE_TYPES } from "@/lib/anga/certificate-gate"
 
 type Unit = {
@@ -137,6 +137,7 @@ export function AngaStockUnitDetail({ unit, part, locations, initialCertificates
           <Link href="/dashboard/anga/inventory" className="g-btn g-btn-ghost g-btn-sm" style={{ display: "inline-flex" }}>
             <ArrowLeft size={14} /> Back to Inventory
           </Link>
+          {canManage && <Link href={`/dashboard/anga/inventory/${unit.id}/edit`} className="g-btn g-btn-outline"><Pencil size={15} /> Edit details</Link>}
           <Link href={`/dashboard/anga/inventory/${unit.id}/ata106`} className="g-btn g-btn-outline">
             <Printer size={14} /> ATA 106 Print View
           </Link>

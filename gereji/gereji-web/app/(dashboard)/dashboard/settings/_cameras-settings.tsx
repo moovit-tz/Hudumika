@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { AlertCircle, Camera, Check, Pencil, Plus, Trash2, X } from "lucide-react"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Protocol = "standby" | "mjpeg" | "hls" | "rtsp_bridge" | "webcam"
 
@@ -221,7 +222,7 @@ export function CamerasSettings({ canEdit }: { canEdit: boolean }) {
             {draft.protocol === "mjpeg" && (
               <div className="g-form-group">
                 <label className="g-label" htmlFor="cam-refresh">Snapshot refresh (seconds)</label>
-                <input id="cam-refresh" type="number" className="g-input" min={1} max={60} value={Math.round(draft.refreshMs / 1000)}
+                <NumberInput id="cam-refresh" className="g-input" min={1} max={60} value={Math.round(draft.refreshMs / 1000)}
                   onChange={e => setDraft({ ...draft, refreshMs: Math.max(1, Math.min(60, Number(e.target.value) || 3)) * 1000 })} />
               </div>
             )}

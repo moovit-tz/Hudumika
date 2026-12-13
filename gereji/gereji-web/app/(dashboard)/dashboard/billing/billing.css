@@ -1,0 +1,1024 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   GULAX BILLING & SUBSCRIPTION — 3D & CHROMIUM ISOMETRIC ARCHITECTURE
+   Adapts natively across Classic (Light/Dark), Atmosphere (Light/Dark), and
+   every font-switcher option with zero horizontal sliding.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Shared Defaults (Classic Light fallback) ──────────────────────────────── */
+.bl-chr-subnav,
+.bl-chr-shell {
+  --chr-bg-plate: linear-gradient(155deg, #fffefb 0%, #fbf4e6 52%, #f1e4cd 100%);
+  --chr-bg-hero: linear-gradient(132deg, #fffefb 0%, #faf1df 44%, #efe0c5 82%, #f7ecda 100%);
+  --chr-bg-recess: linear-gradient(180deg, #ede1cb 0%, #f5ecdc 100%);
+  --chr-bg-pill: linear-gradient(180deg, #fffefb 0%, #f6ebda 68%, #ecdfc7 100%);
+  --chr-bg-tile: linear-gradient(160deg, #fffefb 0%, #faf2e2 64%, #f1e4cd 100%);
+  --chr-stage-bg:
+    radial-gradient(circle at 75% 20%, rgba(255, 181, 61, 0.16), transparent 55%),
+    linear-gradient(155deg, #2b241c 0%, #1d1812 62%, #130f0b 100%);
+  --chr-border: rgba(180, 146, 102, 0.30);
+  --chr-border-strong: rgba(164, 128, 82, 0.44);
+  --chr-specular: rgba(255, 255, 255, 0.96);
+  --chr-plinth: rgba(196, 170, 130, 0.54);
+  --chr-plinth-sm: rgba(196, 170, 130, 0.42);
+  --chr-shadow-drop: 0 12px 24px -14px rgba(102, 73, 36, 0.24), 0 4px 10px -6px rgba(102, 73, 36, 0.14);
+  --chr-shadow-card:
+    0 4px 0 var(--chr-plinth),
+    var(--chr-shadow-drop),
+    inset 0 1px 0 var(--chr-specular),
+    inset 1px 0 0 rgba(255, 255, 255, 0.7);
+  --chr-shadow-sm:
+    0 2px 0 var(--chr-plinth-sm),
+    0 6px 12px -6px rgba(102, 73, 36, 0.16),
+    inset 0 1px 0 var(--chr-specular);
+  --chr-shadow-well:
+    inset 0 2px 4px rgba(102, 73, 36, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+  --chr-sheen: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.55) 48%, transparent 72%);
+  --chr-ink: var(--g-text, #1a1204);
+  --chr-muted: var(--g-text-muted, #6b5e4c);
+  --chr-accent: var(--g-brand, #ff9900);
+  --chr-accent-ink: var(--g-brand-text, #b86b00);
+  --chr-btn-bg: var(--c3-accent-bg, linear-gradient(180deg, #ffb53d, #ff9900));
+  --chr-btn-border: #f08f00;
+  --chr-btn-edge: var(--c3-accent-edge, #b86b00);
+  --chr-btn-ink: var(--g-brand-ink, #1a1204);
+  --chr-heading-font: var(--g-head-font, var(--font-display, var(--font-heading, inherit)));
+}
+
+/* ── Classic Dark (Warm Obsidian-Titanium) ─────────────────────────────────── */
+html[data-gereji-skin="classic"][data-theme="dark"] .bl-chr-subnav,
+html[data-gereji-skin="classic"][data-theme="dark"] .bl-chr-shell {
+  --chr-bg-plate: linear-gradient(155deg, #272a23 0%, #1e211b 52%, #171914 100%);
+  --chr-bg-hero: linear-gradient(132deg, #2c3027 0%, #20231d 48%, #171a15 84%, #1e211b 100%);
+  --chr-bg-recess: linear-gradient(180deg, #131510 0%, #191c16 100%);
+  --chr-bg-pill: linear-gradient(180deg, #2e3229 0%, #22251f 70%, #1b1e18 100%);
+  --chr-bg-tile: linear-gradient(160deg, #262922 0%, #1d201a 64%, #171915 100%);
+  --chr-stage-bg:
+    radial-gradient(circle at 75% 20%, rgba(255, 181, 61, 0.14), transparent 55%),
+    linear-gradient(155deg, #1a1c17 0%, #11130f 65%, #090a08 100%);
+  --chr-border: rgba(255, 248, 224, 0.10);
+  --chr-border-strong: rgba(255, 245, 210, 0.18);
+  --chr-specular: rgba(255, 250, 235, 0.11);
+  --chr-plinth: #0b0c0a;
+  --chr-plinth-sm: #0d0e0c;
+  --chr-shadow-drop: 0 18px 34px -16px rgba(0, 0, 0, 0.72), 0 6px 14px -6px rgba(0, 0, 0, 0.5);
+  --chr-shadow-well:
+    inset 0 2px 5px rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --chr-sheen: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.06) 48%, transparent 72%);
+  --chr-accent-ink: #ffb84d;
+  --chr-btn-edge: #8a5000;
+}
+
+/* ── Atmosphere Light (Cool Chalk-Platinum Chromium) ───────────────────────── */
+html[data-gereji-skin="atmosphere"] .bl-chr-subnav,
+html[data-gereji-skin="atmosphere"] .bl-chr-shell {
+  --chr-bg-plate: var(--am-raise-bg, linear-gradient(155deg, #f7f9fb 0%, #edf1f5 100%));
+  --chr-bg-hero: linear-gradient(132deg, #ffffff 0%, #f3f6fa 44%, #e5ecf3 84%, #eef2f7 100%);
+  --chr-bg-recess: var(--am-well-bg, #e4eaf0);
+  --chr-bg-pill: var(--am-key-bg, linear-gradient(180deg, #fbfcfd, #eef2f6));
+  --chr-bg-tile: linear-gradient(160deg, #fbfcfd 0%, #f1f5f9 64%, #e7edf4 100%);
+  --chr-stage-bg:
+    radial-gradient(circle at 75% 20%, rgba(255, 106, 31, 0.15), transparent 55%),
+    linear-gradient(155deg, #1e2530 0%, #141922 62%, #0e1218 100%);
+  --chr-border: rgba(31, 39, 51, 0.10);
+  --chr-border-strong: rgba(31, 39, 51, 0.16);
+  --chr-specular: rgba(255, 255, 255, 0.96);
+  --chr-plinth: #c9d2dc;
+  --chr-plinth-sm: #cfd8e2;
+  --chr-shadow-drop: 0 12px 26px -14px rgba(31, 39, 51, 0.2), -5px -5px 12px rgba(255, 255, 255, 0.72);
+  --chr-shadow-well: var(--am-well-sm, inset 0 2px 5px rgba(31, 39, 51, 0.14), inset -2px -2px 6px rgba(255, 255, 255, 0.75));
+  --chr-ink: var(--am-ink, #1f2733);
+  --chr-muted: var(--am-muted, #5c6775);
+  --chr-accent: var(--am-accent, #ff6a1f);
+  --chr-accent-ink: var(--am-accent-text, #a8380a);
+  --chr-btn-bg: var(--am-key-accent-bg, linear-gradient(180deg, #ff8447, #ff6a1f));
+  --chr-btn-border: var(--am-accent-edge, #b93f08);
+  --chr-btn-edge: var(--am-accent-edge, #b93f08);
+  --chr-btn-ink: var(--g-brand-ink, #1f2733);
+}
+
+/* ── Atmosphere Dark (Graphite & Tangerine Chromium) ───────────────────────── */
+html[data-gereji-skin="atmosphere"][data-theme="dark"] .bl-chr-subnav,
+html[data-gereji-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
+  --chr-bg-plate: var(--am-raise-bg, linear-gradient(160deg, #2e343d, #262b33));
+  --chr-bg-hero: linear-gradient(132deg, #323944 0%, #262b34 48%, #1d2129 84%, #242932 100%);
+  --chr-bg-recess: var(--am-well-bg, #171b21);
+  --chr-bg-pill: var(--am-key-bg, linear-gradient(180deg, #303742, #262b33));
+  --chr-bg-tile: linear-gradient(160deg, #2c323b 0%, #232830 64%, #1d2128 100%);
+  --chr-stage-bg:
+    radial-gradient(circle at 75% 20%, rgba(255, 106, 31, 0.16), transparent 55%),
+    linear-gradient(155deg, #1b2028 0%, #12161c 65%, #0c0f14 100%);
+  --chr-border: rgba(255, 255, 255, 0.08);
+  --chr-border-strong: rgba(255, 255, 255, 0.15);
+  --chr-specular: rgba(255, 255, 255, 0.11);
+  --chr-plinth: #101319;
+  --chr-plinth-sm: #101319;
+  --chr-shadow-drop: 0 18px 34px -16px rgba(0, 0, 0, 0.65), -4px -4px 12px rgba(255, 255, 255, 0.04);
+  --chr-shadow-well: var(--am-well-sm, inset 0 2px 6px rgba(0, 0, 0, 0.62), inset -2px -2px 5px rgba(255, 255, 255, 0.04));
+  --chr-sheen: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.06) 48%, transparent 72%);
+  --chr-ink: var(--am-ink, #e9eef5);
+  --chr-muted: var(--am-muted, #98a3b2);
+  --chr-accent-ink: var(--am-accent-text, #ff8447);
+  --chr-btn-ink: #1f2733;
+}
+
+/* ── 1. Compact Full-Width Chromium Navigation Dock (no horizontal scroll) ── */
+.bl-chr-subnav {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 18px;
+  background: var(--chr-bg-plate);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bl-chr-subnav-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--chr-bg-recess);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-well);
+  max-width: 100%;
+}
+
+.bl-chr-subnav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--chr-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: transform 0.14s ease, color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bl-chr-subnav-tab:hover {
+  color: var(--chr-ink);
+}
+
+.bl-chr-subnav-tab.is-active {
+  color: var(--chr-ink);
+  background: var(--chr-bg-pill);
+  border-color: var(--chr-border-strong);
+  box-shadow:
+    0 2px 0 var(--chr-plinth-sm),
+    0 3px 8px -4px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 var(--chr-specular);
+}
+
+.bl-chr-subnav-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.bl-chr-sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--chr-bg-pill);
+  border: 1px solid var(--chr-border);
+  box-shadow: inset 0 1px 0 var(--chr-specular);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--chr-ink);
+  white-space: nowrap;
+}
+
+.bl-chr-sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3f434b;
+  box-shadow: 0 0 0 3px rgba(140, 138, 132, 0.22);
+}
+
+/* ── 2. Full-Width Shell Container ────────────────────────────────────────── */
+.bl-chr-shell {
+  width: 100%;
+  max-width: none !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 6px;
+  overflow-x: clip;
+}
+
+/* ── 3. Extruded Buttons (Matches Active Theme Keycap Spec) ───────────────── */
+.bl-chr-btn-primary,
+.bl-chr-btn-chrome {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: var(--chr-heading-font);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.bl-chr-btn-primary {
+  border: 1px solid var(--chr-btn-border);
+  background: var(--chr-btn-bg);
+  color: var(--chr-btn-ink) !important;
+  box-shadow:
+    0 3px 0 var(--chr-btn-edge),
+    0 8px 16px -8px color-mix(in srgb, var(--chr-accent) 52%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.bl-chr-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+}
+
+.bl-chr-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 var(--chr-btn-edge),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.bl-chr-btn-chrome {
+  border: 1px solid var(--chr-border-strong);
+  background: var(--chr-bg-pill);
+  color: var(--chr-ink) !important;
+  box-shadow: var(--chr-shadow-sm);
+}
+
+.bl-chr-btn-chrome:hover:not(:disabled) {
+  transform: translateY(-1px);
+  color: var(--chr-accent-ink) !important;
+}
+
+.bl-chr-btn-chrome:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--chr-plinth-sm), inset 0 1px 0 var(--chr-specular);
+}
+
+.bl-chr-btn-disabled {
+  opacity: 0.72;
+  cursor: default !important;
+  pointer-events: none;
+}
+
+/* ── 4. Row 1: Compact Isometric Chromium Plan Hero ───────────────────────── */
+.bl-chr-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(245px, 0.88fr);
+  gap: 16px;
+  align-items: stretch;
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: var(--chr-bg-hero);
+  border: 1px solid var(--chr-border-strong);
+  box-shadow: var(--chr-shadow-card);
+}
+
+.bl-chr-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--chr-sheen);
+  pointer-events: none;
+}
+
+.bl-chr-hero-left {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 11px;
+  min-width: 0;
+}
+
+.bl-chr-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bl-chr-eyebrow-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bl-chr-tier-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--chr-bg-pill);
+  border: 1px solid var(--chr-border-strong);
+  box-shadow: var(--chr-shadow-sm);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--chr-ink);
+}
+
+.bl-chr-country-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--chr-bg-recess);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-well);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--chr-muted);
+}
+
+.bl-chr-hero-title {
+  margin: 7px 0 0;
+  font-family: var(--chr-heading-font) !important;
+  font-size: clamp(22px, 2.3vw, 32px);
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--chr-ink);
+  text-transform: capitalize;
+}
+
+.bl-chr-hero-title span {
+  color: var(--chr-accent-ink);
+}
+
+.bl-chr-hero-copy {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--chr-muted);
+}
+
+.bl-chr-hero-specs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bl-chr-mini-spec {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--chr-bg-recess);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-well);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bl-chr-mini-spec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--chr-muted);
+}
+
+.bl-chr-mini-spec-v {
+  font-family: var(--chr-heading-font);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--chr-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bl-chr-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Isometric Stage (adapts warm bronze-titanium in Classic vs gunmetal in Atmosphere) */
+.bl-chr-iso-stage {
+  position: relative;
+  z-index: 1;
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: var(--chr-stage-bg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.bl-chr-iso-gridlines {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(30deg, rgba(226, 232, 240, 0.05) 1px, transparent 1px),
+    linear-gradient(150deg, rgba(226, 232, 240, 0.05) 1px, transparent 1px);
+  background-size: 24px 14px;
+  pointer-events: none;
+}
+
+.bl-chr-iso-stage-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bl-chr-iso-stage-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+}
+
+.bl-chr-iso-stage-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.bl-chr-iso-svg-wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bl-chr-iso-svg {
+  width: 100%;
+  max-width: 215px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.5));
+}
+
+.bl-chr-iso-legend {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+.bl-chr-iso-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bl-chr-iso-chip.is-on {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(226, 232, 240, 0.28);
+}
+
+.bl-chr-iso-chip-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.bl-chr-iso-chip.is-on .bl-chr-iso-chip-dot {
+  background: var(--chr-accent);
+  box-shadow: 0 0 6px var(--chr-accent);
+}
+
+.bl-chr-meter-well {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  padding: 1px;
+  background: var(--chr-bg-plate);
+  border: 1px solid var(--chr-border);
+  overflow: hidden;
+}
+
+.bl-chr-meter-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chr-btn-bg);
+  transition: width 0.35s ease;
+}
+
+/* ── 5. Row 2: Compact Tablet-Fit 2-Column Bento ──────────────────────────── */
+.bl-chr-bento {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.bl-chr-panel {
+  border-radius: 20px;
+  padding: 16px 18px;
+  background: var(--chr-bg-plate);
+  border: 1px solid var(--chr-border-strong);
+  box-shadow: var(--chr-shadow-card);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bl-chr-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bl-chr-panel-title {
+  margin: 0;
+  font-family: var(--chr-heading-font) !important;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--chr-ink);
+}
+
+.bl-chr-panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--chr-accent-ink);
+  text-decoration: none;
+}
+
+.bl-chr-panel-link:hover {
+  text-decoration: underline;
+}
+
+/* Compact Module Isometric Plate Grid */
+.bl-chr-mod-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bl-chr-mod-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--chr-bg-tile);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-sm);
+  min-width: 0;
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.bl-chr-mod-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--chr-border-strong);
+}
+
+.bl-chr-mod-tile.is-off {
+  opacity: 0.78;
+  background: var(--chr-bg-recess);
+  box-shadow: var(--chr-shadow-well);
+}
+
+.bl-chr-mod-tile-wide {
+  grid-column: 1 / -1;
+}
+
+.bl-chr-mod-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bl-chr-mod-badge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.bl-chr-iso-cube {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--chr-bg-pill);
+  border: 1px solid var(--chr-border-strong);
+  box-shadow: var(--chr-shadow-sm);
+  color: var(--chr-ink);
+}
+
+.bl-chr-iso-cube.tone-brand { color: var(--chr-accent-ink); }
+.bl-chr-iso-cube.tone-emerald { color: #3f434b; }
+.bl-chr-iso-cube.tone-indigo { color: #6366f1; }
+.bl-chr-iso-cube.tone-amber { color: #d97706; }
+.bl-chr-iso-cube.tone-sky { color: #0284c7; }
+[data-theme="dark"] .bl-chr-iso-cube.tone-emerald { color: #e4e1da; }
+[data-theme="dark"] .bl-chr-iso-cube.tone-indigo { color: #a5b4fc; }
+[data-theme="dark"] .bl-chr-iso-cube.tone-amber { color: #fbbf24; }
+[data-theme="dark"] .bl-chr-iso-cube.tone-sky { color: #38bdf8; }
+
+.bl-chr-mod-name {
+  margin: 0;
+  font-family: var(--chr-heading-font) !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--chr-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bl-chr-mod-scope {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--chr-muted);
+}
+
+.bl-chr-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bl-chr-status-pill.is-active {
+  color: var(--st-green, #3f434b);
+  background: var(--st-green-bg, rgba(140, 138, 132, 0.14));
+  border: 1px solid var(--st-green-line, rgba(140, 138, 132, 0.34));
+}
+
+.bl-chr-status-pill.is-locked {
+  color: var(--chr-muted);
+  background: var(--chr-bg-pill);
+  border: 1px solid var(--chr-border);
+}
+
+/* Right Bento Unified Column */
+.bl-chr-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+}
+
+.bl-chr-hudumika-card {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 16px 18px !important;
+  border-radius: 20px !important;
+  background: var(--chr-bg-hero) !important;
+  border: 1px solid var(--chr-border-strong) !important;
+  box-shadow: var(--chr-shadow-card) !important;
+}
+
+.bl-chr-hudumika-card .g-card-header {
+  margin-bottom: 6px;
+}
+
+.bl-chr-hudumika-card .g-card-header h2 {
+  font-family: var(--chr-heading-font) !important;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--chr-ink);
+  margin: 0;
+}
+
+/* Compact 2x2 Workspace Spec Grid */
+.bl-chr-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bl-chr-spec-cell {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--chr-bg-recess);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-well);
+  min-width: 0;
+}
+
+.bl-chr-spec-k {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--chr-muted);
+}
+
+.bl-chr-spec-v {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--chr-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bl-chr-quick-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* ── 6. Plans Page Chromium Isometric Rework (/dashboard/billing/plans) ───── */
+.bl-chr-plans-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--chr-bg-plate);
+  border: 1px solid var(--chr-border-strong);
+  box-shadow: var(--chr-shadow-card);
+}
+
+.bl-chr-plans-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--chr-bg-recess);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-well);
+}
+
+.bl-chr-plans-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  padding-top: 8px;
+}
+
+.bl-chr-plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 15px 15px;
+  border-radius: 20px;
+  background: var(--chr-bg-plate);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-card);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease;
+  min-width: 0;
+}
+
+.bl-chr-plan-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--chr-border-strong);
+}
+
+.bl-chr-plan-card.is-featured,
+.bl-chr-plan-card.is-current {
+  border-color: var(--chr-accent);
+  box-shadow:
+    0 0 0 1px var(--chr-accent),
+    var(--chr-shadow-card);
+}
+
+.bl-chr-plan-top-badge {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--chr-btn-ink);
+  background: var(--chr-btn-bg);
+  box-shadow:
+    0 2px 0 var(--chr-btn-edge),
+    0 4px 10px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.bl-chr-plan-top-badge.is-current-badge {
+  color: #ffffff;
+  background: linear-gradient(180deg, #3f434b 0%, #3f434b 100%);
+  box-shadow: 0 2px 0 #3f434b, 0 4px 10px rgba(5, 150, 105, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.bl-chr-plan-well {
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--chr-bg-recess);
+  border: 1px solid var(--chr-border);
+  box-shadow: var(--chr-shadow-well);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.bl-chr-plan-mod-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chr-ink);
+  background: var(--chr-bg-pill);
+  border: 1px solid var(--chr-border);
+  min-width: 0;
+}
+
+.bl-chr-plan-mod-pill.is-off {
+  opacity: 0.48;
+  background: transparent;
+  box-shadow: none;
+}
+
+.bl-chr-plan-mod-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bl-chr-plan-card .bl-plan-hdr {
+  margin-bottom: 10px;
+}
+
+.bl-chr-plan-card .bl-plan-hdr-name,
+.bl-chr-plan-card .bl-price-amt {
+  font-family: var(--chr-heading-font) !important;
+}
+
+.bl-chr-plan-card .bl-price-amt {
+  font-size: 20px;
+}
+
+.bl-chr-plan-card .bl-feature-list {
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.bl-chr-plan-card .bl-feature-item {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* ── 7. Responsive Breakpoints (fits iPad portrait & landscape w/ zero slide) */
+@media (max-width: 1180px) {
+  .bl-chr-plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 980px) {
+  .bl-chr-hero {
+    grid-template-columns: minmax(0, 1.35fr) minmax(200px, 0.85fr);
+    padding: 14px 16px;
+  }
+  .bl-chr-hero-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bl-chr-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bl-chr-mod-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .bl-chr-hero {
+    grid-template-columns: 1fr;
+  }
+  .bl-chr-iso-stage {
+    display: none;
+  }
+  .bl-chr-bento {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .bl-chr-plans-grid,
+  .bl-chr-spec-grid,
+  .bl-chr-quick-links {
+    grid-template-columns: 1fr;
+  }
+  .bl-chr-subnav {
+    padding: 6px;
+  }
+  .bl-chr-panel,
+  .bl-chr-hudumika-card {
+    padding: 14px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-chr-mod-tile,
+  .bl-chr-plan-card,
+  .bl-chr-btn-primary,
+  .bl-chr-btn-chrome,
+  .bl-chr-subnav-tab {
+    transition: none;
+  }
+  .bl-chr-mod-tile:hover,
+  .bl-chr-plan-card:hover {
+    transform: none;
+  }
+}

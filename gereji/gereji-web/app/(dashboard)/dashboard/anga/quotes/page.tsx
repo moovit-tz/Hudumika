@@ -4,8 +4,13 @@ import { can } from "@/lib/permissions"
 import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { getWorkspace, currencyFor } from "@/lib/data/workspace"
 import { AngaQuotes } from "./_quotes-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Aviation Parts — Quotes" }
+export const metadata = buildPageMetadata({
+  title: "Aviation Parts — Quotes",
+  description: "Aviation Parts — Quotes workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 export const dynamic = "force-dynamic"
 
 export default async function AngaQuotesPage() {

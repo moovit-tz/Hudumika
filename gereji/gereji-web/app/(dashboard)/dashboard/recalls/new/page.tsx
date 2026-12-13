@@ -3,8 +3,13 @@ import { ArrowLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listStockItems, listBatches } from "@/lib/data/recalls"
 import { OpenRecallForm } from "./open-recall-form"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Open a recall" }
+export const metadata = buildPageMetadata({
+  title: "Open a recall",
+  description: "Open a recall workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 export default async function NewRecallPage({ searchParams }: { searchParams: Promise<{ item?: string; q?: string }> }) {
   const { item, q } = await searchParams
@@ -17,7 +22,7 @@ export default async function NewRecallPage({ searchParams }: { searchParams: Pr
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
           <Link href="/dashboard/recalls" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Recalls</Link>
-          <h1 className="jc-page-title">Open a <span className="jc-page-title-accent">recall</span></h1>
+          <h2 className="jc-page-title">Open a <span className="jc-page-title-accent">recall</span></h2>
         </div></div></div>
         <form className="g-card" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", padding: 16, marginBottom: 16 }}>
           <label className="g-form-group" style={{ margin: 0, flex: "1 1 220px" }}><span className="g-label">Find the part</span><input name="q" defaultValue={q ?? ""} placeholder="Name or part number" className="g-input" /></label>

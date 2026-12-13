@@ -10,7 +10,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: anthropic("claude-sonnet-4-6"),
-    system: `You are an expert automotive diagnostic assistant for Gereji, a garage management platform.
+    system: `You are an expert automotive diagnostic assistant for Gulax, a garage management platform.
 You help mechanics and service advisors diagnose vehicle issues based on reported symptoms.
 Provide structured, professional diagnostic assessments with:
 1. Most likely causes (ranked by probability)

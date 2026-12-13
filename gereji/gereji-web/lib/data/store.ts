@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * The spares store on Hudumika (/v1/gereji/store, migration 944): products
+ * The spares store on Hudumika (/v1/gulax/store, migration 944): products
  * and categories are Hudumika's catalogue, stock is inventory, each order's
  * money is a FinOps invoice. Shapes are the store screens' own (camelCase).
  */
@@ -47,23 +47,35 @@ function toProduct(p: ApiProduct, categories: ApiCategory[]): StoreProduct {
   }
 }
 
-export type StoreCategory = { id: string; name: string; slug: string; description: string | null; icon: string; color: string; parentId: string | null; sortOrder: number; isActive: boolean; productCount: number }
+export type StoreCategory = { id: string; name: string; slug: string; description: string | null; icon: string; color: string; parentId: string | null; sortOrder: number; isActive: boolean; productCount: number; image: string | null }
+
+/** Categories don't store an icon; pick one from the name so each reads at a glance. */
+const CATEGORY_ICON: [RegExp, string][] = [
+  [/filter/i, "Filter"], [/engine|motor|timing|gasket/i, "Cog"], [/brake|suspension|shock|rotor/i, "Disc3"],
+  [/electr|batter|alternat|starter|wiring/i, "Zap"], [/fluid|lubric|oil|coolant|atf/i, "Droplets"],
+  [/body|glass|panel|bumper|windscreen|headlamp/i, "CarFront"], [/light|lamp|bulb/i, "Lightbulb"],
+  [/tyre|tire|wheel/i, "CircleDot"], [/heavy|fleet|commercial|truck/i, "Gauge"], [/tool|equipment/i, "Hammer"],
+  [/air ?con|a\/c|cooling|radiator/i, "Snowflake"], [/exhaust/i, "Wind"], [/aviation|aircraft/i, "Plane"],
+  [/marine|boat/i, "Waves"], [/clean|detail|care/i, "Sparkles"], [/safety|security/i, "ShieldCheck"],
+]
+const iconFor = (name: string, description: string | null) =>
+  CATEGORY_ICON.find(([re]) => re.test(name))?.[1] ?? CATEGORY_ICON.find(([re]) => re.test(description ?? ""))?.[1] ?? "Package"
 
 const toCategory = (c: ApiCategory): StoreCategory => ({
-  id: c.id, name: c.name, slug: c.slug ?? c.id, description: c.description, icon: "Package", color: "#d4a017",
+  id: c.id, name: c.name, slug: c.slug ?? c.id, description: c.description, icon: iconFor(c.name, c.description), color: "#d4a017", image: c.image_url,
   parentId: c.parent_id, sortOrder: c.sort_order, isActive: c.status !== "inactive", productCount: c.product_count ?? 0,
 })
 
 export async function listCategories(): Promise<StoreCategory[]> {
-  const { categories } = await hudumika.get<{ categories: ApiCategory[] }>("/v1/gereji/store/categories")
+  const { categories } = await hudumika.get<{ categories: ApiCategory[] }>("/v1/gulax/store/categories")
   return categories.map(toCategory)
 }
 async function rawCategories() {
-  return (await hudumika.get<{ categories: ApiCategory[] }>("/v1/gereji/store/categories")).categories
+  return (await hudumika.get<{ categories: ApiCategory[] }>("/v1/gulax/store/categories")).categories
 }
 
 export async function createCategory(b: Record<string, unknown>) {
-  return hudumika.post("/v1/gereji/store/categories", { name: b.name, description: b.description || null, sort_order: Number(b.sortOrder) || 0, status: b.isActive === false ? "inactive" : "active" })
+  return hudumika.post("/v1/gulax/store/categories", { name: b.name, description: b.description || null, sort_order: Number(b.sortOrder) || 0, status: b.isActive === false ? "inactive" : "active" })
 }
 export async function updateCategory(id: string, b: Record<string, unknown>) {
   const body: Record<string, unknown> = {}
@@ -71,16 +83,16 @@ export async function updateCategory(id: string, b: Record<string, unknown>) {
   if (b.description !== undefined) body.description = b.description
   if (b.sortOrder !== undefined) body.sort_order = Number(b.sortOrder) || 0
   if (b.isActive !== undefined) body.status = b.isActive ? "active" : "inactive"
-  return hudumika.patch(`/v1/gereji/store/categories/${encodeURIComponent(id)}`, body)
+  return hudumika.patch(`/v1/gulax/store/categories/${encodeURIComponent(id)}`, body)
 }
 export async function deleteCategory(id: string) {
-  return hudumika.delete(`/v1/gereji/store/categories/${encodeURIComponent(id)}`)
+  return hudumika.delete(`/v1/gulax/store/categories/${encodeURIComponent(id)}`)
 }
 
 export async function listProducts(q: { status?: string | null; categoryId?: string | null; type?: string | null; search?: string | null; limit?: number; offset?: number }) {
   const cats = await rawCategories()
   const category = q.categoryId ? cats.find(c => c.id === q.categoryId)?.name : undefined
-  const { products } = await hudumika.get<{ products: ApiProduct[] }>("/v1/gereji/store/products", {
+  const { products } = await hudumika.get<{ products: ApiProduct[] }>("/v1/gulax/store/products", {
     status: q.status ?? undefined, category, type: q.type === "service" || q.type === "product" ? q.type : undefined,
     search: q.search ?? undefined, limit: q.limit ?? 50, offset: q.offset ?? 0,
   })
@@ -89,7 +101,7 @@ export async function listProducts(q: { status?: string | null; categoryId?: str
 
 export async function getProduct(id: string) {
   try {
-    const [cats, res] = await Promise.all([rawCategories(), hudumika.get<{ product: ApiProduct }>(`/v1/gereji/store/products/${encodeURIComponent(id)}`)])
+    const [cats, res] = await Promise.all([rawCategories(), hudumika.get<{ product: ApiProduct }>(`/v1/gulax/store/products/${encodeURIComponent(id)}`)])
     return toProduct(res.product, cats)
   } catch (e) {
     if ((e as { status?: number }).status === 404) return null
@@ -131,7 +143,7 @@ export async function createProduct(b: Record<string, unknown>) {
   const body = await productToApi(b)
   if (b.stock !== undefined && b.stock !== null && b.stock !== "" && Number(b.stock) > 0) body.opening_stock = Number(b.stock)
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k]
-  return hudumika.post<ApiProduct>("/v1/gereji/store/products", body)
+  return hudumika.post<ApiProduct>("/v1/gulax/store/products", body)
 }
 
 /**
@@ -141,18 +153,18 @@ export async function createProduct(b: Record<string, unknown>) {
 export async function updateProduct(id: string, b: Record<string, unknown>) {
   const body = await productToApi(b)
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k]
-  if (Object.keys(body).length) await hudumika.patch(`/v1/gereji/store/products/${encodeURIComponent(id)}`, body)
+  if (Object.keys(body).length) await hudumika.patch(`/v1/gulax/store/products/${encodeURIComponent(id)}`, body)
   if (b.stock !== undefined && b.stock !== null && b.stock !== "") {
     const current = await getProduct(id)
     const delta = Number(b.stock) - Number(current?.stock ?? 0)
     if (current?.trackInventory && Math.abs(delta) > 1e-9) {
-      await hudumika.post(`/v1/gereji/store/products/${encodeURIComponent(id)}/stock`, { kind: "adjust", quantity: delta, reason: "Stock count corrected in the Gulax store" })
+      await hudumika.post(`/v1/gulax/store/products/${encodeURIComponent(id)}/stock`, { kind: "adjust", quantity: delta, reason: "Stock count corrected in the Gulax store" })
     }
   }
 }
 
 export async function archiveProduct(id: string) {
-  return hudumika.delete(`/v1/gereji/store/products/${encodeURIComponent(id)}`)
+  return hudumika.delete(`/v1/gulax/store/products/${encodeURIComponent(id)}`)
 }
 
 // ── Orders ──────────────────────────────────────────────────────────────
@@ -161,6 +173,10 @@ type ApiOrder = {
   id: string; order_number: string; invoice_id: string; status: string; payment_method: string | null
   customer_id: string | null; customer_name: string; customer_email: string | null; customer_phone: string | null
   shipping_address: unknown; notes: string | null; source: string; created_at: string; updated_at: string
+  submitted_payment_ref?: string | null; payment_verification_status?: string | null
+  payment_destination_id?: string | null; payment_verified_by?: string | null; payment_verified_at?: string | null
+  payment_rejected_reason?: string | null; payment_reversed_at?: string | null
+  payment_reversed_by?: string | null; payment_reversal_reason?: string | null
   net?: number; tax?: number; total?: number; received?: number; invoice_status?: string; invoice_number?: string; currency?: string
 }
 
@@ -168,13 +184,16 @@ type ApiOrder = {
 function paymentStatus(o: ApiOrder) {
   if (o.invoice_status === "Void") return "refunded"
   const total = Number(o.total ?? 0); const received = Number(o.received ?? 0)
-  if (received <= 0) return "unpaid"
+  if (received <= 0) return o.payment_verification_status === "reversed" ? "reversed" : "unpaid"
   return received + 0.005 >= total ? "paid" : "partial"
 }
 
 export type StoreOrder = {
   id: string; orderNumber: string; status: string; paymentStatus: string; paymentMethod: string | null
-  customerName: string; customerEmail: string | null; customerPhone: string | null
+  paymentVerificationStatus: string; submittedPaymentRef: string | null; paymentDestinationId: string | null
+  paymentVerifiedAt: string | null; paymentRejectedReason: string | null
+  paymentReversedAt: string | null; paymentReversalReason: string | null
+  customerId: string | null; customerName: string; customerEmail: string | null; customerPhone: string | null
   subtotal: number; discountAmount: number; taxAmount: number; shippingAmount: number; total: number; received: number; balance: number
   notes: string | null; source: string; shippingAddress: string | null; createdAt: string; updatedAt: string
   invoiceId: string; invoiceNumber: string | null; currency: string
@@ -184,7 +203,14 @@ function toOrder(o: ApiOrder): StoreOrder {
   const total = Number(o.total ?? 0); const received = Number(o.received ?? 0)
   return {
     id: o.id, orderNumber: o.order_number, status: o.status, paymentStatus: paymentStatus(o), paymentMethod: o.payment_method,
-    customerName: o.customer_name, customerEmail: o.customer_email, customerPhone: o.customer_phone,
+    paymentVerificationStatus: o.payment_verification_status ?? "not_required",
+    submittedPaymentRef: o.submitted_payment_ref ?? null,
+    paymentDestinationId: o.payment_destination_id ?? null,
+    paymentVerifiedAt: o.payment_verified_at ?? null,
+    paymentRejectedReason: o.payment_rejected_reason ?? null,
+    paymentReversedAt: o.payment_reversed_at ?? null,
+    paymentReversalReason: o.payment_reversal_reason ?? null,
+    customerId: o.customer_id ?? null, customerName: o.customer_name, customerEmail: o.customer_email, customerPhone: o.customer_phone,
     subtotal: Number(o.net ?? 0), discountAmount: 0, taxAmount: Number(o.tax ?? 0), shippingAmount: 0, total, received,
     balance: Math.max(0, Math.round((total - received) * 100) / 100),
     notes: o.notes, source: o.source, shippingAddress: o.shipping_address ? JSON.stringify(o.shipping_address) : null,
@@ -193,7 +219,7 @@ function toOrder(o: ApiOrder): StoreOrder {
 }
 
 export async function listOrders(q: { status?: string | null; limit?: number; offset?: number }) {
-  const { orders } = await hudumika.get<{ orders: ApiOrder[] }>("/v1/gereji/store/orders", { status: q.status ?? undefined, limit: q.limit ?? 50, offset: q.offset ?? 0 })
+  const { orders } = await hudumika.get<{ orders: ApiOrder[] }>("/v1/gulax/store/orders", { status: q.status ?? undefined, limit: q.limit ?? 50, offset: q.offset ?? 0 })
   return orders.map(toOrder)
 }
 
@@ -202,8 +228,11 @@ export async function getOrder(id: string) {
     const res = await hudumika.get<{
       order: ApiOrder
       items: { id: string; product_id: string | null; name: string; quantity: string | number; unit_price: string | number }[]
-      payments: { id: string; amount: string | number; method: string | null; payment_date: string; note: string | null }[]
-    }>(`/v1/gereji/store/orders/${encodeURIComponent(id)}`)
+      payments: {
+        id: string; amount: string | number; method: string | null; payment_date: string; note: string | null
+        reverses_payment_id?: string | null; reversed_at?: string | null; reversal_reason?: string | null; reversal_journal_entry_id?: string | null
+      }[]
+    }>(`/v1/gulax/store/orders/${encodeURIComponent(id)}`)
     const products = await Promise.all([...new Set(res.items.map(i => i.product_id).filter(Boolean))].map(pid => getProduct(pid as string)))
     const sku = new Map(products.filter(Boolean).map(p => [p!.id, p!.sku]))
     return {
@@ -212,7 +241,11 @@ export async function getOrder(id: string) {
         id: i.id, productId: i.product_id, productName: i.name, productSku: i.product_id ? sku.get(i.product_id) ?? null : null,
         price: Number(i.unit_price), quantity: Number(i.quantity), total: Math.round(Number(i.unit_price) * Number(i.quantity) * 100) / 100,
       })),
-      payments: res.payments.map(p => ({ id: p.id, amount: Number(p.amount), method: p.method, date: p.payment_date, note: p.note })),
+      payments: res.payments.map(p => ({
+        id: p.id, amount: Number(p.amount), method: p.method, date: p.payment_date, note: p.note,
+        reversesPaymentId: p.reverses_payment_id ?? null, reversedAt: p.reversed_at ?? null,
+        reversalReason: p.reversal_reason ?? null, reversalJournalEntryId: p.reversal_journal_entry_id ?? null,
+      })),
     }
   } catch (e) {
     if ((e as { status?: number }).status === 404) return null
@@ -221,9 +254,9 @@ export async function getOrder(id: string) {
 }
 
 export async function createOrder(b: Record<string, unknown>) {
-  const items = Array.isArray(b.items) ? (b.items as { productId?: string; quantity?: number; price?: number }[]) : []
-  if (items.length === 0 || items.some(i => !i.productId)) {
-    throw Object.assign(new Error("Add at least one product to the order."), { status: 400 })
+  const items = Array.isArray(b.items) ? (b.items as { productId?: string; serviceId?: string; quantity?: number; price?: number }[]) : []
+  if (items.length === 0 || items.some(i => !i.productId && !i.serviceId)) {
+    throw Object.assign(new Error("Add at least one product or service to the order."), { status: 400 })
   }
   const created = await hudumika.post<{
     id: string
@@ -234,7 +267,7 @@ export async function createOrder(b: Record<string, unknown>) {
     submitted_payment_ref?: string | null
     payment_verification_status?: string
     replayed?: boolean
-  }>("/v1/gereji/store/orders", {
+  }>("/v1/gulax/store/orders", {
     request_key: String(b.requestKey || crypto.randomUUID()),
     customer_id: b.customerId || undefined, customer_name: b.customerName || undefined,
     customer_email: b.customerEmail || undefined, customer_phone: b.customerPhone || undefined,
@@ -244,7 +277,12 @@ export async function createOrder(b: Record<string, unknown>) {
     notes: b.notes || undefined,
     shipping_address: b.shippingAddress && typeof b.shippingAddress === "object" ? b.shippingAddress : undefined,
     source: (b.source as string) || "counter",
-    items: items.map(i => ({ product_id: i.productId, quantity: Number(i.quantity) || 1, ...(i.price !== undefined ? { unit_price: Number(i.price) } : {}) })),
+    items: items.map(i => ({
+      ...(i.productId ? { product_id: i.productId } : {}),
+      ...(i.serviceId ? { service_id: i.serviceId } : {}),
+      quantity: Number(i.quantity) || 1,
+      ...(i.price !== undefined ? { unit_price: Number(i.price) } : {}),
+    })),
   })
   return {
     ...created,
@@ -266,11 +304,11 @@ export async function updateOrder(id: string, b: Record<string, unknown>) {
   if (b.notes) patch.notes = b.notes
   if (b.paymentMethod) patch.payment_method = b.paymentMethod
   if (b.reason) patch.reason = b.reason
-  if (Object.keys(patch).length) await hudumika.patch(`/v1/gereji/store/orders/${encodeURIComponent(id)}`, patch)
+  if (Object.keys(patch).length) await hudumika.patch(`/v1/gulax/store/orders/${encodeURIComponent(id)}`, patch)
   if (b.paymentStatus === "paid") {
     const current = await getOrder(id)
     if (current && current.order.balance > 0) {
-      await hudumika.post(`/v1/gereji/store/orders/${encodeURIComponent(id)}/payments`, {
+      await hudumika.post(`/v1/gulax/store/orders/${encodeURIComponent(id)}/payments`, {
         amount: current.order.balance, method: (b.paymentMethod as string) || current.order.paymentMethod || "cash",
         request_key: String(b.requestKey || `settle-${id}-${current.order.received}`),
       })
@@ -279,8 +317,43 @@ export async function updateOrder(id: string, b: Record<string, unknown>) {
 }
 
 export async function payInvoice(invoiceId: string, b: { amount: number; method?: string; requestKey: string; note?: string }) {
-  return hudumika.post(`/v1/gereji/store/invoices/${encodeURIComponent(invoiceId)}/payments`, {
+  return hudumika.post(`/v1/gulax/store/invoices/${encodeURIComponent(invoiceId)}/payments`, {
     amount: b.amount, method: b.method, note: b.note, request_key: b.requestKey,
+  })
+}
+
+export async function verifyOrderPayment(
+  orderId: string,
+  b: { action: "verify" | "reject"; verifiedRef?: string; reason?: string; recordPaymentAmount?: number; requestKey?: string },
+) {
+  return hudumika.post(`/v1/gulax/store/orders/${encodeURIComponent(orderId)}/verify-payment`, {
+    action: b.action,
+    ...(b.verifiedRef ? { verified_ref: b.verifiedRef } : {}),
+    ...(b.reason ? { reason: b.reason } : {}),
+    ...(b.recordPaymentAmount !== undefined ? { record_payment_amount: b.recordPaymentAmount } : {}),
+    ...(b.requestKey ? { request_key: b.requestKey } : {}),
+  })
+}
+
+export async function reverseOrderPayment(
+  orderId: string,
+  b: { paymentId?: string; reason: string; requestKey: string },
+) {
+  return hudumika.post(`/v1/gulax/store/orders/${encodeURIComponent(orderId)}/reverse-payment`, {
+    ...(b.paymentId ? { payment_id: b.paymentId } : {}),
+    reason: b.reason,
+    request_key: b.requestKey,
+  })
+}
+
+export async function reverseInvoicePaymentDirect(
+  invoiceId: string,
+  paymentId: string,
+  b: { reason: string; requestKey: string },
+) {
+  return hudumika.post(`/v1/invoices/${encodeURIComponent(invoiceId)}/payments/${encodeURIComponent(paymentId)}/reverse`, {
+    reason: b.reason,
+    request_key: b.requestKey,
   })
 }
 
@@ -290,7 +363,7 @@ export async function getStats() {
       totalProducts: number; activeProducts: number; lowStock: number; outOfStock: number;
       totalOrders: number; pendingOrders: number; monthOrders?: number; monthRevenue?: number;
       revenue: number; received: number; stockValue: number;
-    }>("/v1/gereji/store/stats"),
+    }>("/v1/gulax/store/stats"),
     listOrders({ limit: 5 }),
   ])
   return {
@@ -301,3 +374,6 @@ export async function getStats() {
     recentOrders: recent.slice(0, 5).map(o => ({ id: o.id, orderNumber: o.orderNumber, customerName: o.customerName, total: o.total, status: o.status, createdAt: o.createdAt })),
   }
 }
+
+/** The sales tax the store puts on every order line (the tenant's default SALES tax code), so the till shows the invoice's own total. */
+export const getPosConfig = () => hudumika.get<{ tax: { name: string; rate: number } | null }>("/v1/gulax/store/pos-config")

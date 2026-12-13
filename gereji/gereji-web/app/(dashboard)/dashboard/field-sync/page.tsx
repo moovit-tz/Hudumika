@@ -3,8 +3,13 @@ import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { listSyncConflicts } from "@/lib/data/specialist"
 import { ResolveConflict } from "./resolve-conflict"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Offline sync conflicts" }
+export const metadata = buildPageMetadata({
+  title: "Offline sync conflicts",
+  description: "Offline sync conflicts workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 const dt = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 const KIND: Record<string, string> = { meter_reading: "Meter reading", part_issue: "Part used", job_line: "Work line", asset_event: "Inspection note" }
 
@@ -26,7 +31,7 @@ export default async function FieldSyncPage() {
       <Header title="Offline sync" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <h1 className="jc-page-title">Offline <span className="jc-page-title-accent">conflicts</span></h1>
+          <h2 className="jc-page-title">Offline <span className="jc-page-title-accent">conflicts</span></h2>
           <p className="jc-page-sub">Field devices send work captured without a connection. Each item is applied once, however often a device resends it; anything that can&apos;t be applied as captured waits here for a manager.</p>
         </div></div></div>
         {conflicts.length === 0 ? <div className="g-card g-empty"><div className="g-empty-title">Nothing waiting</div><p className="g-empty-desc">Every item sent from the field has been applied or resolved.</p></div> : (

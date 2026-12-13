@@ -44,6 +44,7 @@ export function ConsoleCustomerProfile() {
             <span>Business verification {String(data.customer.kyb_status ?? 'unknown').replace(/_/g, ' ')}</span>
           </span>}
           actions={<div className="console-row">{(me?.isSuperAdmin || user?.role === 'SUPER_ADMIN') && <WorkspaceCustomers customer={data.customer} />}
+            {hasPerm(me, 'customers.manage') ? <Button variant="default" asChild><Link to={`/console/bookings?tenant=${data.customer.id}`}>Book for customer</Link></Button> : null}
             {hasPerm(me, 'access.request') ? <Button variant="outline" asChild><Link to={`/console/access/new?tenant=${data.customer.id}`}>Request access</Link></Button> : null}</div>} />
         <Notice msg={msg} />
 

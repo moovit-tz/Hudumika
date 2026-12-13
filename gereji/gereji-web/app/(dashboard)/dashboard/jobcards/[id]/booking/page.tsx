@@ -3,8 +3,20 @@ import { getWorkspace } from "@/lib/data/workspace"
 import { notFound } from "next/navigation"
 import { formatDate } from "@/lib/utils"
 import { PrintButton } from "@/app/(dashboard)/dashboard/invoices/[id]/print-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Vehicle Booking Form" }
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const detail = await getJobCard(id).catch(() => null)
+  const title = detail?.job?.number
+    ? `Booking Form ${detail.job.number}${detail.vehicle?.plate ? ` · ${detail.vehicle.plate}` : ""}`
+    : "Vehicle Booking Form"
+  return buildPageMetadata({
+    title,
+    description: "Printable vehicle check-in and intake booking checklist for workshop job cards.",
+    index: false,
+  })
+}
 
 export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -35,7 +47,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           </div>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontSize: 11, opacity: 0.7, textTransform: "uppercase", letterSpacing: 1 }}>Vehicle Booking</div>
-            <div style={{ fontSize: 22, fontWeight: 800, fontFamily: "var(--font-heading)" }}>{job.number}</div>
+            <h1 style={{ fontSize: 22, fontWeight: 800, fontFamily: "var(--font-heading)", margin: 0 }}>{job.number}</h1>
             <div style={{ fontSize: 13, opacity: 0.85 }}>{formatDate(job.checkinAt!)}</div>
           </div>
         </div>
@@ -66,7 +78,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 12 }}>Fuel Level — {job.fuelLevel}%</div>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <div style={{ flex: 1, height: 20, background: "var(--g-hover)", borderRadius: 10, overflow: "hidden", border: "1px solid rgba(0,0,0,0.08)" }}>
-                <div style={{ height: "100%", width: `${job.fuelLevel}%`, background: (job.fuelLevel ?? 0) > 50 ? "#16a34a" : (job.fuelLevel ?? 0) > 25 ? "#ca8a04" : "#dc2626", borderRadius: 10 }} />
+                <div style={{ height: "100%", width: `${job.fuelLevel}%`, background: (job.fuelLevel ?? 0) > 50 ? "#3f434b" : (job.fuelLevel ?? 0) > 25 ? "#ca8a04" : "#dc2626", borderRadius: 10 }} />
               </div>
               <span style={{ fontWeight: 700, fontFamily: "var(--font-heading)", minWidth: 40 }}>{job.fuelLevel}%</span>
             </div>
@@ -83,7 +95,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
               {Object.entries(checkinItems).map(([item, ok]) => (
                 <div key={item} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-                  <span style={{ color: ok ? "#16a34a" : "#dc2626", fontWeight: 700, fontSize: 15 }}>{ok ? "✓" : "✗"}</span>
+                  <span style={{ color: ok ? "#3f434b" : "#dc2626", fontWeight: 700, fontSize: 15 }}>{ok ? "✓" : "✗"}</span>
                   <span style={{ color: ok ? "#1a1a1a" : "#9ca3af" }}>{item}</span>
                 </div>
               ))}

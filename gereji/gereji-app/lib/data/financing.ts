@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * Asset-finance applications (Hudumika /v1/gereji/financing, on FinOps lending records).
+ * Asset-finance applications (Hudumika /v1/gulax/financing, on FinOps lending records).
  * Disbursement and repayments post to Hudumika's general ledger: disbursement Dr 1140 Loans
  * Receivable / Cr the cash or bank account; repayment Dr the account / Cr 1140 (principal),
  * 4610 Loan Interest Income (interest) and 2150 (any overpayment).
@@ -34,7 +34,7 @@ export const LOAN_STATUS: Record<string, [string, string]> = {
   pending: ["Awaiting approval", "g-badge-yellow"], approved: ["Approved", "g-badge-green"], disbursed: ["Disbursed", "g-badge-blue"], active: ["Active", "g-badge-blue"],
   arrears: ["In arrears", "g-badge-red"], restructured: ["Restructured", "g-badge-gray"], closed: ["Closed", "g-badge-gray"], written_off: ["Written off", "g-badge-red"],
 }
-export const listLoans = (status?: string) => hudumika.get<{ loans: Loan[] }>("/v1/gereji/financing", { status }).then(r => r.loans)
-export const getLoan = (id: string) => hudumika.get<LoanDetail>(`/v1/gereji/financing/${id}`)
+export const listLoans = (status?: string) => hudumika.get<{ loans: Loan[] }>("/v1/gulax/financing", { status }).then(r => r.loans)
+export const getLoan = (id: string) => hudumika.get<LoanDetail>(`/v1/gulax/financing/${id}`)
 /** Cash and bank accounts (codes 10xx) money can be paid from or received into. */
-export const getMoneyAccounts = () => hudumika.get<{ accounts: { code: string; name: string }[]; reporting_currency: string }>("/v1/gereji/financing/money-accounts")
+export const getMoneyAccounts = () => hudumika.get<{ accounts: { code: string; name: string }[]; reporting_currency: string }>("/v1/gulax/financing/money-accounts")

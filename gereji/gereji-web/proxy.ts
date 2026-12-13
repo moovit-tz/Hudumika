@@ -7,7 +7,7 @@ import { readSessionToken } from "@/lib/hudumika/session-token"
  * runs here and the wrapper writes the new cookie onto our response).
  *
  * - Not signed in, or the refresh failed → /auth/ondi, which starts Ondi
- *   sign-in server-side (a user arriving from Hudumika's Gereji tile is
+ *   sign-in server-side (a user arriving from Hudumika's Gulax tile is
  *   already signed in to Ondi and lands with no click). Auth.js v5 refuses a
  *   plain GET to /api/auth/signin/ondi.
  * - Refreshed on this request → 307 back to the same URL. The page and
@@ -32,5 +32,5 @@ export const config = {
   // Every page and data route except Auth.js itself, the Ondi entry and
   // public pages (login, access-denied, register, the supplier portal's own
   // sign-in).
-  matcher: ["/dashboard/:path*", "/api/((?!auth/).*)"],
+  matcher: ["/dashboard/:path*", "/api/((?!auth/|health(?:$|/)|public-booking/|supplier-portal/).*)"],
 }

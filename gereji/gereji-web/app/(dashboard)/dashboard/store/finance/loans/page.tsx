@@ -3,8 +3,13 @@ import { Plus } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listLoans, LOAN_STATUS } from "@/lib/data/financing"
 import { formatCurrency } from "@/lib/utils"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Finance applications" }
+export const metadata = buildPageMetadata({
+  title: "Finance applications",
+  description: "Finance applications workspace for Gulax Capital asset financing, schedules, and payoffs.",
+  index: false,
+})
 
 export default async function LoansPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status } = await searchParams
@@ -14,7 +19,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
       <Header title="Applications" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
-          <div><h1 className="jc-page-title">Finance <span className="jc-page-title-accent">applications</span></h1>
+          <div><h2 className="jc-page-title">Finance <span className="jc-page-title-accent">applications</span></h2>
             <p className="jc-page-sub">Every application, newest first.</p></div>
           <div className="jc-page-actions"><Link href="/dashboard/store/finance/loans/new" className="g-btn g-btn-primary"><Plus size={15} /> New application</Link></div>
         </div></div>

@@ -1,0 +1,199 @@
+/* ==========================================================================
+   Job card ▸ "This step" — the current stage's checklist (job-steps.tsx).
+   Fills the workspace body: head (stage + progress) · tiles (paged to fit,
+   TILE_H = 64) · foot (pager + auto-advance). Skin tokens (--sk-*) give the
+   raised tiles, sunken tick boxes and keycaps in Classic and Atmosphere.
+   ========================================================================== */
+
+.jst {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.jst-head {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 360px);
+  gap: 16px;
+  align-items: end;
+}
+
+.jst-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.jst-title strong { font-size: 18px; color: var(--g-text); }
+.jst-title .g-td-muted { font-size: 13px; }
+.jst-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--g-brand-text, var(--g-text-muted)); }
+
+.jst-progress { display: flex; flex-direction: column; gap: 6px; }
+.jst-progress-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--g-text); }
+.jst-progress-top .g-td-muted { display: inline-flex; align-items: center; gap: 4px; }
+
+.jst-bar {
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 8%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+.jst-bar-fill { height: 100%; border-radius: 999px; background: var(--g-brand); transition: width 0.3s ease; }
+.jst-bar-fill.is-done { background: #3f434b; }
+
+.jst-err { margin: 0; color: #b91c1c; font-size: 13px; }
+
+.jst-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  overflow: hidden;
+  padding: 2px 2px 6px;
+}
+
+.jst-check {
+  min-width: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 3%, transparent));
+  border: 1px solid var(--sk-rim, color-mix(in srgb, var(--g-text) 8%, transparent));
+  box-shadow: var(--sk-raise, none);
+  transition: background-color 0.15s ease;
+}
+
+.jst-check.is-done { background: color-mix(in srgb, #3f434b 9%, var(--sk-raise-bg, transparent)); }
+.jst-check.is-optional { opacity: 0.85; }
+
+.jst-box {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--g-text) 25%, transparent);
+  background: var(--sk-well-bg, transparent);
+  box-shadow: var(--sk-well, none);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.jst-box[aria-checked="true"] { background: #3f434b; border-color: #3f434b; box-shadow: none; }
+.jst-box:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.jst-box:disabled { cursor: progress; }
+
+.jst-auto {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--g-text-muted);
+  background: color-mix(in srgb, var(--g-text) 6%, transparent);
+}
+
+.jst-auto.is-done { background: #3f434b; color: #fff; }
+
+.jst-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.jst-label { font-size: 13.5px; font-weight: 700; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jst-label em { font-style: normal; font-weight: 600; color: var(--g-text-muted); }
+.jst-check.is-done .jst-label { color: color-mix(in srgb, var(--g-text) 70%, transparent); }
+.jst-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.jst-act { flex-shrink: 0; }
+
+.jst-choice {
+  flex-shrink: 0;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+.jst-choice > button {
+  min-width: 48px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--g-text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jst-choice > button.is-on {
+  background: var(--sk-accent-bg, var(--g-brand));
+  box-shadow: var(--sk-accent, none);
+  color: #1a1204;
+}
+
+.jst-foot { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+
+.jst-pager { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--g-text-muted); }
+
+.jst-pager > button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-key-bg, transparent);
+  box-shadow: var(--sk-key, none);
+  color: var(--g-text);
+  cursor: pointer;
+}
+
+.jst-pager > button:disabled { opacity: 0.35; cursor: default; }
+
+.jst-advance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--g-text);
+  background: color-mix(in srgb, #3f434b 12%, transparent);
+}
+
+.jst-wait { font-size: 12.5px; }
+
+.jst-closed {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--g-text);
+}
+
+.jst-closed svg { color: var(--g-brand); }
+
+@media (max-width: 760px) {
+  .jst-head { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .jst-title .g-td-muted { display: none; }
+  .jst-act { padding: 0 10px; }
+}
+
+@media (max-width: 480px) {
+  .jst-hint { display: none; }
+  .jst-check { gap: 10px; padding: 0 10px; }
+  .jst-advance { font-size: 12px; }
+}

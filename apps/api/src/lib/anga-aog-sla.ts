@@ -1,5 +1,5 @@
 /**
- * ANGA AOG case SLA clock — ported verbatim from the standalone Gereji app's
+ * ANGA AOG case SLA clock — ported verbatim from the standalone Gulax app's
  * lib/anga/aog-sla.ts. Pure, no I/O. A pure function over an ordered event
  * list: given pause intervals, compute elapsed/remaining/breached, excluding
  * paused time. Overlapping pause intervals are merged so paused time is

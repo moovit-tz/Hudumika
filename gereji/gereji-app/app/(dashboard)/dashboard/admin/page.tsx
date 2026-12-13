@@ -7,7 +7,7 @@ export const metadata = { title: "Platform admin" }
 /**
  * The standalone app's cross-company "Super Admin" screen. Every workspace
  * is now a Hudumika tenant, and cross-tenant administration is Hudumika's
- * audited staff console, never a Gereji page.
+ * audited staff console, never a Gulax page.
  */
 export default async function AdminPage() {
   const session = await auth()

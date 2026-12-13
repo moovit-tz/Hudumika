@@ -3,7 +3,7 @@ import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "./client"
 
 /**
- * ANGA on Hudumika (/v1/gereji/anga/*). Hudumika's ANGA tables mirror the
+ * ANGA on Hudumika (/v1/gulax/anga/*). Hudumika's ANGA tables mirror the
  * standalone app's 1:1, in snake_case with tenant_id; the ANGA screens were
  * written against camelCase rows with companyId. This layer translates keys
  * both ways, unwraps Hudumika's list envelopes ({ parts: [...] } → [...]),
@@ -19,7 +19,7 @@ const NUMERIC_KEY = /(Minor|Percent|Hours|Cycles|Rate|Days|^quantity$|^sequence$
 const DATE_KEY = /(At|Date|Until|^expiry$|Expiry|^requiredBy$)$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/
 
-// Same meaning, different words: Gereji UI ← → Hudumika.
+// Same meaning, different words: Gulax UI ← → Hudumika.
 const OUT: Record<string, Record<string, string>> = {
   status: { sent: "issued", rejected: "declined" }, // quotes only (see applyQuoteStatus)
   ownership: { CONSIGNMENT: "CONSIGNED" },
@@ -79,7 +79,7 @@ function unwrap(body: unknown): unknown {
 const isQuotePath = (p: string) => /^\/quotes(\/|$)/.test(p)
 
 export async function angaGet<T = unknown>(path: string, query?: Record<string, string | undefined>): Promise<T> {
-  return toCamel(unwrap(await hudumika.get(`/v1/gereji/anga${path}`, query)), isQuotePath(path)) as T
+  return toCamel(unwrap(await hudumika.get(`/v1/gulax/anga${path}`, query)), isQuotePath(path)) as T
 }
 
 export async function angaSend<T = unknown>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
@@ -87,9 +87,9 @@ export async function angaSend<T = unknown>(method: "POST" | "PATCH" | "DELETE",
   let payload = body === undefined ? undefined : toSnake(body, q)
   // On create, an empty optional field is simply absent (Hudumika's create schemas don't take null).
   if (method === "POST") payload = dropNulls(payload)
-  const res = method === "POST" ? await hudumika.post(`/v1/gereji/anga${path}`, payload)
-    : method === "PATCH" ? await hudumika.patch(`/v1/gereji/anga${path}`, payload ?? {})
-    : await hudumika.delete(`/v1/gereji/anga${path}`)
+  const res = method === "POST" ? await hudumika.post(`/v1/gulax/anga${path}`, payload)
+    : method === "PATCH" ? await hudumika.patch(`/v1/gulax/anga${path}`, payload ?? {})
+    : await hudumika.delete(`/v1/gulax/anga${path}`)
   return toCamel(unwrap(res), q) as T
 }
 

@@ -3,7 +3,7 @@ import { hudumika } from "@/lib/hudumika/client"
 
 /**
  * Hire of the workspace's own assets by elapsed hour, meter hour or day (Hudumika
- * /v1/gereji/hire, migration 962). Deposits are held as a liability (2180) and applied or
+ * /v1/gulax/hire, migration 962). Deposits are held as a liability (2180) and applied or
  * refunded at settlement; the charge is one FinOps invoice.
  */
 export type HireBasis = "elapsed_hour" | "meter_hour" | "day"
@@ -34,6 +34,6 @@ export const HIRE_STATUS: Record<string, [string, string]> = {
   reserved: ["Reserved", "g-badge-yellow"], out: ["Out", "g-badge-blue"], returned: ["Returned · to settle", "g-badge-yellow"],
   settled: ["Settled", "g-badge-green"], cancelled: ["Cancelled", "g-badge-gray"],
 }
-export const listHireRates = (assetId?: string) => hudumika.get<{ rates: HireRate[] }>("/v1/gereji/hire/rates", { asset_id: assetId }).then(r => r.rates)
-export const listHireContracts = (status?: string) => hudumika.get<{ contracts: HireContractRow[] }>("/v1/gereji/hire/contracts", { status }).then(r => r.contracts)
-export const getHireContract = (id: string) => hudumika.get<HireDetail>(`/v1/gereji/hire/contracts/${id}`)
+export const listHireRates = (assetId?: string) => hudumika.get<{ rates: HireRate[] }>("/v1/gulax/hire/rates", { asset_id: assetId }).then(r => r.rates)
+export const listHireContracts = (status?: string) => hudumika.get<{ contracts: HireContractRow[] }>("/v1/gulax/hire/contracts", { status }).then(r => r.contracts)
+export const getHireContract = (id: string) => hudumika.get<HireDetail>(`/v1/gulax/hire/contracts/${id}`)

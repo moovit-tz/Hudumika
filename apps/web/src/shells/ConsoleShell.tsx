@@ -25,6 +25,7 @@ const Cases = React.lazy(() => import('../pages/console/ConsoleCases.js').then(m
 const CaseDetail = React.lazy(() => import('../pages/console/ConsoleCaseDetail.js').then(m => ({ default: m.ConsoleCaseDetail })));
 const Customers = React.lazy(() => import('../pages/superadmin/DashboardCompanies.js').then(m => ({ default: m.CompaniesView })));
 const CustomerProfile = React.lazy(() => import('../pages/console/ConsoleCustomers.js').then(m => ({ default: m.ConsoleCustomerProfile })));
+const Bookings = React.lazy(() => import('../pages/console/ConsoleBookings.js').then(m => ({ default: m.ConsoleBookings })));
 const Products = React.lazy(() => import('../pages/console/ConsoleProducts.js').then(m => ({ default: m.ConsoleProducts })));
 const ProductDetail = React.lazy(() => import('../pages/console/ConsoleProducts.js').then(m => ({ default: m.ConsoleProductDetail })));
 const Teams = React.lazy(() => import('../pages/console/ConsoleTeams.js').then(m => ({ default: m.ConsoleTeams })));
@@ -118,6 +119,7 @@ function ConsoleBody() {
             <Route path="customers" element={g('customers', <Customers />)} />
             <Route path="customers/companies" element={<CustomerDirectoryRedirect />} />
             <Route path="customers/:id" element={g('customers', <CustomerProfile />)} />
+            <Route path="bookings" element={g('bookings', <Bookings />)} />
             <Route path="products" element={g('products', <Products />)} />
             <Route path="products/:app" element={g('products', <ProductDetail />)} />
             <Route path="teams" element={g('teams', <Teams />)} />

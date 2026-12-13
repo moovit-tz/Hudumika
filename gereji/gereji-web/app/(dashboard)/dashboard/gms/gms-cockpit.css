@@ -1,0 +1,855 @@
+/* ==========================================================================
+   Gulax / Gulax — Carline + ABOS Garage Cockpit (.gmsc-*)
+   Works cleanly across Classic & Atmosphere themes (light + dark).
+   ========================================================================== */
+
+/* Local tokens, built only from tokens every skin (Classic, Atmosphere) defines in
+   both light and dark — so the cockpit follows the active theme and accent colour.
+   (The previous --g-surface / --g-muted / --vx-primary names don't exist in this app,
+   which left every panel on its hard-coded white/blue fallback in dark mode.) */
+.gmsc-shell {
+  --gmsc-card: var(--g-glass-fill);
+  --gmsc-well: color-mix(in srgb, var(--g-text) 5%, var(--g-glass-fill));
+  --gmsc-faint: color-mix(in srgb, var(--g-text-muted) 70%, transparent);
+  --gmsc-accent: var(--g-brand);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  color: var(--g-text);
+}
+
+@media (min-width: 1181px) {
+  .gmsc-shell:not(.is-cctv) {
+    height: calc(100dvh - var(--vx-topbar-h, 16px) - 8px);
+    min-height: 580px;
+    overflow: hidden;
+  }
+  .gmsc-shell:not(.is-cctv) .gmsc-grid {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .gmsc-shell:not(.is-cctv) :is(.gmsc-fleet-card, .gmsc-stage-card, .gmsc-right-col) {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+/* ── Top Command Bar ──────────────────────────────────────────────────────── */
+.gmsc-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--gmsc-card);
+  border: 1px solid var(--g-border);
+  box-shadow: var(--g-shadow-glass);
+}
+
+.gmsc-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gmsc-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Mode switch pill group */
+.gmsc-mode-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--gmsc-well);
+  border: 1px solid var(--g-border);
+}
+
+.gmsc-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--g-text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gmsc-mode-btn.is-active {
+  background: var(--gmsc-accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.gmsc-clock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--gmsc-well);
+  border: 1px solid var(--g-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gmsc-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3f434b;
+  box-shadow: 0 0 0 3px rgba(140, 138, 132, 0.18);
+}
+
+/* ── Main 3-Column Carline Cockpit ────────────────────────────────────────── */
+.gmsc-grid {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 320px;
+  gap: 14px;
+  align-items: start;
+}
+
+.gmsc-card {
+  background: var(--gmsc-card);
+  border: 1px solid var(--g-border);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--g-shadow-glass);
+}
+
+/* ── Column 1: Fleet Browser ──────────────────────────────────────────────── */
+.gmsc-fleet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gmsc-fleet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gmsc-col-title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--g-text);
+}
+
+.gmsc-count-muted {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  font-weight: 500;
+}
+
+.gmsc-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.gmsc-search-ic {
+  position: absolute;
+  left: 11px;
+  color: var(--gmsc-faint);
+  pointer-events: none;
+}
+
+.gmsc-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 32px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border);
+  background: var(--gmsc-well);
+  color: var(--g-text);
+  font-size: 13px;
+  outline: none;
+}
+
+.gmsc-search-input:focus {
+  border-color: var(--gmsc-accent);
+  background: var(--gmsc-card);
+}
+
+.gmsc-filter-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gmsc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  background: var(--gmsc-well);
+  color: var(--g-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.gmsc-chip.is-active {
+  background: var(--g-text);
+  color: var(--gmsc-card);
+  border-color: transparent;
+}
+
+.gmsc-fleet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gmsc-vehicle-item {
+  position: relative;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: var(--gmsc-well);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.gmsc-vi-hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  z-index: 0;
+}
+
+.gmsc-vi-content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.gmsc-inline-link {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.gmsc-inline-link:hover {
+  color: var(--gmsc-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.gmsc-stage-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.gmsc-stage-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.gmsc-vi-thumb-sm {
+  position: relative;
+  z-index: 1;
+  width: 58px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--gmsc-card);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+  pointer-events: none;
+}
+
+.gmsc-vehicle-item:hover {
+  border-color: var(--gmsc-accent);
+}
+
+.gmsc-vehicle-item.is-selected {
+  background: var(--gmsc-card);
+  border-color: var(--gmsc-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gmsc-accent) 18%, transparent);
+}
+
+.gmsc-vi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gmsc-vi-thumb {
+  width: 100%;
+  height: 54px;
+  border-radius: 10px;
+  background: var(--gmsc-card);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--g-border);
+}
+
+.gmsc-vi-name {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gmsc-vi-meta {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gmsc-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--g-border);
+  font-size: 12px;
+  color: var(--g-text-muted);
+}
+
+.gmsc-pager-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.gmsc-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: var(--gmsc-card);
+  color: var(--g-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.gmsc-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Column 2: Center Showcase Stage ──────────────────────────────────────── */
+.gmsc-stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.gmsc-stage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gmsc-stage-title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--g-text);
+}
+
+.gmsc-stage-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--g-text-muted);
+}
+
+.gmsc-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gmsc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(140, 138, 132, 0.12);
+  color: #3f434b;
+}
+
+.gmsc-status-pill.is-idle {
+  background: var(--gmsc-well);
+  color: var(--g-text-muted);
+}
+
+.gmsc-status-pill.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.gmsc-hero-stage {
+  position: relative;
+  flex: 1;
+  min-height: 120px;
+  max-height: 220px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--gmsc-accent) 8%, var(--gmsc-well)), var(--gmsc-well) 72%);
+  border: 1px solid var(--g-border);
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.gmsc-callout {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  max-width: 245px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gmsc-card);
+  border: 1px solid var(--g-border);
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.18);
+  font-size: 12px;
+}
+
+.gmsc-callout-title {
+  font-weight: 700;
+  color: var(--g-text);
+  margin-bottom: 2px;
+}
+
+.gmsc-callout-sub {
+  color: var(--g-text-muted);
+  font-size: 11.5px;
+}
+
+.gmsc-big-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 2px 0;
+}
+
+.gmsc-big-metric-val {
+  font-family: var(--font-display, inherit);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--g-text);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gmsc-big-metric-label {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--g-text-muted);
+}
+
+.gmsc-spec-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gmsc-well);
+  border: 1px solid var(--g-border);
+  font-size: 12.5px;
+}
+
+.gmsc-spec-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--g-text);
+  font-weight: 600;
+}
+
+.gmsc-spec-item span {
+  color: var(--g-text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gmsc-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-text);
+}
+
+.gmsc-subhead-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gmsc-accent);
+  text-decoration: none;
+}
+
+.gmsc-mini-table {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gmsc-mini-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: inherit;
+  font-size: 12.5px;
+  transition: background 0.12s ease;
+}
+
+.gmsc-mini-row:hover {
+  background: var(--gmsc-well);
+}
+
+.gmsc-mini-row-title {
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gmsc-mini-row-sub {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Column 3: Operations & ABOS Control Tower ────────────────────────────── */
+.gmsc-right-col {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+
+.gmsc-compact-card {
+  padding: 12px 14px;
+}
+
+.gmsc-card-divider {
+  height: 1px;
+  background: var(--g-border);
+  margin: 10px 0 8px;
+}
+
+.gmsc-ops-card {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gmsc-panel-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-text);
+}
+
+.gmsc-week-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.gmsc-week-big {
+  font-family: var(--font-display, inherit);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--g-text);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gmsc-week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+  height: 48px;
+  margin-top: 8px;
+}
+
+.gmsc-week-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.gmsc-week-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.gmsc-week-bar {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 6px;
+  background: var(--gmsc-well);
+  min-height: 10px;
+  transition: height 0.25s ease;
+}
+
+.gmsc-week-bar.is-peak {
+  background: linear-gradient(180deg, var(--gmsc-accent), color-mix(in srgb, var(--gmsc-accent) 75%, #000));
+}
+
+.gmsc-week-lbl {
+  font-size: 10.5px;
+  color: var(--g-text-muted);
+  font-weight: 500;
+}
+
+/* Segmented utilization ticks (Carline + Parkzone style) */
+.gmsc-seg-bar {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  height: 24px;
+  margin-top: 10px;
+}
+
+.gmsc-seg {
+  border-radius: 3px;
+  background: var(--gmsc-well);
+}
+
+.gmsc-seg.is-on {
+  background: var(--gmsc-accent);
+}
+
+/* ABOS Revenue Protection & Financials */
+.gmsc-ledger-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gmsc-ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--g-text-muted);
+  text-decoration: none;
+}
+
+.gmsc-ledger-row:hover strong {
+  color: var(--gmsc-accent);
+}
+
+.gmsc-ledger-row strong {
+  color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gmsc-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gmsc-queue-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--gmsc-well);
+  border-left: 3px solid var(--gmsc-accent);
+  text-decoration: none;
+  color: inherit;
+}
+
+.gmsc-queue-item.is-urgent {
+  border-left-color: #ef4444;
+}
+
+.gmsc-queue-item-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gmsc-queue-item-meta {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gmsc-alert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 12.5px;
+  text-decoration: none;
+  color: var(--g-text);
+}
+
+.gmsc-alert-row + .gmsc-alert-row {
+  border-top: 1px solid var(--g-border);
+}
+
+.gmsc-alert-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gmsc-well);
+  color: var(--g-text-muted);
+}
+
+.gmsc-alert-badge.is-hot {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+
+/* ── Dark Mode refinements ────────────────────────────────────────────────── */
+/* Surfaces already follow the theme through the tokens above; dark mode only needs
+   the empty bar/tick tracks a touch brighter and the status colours lifted for contrast. */
+html[data-theme="dark"] .gmsc-shell {
+  --gmsc-well: color-mix(in srgb, var(--g-text) 7%, var(--g-glass-fill));
+}
+
+html[data-theme="dark"] .gmsc-week-bar:not(.is-peak),
+html[data-theme="dark"] .gmsc-seg:not(.is-on) {
+  background: color-mix(in srgb, var(--g-text) 12%, transparent);
+}
+
+html[data-theme="dark"] .gmsc-callout {
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .gmsc-status-pill { color: #e4e1da; }
+html[data-theme="dark"] .gmsc-status-pill.is-idle { color: var(--g-text-muted); }
+html[data-theme="dark"] .gmsc-status-pill.is-warn { color: #fbbf24; }
+html[data-theme="dark"] .gmsc-alert-badge.is-hot { color: #f87171; }
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .gmsc-grid {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .gmsc-right-col {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .gmsc-grid {
+    grid-template-columns: 1fr;
+  }
+  .gmsc-right-col {
+    grid-template-columns: 1fr;
+  }
+  .gmsc-big-metrics,
+  .gmsc-spec-strip {
+    grid-template-columns: 1fr;
+  }
+}

@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * Insurance marketplace (Hudumika /v1/gereji/insurance-market). A distributor (dealer, workshop, broker)
+ * Insurance marketplace (Hudumika /v1/gulax/insurance-market). A distributor (dealer, workshop, broker)
  * asks verified insurers for quotes with the customer's consent; the customer accepts one quote
  * version; the insurer binds and issues into its own book; claims run through assessment, the
  * workshop's job card and invoice, and settlement. See docs/gereji/INSURANCE_MARKETPLACE.md.
@@ -89,7 +89,7 @@ export type Product = {
 }
 export type DistributorAuth = { id: string; provider_tenant_id: string; distributor_tenant_id: string; distributor_name: string; insurer_name: string | null; role: string; commission_pct: number; may_collect_premium: boolean; status: string }
 
-const M = "/v1/gereji/insurance-market"
+const M = "/v1/gulax/insurance-market"
 export const listRequests = () => hudumika.get<{ originated: RequestRow[]; received: RequestRow[] }>(`${M}/requests`)
 export const getRequest = (id: string) => hudumika.get<RequestDetail>(`${M}/requests/${id}`)
 export const listClaims = () => hudumika.get<{ claims: ClaimListRow[] }>(`${M}/claims`).then(r => r.claims)

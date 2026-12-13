@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Asset-finance applications (Hudumika /v1/gereji/financing/*). Roles and the maker-checker rule are enforced there. */
+/** Asset-finance applications (Hudumika /v1/gulax/financing/*). Roles and the maker-checker rule are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/financing/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/financing/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

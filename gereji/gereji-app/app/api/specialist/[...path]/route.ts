@@ -2,7 +2,7 @@ import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
 /**
- * Specialist workshop routes (Hudumika /v1/gereji, migration 966): offline field sync, generator
+ * Specialist workshop routes (Hudumika /v1/gulax, migration 966): offline field sync, generator
  * load tests, component service history, ANGA component jobs. Only these paths are forwarded.
  */
 type Ctx = { params: Promise<{ path: string[] }> }
@@ -10,7 +10,7 @@ const ALLOWED = [/^field-sync(\/|$)/, /^assets\/[0-9a-f-]{36}\/(load-tests|compo
 const target = (path: string[]) => {
   const p = path.map(encodeURIComponent).join("/")
   if (!ALLOWED.some(r => r.test(p))) throw Object.assign(new Error("Not found"), { status: 404 })
-  return `/v1/gereji/${p}`
+  return `/v1/gulax/${p}`
 }
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 

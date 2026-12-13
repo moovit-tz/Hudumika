@@ -165,7 +165,7 @@ export function PassportActions({ assetId, manager, meterType, unit, currentMete
       </>}
 
       {action === "dispose" && manager && <>
-        <p className="g-td-sm" style={{ marginTop: 0 }}>Disposal closes the passport: nothing more can be recorded. Remove fitted components first so each serial keeps its history.</p>
+        <p className="g-td-sm" style={{ marginTop: 0 }}>Disposal closes the service record: nothing more can be recorded. Remove fitted components first so each serial keeps its history.</p>
         <div className="st-grid-2">
           {field("pd-d", "Date", <input id="pd-d" type="date" className="g-input" value={disp.disposed_on} onChange={e => setDisp({ ...disp, disposed_on: e.target.value })} />)}
           {field("pd-p", `Proceeds (${currency})`, <input id="pd-p" className="g-input" inputMode="decimal" value={disp.proceeds} onChange={e => setDisp({ ...disp, proceeds: e.target.value })} />)}
@@ -174,7 +174,7 @@ export function PassportActions({ assetId, manager, meterType, unit, currentMete
         {field("pd-r", "How and why", <input id="pd-r" className="g-input" value={disp.reason} onChange={e => setDisp({ ...disp, reason: e.target.value })} placeholder="e.g. Sold at auction, lot 14" />)}
         <button type="button" className="g-btn g-btn-danger" disabled={busy} onClick={async () => {
           if (disp.reason.trim().length < 3) return setMsg({ ok: false, text: "Say how and why it was disposed of" })
-          await run(`${assetId}/dispose`, { disposed_on: disp.disposed_on, reason: disp.reason.trim(), proceeds: num(disp.proceeds) ?? 0, final_meter: num(disp.final_meter) }, "Disposed; the passport is now closed")
+          await run(`${assetId}/dispose`, { disposed_on: disp.disposed_on, reason: disp.reason.trim(), proceeds: num(disp.proceeds) ?? 0, final_meter: num(disp.final_meter) }, "Disposed; the service record is now closed")
         }}><Archive size={15} /> Dispose of this asset</button>
       </>}
     </section>

@@ -2,8 +2,9 @@
 
 import { Fragment, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Header } from "@/components/layout/header"
-import { AlertOctagon, Plus, ChevronDown, ChevronRight, Pause, Play, ArrowRight, Clock } from "lucide-react"
+import { AlertOctagon, Plus, ChevronDown, ChevronRight, Pause, Play, ArrowRight, Clock, Pencil } from "lucide-react"
 import { MILESTONE_ORDER } from "@/lib/anga/aog-milestones"
 
 type Sla = { pausedMs: number; elapsedMs: number; remainingMs: number; breached: boolean } | null
@@ -169,7 +170,7 @@ export function AngaAogCases({ initialCases, milestoneEvents, pauseEvents, custo
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">AOG <span className="jc-page-title-accent">Cases</span>.</h1>
+            <h2 className="jc-page-title">AOG <span className="jc-page-title-accent">Cases</span>.</h2>
             <p className="jc-page-sub">{visible.length} of {initialCases.length} case{initialCases.length === 1 ? "" : "s"}</p>
           </div>
           <div className="jc-page-actions" style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -292,6 +293,7 @@ export function AngaAogCases({ initialCases, milestoneEvents, pauseEvents, custo
                         </td>
                         {canManage && (
                           <td onClick={e => e.stopPropagation()} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            <Link href={`/dashboard/anga/aog/${c.id}/edit`} className="g-btn g-btn-ghost g-btn-sm" aria-label={`Edit case ${c.aircraftReg ?? ""}`}><Pencil size={12} /></Link>
                             {c.isPaused ? (
                               <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={busyId === c.id} onClick={() => resume(c.id)}>
                                 <Play size={12} /> Resume

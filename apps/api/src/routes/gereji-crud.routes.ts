@@ -43,7 +43,7 @@ const INSURANCE_CLAIM_TRANSITIONS: Record<string, string[]> = {
   closed:        [],
 };
 
-/** Maps a Gereji estimate line onto the generic finance_industry_work_lines
+/** Maps a Gulax estimate line onto the generic finance_industry_work_lines
  *  shape so an approved estimate's labour/parts can be billed through the
  *  same mechanism every other industry uses (prepareIndustryBilling). */
 function lineKindAndUnit(lineType: string): { kind: 'time' | 'material' | 'service' | 'expense'; unit: string } {
@@ -535,7 +535,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
       technician_id: z.string().uuid().optional(),
       estimated_hours: z.number().nonnegative().optional(),
       currency: z.string().length(3).default('TZS'),
-      // What the standalone Gereji check-in records (migration 941).
+      // What the standalone Gulax check-in records (migration 941).
       diagnosis: z.string().optional(),
       priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
       fuel_level: z.number().int().min(0).max(100).optional(),
@@ -635,7 +635,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
 
   fastify.post('/job-cards/:id/bill', async (request, reply) => {
     const { id } = request.params as { id: string };
-    // The Gereji workshop flow is "add labour and parts, then invoice": with
+    // The Gulax workshop flow is "add labour and parts, then invoice": with
     // approve_open_lines the billing user approves the card's open lines as
     // part of invoicing, recorded as their approval (approved_by/approved_at).
     const opts = z.object({ approve_open_lines: z.boolean().default(false) }).parse(request.body ?? {});
@@ -703,7 +703,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   // ═══════════════════════════════════════════════════════════════════
   //  Insurance — policies and claims (reuses the generic finance_insurance_*
   //  tables with policy_type = 'motor', the same way estimates/warranty
-  //  reuse finance_industry_work rather than a Gereji-only schema)
+  //  reuse finance_industry_work rather than a Gulax-only schema)
   // ═══════════════════════════════════════════════════════════════════
 
   fastify.post('/insurance/policies', async (request, reply) => {
@@ -1032,7 +1032,7 @@ export async function gerejiCrudRoutes(fastify: FastifyInstance) {
   });
 
   // ═══════════════════════════════════════════════════════════════════
-  //  Parts issue — bridge Gereji job cards to Inventory stock movements
+  //  Parts issue — bridge Gulax job cards to Inventory stock movements
   // ═══════════════════════════════════════════════════════════════════
 
   // An issue = stock out + a billable material line + the link row (migration

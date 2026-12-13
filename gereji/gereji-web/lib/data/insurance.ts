@@ -3,7 +3,7 @@ import { hudumika } from "@/lib/hudumika/client"
 
 /**
  * Motor insurance on Hudumika (finance_insurance_policies / _claims, with the
- * workshop fields of migration 943) via /v1/gereji/insurance. Rows keep the
+ * workshop fields of migration 943) via /v1/gulax/insurance. Rows keep the
  * standalone app's shape ({ policy, vehicle, customer }, camelCase, Date
  * objects) so the insurance screens render them unchanged.
  */
@@ -96,7 +96,7 @@ function toClaimRow(k: ApiClaim): ClaimRow {
 }
 
 export async function listPolicies(opts: { vehicleId?: string; customerId?: string; status?: string[] } = {}): Promise<PolicyRow[]> {
-  const { policies } = await hudumika.get<{ policies: ApiPolicy[] }>("/v1/gereji/insurance/policies", {
+  const { policies } = await hudumika.get<{ policies: ApiPolicy[] }>("/v1/gulax/insurance/policies", {
     vehicle_id: opts.vehicleId, customer_id: opts.customerId, status: opts.status?.join(","), limit: 500,
   })
   return policies.map(toPolicyRow)
@@ -104,7 +104,7 @@ export async function listPolicies(opts: { vehicleId?: string; customerId?: stri
 
 export async function getPolicy(id: string): Promise<{ row: PolicyRow; claims: ClaimRow[] } | null> {
   try {
-    const res = await hudumika.get<{ policy: ApiPolicy; claims: ApiClaim[] }>(`/v1/gereji/insurance/policies/${encodeURIComponent(id)}`)
+    const res = await hudumika.get<{ policy: ApiPolicy; claims: ApiClaim[] }>(`/v1/gulax/insurance/policies/${encodeURIComponent(id)}`)
     return { row: toPolicyRow(res.policy), claims: res.claims.map(toClaimRow) }
   } catch (e) {
     if ((e as { status?: number }).status === 404) return null
@@ -113,7 +113,7 @@ export async function getPolicy(id: string): Promise<{ row: PolicyRow; claims: C
 }
 
 export async function listClaims(opts: { policyId?: string; vehicleId?: string; jobCardId?: string; stages?: string[] } = {}): Promise<ClaimRow[]> {
-  const { claims } = await hudumika.get<{ claims: ApiClaim[] }>("/v1/gereji/insurance/claims", {
+  const { claims } = await hudumika.get<{ claims: ApiClaim[] }>("/v1/gulax/insurance/claims", {
     policy_id: opts.policyId, vehicle_id: opts.vehicleId, job_card_id: opts.jobCardId, status: opts.stages?.join(","), limit: 500,
   })
   return claims.map(toClaimRow)
@@ -121,7 +121,7 @@ export async function listClaims(opts: { policyId?: string; vehicleId?: string; 
 
 export async function getClaim(id: string): Promise<ClaimRow | null> {
   try {
-    const res = await hudumika.get<{ claim: ApiClaim }>(`/v1/gereji/insurance/claims/${encodeURIComponent(id)}`)
+    const res = await hudumika.get<{ claim: ApiClaim }>(`/v1/gulax/insurance/claims/${encodeURIComponent(id)}`)
     return toClaimRow(res.claim)
   } catch (e) {
     if ((e as { status?: number }).status === 404) return null
@@ -152,7 +152,7 @@ export async function createPolicy(data: Record<string, unknown>) {
     underwriter_notes: data.notes || undefined,
   }
   if (data.customerId) body.customer_id = data.customerId
-  return hudumika.post<{ id: string }>("/v1/gereji/insurance/policies", body)
+  return hudumika.post<{ id: string }>("/v1/gulax/insurance/policies", body)
 }
 
 export async function updatePolicy(id: string, data: Record<string, unknown>) {
@@ -166,12 +166,12 @@ export async function updatePolicy(id: string, data: Record<string, unknown>) {
   if (data.expiryDate) body.coverage_end = day(data.expiryDate)
   if (data.insurer) body.insurer_name = data.insurer
   if (data.coverType) body.cover_type = data.coverType
-  return hudumika.patch(`/v1/gereji/insurance/policies/${encodeURIComponent(id)}`, body)
+  return hudumika.patch(`/v1/gulax/insurance/policies/${encodeURIComponent(id)}`, body)
 }
 
 export async function createClaim(data: Record<string, unknown>) {
   if (!data.policyId) throw Object.assign(new Error("Choose the policy this claim is against."), { status: 400 })
-  return hudumika.post<{ id: string }>("/v1/gereji/insurance/claims", {
+  return hudumika.post<{ id: string }>("/v1/gulax/insurance/claims", {
     policy_id: data.policyId,
     incident_date: day(data.incidentDate) ?? new Date().toISOString().slice(0, 10),
     description: String(data.description || "Claim lodged").trim(),
@@ -193,7 +193,7 @@ export async function updateClaim(id: string, data: Record<string, unknown>) {
   if (data.reason && !data.notes) data.notes = `Withdrawn: ${String(data.reason)}`
   if (data.status) {
     const stage = CLAIM_STAGE[String(data.status)] ?? String(data.status)
-    await hudumika.patch(`/v1/gereji/insurance/claims/${encodeURIComponent(id)}/review`, {
+    await hudumika.patch(`/v1/gulax/insurance/claims/${encodeURIComponent(id)}/review`, {
       status: stage,
       ...(data.approvedAmount ? { approved_amount: Number(data.approvedAmount) } : {}),
       ...(data.adjustorName ? { adjuster_name: data.adjustorName } : {}),
@@ -204,5 +204,5 @@ export async function updateClaim(id: string, data: Record<string, unknown>) {
     if (data.adjustorName) details.adjuster_name = data.adjustorName
     if (data.notes !== undefined && data.notes !== null) details.notes = data.notes
   }
-  if (Object.keys(details).length > 0) await hudumika.patch(`/v1/gereji/insurance/claims/${encodeURIComponent(id)}`, details)
+  if (Object.keys(details).length > 0) await hudumika.patch(`/v1/gulax/insurance/claims/${encodeURIComponent(id)}`, details)
 }

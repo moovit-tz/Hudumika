@@ -6,7 +6,7 @@ import { requireEntitlement } from '../middleware/entitlement.js';
 import { compareFuelPeriods, computeFuelPeriod, computeLifetimeTco } from '../lib/gereji-lifecycle-engine.js';
 
 /**
- * Gereji asset passports, fuel and lifetime cost (migrations 943 + 952), /v1/gereji/assets.
+ * Gulax asset passports, fuel and lifetime cost (migrations 943 + 952), /v1/gereji/assets.
  *
  * A passport follows one asset (vehicle, plant, generator, boat…) for life: who holds it, its
  * plates, its meter, which serialised components are fitted, fuel burnt and what it has cost.
@@ -28,12 +28,41 @@ class HttpError extends Error { constructor(public statusCode: number, message: 
 
 const CLASSES = ['car', 'motorcycle', 'truck', 'bus', 'trailer', 'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'other'] as const;
 const METERS = ['km', 'miles', 'engine_hours', 'hydraulic_hours', 'flight_hours', 'cycles'] as const;
+/** The industry an asset belongs to when the request doesn't say (older clients send only a class). */
+export function industryForClass(cls: (typeof CLASSES)[number]): string {
+  switch (cls) {
+    case 'car': case 'bus': return 'cars';
+    case 'motorcycle': return 'motorcycles';
+    case 'truck': case 'trailer': return 'trucks_trailers';
+    case 'plant': case 'agricultural': return 'mining_construction_ag';
+    case 'generator': return 'generators';
+    case 'marine': return 'marine';
+    case 'aircraft': return 'aviation';
+    default: return 'custom';
+  }
+}
+
+/** The meter an asset class is read on when the request doesn't say; null = the caller must choose. */
+export function defaultMeterFor(cls: (typeof CLASSES)[number]): (typeof METERS)[number] | null {
+  switch (cls) {
+    case 'car': case 'motorcycle': case 'truck': case 'bus': case 'trailer': return 'km';
+    case 'plant': case 'generator': case 'marine': case 'agricultural': return 'engine_hours';
+    case 'aircraft': return 'flight_hours';
+    default: return null;
+  }
+}
 const COST_CATEGORIES = ['acquisition', 'fuel', 'lubricants', 'parts', 'tyres', 'labour', 'subcontract', 'hire', 'insurance',
   'licence', 'interest', 'deposit', 'loan_principal', 'recovery', 'disposal'] as const;
 const NOTE_EVENTS = ['inspection', 'overhaul', 'recall'] as const;
 const text = (max: number) => z.string().trim().max(max);
 // Missing stays missing (undefined = "don't touch"); an empty string or null clears the field.
 const opt = (max: number) => text(max).optional().nullable().transform(v => (v === undefined ? undefined : v ? v : null));
+
+/** Industry-specific facts (an aircon's capacity and refrigerant, a generator's kVA…), kept in specialist_meta.specs. */
+const specsSchema = z.record(z.string().regex(/^[a-z0-9_]{1,60}$/), z.union([z.string().trim().max(200), z.number().finite()]))
+  .refine(o => Object.keys(o).length <= 40, 'At most 40 specification fields');
+const industryKey = z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{2,60}$/);
+const year = z.number().int().min(1900).max(2100);
 
 const createSchema = z.object({
   permanent_code: opt(40),
@@ -48,7 +77,13 @@ const createSchema = z.object({
   branch_id: uuid.optional().nullable(),
   station_name: opt(200),
   cost_centre: opt(80),
-  meter_type: z.enum(METERS).default('km'),
+  // Omitted → the class's unit (defaultMeterFor); 'other' must say. Never a silent km for hours-metered kit.
+  meter_type: z.enum(METERS).optional(),
+  industry_key: industryKey.optional(),
+  make: opt(80),
+  model: opt(120),
+  model_year: year.optional().nullable(),
+  specs: specsSchema.optional(),
   acquired_on: day.optional().nullable(),
   acquired_meter: z.number().nonnegative().max(1e9).default(0),
   current_meter: z.number().nonnegative().max(1e9).optional(),
@@ -67,6 +102,11 @@ const patchSchema = z.object({
   station_name: opt(200),
   cost_centre: opt(80),
   status: z.enum(['active', 'off_road']).optional(),
+  make: opt(80),
+  model: opt(120),
+  model_year: year.optional().nullable(),
+  /** Merged into the stored specs; a null value removes that field. */
+  specs: z.record(z.string().regex(/^[a-z0-9_]{1,60}$/), z.union([z.string().trim().max(200), z.number().finite(), z.null()])).optional(),
   note: opt(1000),
 }).refine(b => Object.keys(b).some(k => k !== 'note'), 'Nothing to change');
 
@@ -212,7 +252,10 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
 
   // ── Create ─────────────────────────────────────────────────────────
   server.post('/', { preHandler: managers }, async (request, reply) => {
-    const b = createSchema.parse(request.body);
+    const parsed = createSchema.parse(request.body);
+    const meterType = parsed.meter_type ?? defaultMeterFor(parsed.asset_class);
+    if (!meterType) return reply.code(400).send({ error: 'Choose how this asset is metered (km, miles, engine, hydraulic or flight hours, or cycles).' });
+    const b = { ...parsed, meter_type: meterType };
     const tenantId = T(request);
     const actor = request.user.sub;
     const out = await withTenant(tenantId, async trx => {
@@ -229,13 +272,16 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
           from gereji_assets where tenant_id = ${tenantId} and permanent_code ~ '^AST-[0-9]+$'`.execute(trx);
         code = `AST-${String(n.rows[0].n).padStart(5, '0')}`;
       }
-      const veh = b.vehicle_id ? (await sql<any>`select registration, vin from finance_vehicle_records where id = ${b.vehicle_id}`.execute(trx)).rows[0] : null;
+      const veh = b.vehicle_id ? (await sql<any>`select registration, vin, make, model, year from finance_vehicle_records where id = ${b.vehicle_id} and tenant_id = ${tenantId}`.execute(trx)).rows[0] : null;
       const ins = await sql<any>`
         insert into gereji_assets (tenant_id, permanent_code, asset_class, name, vehicle_record_id, owner_customer_id, registration_or_hull, serial_or_vin,
-          custodian_name, ministry_agency, branch_id, station_name, cost_centre, meter_type, acquired_on, acquired_meter, current_meter, created_by)
+          custodian_name, ministry_agency, branch_id, station_name, cost_centre, meter_type, acquired_on, acquired_meter, current_meter, created_by,
+          industry_key, make, model, model_year, specialist_meta)
         values (${tenantId}, ${code}, ${b.asset_class}, ${b.name}, ${b.vehicle_id ?? null}, ${b.owner_customer_id ?? null},
           ${b.registration_or_hull ?? veh?.registration ?? null}, ${b.serial_or_vin ?? veh?.vin ?? null}, ${b.custodian_name ?? null}, ${b.ministry_agency ?? null},
-          ${b.branch_id ?? null}, ${b.station_name ?? null}, ${b.cost_centre ?? null}, ${b.meter_type}, ${b.acquired_on ?? null}::date, ${b.acquired_meter}, ${current}, ${actor})
+          ${b.branch_id ?? null}, ${b.station_name ?? null}, ${b.cost_centre ?? null}, ${b.meter_type}, ${b.acquired_on ?? null}::date, ${b.acquired_meter}, ${current}, ${actor},
+          ${b.industry_key ?? industryForClass(b.asset_class)}, ${b.make ?? veh?.make ?? null}, ${b.model ?? veh?.model ?? null}, ${b.model_year ?? veh?.year ?? null},
+          ${JSON.stringify(b.specs ? { specs: b.specs } : {})}::jsonb)
         returning *`.execute(trx);
       const a = ins.rows[0];
       await history(trx, tenantId, a.id, actor, { type: 'acquisition', to: `${b.acquired_meter} ${b.meter_type}`, at: b.acquired_on ? `${b.acquired_on}T00:00:00Z` : undefined });
@@ -257,7 +303,8 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
     const { as_of } = z.object({ as_of: day.optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
-      const a = (await sql<any>`select a.*, l.name as branch, c.name as owner_name, v.registration as vehicle_registration, v.make, v.model, v.year
+      const a = (await sql<any>`select a.*, l.name as branch, c.name as owner_name, v.registration as vehicle_registration,
+          coalesce(a.make, v.make) as make, coalesce(a.model, v.model) as model, coalesce(a.model_year, v.year) as year
           from gereji_assets a
           left join locations l on l.id = a.branch_id and l.tenant_id = a.tenant_id
           left join customers c on c.id = a.owner_customer_id and c.tenant_id = a.tenant_id
@@ -307,8 +354,15 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
         await history(trx, tenantId, id, actor, { type: event, from: await show(a[col]), to: await show(next), notes: b.note ?? null });
       }
       const set: Record<string, unknown> = {};
-      for (const k of ['name', 'registration_or_hull', 'serial_or_vin', 'custodian_name', 'owner_customer_id', 'ministry_agency', 'branch_id', 'station_name', 'cost_centre', 'status'] as const) {
+      for (const k of ['name', 'registration_or_hull', 'serial_or_vin', 'custodian_name', 'owner_customer_id', 'ministry_agency', 'branch_id', 'station_name', 'cost_centre', 'status', 'make', 'model', 'model_year'] as const) {
         if (b[k] !== undefined) set[k] = b[k];
+      }
+      if (b.specs) {
+        const meta = (a.specialist_meta && typeof a.specialist_meta === 'object') ? a.specialist_meta : {};
+        const specs: Record<string, unknown> = { ...(meta.specs ?? {}) };
+        for (const [k, v] of Object.entries(b.specs)) { if (v === null || v === '') delete specs[k]; else specs[k] = v; }
+        if (Object.keys(specs).length > 40) throw new HttpError(400, 'At most 40 specification fields');
+        set.specialist_meta = JSON.stringify({ ...meta, specs });
       }
       const r = await (trx as any).updateTable('gereji_assets').set({ ...set, updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
@@ -497,6 +551,203 @@ export async function gerejiAssetRoutes(server: FastifyInstance) {
         where tenant_id = ${tenantId} and asset_id = ${id} and id = ${costId} and voided_at is null returning *`.execute(trx);
       if (!r.rows[0]) throw new HttpError(404, 'Cost not found or already voided');
       return { cost: r.rows[0] };
+    });
+  });
+
+  // ── Normalized identifiers & Claim Trust Levels (V0..V4) ─────────────
+  server.post('/:id/identifiers', async (request, reply) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({
+      kind: z.enum(['vin', 'chassis', 'registration', 'engine_number', 'manufacturer_serial', 'hull_id', 'imo_number', 'aircraft_tail', 'equipment_serial']),
+      value: text(80).min(2),
+      jurisdiction: opt(40),
+      issuer: opt(120),
+      trust_level: z.enum(['V0', 'V1', 'V2', 'V3', 'V4']).default('V0'),
+      evidence_ref: opt(300),
+      is_primary: z.boolean().default(false),
+    }).parse(request.body);
+    if ((b.trust_level === 'V3' || b.trust_level === 'V4') && !isManager(request)) {
+      throw new HttpError(403, 'V3/V4 verified identifier claims require manager or quality authority');
+    }
+    const tenantId = T(request);
+    const normalized = b.value.replace(/[\s-]+/g, '').toUpperCase();
+    const row = await withTenant(tenantId, async trx => {
+      await asset(trx, tenantId, id, true);
+      if (b.is_primary) {
+        await sql`update gereji_asset_identifiers set is_primary = false
+          where tenant_id = ${tenantId} and asset_id = ${id} and kind = ${b.kind} and retired_at is null`.execute(trx);
+      }
+      const ins = await sql<any>`
+        insert into gereji_asset_identifiers (
+          tenant_id, asset_id, kind, raw_value, normalized_value, jurisdiction, issuer,
+          trust_level, evidence_ref, is_primary, created_by
+        ) values (
+          ${tenantId}, ${id}, ${b.kind}, ${b.value}, ${normalized}, ${b.jurisdiction ?? null}, ${b.issuer ?? null},
+          ${b.trust_level}, ${b.evidence_ref ?? null}, ${b.is_primary}, ${request.user.sub}
+        ) returning *`.execute(trx);
+      await sql`
+        insert into gereji_asset_history (
+          tenant_id, asset_id, event_type, to_value, notes, evidence_ref, trust_level, data_layer, actor_id
+        ) values (
+          ${tenantId}, ${id}, 'plate_change', ${`${b.kind}:${normalized}`},
+          ${`Claim ${b.trust_level}${b.jurisdiction ? ` (${b.jurisdiction})` : ''}`},
+          ${b.evidence_ref ?? null}, ${b.trust_level}, 'public_technical', ${request.user.sub}
+        )`.execute(trx);
+      return ins.rows[0];
+    });
+    reply.status(201);
+    return { identifier: row };
+  });
+
+  // ── Ownership transfers with encumbrance & dispute checks ────────────
+  server.post('/:id/transfers', { preHandler: managers }, async (request, reply) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({
+      to_customer_id: uuid,
+      evidence_ref: opt(300),
+      notes: opt(1000),
+    }).parse(request.body);
+    const tenantId = T(request);
+    const transfer = await withTenant(tenantId, async trx => {
+      const a = await asset(trx, tenantId, id, true);
+      if (a.status === 'disposed') throw new HttpError(409, 'Disposed assets cannot be transferred');
+      await exists(trx, 'customers', tenantId, b.to_customer_id, 'target customer');
+      if (a.owner_customer_id === b.to_customer_id) throw new HttpError(409, 'Asset already belongs to that customer');
+
+      const openDisputes = await sql<any>`select 1 from gereji_asset_disputes where tenant_id = ${tenantId} and asset_id = ${id} and status = 'open' limit 1`.execute(trx);
+      if (openDisputes.rows.length) throw new HttpError(409, 'Asset has an unresolved dispute; resolve before transferring ownership');
+
+      const activeEncumbrance = await sql<any>`
+        select 1
+        from gereji_finance_agreements ag
+        join gereji_finance_applications app on app.id = ag.application_id
+        where (ag.origin_tenant_id = ${tenantId}::uuid or ag.provider_tenant_id = ${tenantId}::uuid)
+          and app.asset_id = ${id}::uuid
+          and ag.stage in ('contracted', 'conditions_met', 'disbursed', 'dealer_received', 'handed_over', 'repaying')
+        limit 1
+      `.execute(trx);
+      if (activeEncumbrance.rows.length) {
+        throw new HttpError(409, 'Asset has an active financing encumbrance; settle and release collateral before transferring');
+      }
+
+      const activeHire = await sql<any>`
+        select 1 from gereji_hire_contracts
+        where tenant_id = ${tenantId}::uuid and asset_id = ${id}::uuid and status in ('reserved', 'out', 'returned')
+        limit 1
+      `.execute(trx);
+      if (activeHire.rows.length) {
+        throw new HttpError(409, 'Asset has an open hire contract; return and settle hire before transferring ownership');
+      }
+
+      const ins = await sql<any>`
+        insert into gereji_asset_transfers (
+          tenant_id, asset_id, from_customer_id, to_customer_id, status, encumbrance_cleared, evidence_ref, notes, initiated_by
+        ) values (
+          ${tenantId}, ${id}, ${a.owner_customer_id ?? null}, ${b.to_customer_id}, 'initiated', true, ${b.evidence_ref ?? null}, ${b.notes ?? null}, ${request.user.sub}
+        ) returning *`.execute(trx);
+      return ins.rows[0];
+    });
+    reply.status(201);
+    return { transfer };
+  });
+
+  server.post('/:id/transfers/:transferId/accept', { preHandler: managers }, async (request) => {
+    const { id, transferId } = z.object({ id: uuid, transferId: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const a = await asset(trx, tenantId, id, true);
+      const t = (await sql<any>`select * from gereji_asset_transfers where tenant_id = ${tenantId} and asset_id = ${id} and id = ${transferId} for update`.execute(trx)).rows[0];
+      if (!t) throw new HttpError(404, 'Transfer request not found');
+      if (t.status !== 'initiated') throw new HttpError(409, `Transfer is already ${t.status}`);
+
+      await sql`update gereji_asset_transfers set status = 'accepted', accepted_by = ${request.user.sub}, completed_at = now()
+        where tenant_id = ${tenantId} and id = ${transferId}`.execute(trx);
+      await sql`update gereji_assets set owner_customer_id = ${t.to_customer_id}, updated_at = now()
+        where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+
+      // Append transfer event without placing prior owner PII inside immutable history payload
+      await sql`
+        insert into gereji_asset_history (
+          tenant_id, asset_id, event_type, from_value, to_value, notes, evidence_ref, trust_level, data_layer, actor_id
+        ) values (
+          ${tenantId}, ${id}, 'owner_change',
+          ${a.owner_customer_id ? 'Prior owner (redacted on transfer)' : 'Unassigned'},
+          ${'Transferred to new owner'},
+          ${t.notes ?? 'Ownership transfer accepted; eligible maintenance history preserved'},
+          ${t.evidence_ref ?? null}, 'V2', 'eligible_transferable_history', ${request.user.sub}
+        )`.execute(trx);
+
+      return { transfer_id: transferId, status: 'accepted', owner_customer_id: t.to_customer_id };
+    });
+  });
+
+  server.post('/:id/transfers/:transferId/cancel', { preHandler: managers }, async (request) => {
+    const { id, transferId } = z.object({ id: uuid, transferId: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const r = await sql<any>`
+        update gereji_asset_transfers set status = 'cancelled', cancelled_at = now()
+        where tenant_id = ${tenantId} and asset_id = ${id} and id = ${transferId} and status = 'initiated'
+        returning *`.execute(trx);
+      if (!r.rows[0]) throw new HttpError(404, 'Pending transfer not found');
+      return { transfer: r.rows[0] };
+    });
+  });
+
+  // ── Passport Disputes & Privacy-Filtered Export ──────────────────────
+  server.post('/:id/disputes', async (request, reply) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({
+      reason: text(1000).min(5),
+      history_id: uuid.optional().nullable(),
+      transfer_id: uuid.optional().nullable(),
+    }).parse(request.body);
+    const tenantId = T(request);
+    const dispute = await withTenant(tenantId, async trx => {
+      await asset(trx, tenantId, id);
+      const ins = await sql<any>`
+        insert into gereji_asset_disputes (tenant_id, asset_id, history_id, transfer_id, reason, opened_by)
+        values (${tenantId}, ${id}, ${b.history_id ?? null}, ${b.transfer_id ?? null}, ${b.reason}, ${request.user.sub})
+        returning *`.execute(trx);
+      return ins.rows[0];
+    });
+    reply.status(201);
+    return { dispute };
+  });
+
+  server.get('/:id/passport-view', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const { include_private } = z.object({ include_private: z.coerce.boolean().default(false) }).parse(request.query);
+    const tenantId = T(request);
+    const allowPrivate = include_private && isManager(request);
+    return withTenant(tenantId, async trx => {
+      const a = await asset(trx, tenantId, id);
+      const identifiers = (await sql<any>`select id, kind, normalized_value, jurisdiction, issuer, trust_level, is_primary, retired_at
+        from gereji_asset_identifiers where tenant_id = ${tenantId} and asset_id = ${id} order by is_primary desc, created_at desc`.execute(trx)).rows;
+      const events = (await sql<any>`select id, event_type, trust_level, data_layer, effective_at, created_at,
+          case when ${allowPrivate} or data_layer in ('public_technical', 'eligible_transferable_history') then from_value else '[REDACTED]' end as from_value,
+          case when ${allowPrivate} or data_layer in ('public_technical', 'eligible_transferable_history') then to_value else '[REDACTED]' end as to_value,
+          case when ${allowPrivate} or data_layer in ('public_technical', 'eligible_transferable_history') then notes else '[REDACTED]' end as notes,
+          evidence_ref, provenance_org
+        from gereji_asset_history where tenant_id = ${tenantId} and asset_id = ${id} order by effective_at desc`.execute(trx)).rows;
+      const components = (await sql<any>`select id, component_name, serial_number, position_code, installed_at, removed_at, status
+        from gereji_asset_components where tenant_id = ${tenantId} and asset_id = ${id} order by installed_at desc`.execute(trx)).rows;
+      return {
+        passport: {
+          id: a.id,
+          permanent_code: a.permanent_code,
+          asset_class: a.asset_class,
+          name: a.name,
+          meter_type: a.meter_type,
+          current_meter: a.current_meter,
+          status: a.status,
+          owner_customer_id: allowPrivate ? a.owner_customer_id : null,
+        },
+        identifiers,
+        events,
+        components,
+        privacy_mode: allowPrivate ? 'full_authorized' : 'transferable_history_only',
+      };
     });
   });
 }

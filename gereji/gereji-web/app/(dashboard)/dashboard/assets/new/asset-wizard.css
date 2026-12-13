@@ -1,0 +1,174 @@
+/* ==========================================================================
+   Add equipment wizard (new-asset-form.tsx): one card that fills the screen —
+   steps strip · step body · footer (Back / Next / Add). Skin tokens (--sk-*)
+   with flat fallbacks for Classic / Atmosphere, light / dark.
+   ========================================================================== */
+
+.g-layout:has(.aw) { height: 100dvh; min-height: 0 !important; }
+html .g-main.aw-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+html .g-card.aw:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Steps strip ─────────────────────────────────────────────────────────── */
+.aw-steps { flex-shrink: 0; display: flex; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--g-border); }
+.aw-step { flex: 1 1 0; min-width: 0; border-right: 1px solid var(--g-border); }
+.aw-step:last-child { border-right: 0; }
+
+.aw-step > button {
+  width: 100%;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-content: center;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--g-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aw-step > button:disabled { cursor: default; opacity: 0.55; }
+.aw-step-no {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--g-text) 9%, transparent);
+}
+.aw-step-label { font-size: 13.5px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-step-sub { font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.aw-step.is-done > button { color: var(--g-text); }
+.aw-step.is-done .aw-step-no { background: color-mix(in srgb, var(--g-brand) 20%, transparent); color: var(--g-brand); }
+.aw-step.is-on > button { color: var(--g-text); background: color-mix(in srgb, var(--g-brand) 10%, transparent); box-shadow: inset 0 -3px 0 var(--g-brand); }
+.aw-step.is-on .aw-step-no { background: var(--g-brand); color: #1a1204; }
+
+/* ── Body ────────────────────────────────────────────────────────────────── */
+.aw-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 24px; }
+.aw-head { margin-bottom: 16px; }
+.aw-head h2 { margin: 0; font-size: 19px; color: var(--g-text); }
+.aw-head p { margin: 4px 0 0; font-size: 13px; color: var(--g-text-muted); }
+.aw-note { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 12.5px; color: var(--g-text-muted); }
+
+.aw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+.aw-grid .aw-full { grid-column: 1 / -1; }
+.aw-static { display: flex; align-items: center; color: var(--g-text); }
+
+/* Type tiles */
+.aw-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+
+.aw-type {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 128px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 2.5%, transparent));
+  box-shadow: var(--sk-raise, none);
+  color: var(--g-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.aw-type:hover { transform: translateY(-2px); box-shadow: var(--sk-raise-hover, 0 6px 16px -8px rgba(0, 0, 0, 0.25)); }
+.aw-type.is-on { border-color: var(--g-brand); box-shadow: var(--sk-raise, none), inset 0 0 0 1px var(--g-brand); }
+
+.aw-type-ic {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  border-radius: 13px;
+  color: var(--g-brand-text, var(--g-brand));
+  background: color-mix(in srgb, var(--g-brand) 14%, transparent);
+}
+
+.aw-type-ic.is-sm { width: 34px; height: 34px; margin: 0; border-radius: 10px; }
+.aw-type-name { font-size: 14.5px; font-weight: 800; }
+.aw-type-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--g-text-muted); }
+.aw-type-tick { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; background: var(--g-brand); color: #1a1204; }
+
+/* Start & review */
+.aw-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 24px; align-items: start; }
+
+.aw-review {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+.aw-review-head { display: flex; align-items: center; gap: 10px; }
+.aw-review-head strong { display: block; font-size: 15px; color: var(--g-text); }
+.aw-review-head small { color: var(--g-text-muted); font-size: 12px; }
+.aw-review dl { margin: 0; display: grid; gap: 6px; }
+.aw-review dl > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.aw-review dt { color: var(--g-text-muted); }
+.aw-review dd { margin: 0; font-weight: 700; color: var(--g-text); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+/* ── Footer ──────────────────────────────────────────────────────────────── */
+.aw-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--g-border);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.aw-foot-acts { display: flex; gap: 8px; margin-left: auto; }
+.aw-pos { font-size: 12.5px; font-weight: 600; color: var(--g-text-muted); }
+.aw-err { margin: 0; font-size: 13px; font-weight: 600; color: var(--st-red, #b91c1c); }
+
+/* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .aw-step-sub { display: none; }
+  .aw-step > button { padding: 8px 10px; }
+  .aw-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .aw-step-label { display: none; }
+  .aw-step.is-on .aw-step-label { display: inline; }
+  .aw-step.is-on { flex: 3 1 0; }
+  .aw-step > button { justify-content: center; }
+  .aw-body { padding: 16px; }
+  .aw-grid { grid-template-columns: minmax(0, 1fr); }
+  .aw-types { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .aw-type { min-height: 112px; padding: 12px; }
+  /* icon, name, meter, qualification: keep the meter line on phones, drop the qualification */
+  .aw-type > .aw-type-meta:nth-of-type(n + 4) { display: none; }
+  .aw-foot { padding: 10px 16px; }
+  .aw-foot .g-btn { flex: 1 1 auto; justify-content: center; }
+  .aw-pos { display: none; }
+  .aw-foot-acts { width: 100%; }
+}

@@ -132,7 +132,7 @@ export function registerZentraTelemetryHooks(server: FastifyInstance): void {
       return;
     }
     // Every successful change a signed-in person makes, in every app — so
-    // apps that emit no domain events (LexCore, Gereji, Tuma, Travel, Ngao,
+    // apps that emit no domain events (LexCore, Gulax, Tuma, Travel, Ngao,
     // Notes, Contacts…) still leave a "who changed what" trail and can be
     // checked for going silent. Integrations (API keys) and chatty endpoints
     // (presence, read receipts, autosave, chat) are left out.

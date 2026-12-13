@@ -124,7 +124,7 @@ async function crmFollowUps(tenantId: string): Promise<number> {
   const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
   const rows = await withTenant(tenantId, trx => trx.selectFrom('crm_tasks')
     .select(['id', 'title', 'due_at', 'assigned_to', 'subject_type', 'subject_id'])
-    .where('tenant_id', '=', tenantId).where('done', '=', false)
+    .where('tenant_id', '=', tenantId).where('done', '=', false).where('subject_type', 'in', ['deal', 'lead'])
     .where('assigned_to', 'is not', null).where('due_at', 'is not', null).where('due_at', '<=', endOfToday)
     .execute());
   await withTenant(tenantId, trx => resolveCleared(trx, tenantId, 'crm', 'crm_followup', rows.map(r => r.id)));

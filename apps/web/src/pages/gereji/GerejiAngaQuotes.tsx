@@ -74,9 +74,9 @@ export function GerejiAngaQuotes() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/anga/quotes').catch(() => ({ quotes: [] })),
-      apiFetch('/v1/gereji/anga/customers').catch(() => ({ customers: [] })),
-      apiFetch('/v1/gereji/anga/rfqs').catch(() => ({ rfqs: [] })),
+      apiFetch('/v1/gulax/anga/quotes').catch(() => ({ quotes: [] })),
+      apiFetch('/v1/gulax/anga/customers').catch(() => ({ customers: [] })),
+      apiFetch('/v1/gulax/anga/rfqs').catch(() => ({ rfqs: [] })),
     ]).then(([qt, c, r]) => {
       const liveQuotes: Quote[] = qt.quotes ?? [];
       const liveCust: Customer[] = c.customers ?? [];
@@ -128,7 +128,7 @@ export function GerejiAngaQuotes() {
     if (items.some((it) => !it.pn_free_text.trim())) { showAlert('Every item needs a part number.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/quotes', {
+      await apiFetch('/v1/gulax/anga/quotes', {
         method: 'POST',
         body: JSON.stringify({
           rfq_id: rfqId || undefined, customer_id: customerId || undefined, currency,
@@ -155,7 +155,7 @@ export function GerejiAngaQuotes() {
       setExpandedItems(found?.items ?? []);
       return;
     }
-    const d = await apiFetch(`/v1/gereji/anga/quotes/${id}`).catch(() => ({ items: [] }));
+    const d = await apiFetch(`/v1/gulax/anga/quotes/${id}`).catch(() => ({ items: [] }));
     setExpandedItems(d.items ?? []);
   }
 
@@ -166,7 +166,7 @@ export function GerejiAngaQuotes() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/quotes/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await apiFetch(`/v1/gulax/anga/quotes/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }
@@ -177,7 +177,7 @@ export function GerejiAngaQuotes() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/quotes/${id}/version`, { method: 'POST' });
+      await apiFetch(`/v1/gulax/anga/quotes/${id}/version`, { method: 'POST' });
       showAlert('New draft version created.', { variant: 'success' });
       reload();
     } catch (e: any) { showAlert(e.message); }

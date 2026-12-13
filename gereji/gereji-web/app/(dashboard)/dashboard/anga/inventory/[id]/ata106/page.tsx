@@ -5,8 +5,13 @@ import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { getWorkspace } from "@/lib/data/workspace"
 import { PrintButton } from "./_print-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "ATA 106 — Material Certification" }
+export const metadata = buildPageMetadata({
+  title: "ATA 106 — Material Certification",
+  description: "ATA 106 — Material Certification workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 const or404 = (e: unknown): never => { if (e instanceof HudumikaError && e.status === 404) notFound(); throw e }
 
 export const dynamic = "force-dynamic"

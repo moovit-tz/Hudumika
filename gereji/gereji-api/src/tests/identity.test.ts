@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { hudumikaIdentityResolver } from '../lib/identity.js';
 import { gulaxRoleFor } from '../middleware/auth.js';
 
-/** A token-shaped string carrying the claims gereji-api reads after Hudumika has accepted it. */
+/** A token-shaped string carrying the claims gulax-api reads after Hudumika has accepted it. */
 const token = (claims: Record<string, unknown>) =>
   `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
 
@@ -23,11 +23,11 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('hudumikaIdentityResolver', () => {
-  it('asks Hudumika /v1/gereji/me and returns its user, role upper-cased, scopes from the token', async () => {
+  it('asks Hudumika /v1/gulax/me and returns its user, role upper-cased, scopes from the token', async () => {
     const { impl, calls } = stubFetch([() => json(200, meBody)]);
     const resolve = hudumikaIdentityResolver('http://hud.test/', impl);
     const r = await resolve(token({ scope: 'openid gereji.read', exp: Math.floor(Date.now() / 1000) + 3600 }));
-    expect(calls).toEqual(['http://hud.test/v1/gereji/me']);
+    expect(calls).toEqual(['http://hud.test/v1/gulax/me']);
     expect(r).toEqual({ ok: true, identity: { sub: 'u1', tenant_id: 't1', role: 'MANAGER', email: 'asha@example.test', name: 'Asha', scopes: ['openid', 'gereji.read'] } });
   });
 
@@ -61,9 +61,9 @@ describe('hudumikaIdentityResolver', () => {
   });
 
   it("passes Hudumika's entitlement refusal through as 403", async () => {
-    const { impl } = stubFetch([() => json(403, { error: 'Gereji is not part of this workspace plan' })]);
+    const { impl } = stubFetch([() => json(403, { error: 'Gulax is not part of this workspace plan' })]);
     const r = await hudumikaIdentityResolver('http://hud.test', impl)(token({}));
-    expect(r).toEqual({ ok: false, status: 403, error: 'Gereji is not part of this workspace plan' });
+    expect(r).toEqual({ ok: false, status: 403, error: 'Gulax is not part of this workspace plan' });
   });
 
   it('fails closed (503) when Hudumika errors or cannot be reached', async () => {

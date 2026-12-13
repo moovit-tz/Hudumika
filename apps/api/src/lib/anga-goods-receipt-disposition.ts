@@ -4,7 +4,7 @@ import type { Availability } from './anga-stock-availability.js';
 /**
  * Maps a goods-receipt inspection outcome onto the condition/availability
  * targets a stock unit should land on. Ported verbatim from the standalone
- * Gereji app's lib/anga/goods-receipt-disposition.ts. Pure, no I/O — reuses
+ * Gulax app's lib/anga/goods-receipt-disposition.ts. Pure, no I/O — reuses
  * the condition state machine for validation, so an illegal starting state
  * (e.g. inspecting a unit that's already SCRAP) still throws
  * InvalidConditionTransitionError.

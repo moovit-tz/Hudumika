@@ -5,8 +5,13 @@ import { listCustomers } from "@/lib/data/customers"
 import { listVehicles } from "@/lib/data/vehicles"
 import { listApplications } from "@/lib/data/finance-market"
 import { NewRequest } from "./new-request"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "New quote request" }
+export const metadata = buildPageMetadata({
+  title: "New quote request",
+  description: "New quote request workspace for Gulax Cover underwriting, policies, and claims.",
+  index: false,
+})
 
 export default async function NewInsuranceRequestPage({ searchParams }: { searchParams: Promise<{ vehicle?: string; application?: string }> }) {
   const sp = await searchParams
@@ -19,7 +24,7 @@ export default async function NewInsuranceRequestPage({ searchParams }: { search
       <main className="g-main">
         <Link href="/dashboard/insurance/market" className="g-btn g-btn-ghost" style={{ marginBottom: 8 }}><ArrowLeft size={15} /> Insurance marketplace</Link>
         <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <h1 className="jc-page-title">New <span className="jc-page-title-accent">quote request</span></h1>
+          <h2 className="jc-page-title">New <span className="jc-page-title-accent">quote request</span></h2>
           <p className="jc-page-sub">What you already hold about the customer and the vehicle is carried forward. Nothing goes to an insurer until the customer consents on the next screen.</p>
         </div></div></div>
         <NewRequest

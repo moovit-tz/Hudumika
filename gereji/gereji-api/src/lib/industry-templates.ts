@@ -2,11 +2,15 @@ export type BuiltInIndustryKey =
   | 'cars'
   | 'motorcycles'
   | 'bajaj'
+  | 'trucks_trailers'
   | 'marine'
+  | 'ships'
   | 'generators'
   | 'aviation'
   | 'compressors'
   | 'ac'
+  | 'mining_construction_ag'
+  | 'ev_storage'
   | 'custom';
 
 export interface TemplateTaskSpec {
@@ -171,6 +175,63 @@ export const BUILT_IN_INDUSTRIES: Record<BuiltInIndustryKey, IndustryDefinition>
       { task_code: 'AC_CONDENSATE', title: 'Condensate drain pan flush & line blockage test', component_scope: 'drainage', interval_days: 90, interval_meter: null, meter_unit: 'engine_hours', rule_mode: 'calendar_only', lead_days: 10, lead_meter: 0, requires_sign_off: false },
       { task_code: 'AC_REFRIG_LEAK', title: 'Refrigerant pressure check & flare/joint leak test', component_scope: 'refrigeration', interval_days: 180, interval_meter: null, meter_unit: 'engine_hours', rule_mode: 'calendar_only', lead_days: 14, lead_meter: 0, requires_sign_off: true },
       { task_code: 'AC_ELEC_FANS', title: 'Capacitors, contactors, thermostat & blower/condenser fans check', component_scope: 'electrical', interval_days: 180, interval_meter: null, meter_unit: 'engine_hours', rule_mode: 'calendar_only', lead_days: 14, lead_meter: 0, requires_sign_off: false },
+    ],
+  },
+  trucks_trailers: {
+    industry_key: 'trucks_trailers',
+    display_name: 'Trucks & Trailers',
+    asset_identifier_label: 'Tractor Plate / VIN / Trailer Reg',
+    meter_types: ['km', 'engine_hours'],
+    terminology: { asset_singular: 'Heavy Truck / Trailer', asset_plural: 'Trucks & Trailers', work_order_label: 'Fleet Job Card', technician_label: 'Heavy Diesel Technician' },
+    default_template_name: 'Heavy Commercial Truck & Trailer Preventive Service (Illustrative)',
+    qualification_required: 'Heavy Commercial Technician',
+    report_fields: ['odometer_km', 'engine_hours', 'fifth_wheel_play', 'axle_brake_stroke'],
+    tasks: [
+      { task_code: 'TRK_ENGINE_OIL', title: 'Heavy-duty engine oil, primary/secondary fuel & bypass filters', component_scope: 'engine', interval_days: 180, interval_meter: 15000, meter_unit: 'km', rule_mode: 'whichever_first', lead_days: 14, lead_meter: 1000, requires_sign_off: false },
+      { task_code: 'TRK_AIR_BRAKES', title: 'Air brake chambers, slack adjusters, air dryer & ABS diagnostics', component_scope: 'brakes', interval_days: 90, interval_meter: 10000, meter_unit: 'km', rule_mode: 'whichever_first', lead_days: 10, lead_meter: 800, requires_sign_off: true },
+      { task_code: 'TRK_AXLES_TYRES', title: 'Multi-axle hub seals, kingpins, fifth-wheel latch & tyre rotation', component_scope: 'tires', interval_days: 120, interval_meter: 15000, meter_unit: 'km', rule_mode: 'whichever_first', lead_days: 14, lead_meter: 1000, requires_sign_off: false },
+    ],
+  },
+  ships: {
+    industry_key: 'ships',
+    display_name: 'Ships & Commercial Vessels',
+    asset_identifier_label: 'IMO / Vessel Reg / Hull ID',
+    meter_types: ['engine_hours'],
+    terminology: { asset_singular: 'Vessel', asset_plural: 'Vessels', work_order_label: 'Vessel Work Pack', technician_label: 'Marine Chief Engineer' },
+    default_template_name: 'Commercial Vessel Machinery & Dry-Dock Survey Plan (Illustrative)',
+    qualification_required: 'Marine Chief Engineer / Class Surveyor',
+    report_fields: ['main_engine_hours', 'shaft_bearing_temp', 'bilge_alarm_test', 'survey_cert_ref'],
+    tasks: [
+      { task_code: 'SHIP_MAIN_ENG', title: 'Main propulsion lube oil, centrifuges & exhaust valve clearances', component_scope: 'engine', interval_days: 180, interval_meter: 500, meter_unit: 'engine_hours', rule_mode: 'whichever_first', lead_days: 21, lead_meter: 50, requires_sign_off: true },
+      { task_code: 'SHIP_DRYDOCK_SURVEY', title: 'Dry-dock hull thickness, sea chest valves & rudder stock survey', component_scope: 'hull', interval_days: 730, interval_meter: null, meter_unit: 'engine_hours', rule_mode: 'calendar_only', lead_days: 60, lead_meter: 0, requires_sign_off: true },
+    ],
+  },
+  mining_construction_ag: {
+    industry_key: 'mining_construction_ag',
+    display_name: 'Mining, Construction & Agriculture',
+    asset_identifier_label: 'Serial / Chassis / Fleet Tag',
+    meter_types: ['engine_hours', 'hydraulic_hours'],
+    terminology: { asset_singular: 'Machine / Plant', asset_plural: 'Plant & Equipment', work_order_label: 'Field Service Order', technician_label: 'Heavy Plant Fitter' },
+    default_template_name: 'Earthmoving & Hydraulic Plant 250-Hour Service (Illustrative)',
+    qualification_required: 'Heavy Plant Technician',
+    report_fields: ['engine_hours', 'hydraulic_hours', 'hydraulic_pressure_bar', 'undercarriage_wear_pct'],
+    tasks: [
+      { task_code: 'PLANT_HYD_FILTER', title: 'Hydraulic return/pilot filters, hoses & pump pressure test', component_scope: 'hydraulics', interval_days: 180, interval_meter: 250, meter_unit: 'hydraulic_hours', rule_mode: 'whichever_first', lead_days: 14, lead_meter: 25, requires_sign_off: false },
+      { task_code: 'PLANT_ENGINE_FINAL', title: 'Engine oil, final-drive planetary oil & pins/bushings greasing', component_scope: 'engine', interval_days: 180, interval_meter: 250, meter_unit: 'engine_hours', rule_mode: 'whichever_first', lead_days: 14, lead_meter: 25, requires_sign_off: false },
+    ],
+  },
+  ev_storage: {
+    industry_key: 'ev_storage',
+    display_name: 'EV & Energy Storage',
+    asset_identifier_label: 'VIN / Battery Pack Serial',
+    meter_types: ['km', 'cycles'],
+    terminology: { asset_singular: 'EV / Battery System', asset_plural: 'EVs & Storage', work_order_label: 'HV Service Order', technician_label: 'HV Certified Technician' },
+    default_template_name: 'High-Voltage EV & Battery Pack Inspection (Illustrative)',
+    qualification_required: 'High-Voltage Certified Technician',
+    report_fields: ['odometer_km', 'battery_soh_pct', 'charge_cycles', 'insulation_resistance_mohm'],
+    tasks: [
+      { task_code: 'EV_HV_ISOLATION', title: 'HV isolation test, BMS cell balance & thermal coolant loop check', component_scope: 'battery', interval_days: 365, interval_meter: 20000, meter_unit: 'km', rule_mode: 'whichever_first', lead_days: 21, lead_meter: 1000, requires_sign_off: true },
+      { task_code: 'EV_REDUCTION_BRAKES', title: 'Reduction gearbox fluid & regenerative braking pads inspection', component_scope: 'drivetrain', interval_days: 365, interval_meter: 30000, meter_unit: 'km', rule_mode: 'whichever_first', lead_days: 21, lead_meter: 1500, requires_sign_off: false },
     ],
   },
   custom: {

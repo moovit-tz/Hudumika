@@ -1,3 +1,5 @@
+import { visibleAreas, workspaceHref } from "@/lib/workspaces"
+import { can } from "@/lib/permissions"
 import { auth } from "@/lib/auth"
 import { cookies } from "next/headers"
 import { isLang, translate, type Lang } from "@/lib/i18n-dict"
@@ -14,12 +16,19 @@ import {
   Shield,
   Banknote,
   ChevronRight,
-  Star,
+  Settings,
   Car,
   ClipboardList,
   Receipt,
   TrendingUp,
 } from "lucide-react"
+import { buildPageMetadata } from "@/lib/seo"
+
+export const metadata = buildPageMetadata({
+  title: "Overview",
+  description: "Gulax workshop, fleet, store, yard, cover, and capital operations overview.",
+  index: false,
+})
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -48,6 +57,15 @@ export default async function DashboardPage() {
     getSettings().catch(() => null),
   ])
   const modules = settings?.modules ?? { marketplace: true, insurance: true, finance: true, anga: true }
+  const role = session?.user?.role ?? "mechanic"
+  const areas = visibleAreas(modules, role)
+  const cards = {
+    gms: { Icon: Wrench, color: "blue", description: "home.mod.gmsDesc" },
+    marketplace: { Icon: ShoppingBag, color: "amber", description: "home.mod.storeDesc" },
+    finance: { Icon: Banknote, color: "green", description: "home.mod.finDesc" },
+    insurance: { Icon: Shield, color: "purple", description: "home.mod.insDesc" },
+    admin: { Icon: Settings, color: "blue", description: "home.mod.adminDesc" },
+  }
   const revenue30 = ov ? ov.chartData.reduce((sum, d) => sum + d.revenue, 0) : null
   const open = invoices?.filter(i => OPEN_INVOICE_STATUSES.includes(i.status)) ?? null
   const openBalance = open ? open.reduce((sum, i) => sum + i.balance, 0) : null
@@ -78,17 +96,10 @@ export default async function DashboardPage() {
               {timeGreeting}, <span className="svc-welcome-name">{firstName}</span>.
             </h1>
             <p className="svc-welcome-sub">
-              {company?.name ?? "Your garage"} &middot; {planName} {t("home.plan")} &middot; {currency}
+              {company?.name ?? "Your workspace"} &middot; {planName} {t("home.plan")} &middot; {currency}
             </p>
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <Link href="/dashboard/billing" className="g-btn g-btn-outline">
-              {t("home.billingUsage")}
-            </Link>
-            <Link href="/dashboard/gms" className="g-btn g-btn-primary">
-              <Star size={14} /> {t("home.openGms")}
-            </Link>
-          </div>
+
         </div>
 
         {/* ── KPI Summary Strip ─────────────────────────────────────── */}
@@ -107,54 +118,22 @@ export default async function DashboardPage() {
           ))}
         </div>
 
-        {/* ── 4 Active Service Cards ──────────────────────────────────── */}
-        <div className="svc-grid">
-          <Link href="/dashboard/gms" className="svc-card svc-card-active">
-            <div className="svc-card-header">
-              <div className="svc-icon-wrap svc-icon-blue"><Wrench size={22} /></div>
-              <span className="svc-active-badge">{t("home.mod.active")}</span>
-            </div>
-            <h3 className="svc-card-title">{t("home.mod.gmsTitle")}</h3>
-            <p className="svc-card-desc">{t("home.mod.gmsDesc")}</p>
-            <span className="svc-card-arrow"><ChevronRight size={18} /></span>
-          </Link>
-
-          {modules.marketplace && (
-          <Link href="/dashboard/store" className="svc-card svc-card-active">
-            <div className="svc-card-header">
-              <div className="svc-icon-wrap svc-icon-amber"><ShoppingBag size={22} /></div>
-              <span className="svc-active-badge">{t("home.mod.active")}</span>
-            </div>
-            <h3 className="svc-card-title">{t("home.mod.storeTitle")}</h3>
-            <p className="svc-card-desc">{t("home.mod.storeDesc")}</p>
-            <span className="svc-card-arrow"><ChevronRight size={18} /></span>
-          </Link>
-          )}
-
-          {modules.insurance && (
-          <Link href="/dashboard/insurance" className="svc-card svc-card-active">
-            <div className="svc-card-header">
-              <div className="svc-icon-wrap svc-icon-purple"><Shield size={22} /></div>
-              <span className="svc-active-badge">{t("home.mod.active")}</span>
-            </div>
-            <h3 className="svc-card-title">{t("home.mod.insTitle")}</h3>
-            <p className="svc-card-desc">{t("home.mod.insDesc")}</p>
-            <span className="svc-card-arrow"><ChevronRight size={18} /></span>
-          </Link>
-          )}
-
-          {modules.finance && (
-          <Link href="/dashboard/store/finance" className="svc-card svc-card-active">
-            <div className="svc-card-header">
-              <div className="svc-icon-wrap svc-icon-green"><Banknote size={22} /></div>
-              <span className="svc-active-badge">{t("home.mod.active")}</span>
-            </div>
-            <h3 className="svc-card-title">{t("home.mod.finTitle")}</h3>
-            <p className="svc-card-desc">{t("home.mod.finDesc")}</p>
-            <span className="svc-card-arrow"><ChevronRight size={18} /></span>
-          </Link>
-          )}
-        </div>
+        <nav className="svc-grid" aria-label={t("home.areas")}>
+          {areas.map(id => {
+            const { Icon, color, description } = cards[id]
+            return (
+              <Link key={id} href={workspaceHref(id, role)} className="svc-card svc-card-active">
+                <div className="svc-card-header"><div className={`svc-icon-wrap svc-icon-${color}`}><Icon size={22} /></div></div>
+                <h3 className="svc-card-title">{t(`ws.${id}`)}</h3>
+                <p className="svc-card-desc">{t(description)}</p>
+                <div className="svc-card-artwork" aria-hidden="true">
+                  <img src={`/work-areas/${id}.webp`} width={400} height={300} alt="" decoding="async" />
+                </div>
+                <span className="svc-card-arrow"><ChevronRight size={18} /></span>
+              </Link>
+            )
+          })}
+        </nav>
 
         {/* ── Buildora-style Plan & Workspace Utilisation Banner ──────── */}
         <div className="svc-sub-banner">
@@ -165,10 +144,10 @@ export default async function DashboardPage() {
                 Gulax is synced with your Hudumika workspace ({company?.name ?? "Workspace"}) — customers, vehicles, job cards and FinOps invoicing share one ledger.
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8 }}>
+            {can(role, "view:billing") && <div style={{ display: "flex", gap: 8 }}>
               <Link href="/dashboard/billing" className="g-btn g-btn-outline">Usage Details</Link>
               <a href={`${hudumikaUrl}/workspace/billing`} className="g-btn g-btn-primary">Manage in Hudumika</a>
-            </div>
+            </div>}
           </div>
           {ov && (() => {
             const active = Math.max(1, ov.stats.activeJobs)

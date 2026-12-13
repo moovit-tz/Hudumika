@@ -23,6 +23,7 @@ const CustomerConnectedApps = React.lazy(() => import('../pages/mcp/CustomerConn
 const CustomerSupport = React.lazy(() => import('../pages/CustomerSupport.js').then(m => ({ default: m.CustomerSupport })));
 const Chat = React.lazy(() => import('../pages/Chat.js').then(m => ({ default: m.Chat })));
 const McpAuthorize = React.lazy(() => import('../pages/mcp/McpAuthorize.js').then(m => ({ default: m.McpAuthorize })));
+const OndiAuthorize = React.lazy(() => import('../pages/OndiAuthorize.js').then(m => ({ default: m.default })));
 const UserProfile = React.lazy(() => import('../pages/UserProfile.js').then(m => ({ default: m.UserProfile })));
 const ShipmentDetail = React.lazy(() => import('../pages/ShipmentDetail.js').then(m => ({ default: m.ShipmentDetail })));
 const CompliancePage = React.lazy(() => import('../pages/CompliancePage.js').then(m => ({ default: m.CompliancePage })));
@@ -114,6 +115,7 @@ export const CustomerPortalShell: React.FC = () => {
             <Route path="/support"         element={<CustomerSupport />} />
             <Route path="/chat"            element={<Chat />} />
             <Route path="/mcp/authorize"   element={<McpAuthorize />} />
+            <Route path="/ondi/authorize"  element={<OndiAuthorize />} />
             <Route element={<PageLayout />}>
               <Route path="/profile" element={<UserProfile />} />
               <Route path="/connected-apps" element={<CustomerConnectedApps />} />

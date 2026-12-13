@@ -7,7 +7,7 @@ import { fm } from "../_call"
 
 const label = (s: string) => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())
 
-export function NewApplicationForm({ customers, assetClasses }: { customers: { id: string; name: string }[]; assetClasses: string[] }) {
+export function NewApplicationForm({ customers, assetClasses, defaults = {} }: { customers: { id: string; name: string }[]; assetClasses: string[]; defaults?: { cash_price?: string; deposit?: string; term?: string; currency?: string } }) {
   const router = useRouter()
   const key = useRef(crypto.randomUUID())
   const [busy, setBusy] = useState(false)
@@ -43,10 +43,10 @@ export function NewApplicationForm({ customers, assetClasses }: { customers: { i
           <select name="asset_class" className="g-input" defaultValue="car">{assetClasses.map(a => <option key={a} value={a}>{label(a)}</option>)}</select></label>
       </div>
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-        {field("currency", "Currency", { required: true, defaultValue: "TZS", pattern: "[A-Za-z]{3}", maxLength: 3 })}
-        {field("cash_price", "Cash price", { required: true, type: "number", min: "1", step: "any" })}
-        {field("deposit", "Deposit", { required: true, type: "number", min: "0", step: "any", defaultValue: "0" })}
-        {field("term", "Term wanted (months)", { required: true, type: "number", min: "1", max: "360", step: "1", defaultValue: "36" })}
+        {field("currency", "Currency", { required: true, defaultValue: defaults.currency ?? "TZS", pattern: "[A-Za-z]{3}", maxLength: 3 })}
+        {field("cash_price", "Cash price", { required: true, type: "number", min: "1", step: "any", defaultValue: defaults.cash_price })}
+        {field("deposit", "Deposit", { required: true, type: "number", min: "0", step: "any", defaultValue: defaults.deposit ?? "0" })}
+        {field("term", "Term wanted (months)", { required: true, type: "number", min: "1", max: "360", step: "1", defaultValue: defaults.term ?? "36" })}
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
         <legend className="g-label" style={{ marginBottom: 8 }}>About the applicant (shared only with lenders the customer consents to)</legend>

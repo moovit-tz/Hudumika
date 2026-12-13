@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 async function post(path: string, body: unknown) {
   const r = await fetch(`/api/stock-trace/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -41,7 +42,7 @@ export function RecallActions({ id, manager, onShelf, batches, locations, anonym
         <form style={box} onSubmit={e => { const f = form(e); void run(`recalls/${id}/actions`, { kind: "unit_returned", qty: Number(f.get("qty")), batch_no: f.get("batch"),
           return_location_id: f.get("loc"), note: f.get("note") }, () => "Recorded; the unit is in quarantine.") }}>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Batch</span><select name="batch" className="g-input">{batches.map(b => <option key={b}>{b}</option>)}</select></label>
-          <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">How many</span><input name="qty" type="number" min="1" step="1" defaultValue={1} required className="g-input" /></label>
+          <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">How many</span><NumberInput name="qty" min="1" step="1" defaultValue={1} required className="g-input" /></label>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Brought to</span><select name="loc" className="g-input">{locations.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">From whom / which vehicle</span><input name="note" required minLength={3} maxLength={2000} className="g-input" /></label>
           <div><button className="g-btn g-btn-primary" disabled={busy}>Record return</button></div>

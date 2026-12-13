@@ -1,5 +1,5 @@
 /**
- * The seeded data-product catalogue (Gereji brief §8). Seeding creates
+ * The seeded data-product catalogue (Gulax brief §8). Seeding creates
  * proposals only: each still needs rights approval by a second person, a
  * saved commercial definition, passing checks, review and publication.
  * Prices are list prices in USD per 12-month entitlement; a publisher can

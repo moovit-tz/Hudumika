@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * Vehicle-finance marketplace (Hudumika /v1/gereji/finance-market). The dealer originates an application with the
+ * Vehicle-finance marketplace (Hudumika /v1/gulax/finance-market). The dealer originates an application with the
  * customer's consent; verified lenders it is authorised with review it and make offers; one accepted offer becomes an
  * agreement that the lender pays out from its own lending ledger. See docs/gereji/FINANCE_MARKETPLACE.md.
  */
@@ -43,18 +43,12 @@ export type Product = {
 }
 export type DealerAuth = { id: string; provider_tenant_id: string; dealer_tenant_id: string; dealer_name: string; lender_name: string | null; status: string; max_amount: number | null; currency: string }
 
-const M = "/v1/gereji/finance-market"
+const M = "/v1/gulax/finance-market"
 export const listApplications = () => hudumika.get<{ applications: AppRow[] }>(`${M}/applications`).then(r => r.applications)
 export const getApplication = (id: string) => hudumika.get<AppDetail>(`${M}/applications/${id}`)
 export const getProvider = () => hudumika.get<{ provider: Provider | null }>(`${M}/provider`).then(r => r.provider)
 export const listProducts = () => hudumika.get<{ products: Product[] }>(`${M}/products`).then(r => r.products)
 export const listDealerAuths = () => hudumika.get<{ authorisations: DealerAuth[] }>(`${M}/dealers`).then(r => r.authorisations)
 
-export const APP_STATUS: Record<string, [string, string]> = {
-  draft: ["Draft", "g-badge-gray"], submitted: ["With lenders", "g-badge-yellow"], offer_accepted: ["Offer accepted", "g-badge-blue"], funded: ["Paid out", "g-badge-blue"],
-  handed_over: ["Handed over", "g-badge-green"], closed: ["Paid off", "g-badge-gray"], withdrawn: ["Withdrawn", "g-badge-gray"], expired: ["Expired", "g-badge-gray"],
-}
-export const STAGE_LABEL: Record<string, string> = {
-  contracted: "Contracted: conditions outstanding", conditions_met: "Conditions met: awaiting payout", disbursed: "Paid out to the dealer", dealer_received: "Dealer received the money",
-  handed_over: "Vehicle handed over", repaying: "Repaying", paid_off: "Paid off", released: "Ownership released", cancelled: "Cancelled", disbursement_failed: "Payout failed",
-}
+// Plain labels live in a browser-safe module so client components can use them too.
+export { APP_STATUS, STAGE_LABEL } from "./finance-market-labels"

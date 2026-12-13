@@ -49,6 +49,8 @@ export async function crmTasksRoutes(fastify: FastifyInstance) {
           'u.name as assignee_name',
         ])
         .where('t.tenant_id', '=', tenantId)
+        // Gulax supplier tasks (migration 1011) share this table; CRM shows only its own subjects.
+        .where('t.subject_type', 'in', ['deal', 'lead'])
         .orderBy('t.due_at', 'asc')
         .orderBy('t.created_at', 'asc');
       if (q.subject_type) query = query.where('t.subject_type', '=', q.subject_type);
@@ -118,13 +120,13 @@ export async function crmTasksRoutes(fastify: FastifyInstance) {
       await assertCrmReferencesInTenant(trx, tenantId, [{ table: 'users', id: b.assigned_to }]);
       const existing = await trx.selectFrom('crm_tasks')
         .select(['id', 'subject_type', 'subject_id', 'title', 'done'])
-        .where('id', '=', id).where('tenant_id', '=', tenantId).executeTakeFirst();
+        .where('id', '=', id).where('tenant_id', '=', tenantId).where('subject_type', 'in', ['deal', 'lead']).executeTakeFirst();
       if (!existing) return null;
       await trx.updateTable('crm_tasks').set(patch as any)
         .where('id', '=', id).where('tenant_id', '=', tenantId).execute();
       if (b.done === true && !existing.done) {
         await logCrmActivity(trx, {
-          tenantId, subjectType: existing.subject_type, subjectId: existing.subject_id,
+          tenantId, subjectType: existing.subject_type as 'deal' | 'lead', subjectId: existing.subject_id,
           type: 'task_done', body: `Task completed: ${existing.title}`,
           meta: { task_id: id },
           actorId: request.user.sub, actorName: request.user.name,
@@ -142,7 +144,7 @@ export async function crmTasksRoutes(fastify: FastifyInstance) {
     const tenantId = request.user.tenant_id;
     await withTenant(tenantId, trx =>
       trx.deleteFrom('crm_tasks')
-        .where('id', '=', id).where('tenant_id', '=', tenantId).execute()
+        .where('id', '=', id).where('tenant_id', '=', tenantId).where('subject_type', 'in', ['deal', 'lead']).execute()
     );
     return reply.status(204).send();
   });

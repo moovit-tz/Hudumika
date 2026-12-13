@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Company = {
   id: string
@@ -39,7 +40,7 @@ export function SettingsForm({ company }: { company: Company | undefined }) {
   return (
     <div className="g-card" id="company">
       <div className="g-card-header"><span className="g-card-title">Company Settings</span></div>
-      {saved && <div style={{ background: "#e6f9f0", border: "1px solid #6ee7b7", borderRadius: 6, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: "var(--st-green)" }}>Settings saved successfully.</div>}
+      {saved && <div style={{ background: "#e6f9f0", border: "1px solid #e4e1da", borderRadius: 6, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: "var(--st-green)" }}>Settings saved successfully.</div>}
       {error && <div style={{ background: "var(--st-red-bg)", border: "1px solid #fca5a5", borderRadius: 6, padding: "10px 14px", marginBottom: 16, fontSize: 13, color: "var(--st-red)" }}>{error}</div>}
       <form onSubmit={handleSubmit}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
@@ -63,7 +64,7 @@ export function SettingsForm({ company }: { company: Company | undefined }) {
           </div>
           <div className="g-form-group">
             <label className="g-label">Tax Rate (%)</label>
-            <input className="g-input" name="taxRate" type="number" step="0.1" min="0" max="100" defaultValue={company?.taxRate} />
+            <NumberInput className="g-input" name="taxRate" step="0.1" min="0" max="100" defaultValue={company?.taxRate} />
           </div>
           <div className="g-form-group">
             <label className="g-label">Country</label>

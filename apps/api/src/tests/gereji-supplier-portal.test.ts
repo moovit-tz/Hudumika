@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
 
-// Gereji supplier portal (migration 960). FIXTURES: disposable tenants, a "FIXTURE" supplier.
+// Gulax supplier portal (migration 960). FIXTURES: disposable tenants, a "FIXTURE" supplier.
 
 let a: TestTenant, b: TestTenant;
 let supplier: string, token: string, listing: string;

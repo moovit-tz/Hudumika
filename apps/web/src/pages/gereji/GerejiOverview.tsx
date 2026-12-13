@@ -53,10 +53,10 @@ export function GerejiOverview() {
 
   useEffect(() => {
     Promise.all([
-      apiFetch('/v1/gereji/vehicles').catch(() => ({ vehicles: [] })),
-      apiFetch('/v1/gereji/job-cards').catch(() => ({ jobCards: [] })),
-      apiFetch('/v1/gereji/estimates').catch(() => ({ estimates: [] })),
-      apiFetch('/v1/gereji/warranty').catch(() => ({ claims: [] })),
+      apiFetch('/v1/gulax/vehicles').catch(() => ({ vehicles: [] })),
+      apiFetch('/v1/gulax/job-cards').catch(() => ({ jobCards: [] })),
+      apiFetch('/v1/gulax/estimates').catch(() => ({ estimates: [] })),
+      apiFetch('/v1/gulax/warranty').catch(() => ({ claims: [] })),
     ]).then(([v, j, e, w]) => {
       const liveVehicles: Vehicle[] = v.vehicles ?? [];
       const liveJobs: JobCard[] = j.jobCards ?? [];
@@ -105,7 +105,7 @@ export function GerejiOverview() {
       icon: 'clipboard',
       color: 'var(--teal)',
       status: 'Active',
-      path: '/gereji/job-cards',
+      path: '/gulax/job-cards',
       stat: `${openJobs.length} open jobs`,
     },
     {
@@ -114,7 +114,7 @@ export function GerejiOverview() {
       icon: 'package',
       color: 'var(--blue)',
       status: 'Active',
-      path: '/gereji/anga/aog',
+      path: '/gulax/anga/aog',
       stat: 'Parts & AOG Desk',
     },
     {
@@ -123,7 +123,7 @@ export function GerejiOverview() {
       icon: 'shield',
       color: 'var(--green)',
       status: 'Active',
-      path: '/gereji/insurance',
+      path: '/gulax/insurance',
       stat: `${activeClaims} open claims`,
     },
     {
@@ -153,10 +153,10 @@ export function GerejiOverview() {
         subtitle="Unified garage operations, estimates, after-sales claims and ANGA aviation parts inside Hudumika."
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="outline" onClick={() => navigate('/gereji/estimates')}>
+            <Button variant="outline" onClick={() => navigate('/gulax/estimates')}>
               <Icon name="fileText" size={14} /> New Estimate
             </Button>
-            <Button onClick={() => navigate('/gereji/job-cards')}>
+            <Button onClick={() => navigate('/gulax/job-cards')}>
               <Icon name="plus" size={14} /> New Job Card
             </Button>
           </div>
@@ -165,7 +165,7 @@ export function GerejiOverview() {
 
       <GerejiDemoBanner visible={isDemo} entityLabel="workshop & fleet overview metrics" />
 
-      {/* Standalone Gereji Welcome Strip — Beautified Buildora Style */}
+      {/* Standalone Gulax Welcome Strip — Beautified Buildora Style */}
       <div className="g-hero-card">
         <div>
           <div className="g-hero-status">
@@ -181,10 +181,10 @@ export function GerejiOverview() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="outline" size="sm" onClick={() => navigate('/gereji/vehicles')}>
+          <Button variant="outline" size="sm" onClick={() => navigate('/gulax/vehicles')}>
             <Icon name="truck" size={14} /> Fleet Registry
           </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate('/gereji/anga/aog')}>
+          <Button variant="outline" size="sm" onClick={() => navigate('/gulax/anga/aog')}>
             <Icon name="alertTriangle" size={14} /> ANGA AOG Desk
           </Button>
         </div>
@@ -232,7 +232,7 @@ export function GerejiOverview() {
         ]}
       />
 
-      {/* 4 Standalone Gereji Service Modules */}
+      {/* 4 Standalone Gulax Service Modules */}
       <div className="g-module-grid">
         {modules.map((m) => (
           <button
@@ -268,7 +268,7 @@ export function GerejiOverview() {
         <SectionCard
           title="Active Workshop Floor"
           action={
-            <Button variant="ghost" size="sm" onClick={() => navigate('/gereji/job-cards')}>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/gulax/job-cards')}>
               View all <Icon name="chevronRight" size={14} />
             </Button>
           }
@@ -286,7 +286,7 @@ export function GerejiOverview() {
                 {jobCards.slice(0, 5).map((j) => {
                   const veh = vehicles.find((v) => v.id === j.vehicle_id);
                   return (
-                    <tr key={j.id} style={{ cursor: 'pointer' }} onClick={() => navigate('/gereji/job-cards')}>
+                    <tr key={j.id} style={{ cursor: 'pointer' }} onClick={() => navigate('/gulax/job-cards')}>
                       <td style={TD}>
                         <span className="g-plate">{veh ? veh.registration : j.vehicle_id.slice(0, 8)}</span>
                         {veh?.make && <div className="g-subtext">{veh.make} {veh.model ?? ''}</div>}
@@ -345,7 +345,7 @@ export function GerejiOverview() {
       <SectionCard
         title="Recent Repair Estimates"
         action={
-          <Button variant="ghost" size="sm" onClick={() => navigate('/gereji/estimates')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/gulax/estimates')}>
             All estimates <Icon name="chevronRight" size={14} />
           </Button>
         }
@@ -363,7 +363,7 @@ export function GerejiOverview() {
               {estimates.slice(0, 6).map((e) => {
                 const veh = e.vehicle_id ? vehicles.find((v) => v.id === e.vehicle_id) : null;
                 return (
-                  <tr key={e.id} style={{ cursor: 'pointer' }} onClick={() => navigate('/gereji/estimates')}>
+                  <tr key={e.id} style={{ cursor: 'pointer' }} onClick={() => navigate('/gulax/estimates')}>
                     <td style={{ ...TD, fontWeight: 600 }} className="g-mono">{e.estimate_number}</td>
                     <td style={TD}>
                       {veh ? <span className="g-plate">{veh.registration}</span> : '—'}

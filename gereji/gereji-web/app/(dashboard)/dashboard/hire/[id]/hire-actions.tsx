@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Account = { code: string; name: string }
 type Props = { id: string; status: string; basis: string; currency: string; agreedEnd: string; manager: boolean; accounts: Account[]; depositDue: number; meter: number }
@@ -59,7 +60,7 @@ export function HireActions({ id, status, basis, currency, agreedEnd, manager, a
 
       {panel === "deposit" && (
         <form style={box} onSubmit={e => { const d = f(e); void send("deposit", { amount: num(d.get("amount")), received_into: d.get("into"), reference: d.get("reference") || undefined, request_key: key }) }}>
-          <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount ({currency})</span><input name="amount" type="number" min="0.01" step="0.01" required defaultValue={depositDue || undefined} className="g-input" /></label>
+          <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount ({currency})</span><NumberInput name="amount" min="0.01" step="0.01" required defaultValue={depositDue || undefined} className="g-input" /></label>
           {account("into", "Received into")}
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Receipt number</span><input name="reference" maxLength={100} className="g-input" /></label>
           <p className="g-td-sm" style={{ margin: 0 }}>Held as a liability until settlement; it is not income.</p>
@@ -69,7 +70,7 @@ export function HireActions({ id, status, basis, currency, agreedEnd, manager, a
       {panel === "out" && (
         <form style={box} onSubmit={e => { const d = f(e); void send("out", { out_at: iso(d.get("at")), out_meter: num(d.get("meter")), without_deposit_reason: d.get("why") || undefined }) }}>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Handed over at</span><input name="at" type="datetime-local" required defaultValue={localInput(new Date())} className="g-input" /></label>
-          {meterHire && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Hour meter now</span><input name="meter" type="number" min="0" step="0.1" required defaultValue={meter} className="g-input" /></label>}
+          {meterHire && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Hour meter now</span><NumberInput name="meter" min="0" step="0.1" required defaultValue={meter} className="g-input" /></label>}
           {depositDue > 0 && manager && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Release without the full deposit because…</span><input name="why" maxLength={500} className="g-input" /></label>}
           {depositDue > 0 && !manager && <p className="g-td-sm" style={{ margin: 0, color: "var(--st-red)" }}>{currency} {depositDue.toLocaleString()} of the deposit is still due; only a manager can release it without.</p>}
           {actionsRow("Hand over")}
@@ -85,7 +86,7 @@ export function HireActions({ id, status, basis, currency, agreedEnd, manager, a
       {panel === "return" && (
         <form style={box} onSubmit={e => { const d = f(e); void send("return", { returned_at: iso(d.get("at")), return_meter: num(d.get("meter")), condition: d.get("condition") || undefined }) }}>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Returned at</span><input name="at" type="datetime-local" required defaultValue={localInput(new Date())} className="g-input" /></label>
-          {meterHire && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Hour meter now</span><input name="meter" type="number" min="0" step="0.1" required className="g-input" /></label>}
+          {meterHire && <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Hour meter now</span><NumberInput name="meter" min="0" step="0.1" required className="g-input" /></label>}
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Condition</span><textarea name="condition" rows={2} maxLength={2000} className="g-input" /></label>
           {actionsRow("Check in")}
         </form>)}
@@ -93,7 +94,7 @@ export function HireActions({ id, status, basis, currency, agreedEnd, manager, a
       {panel === "damage" && (
         <form style={box} onSubmit={e => { const d = f(e); void send("damage", { description: d.get("description"), amount: num(d.get("amount")) ?? 0, decision: d.get("decision"), reason: d.get("reason") || undefined }) }}>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">What&apos;s damaged</span><input name="description" required minLength={3} maxLength={1000} className="g-input" /></label>
-          <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Repair cost ({currency})</span><input name="amount" type="number" min="0" step="0.01" required className="g-input" /></label>
+          <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Repair cost ({currency})</span><NumberInput name="amount" min="0" step="0.01" required className="g-input" /></label>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Decision</span>
             <select name="decision" className="g-input" defaultValue="charge"><option value="charge">Charge the customer</option>{manager && <option value="waive">Waive (manager)</option>}</select></label>
           <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Reason (required to waive)</span><input name="reason" maxLength={500} className="g-input" /></label>

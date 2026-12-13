@@ -16,9 +16,11 @@ export type JobItem = {
   id: string; number: string; status: string; priority: string
   description: string | null; mileageIn: number | null
   checkinAt: string | null; createdAt: string | null
-  plate: string | null; make: string | null; model: string | null
-  customerName: string | null; customerPhone: string | null
-  mechanicName: string | null
+  vehicleId?: string | null; plate: string | null; make: string | null; model: string | null
+  customerId?: string | null; customerName: string | null; customerPhone: string | null
+  assignedToId?: string | null; mechanicName: string | null
+  invoiceId?: string | null
+  nextServiceDate?: string | null; nextServiceKm?: number | null
 }
 
 const STAGES = [
@@ -51,6 +53,16 @@ function fmtDate(d: string | null) {
   return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
 }
 
+/** "in 12 days" / "today" / "3 days late" for a yyyy-mm-dd next-service date. */
+function dueIn(d: string): { text: string; late: boolean } {
+  const due = new Date(`${d}T00:00:00`)
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const days = Math.round((due.getTime() - today.getTime()) / 86400000)
+  if (days === 0) return { text: "today", late: false }
+  if (days < 0) return { text: `${-days} day${days === -1 ? "" : "s"} late`, late: true }
+  return { text: `in ${days} day${days === 1 ? "" : "s"}`, late: false }
+}
+
 function elapsed(d: string | null) {
   if (!d) return ""
   const mins = Math.floor((Date.now() - new Date(d).getTime()) / 60000)
@@ -78,14 +90,12 @@ function CardModal({ job, onClose, onStatusChange }: {
   onStatusChange: (id: string, status: string) => void
 }) {
   const [busy, setBusy] = useState(false)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  }, [onClose])
 
   async function handleStatus(colId: string) {
     if (job.status === colId) return
@@ -115,8 +125,17 @@ function CardModal({ job, onClose, onStatusChange }: {
 
         <div className="kb-modal-title-row">
           <h2 className="kb-modal-title">
-            {vehicleTitle}
-            {job.plate && <span className="kb-modal-plate"> — {job.plate}</span>}
+            {job.vehicleId ? (
+              <Link href={`/dashboard/vehicles/${job.vehicleId}`} style={{ color: "inherit", textDecoration: "none" }}>
+                {vehicleTitle}
+                {job.plate && <span className="kb-modal-plate"> — {job.plate}</span>}
+              </Link>
+            ) : (
+              <>
+                {vehicleTitle}
+                {job.plate && <span className="kb-modal-plate"> — {job.plate}</span>}
+              </>
+            )}
           </h2>
           <div className="kb-modal-chips">
             <span className="kb-priority" data-p={job.priority}>{job.priority}</span>
@@ -126,12 +145,34 @@ function CardModal({ job, onClose, onStatusChange }: {
 
         <div className="kb-modal-body">
           <div className="kb-modal-main">
+            {job.customerName && (
+              <div className="kb-modal-section">
+                <div className="kb-modal-sec-label"><User size={12} /> Customer</div>
+                <div className="kb-modal-member">
+                  <div className="kb-mechanic-av">{initials(job.customerName)}</div>
+                  <div>
+                    {job.customerId ? (
+                      <Link href={`/dashboard/customers/${job.customerId}`} style={{ fontWeight: 600, color: "inherit" }}>
+                        {job.customerName}
+                      </Link>
+                    ) : (
+                      <strong>{job.customerName}</strong>
+                    )}
+                    {job.customerPhone && (
+                      <div style={{ fontSize: 12, color: "var(--g-text-muted)" }}>
+                        <a href={`tel:${job.customerPhone}`} style={{ color: "inherit" }}>{job.customerPhone}</a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
             {job.mechanicName && (
               <div className="kb-modal-section">
                 <div className="kb-modal-sec-label"><User size={12} /> Assigned Mechanic</div>
                 <div className="kb-modal-member">
                   <div className="kb-mechanic-av">{initials(job.mechanicName)}</div>
-                  <span>{job.mechanicName}</span>
+                  <Link href="/dashboard/team" style={{ color: "inherit", fontWeight: 500 }}>{job.mechanicName}</Link>
                 </div>
               </div>
             )}
@@ -162,7 +203,12 @@ function CardModal({ job, onClose, onStatusChange }: {
             <div className="kb-modal-side-card">
               <div className="kb-modal-side-label"><Car size={11} /> Vehicle</div>
               <dl className="kb-modal-dl">
-                {job.plate && <><dt>Plate</dt><dd>{job.plate}</dd></>}
+                {job.plate && (
+                  <>
+                    <dt>Plate</dt>
+                    <dd>{job.vehicleId ? <Link href={`/dashboard/vehicles/${job.vehicleId}`}>{job.plate}</Link> : job.plate}</dd>
+                  </>
+                )}
                 {job.model && <><dt>Model</dt><dd>{job.make} {job.model}</dd></>}
                 {job.mileageIn != null && <><dt>Mileage</dt><dd>{job.mileageIn.toLocaleString()} km</dd></>}
               </dl>
@@ -170,9 +216,16 @@ function CardModal({ job, onClose, onStatusChange }: {
 
             <div className="kb-modal-side-card">
               <div className="kb-modal-side-label">Actions</div>
-              <Link href={`/dashboard/jobcards/${job.id}`} className="kb-modal-open-btn">
-                <ExternalLink size={13} /> Open Full Job Card
-              </Link>
+              <div style={{ display: "grid", gap: 6 }}>
+                <Link href={`/dashboard/jobcards/${job.id}`} className="kb-modal-open-btn">
+                  <ExternalLink size={13} /> Open Full Job Card
+                </Link>
+                {job.invoiceId && (
+                  <Link href={`/dashboard/invoices/${job.invoiceId}`} className="kb-modal-open-btn">
+                    <ExternalLink size={13} /> Open Linked Invoice
+                  </Link>
+                )}
+              </div>
             </div>
           </aside>
         </div>
@@ -224,6 +277,7 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
   useEffect(() => {
     function onFilter(e: Event) {
       setSearch(String((e as CustomEvent).detail ?? ""))
+      setPage(1)
     }
     window.addEventListener("gereji:filter-query", onFilter)
     return () => window.removeEventListener("gereji:filter-query", onFilter)
@@ -258,10 +312,6 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
   const safePage = Math.min(page, totalPages)
   const startIdx = (safePage - 1) * pageSize
   const pageItems = filtered.slice(startIdx, startIdx + pageSize)
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, filterPriority, filterStatus, pageSize])
 
   function clearFilters() {
     setSearch("")
@@ -319,7 +369,7 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
               key={k.key || "all"}
               type="button"
               className={`jc-kpi-pill${active ? " is-active" : ""}`}
-              onClick={() => setFilterStatus(active && k.key !== "" ? "" : k.key)}
+              onClick={() => { setFilterStatus(active && k.key !== "" ? "" : k.key); setPage(1) }}
             >
               <span className="jc-kpi-val">{k.val}</span>
               <span className="jc-kpi-label">{k.label}</span>
@@ -342,16 +392,17 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
               )}
             </div>
           ) : (
-            <table className="g-table jc-list-table">
+            <table className="jc-list-table">
               <colgroup>
                 <col style={{ width: "11%" }} />
-                <col style={{ width: "23%" }} />
-                <col style={{ width: "18%" }} />
-                <col style={{ width: "21%" }} />
-                <col style={{ width: "9%" }} />
-                <col style={{ width: "10%" }} />
+                <col style={{ width: "19%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "15%" }} />
                 <col style={{ width: "8%" }} />
-                <col style={{ width: "52px" }} />
+                <col style={{ width: "10%" }} />
+                <col style={{ width: "9%" }} />
+                <col style={{ width: "9%" }} />
+                <col style={{ width: "4%" }} />
               </colgroup>
               <thead>
                 <tr>
@@ -362,6 +413,7 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                   <th>Priority</th>
                   <th>Status</th>
                   <th>Check-in</th>
+                  <th>Next service</th>
                   <th style={{ textAlign: "right" }}><span className="g-sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -374,30 +426,64 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                         <Link href={`/dashboard/jobcards/${job.id}`} className="jc-number-link">
                           {job.number}
                         </Link>
+                        {job.invoiceId && (
+                          <Link href={`/dashboard/invoices/${job.invoiceId}`} className="jc-mech-link" title="Open linked invoice">
+                            Invoice
+                          </Link>
+                        )}
                       </td>
                       <td>
-                        <div className="jc-vehicle-cell">
-                          <div className="jc-vehicle-logo-wrap">
-                            {logo
-                              ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
-                              : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
+                        {job.vehicleId ? (
+                          <Link href={`/dashboard/vehicles/${job.vehicleId}`} className="jc-vehicle-cell jc-entity-link" title={`View vehicle ${job.plate ?? ""}`}>
+                            <div className="jc-vehicle-logo-wrap">
+                              {logo
+                                ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
+                                : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
+                            </div>
+                            <div className="jc-vehicle-text">
+                              <span className="jc-plate">{job.plate ?? "No plate"}</span>
+                              <span className="jc-makemodel">
+                                {[job.make, job.model].filter(Boolean).join(" ") || "—"}
+                                {job.mileageIn != null ? ` · ${job.mileageIn.toLocaleString()} km` : ""}
+                              </span>
+                            </div>
+                          </Link>
+                        ) : (
+                          <div className="jc-vehicle-cell">
+                            <div className="jc-vehicle-logo-wrap">
+                              {logo
+                                ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
+                                : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
+                            </div>
+                            <div className="jc-vehicle-text">
+                              <span className="jc-plate">{job.plate ?? "No plate"}</span>
+                              <span className="jc-makemodel">
+                                {[job.make, job.model].filter(Boolean).join(" ") || "—"}
+                                {job.mileageIn != null ? ` · ${job.mileageIn.toLocaleString()} km` : ""}
+                              </span>
+                            </div>
                           </div>
-                          <div className="jc-vehicle-text">
-                            <span className="jc-plate">{job.plate ?? "No plate"}</span>
-                            <span className="jc-makemodel">
-                              {[job.make, job.model].filter(Boolean).join(" ") || "—"}
-                              {job.mileageIn != null ? ` · ${job.mileageIn.toLocaleString()} km` : ""}
-                            </span>
-                          </div>
-                        </div>
+                        )}
                       </td>
                       <td>
-                        <div className="jc-customer" title={job.customerName ?? ""}>{job.customerName ?? "Walk-in"}</div>
-                        {job.mechanicName
-                          ? <div className="jc-mech-sub">Tech: {job.mechanicName}</div>
-                          : job.customerPhone && <div className="jc-mech-sub">{job.customerPhone}</div>}
+                        {job.customerId && job.customerName ? (
+                          <Link href={`/dashboard/customers/${job.customerId}`} className="jc-customer jc-entity-link" title={`View customer ${job.customerName}`}>
+                            {job.customerName}
+                          </Link>
+                        ) : (
+                          <div className="jc-customer" title={job.customerName ?? ""}>{job.customerName ?? "Walk-in"}</div>
+                        )}
+                        {job.mechanicName ? (
+                          <Link href="/dashboard/team" className="jc-mech-sub jc-mech-link">Tech: {job.mechanicName}</Link>
+                        ) : job.customerPhone && (
+                          <a href={`tel:${job.customerPhone}`} className="jc-mech-sub jc-mech-link">{job.customerPhone}</a>
+                        )}
                       </td>
-                      <td className="jc-desc" title={job.description ?? ""}>{job.description ?? "—"}</td>
+                      <td className="jc-desc" title={job.description ?? ""}>
+                        <Link href={`/dashboard/jobcards/${job.id}`} className="jc-entity-link jc-desc-link">
+                          {job.description ?? "—"}
+                        </Link>
+                      </td>
                       <td>
                         <span className={`g-badge ${PRIORITY_BADGE[job.priority] ?? "g-badge-gray"}`}>{job.priority}</span>
                       </td>
@@ -412,6 +498,21 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                         </button>
                       </td>
                       <td className="jc-date">{fmtDate(job.checkinAt || job.createdAt)}</td>
+                      <td className="jc-date">
+                        {job.nextServiceDate ? (() => {
+                          const due = dueIn(job.nextServiceDate)
+                          return (
+                            <span className="jc-next">
+                              <span className="jc-next-day">{fmtDate(job.nextServiceDate)}</span>
+                              <span className={`jc-next-sub${due.late ? " is-late" : ""}`}>{due.text}{job.nextServiceKm != null ? ` · ${job.nextServiceKm.toLocaleString("en-GB")} km` : ""}</span>
+                            </span>
+                          )
+                        })() : job.nextServiceKm != null ? (
+                          <span className="jc-next"><span className="jc-next-day">{job.nextServiceKm.toLocaleString("en-GB")} km</span></span>
+                        ) : (
+                          <Link href={`/dashboard/jobcards/${job.id}/edit`} className="jc-next-set">Set date</Link>
+                        )}
+                      </td>
                       <td style={{ textAlign: "right" }}>
                         <JobCardActions jobId={job.id} jobNumber={job.number} />
                       </td>

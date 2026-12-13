@@ -5,7 +5,7 @@
 // identities, since those are what a real tester actually clicks. Ondi's
 // `sub` claim IS this users.id (see ondi-oauth.routes.ts's claimsForUser),
 // so this script's only job is to resolve and print the real ids Tuma's,
-// LexCore's, Gereji's and Stride's own seed-qa-sso scripts link against —
+// LexCore's, Gulax's and Stride's own seed-qa-sso scripts link against —
 // hardcoded there as constants, because every app's own script needs them
 // independent of whether this one has run first.
 //
@@ -20,7 +20,7 @@ import { env } from '../config/env.js';
 
 // Must match Login.tsx's DEMO_ACCOUNTS exactly.
 const SUPER_ADMIN_EMAIL = 'viden@optin.co.tz';   // linked across ALL standalone apps
-const MANAGER_EMAIL = 'manager@msomi.co';        // linked in Tuma/LexCore/Stride; deliberately NOT linked in Gereji
+const MANAGER_EMAIL = 'manager@msomi.co';        // linked in Tuma/LexCore/Stride; deliberately NOT linked in Gulax
 
 function assertLocalDestination() {
   if (env.APP_ENV === 'production') {

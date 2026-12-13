@@ -1,14 +1,19 @@
 import "./yard.css"
 import Link from "next/link"
-import { MapPin, Settings2, Droplets } from "lucide-react"
+import { MapPin } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { listBranches } from "@/lib/data/branches"
-import { getBoard, getSpaces } from "@/lib/data/yard"
+import { getBoard, getSpaces, getTariffs, getWashServices } from "@/lib/data/yard"
 import { YardBoard } from "./yard-board"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Yard & wash" }
+export const metadata = buildPageMetadata({
+  title: "Yard & wash",
+  description: "Yard & wash management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  index: false,
+})
 
 export default async function YardPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   const { branch } = await searchParams
@@ -33,22 +38,28 @@ export default async function YardPage({ searchParams }: { searchParams: Promise
     )
   }
 
-  const [board, spaces] = await Promise.all([getBoard(current.id), getSpaces(current.id)])
+  const [board, spaces, tariffs, washServices] = await Promise.all([
+    getBoard(current.id),
+    getSpaces(current.id),
+    getTariffs(current.id).catch(() => []),
+    getWashServices(current.id).catch(() => []),
+  ])
+
   return (
     <>
       <Header title="Yard & wash" />
-      <main className="yard-screen">
-        <header className="yard-heading">
-          <div><h1>Yard <em>&amp; wash</em></h1><small>{current.name}</small></div>
-          <div className="yard-actions">
-            {branches.length > 1 && <form action="/dashboard/yard"><select name="branch" defaultValue={current.id} aria-label="Branch">
-              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select><button type="submit">Switch</button></form>}
-            <Link href={`/dashboard/yard/wash?branch=${current.id}`}><Droplets size={15}/> Book wash</Link>
-            {isManager && <Link aria-label="Yard setup" title="Yard setup" href={`/dashboard/yard/setup?branch=${current.id}`}><Settings2 size={16}/></Link>}
-            <Link className="yard-primary" href={`/dashboard/yard/check-in?branch=${current.id}`}>Check in</Link>
-          </div>
-        </header>
-        <YardBoard key={current.id} board={board} spaces={spaces} />
+      <main className="g-main">
+        <YardBoard
+          key={current.id}
+          branchId={current.id}
+          branchName={current.name}
+          branches={branches.map(b => ({ id: b.id, name: b.name }))}
+          board={board}
+          spaces={spaces}
+          tariffs={tariffs}
+          washServices={washServices}
+          isManager={isManager}
+        />
       </main>
     </>
   )

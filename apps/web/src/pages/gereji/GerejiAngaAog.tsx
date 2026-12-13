@@ -62,8 +62,8 @@ export function GerejiAngaAog() {
 
   const reload = useCallback(() => {
     Promise.all([
-      apiFetch('/v1/gereji/anga/aog-cases').catch(() => ({ cases: [] })),
-      apiFetch('/v1/gereji/anga/customers').catch(() => ({ customers: [] })),
+      apiFetch('/v1/gulax/anga/aog-cases').catch(() => ({ cases: [] })),
+      apiFetch('/v1/gulax/anga/customers').catch(() => ({ customers: [] })),
     ]).then(([a, c]) => {
       const liveCases: AogCase[] = a.cases ?? [];
       const liveCust: Customer[] = c.customers ?? [];
@@ -90,7 +90,7 @@ export function GerejiAngaAog() {
   async function create() {
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/aog-cases', {
+      await apiFetch('/v1/gulax/anga/aog-cases', {
         method: 'POST',
         body: JSON.stringify({
           customer_id: customerId || undefined, aircraft_reg: aircraftReg.trim() || undefined, criticality,
@@ -117,7 +117,7 @@ export function GerejiAngaAog() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/aog-cases/${id}/advance`, { method: 'POST' });
+      await apiFetch(`/v1/gulax/anga/aog-cases/${id}/advance`, { method: 'POST' });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }
@@ -129,7 +129,7 @@ export function GerejiAngaAog() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/aog-cases/${id}/pause`, { method: 'POST', body: JSON.stringify({ reason: pauseReason }) });
+      await apiFetch(`/v1/gulax/anga/aog-cases/${id}/pause`, { method: 'POST', body: JSON.stringify({ reason: pauseReason }) });
       setPauseDialog(null);
       reload();
     } catch (e: any) { showAlert(e.message); }
@@ -141,7 +141,7 @@ export function GerejiAngaAog() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/aog-cases/${id}/resume`, { method: 'POST' });
+      await apiFetch(`/v1/gulax/anga/aog-cases/${id}/resume`, { method: 'POST' });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }

@@ -1663,7 +1663,7 @@ h1, h2, h3, h4, h5, h6,
 .ec-cat-card {
   background: var(--g-white); border-radius: 10px; box-shadow: var(--g-shadow-card);
   padding: 20px; display: flex; flex-direction: column; gap: 8px;
-  border-top: 4px solid var(--g-blue); transition: box-shadow 0.15s;
+  transition: box-shadow 0.15s;
 }
 .ec-cat-card:hover { box-shadow: var(--g-shadow-md); }
 .ec-cat-card-icon { font-size: 28px; }

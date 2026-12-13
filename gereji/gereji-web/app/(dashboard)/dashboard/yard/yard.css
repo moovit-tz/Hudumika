@@ -1,34 +1,626 @@
-.g-layout:has(.yard-screen) { height:100dvh; min-height:0; }
-.yard-screen { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; gap:12px; padding:6px 0 12px; color:var(--g-text); }
-.yard-heading,.yard-actions,.yard-actions form,.yard-panel header,.yard-panel footer,.yard-panel footer div { display:flex; align-items:center; gap:8px; }
-.yard-heading,.yard-panel header,.yard-panel footer { justify-content:space-between; }
-.yard-heading h1,.yard-panel h2 { margin:0; line-height:1.1; }
-.yard-heading h1 { font-size:clamp(22px,3vw,38px); letter-spacing:-.045em; }
-.yard-heading em { color:var(--g-brand); font-style:normal; }
-.yard-screen small { color:var(--g-text-muted); }
-.yard-actions { flex-wrap:wrap; }
-.yard-actions a,.yard-actions button,.yard-actions select,.yard-panel input,.yard-panel footer button { display:inline-flex; align-items:center; gap:6px; min-height:34px; border:1px solid var(--g-border); border-radius:8px; padding:4px 10px; background:var(--g-white); color:inherit; font:inherit; font-size:13px; text-decoration:none; }
-.yard-actions select { max-width:120px; }
-.yard-actions a.yard-primary { background:var(--g-brand); color:#191611; font-weight:700; }
-.yard-views { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
-.yard-views button { text-align:left; border:1px solid var(--g-border); background:var(--g-white); color:inherit; border-radius:12px; padding:8px 12px; display:grid; gap:2px; cursor:pointer; }
-.yard-views strong { font-size:clamp(18px,2vw,28px); line-height:1; }
-.yard-views span { font-size:12px; }
-.yard-views button[aria-pressed=true] { border-color:var(--g-brand); background:color-mix(in srgb,var(--g-brand) 12%,var(--g-white)); }
-.yard-panel { flex:1; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:10px; padding:14px; border:1px solid var(--g-border); border-radius:14px; background:var(--g-white); }
-.yard-panel h2 { font-size:18px; }
-.yard-panel input { width:min(45%,220px); }
-.yard-entries { min-height:0; display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); grid-auto-rows:76px; align-content:start; position:relative; }
-.yard-entry { min-width:0; display:grid; align-content:center; gap:2px; padding:5px 10px; border:1px solid var(--g-border); border-inline-start:3px solid var(--g-border); border-radius:8px; color:inherit; text-decoration:none; background:var(--g-bg); }
-.yard-entry[data-tone=free] { border-inline-start-color:#38a479; }
-.yard-entry[data-tone=occupied] { border-inline-start-color:var(--g-brand); }
-.yard-entry[data-tone=reserved] { border-inline-start-color:#7889c6; }
-.yard-entry[data-tone=blocked] { border-inline-start-color:#c85a55; }
-.yard-entry>* { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.yard-entry span,.yard-entry small,.yard-panel footer { font-size:12px; }
-.yard-empty { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:8px; color:var(--g-text-muted); }
-.yard-panel footer { border-top:1px solid var(--g-border); padding-top:6px; }
-.yard-panel footer button:disabled { opacity:.4; }
-.yard-panel footer div { flex-shrink:0; }
-@media(max-width:700px) { .yard-heading { align-items:flex-start; flex-direction:column; } .yard-screen { gap:7px; } .yard-panel { padding:9px; } .yard-views button { padding:7px 4px; } .yard-views span { font-size:11px; } }
-@media(max-height:520px) { .g-layout:has(.yard-screen) .vx-breadcrumb-bar { display:none; } .yard-screen { gap:4px; padding-block:2px; } .yard-heading { flex-direction:row; } .yard-views button { display:flex; align-items:center; gap:5px; } .yard-panel { padding:5px; gap:4px; } }
+/* ==========================================================================
+   Yard & Wash — Parkzone-inspired Bay Floor, Overview Gauge, Quick Assign /
+   Hourly Wash Booking & Live Parked Card (works in Classic & Atmosphere).
+   ========================================================================== */
+
+.yp-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  color: var(--g-text);
+}
+
+/* Top action strip docked cleanly */
+.yp-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.yp-branch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--g-text-muted);
+}
+
+.yp-branch-sel:not(#\#) {
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 32px 0 12px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+
+.yp-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yp-share-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px !important;
+  border-radius: 16px !important;
+}
+
+.yp-share-url {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--g-hover);
+  border: 1px solid var(--g-border);
+  font-size: 12.5px;
+  color: var(--g-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Main Asymmetric Grid (Parkzone Top Stage + Right Rail) ─────────────── */
+.yp-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.yp-floor-card:not(#\#) {
+  padding: 18px 20px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.yp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.yp-card-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--g-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.yp-view-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--g-hover);
+  border: 1px solid var(--g-border);
+}
+
+.yp-view-pill:not(#\#) {
+  height: 30px;
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text-muted) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transform: none !important;
+}
+
+.yp-view-pill.is-active:not(#\#) {
+  background: var(--g-text) !important;
+  color: var(--g-white) !important;
+}
+
+/* Zone Pills Row */
+.yp-zones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.yp-zone-pill:not(#\#) {
+  height: 38px;
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--g-border) !important;
+  background: var(--g-white) !important;
+  color: var(--g-text-muted) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yp-zone-pill.is-active:not(#\#) {
+  background: var(--g-brand) !important;
+  border-color: var(--g-brand) !important;
+  color: var(--g-brand-ink, #1f2733) !important;
+  font-weight: 700;
+}
+
+/* Recessed Floor Well with Car Bay Grid */
+.yp-bay-well {
+  flex: 1;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--g-field-bg, rgba(0, 0, 0, 0.025));
+  border: 1px solid var(--g-border);
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+}
+
+.yp-bay-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.yp-bay-slot:not(#\#) {
+  position: relative;
+  height: 118px;
+  padding: 8px 6px !important;
+  border-radius: 14px !important;
+  border: 1px dashed var(--g-border) !important;
+  background: var(--g-white) !important;
+  color: var(--g-text) !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transform: none !important;
+  transition: border-color .14s ease, background-color .14s ease, box-shadow .14s ease;
+}
+
+.yp-bay-slot:not(#\#):hover {
+  border-color: var(--g-text-muted) !important;
+}
+
+.yp-bay-slot.is-occupied:not(#\#) {
+  border-style: solid !important;
+}
+
+.yp-bay-slot.is-selected:not(#\#) {
+  border: 2px solid var(--g-brand) !important;
+  background: color-mix(in srgb, var(--g-brand) 9%, var(--g-white)) !important;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--g-brand) 45%, transparent) !important;
+}
+
+.yp-bay-slot.is-blocked:not(#\#) {
+  opacity: 0.55;
+  background: var(--g-hover) !important;
+}
+
+.yp-bay-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+  padding: 0 2px;
+}
+
+.yp-bay-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3f434b;
+}
+
+.yp-bay-dot.occupied { background: var(--g-brand); }
+.yp-bay-dot.reserved { background: #4a86c5; }
+.yp-bay-dot.blocked  { background: #d24b45; }
+
+.yp-bay-car {
+  width: 44px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  color: var(--g-text);
+}
+
+.yp-bay-plate {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  background: var(--g-hover);
+  padding: 2px 7px;
+  border-radius: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-bay-free-code {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+}
+
+.yp-bay-free-type {
+  font-size: 10.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Alternate list inside main card (On site / Wash Queue) */
+.yp-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.yp-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--g-white);
+  border: 1px solid var(--g-border);
+  text-decoration: none;
+  color: var(--g-text);
+}
+
+.yp-list-item:hover {
+  border-color: var(--g-text-muted);
+}
+
+/* ── Right Rail: Overview Gauge + Assign/Book Panel ────────────────────── */
+.yp-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.yp-overview-card:not(#\#),
+.yp-book-card:not(#\#) {
+  padding: 18px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.yp-seg-gauge {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  height: 36px;
+  align-items: stretch;
+}
+
+.yp-seg-bar {
+  border-radius: 999px;
+  background: var(--g-hover);
+  border: 1px solid var(--g-border);
+  transition: background-color .15s ease;
+}
+
+.yp-seg-bar.is-used {
+  background: var(--g-brand);
+  border-color: var(--g-brand);
+}
+
+.yp-seg-bar.is-reserved {
+  background: color-mix(in srgb, var(--g-brand) 48%, transparent);
+  border-color: color-mix(in srgb, var(--g-brand) 55%, transparent);
+}
+
+.yp-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.yp-mini-box {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--g-field-bg, var(--g-hover));
+  border: 1px solid var(--g-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.yp-mini-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-text);
+}
+
+.yp-mini-sub {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Booking & Assignment Card */
+.yp-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--g-hover);
+  border: 1px solid var(--g-border);
+}
+
+.yp-mode-tab:not(#\#) {
+  height: 34px;
+  min-height: 34px !important;
+  border-radius: 9px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text-muted) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transform: none !important;
+}
+
+.yp-mode-tab.is-active:not(#\#) {
+  background: var(--g-white) !important;
+  color: var(--g-text) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+}
+
+.yp-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.yp-field-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.yp-field-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+}
+
+.yp-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.yp-hour-btn:not(#\#) {
+  height: 34px;
+  min-height: 34px !important;
+  padding: 0 6px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--g-border) !important;
+  background: var(--g-white) !important;
+  color: var(--g-text) !important;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transform: none !important;
+}
+
+.yp-hour-btn.is-active:not(#\#) {
+  background: var(--g-brand) !important;
+  border-color: var(--g-brand) !important;
+  color: var(--g-brand-ink, #1f2733) !important;
+}
+
+/* ── Bottom 3-Card Row (Info + Current Parked + Bay Size Filter) ───────── */
+.yp-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(300px, 1.45fr) minmax(240px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.yp-bot-card:not(#\#) {
+  padding: 18px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.yp-info-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.yp-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--g-field-bg, var(--g-hover));
+  border: 1px solid var(--g-border);
+}
+
+.yp-info-row strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--g-text);
+}
+
+.yp-info-row span {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+}
+
+/* Current Parked Spotlight Card */
+.yp-parked-watermark {
+  position: absolute;
+  right: 120px;
+  bottom: -14px;
+  width: 84px;
+  opacity: 0.08;
+  pointer-events: none;
+  color: var(--g-text);
+}
+
+.yp-parked-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+
+.yp-parked-kv span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  margin-bottom: 2px;
+}
+
+.yp-parked-kv strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-parked-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+
+.yp-timer-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+}
+
+.yp-timer-val {
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--g-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-parked-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Vehicle Size Tiles */
+.yp-class-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1;
+}
+
+.yp-class-tile:not(#\#) {
+  padding: 12px 6px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--g-border) !important;
+  background: var(--g-field-bg, var(--g-hover)) !important;
+  color: var(--g-text) !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transform: none !important;
+}
+
+.yp-class-tile.is-active:not(#\#) {
+  border-color: var(--g-brand) !important;
+  background: color-mix(in srgb, var(--g-brand) 14%, var(--g-white)) !important;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .yp-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .yp-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .yp-form-grid-2,
+  .yp-parked-meta {
+    grid-template-columns: 1fr;
+  }
+  .yp-slots-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

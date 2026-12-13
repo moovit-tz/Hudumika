@@ -4,6 +4,8 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { Truck, Plus } from "lucide-react"
+import Link from "next/link"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 
 type Supplier = {
   id: string
@@ -95,7 +97,7 @@ export function AngaSuppliers({ initialSuppliers, initialCertifications, canMana
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Approved <span className="jc-page-title-accent">Vendor List</span>.</h1>
+            <h2 className="jc-page-title">Approved <span className="jc-page-title-accent">Vendor List</span>.</h2>
             <p className="jc-page-sub">{suppliers.length} supplier{suppliers.length === 1 ? "" : "s"}</p>
           </div>
           {canManage && (
@@ -197,6 +199,11 @@ export function AngaSuppliers({ initialSuppliers, initialCertifications, canMana
                             <option value="expired">Expired</option>
                             <option value="rejected">Rejected</option>
                           </select>
+                          <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
+                            <Link href={`/dashboard/anga/suppliers/${s.id}/edit`} className="g-btn g-btn-ghost g-btn-sm">Edit</Link>
+                            <DeleteRecordButton endpoint={`/api/anga/suppliers/${s.id}`} confirmText={`Delete ${s.name}?`}
+                              onDone={() => setSuppliers(list => list.filter(x => x.id !== s.id))} />
+                          </div>
                         </td>
                       )}
                     </tr>

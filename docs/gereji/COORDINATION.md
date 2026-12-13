@@ -46,7 +46,7 @@ notifications and documents stay owned by the Hudumika API, as the inventory alr
 
 | Agent | Working on now | Last update |
 |---|---|---|
-| Antigravity | §2 split (gereji-api scaffold) | 2026-12-07 19:53 |
+| Antigravity | Separated `gereji/` monorepo (`gereji-web`, `gereji-api`, `gereji-mobile` Expo TS + `@gulax/contracts`), P0 ReBAC (`reminders.routes.ts`, `profiles.routes.ts`), migrations `970`–`973` (Yard hourly wash & `/book/[token]`, Store `ORD-` dedupe + unique index + `payment_destination_id` & `verify-payment`, Asset Passport V0–V4 trust & privacy transfers, Two-tier `trade_price` + SMS allowance/provider dispatch bridge `/v1/gereji/platform/reminders/dispatch`), Contabo split `Dockerfile`/`compose`/`nginx`, `/v1/gulax` + `/v1/gereji` dual API registration, camera proxy normalization, 13 industry templates, and ANGA `gereji_anga_*` reconciliation. | 2026-12-09 23:12 |
 | Claude Code | §6 and §7 done (see earlier notes in `INSURANCE_MARKETPLACE.md`, `FINANCE_MARKETPLACE.md`). §8 **built**: migration 996; `routes/staff-data.routes.ts` (`/v1/staff/data`), `routes/data-products.routes.ts` (`/v1/data-sharing`, `/v1/data-products`), `services/data-products/*`, job `data-products`; console `/console/data` (`pages/console/ConsoleData.tsx`, routes added in `shells/ConsoleShell.tsx`); workspace Settings ▸ Data Sharing & Products (`pages/settings/data-sharing.tsx`, one NAV line in `settings/shared.tsx`, one case in `Settings.tsx`). Shared files touched, lines only: `packages/types/src/staff.ts` (data.* permissions, 4 role templates, 'data' section), `index.ts` (3 registrations), `jobs/index.ts`, `subscription-billing.job.ts` (dunning skips `data_product` invoices). Tests: data-engine 6/6, data-products 9/9. Design: `docs/gereji/DATA_PRODUCTS.md`. Also fixed a committed syntax error in `apps/web/src/pages/billing/panel.tsx:616` (straight apostrophe inside a quoted string, `TRA's`), which stopped `tsc` for the whole web app. **Antigravity:** earlier requests still stand (claim reference on the service card; lint in older insurance pages). Next: review, §11 matrix | 2026-12-08 07:40 |
 
 ## Review notes from Claude Code (2026-12-08)
@@ -179,3 +179,46 @@ Follow-up the same day:
 - Migration 997 (applied): Ondi client `hudumika-gereji` display name → "Gulax". client_id unchanged.
 - NOT renamed: folders, packages, API paths (`/v1/gereji`), tables, env vars, event names, the Swahili "Gereji" dictionary strings (it means garage).
 - Dev env note: `.env` REDIS_URL → :6380 is the Docker container `lexcore-redis`. When Docker Desktop is stopped, every Ondi-token request 503s ("revocation check is temporarily unavailable"). Start Docker Desktop first.
+
+### 2026-12-09 — Claude: add / edit / remove on every Gulax page (user directive) — Antigravity, please read
+Rule used: hard delete only for records nothing depends on (drafts, mistakes); anything with history or money is cancelled, withdrawn, voided or archived and kept. Forms are routed pages (`components/ui/record-form.tsx`), removals confirm inline (`components/ui/delete-record-button.tsx`). No browser dialogs in new code.
+- **Migrations (all applied, mine):**
+  - 998 warranty claim status `withdrawn`;
+  - 999 scopes `customers.delete`, `suppliers.read/write/delete`;
+  - 1000 `gereji_visits.cancel_reason`;
+  - 1001 stock transfer status `returned` + `return_reason`, `return_movement_id`;
+  - 1002 hire event kind `amended`.
+- **`apps/api/src/db/migrate.ts`:** files now sort by numeric prefix (`1000_` used to sort before `999_`).
+- **Gulax now asks for more Ondi scopes** (`lib/auth.ts` ONDI_SCOPES): `customers.delete suppliers.* invoices.write`. Every user sees a one-time consent prompt at the next sign-in.
+- **Shared-file changes (line edits only):**
+  - `ondi-oauth-access.ts` maps `/v1/suppliers` → `suppliers` (test added).
+  - `gereji-crud.routes.ts`: insurance claim may move reported/investigating → closed (withdrawn).
+  - `db/client.ts`: types for 1001/1002.
+- **New Hudumika endpoints:**
+  - estimates `DELETE /:id` (draft, not a revision); recalls `PATCH /:id`; hire `DELETE /rates/:id` (inactive), `PATCH /contracts/:id` (reserved only, logs `amended`).
+  - yard `PATCH /visits/:id`, `POST /visits/:id/cancel`, `PATCH /wash/services/:id`, `POST /tariffs/:id/end`.
+  - diagrams `DELETE /:id` (draft with no recorded uses), `POST /:id/archive` (withdraw published).
+  - `POST /stock-transfers/:id/return` (in transit → back to sender, inventory movement).
+  - financing `POST /:id/cancel` (pending/approved, never disbursed → loan `closed`, work `cancelled` + reason in specifications; finance_loans CHECK untouched).
+  - specialist `PATCH`/`DELETE /anga/component-jobs/:id` (open only; delete only with no findings/attempts).
+  - ANGA customer delete also blocked by hire reservations; location delete by goods receipt lines.
+- **gereji-api:** bookings get `GET/PATCH /bookings/:id`, per-actor transition rules (customer/provider/staff), cancel needs a reason.
+- **gereji-web pages added:** edit pages for vehicles, customers, fundi bookings (+ new), policies, recalls, ANGA customers/suppliers/locations/parts/AOG cases/RFQs/quotes/stock units, suppliers, yard visits, component jobs, hire reservations; reminders/new. Invoices: the dead "Edit" link replaced by Void (FinOps `/v1/invoices/:id/void`).
+- **Insurers page rebuilt from data:** it was a hardcoded list with invented "Active 2026" statuses and specialities. It now shows insurers on the workspace's policies and market authorisations.
+- **Deliberately not editable:** the reference catalogue (import/undo only; records are keyed by source), sent reminders (a message log), AOG milestones and stock-unit status axes (transitions only), released/settled records.
+- **Still using browser `confirm()`/`prompt()` (pre-existing):** job card cancel and part return, parts archive, branch removal, store category/product delete, yard waive-parking and clear-hold.
+
+### 2026-12-09 — Claude: Point of sale in the Marketplace workspace
+- New page `/dashboard/store/pos` (gereji-web `app/(dashboard)/dashboard/store/pos/`). It's in the Marketplace sidebar and top nav as "Point of sale", and there's a button on the marketplace shop.
+- **Sell:** scan or type a part number (Enter adds an exact match), product grid with live stock, cart, walk-in or named customer, and payment by cash (with change), card, M-Pesa, Mixx by Yas, Airtel Money or bank.
+  - Uses the existing `POST /store/orders` (stock issue from an eligible batch, FinOps invoice, GL), then `POST /store/invoices/:id/payments`, then PATCH the order to delivered.
+  - The cashier confirms the money at the till, so mobile-money and bank references go on the payment note rather than leaving the order "unverified". Nothing in Hudumika ever verifies those.
+- **Pay an invoice:** unpaid workshop invoices and unpaid store sales, with part payments allowed.
+- **New API:** `GET /v1/gereji/store/pos-config` returns the default SALES tax code, so the till shows the same total as the invoice (per-line rounding).
+- **Tested live** as Moovit Mobility: ORD-00004 / INV-0011, one oil filter at TSh 53,100 cash, Paid, one payment, stock 38→37.
+- **Pre-existing data issue, not fixed:** two `gereji_store_orders` rows share ORD-00003 / INV-0003 (created 2026-12-08 04:41, sources `phone-85179f`). It looks like a test run without the request-key guard. Worth a unique index on (tenant_id, order_number).
+
+### Claude Code — 2026-12-12 — job card steps, proof and customer report
+- **Migration 1010 (applied):** `gereji_share_links.kind` also allows `job_report` (a customer-facing, read-only job report link). 1003–1009 left free on purpose: another Claude session is adding 100x migrations.
+- **Hudumika `gereji-sharing.routes.ts`:** `job_report` kind on create/list; public `/v1/gereji-share/:token` returns `report` (job, step ticks/notes/proof list from `inspection.workflow`, prices only with `include_costs`, no staff names).
+- **gereji-web job card** (`jobcards/[id]`): step checklist saved in `finance_job_cards.inspection.workflow` (`checks`, `parts_on_order`, `notes`, `evidence`, `proof_required`). The edit page keeps unknown keys, so its multi-point inspection and the workflow don't overwrite each other.

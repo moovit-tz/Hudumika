@@ -173,6 +173,7 @@ export function CustomSelectEnhancer() {
         bottom: window.innerHeight - open.rect.top + 6,
         width,
         maxHeight: open.maxHeight,
+        zIndex: 2500,
       }
     : {
         position: "fixed",
@@ -180,6 +181,7 @@ export function CustomSelectEnhancer() {
         top: open.rect.bottom + 6,
         width,
         maxHeight: open.maxHeight,
+        zIndex: 2500,
       }
 
   let lastGroup: string | undefined = undefined

@@ -106,7 +106,7 @@ export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBan
         <nav className="vx-breadcrumb vx-banner-crumbs" aria-label="Breadcrumb">
           <Link href="/dashboard" className="vx-crumb-link">
             <Home size={12} aria-hidden="true" />
-            <span>Gereji</span>
+            <span>Gulax</span>
           </Link>
           <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
           <Link href={ws.href} className="vx-crumb-link">{t(`ws.${wsId}`)}</Link>

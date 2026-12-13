@@ -141,8 +141,8 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   return (
     <div className="veh-viewport-shell">
       <PageBanner
-        title="Your Vehicles"
-        crumb="Vehicles"
+        title="Customer Vehicles"
+        crumb="Customer Vehicles"
         badge={`${vehicles.length} Registered`}
         actions={
           <>

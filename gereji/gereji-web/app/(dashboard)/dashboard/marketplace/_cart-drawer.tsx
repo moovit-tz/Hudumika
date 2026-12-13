@@ -85,6 +85,7 @@ export function CartDrawer({ currency, buyerName }: { currency: string; buyerNam
 
   const selectedPay = PAY_METHODS.find((p) => p.id === payMethod)!
   const activeDest = destinations.find((d) => d.method === payMethod && d.is_verified) ?? null
+  const pendingUnverifiedDest = !activeDest ? destinations.find((d) => d.method === payMethod && !d.is_verified) ?? null : null
 
   async function placeOrder() {
     if (!checkoutKeyRef.current) checkoutKeyRef.current = crypto.randomUUID()
@@ -309,7 +310,9 @@ export function CartDrawer({ currency, buyerName }: { currency: string; buyerNam
                   ) : (
                     <div className="mkt2-co-notice" style={{ marginTop: 8 }}>
                       <AlertCircle size={14} />
-                      No verified {selectedPay.name} destination is configured for this workspace yet. Configure verified payment destinations in Workspace Settings, or select Cash on Delivery.
+                      {pendingUnverifiedDest
+                        ? `A ${selectedPay.name} destination (${pendingUnverifiedDest.provider_name}) exists but is pending Finance/Owner verification. Checkout requires a verified destination or Cash on Delivery.`
+                        : `No verified ${selectedPay.name} destination is configured for this workspace yet. Configure verified payment destinations in Workspace Settings, or select Cash on Delivery.`}
                     </div>
                   )}
                 </div>

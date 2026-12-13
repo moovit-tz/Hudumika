@@ -1,0 +1,256 @@
+/* ==========================================================================
+   New insurance policy wizard. Builds on asset-wizard.css (aw-: full-screen
+   card, steps strip, footer). Every step is form + panel and fills the card
+   height (no empty band, no page scroll): the panel carries a theme-painted
+   illustration and live context. Theme tokens only (--g-*, --sk-*).
+   ========================================================================== */
+
+html .aw-body.pol-body:not(#\#) { display: flex; overflow: hidden; padding: 20px 24px; }
+
+.pol-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
+  gap: 24px;
+}
+
+.pol-step { min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.pol-step > .aw-head { margin-bottom: 0; }
+
+/* ── Panel (right) ───────────────────────────────────────────────────────── */
+.pol-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3.5%, transparent));
+  box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
+  overflow: hidden;
+}
+
+.pol-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--g-brand) 12%, transparent), transparent 70%);
+}
+
+.pol-art > svg, .pol-photo { width: 100%; height: 100%; max-height: 260px; object-fit: contain; }
+.pol-logo { position: absolute; top: 10px; left: 10px; width: 40px; height: 40px; object-fit: contain; padding: 6px; border-radius: 12px; background: var(--g-card-bg, var(--g-white, #fff)); box-shadow: var(--sk-raise, 0 1px 3px rgba(0, 0, 0, 0.12)); }
+
+.pol-panel-title { font-size: 14px; font-weight: 800; color: var(--g-text); }
+.pol-panel-text { margin: 0; font-size: 12.5px; color: var(--g-text-muted); }
+
+.pol-facts { margin: 0; display: grid; gap: 6px; }
+.pol-facts > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.pol-facts dt { color: var(--g-text-muted); }
+.pol-facts dd { margin: 0; font-weight: 700; color: var(--g-text); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+/* Illustration paint */
+.pa .pa-b { fill: var(--g-brand); }
+.pa .pa-bs { fill: color-mix(in srgb, var(--g-brand) 11%, transparent); }
+.pa .pa-t { fill: color-mix(in srgb, var(--g-text) 78%, transparent); }
+.pa .pa-ts { fill: color-mix(in srgb, var(--g-text) 14%, transparent); }
+.pa .pa-s { fill: var(--g-card-bg, var(--g-white, #fff)); }
+.pa .pa-line { stroke: color-mix(in srgb, var(--g-text) 18%, transparent); stroke-width: 2; }
+.pa .pa-glass { fill: color-mix(in srgb, var(--g-text) 20%, var(--g-card-bg, #fff)); }
+.pa .pa-stroke-s { fill: none; stroke: var(--g-card-bg, var(--g-white, #fff)); }
+.pa .pa-stroke-b { fill: none; stroke: var(--g-brand); }
+
+/* ── Step 1 ──────────────────────────────────────────────────────────────── */
+.pol-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 8%, transparent);
+}
+
+.pol-callout > span { display: flex; flex-direction: column; gap: 2px; }
+.pol-callout strong { font-size: 13.5px; color: var(--g-text); }
+.pol-callout small { font-size: 12.5px; color: var(--g-text-muted); }
+
+/* ── Step 2 ──────────────────────────────────────────────────────────────── */
+.pol-quick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pol-period { display: grid; gap: 8px; }
+.pol-period-head { display: flex; flex-direction: column; }
+.pol-period-head strong { font-size: 16px; color: var(--g-text); }
+.pol-period-head small { font-size: 12.5px; color: var(--g-text-muted); }
+.pol-bar { height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--g-text) 10%, transparent); box-shadow: var(--sk-well, none); }
+.pol-bar > span { display: block; height: 100%; min-width: 10px; border-radius: inherit; background: var(--g-brand); }
+.pol-bar-ends { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--g-text-muted); }
+
+/* ── Step 3 ──────────────────────────────────────────────────────────────── */
+.pol-covers { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(132px, 1fr); gap: 10px; }
+html .aw-type.pol-cover:not(#\#) { min-height: 132px; padding: 14px; }
+.pol-cover .aw-type-ic { margin-bottom: 6px; }
+.pol-cover .aw-type-name { font-size: 13.5px; }
+
+.pol-premium {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--sk-raise-bg, transparent);
+  box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+
+.pol-premium > div { display: flex; flex-direction: column; }
+.pol-premium small { font-size: 11.5px; font-weight: 600; color: var(--g-text-muted); }
+.pol-premium strong { font-size: 15px; color: var(--g-text); font-variant-numeric: tabular-nums; }
+.pol-premium > div:first-child strong { font-size: 20px; }
+.pol-premium > .g-btn { margin-left: auto; }
+
+.pol-covered { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pol-covered li, .pol-checks li { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--g-text-muted); }
+.pol-covered li.is-yes { color: var(--g-text); font-weight: 650; }
+
+.pol-mark {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--g-text-muted);
+  background: color-mix(in srgb, var(--g-text) 9%, transparent);
+}
+
+.is-yes > .pol-mark { color: #1a1204; background: var(--g-brand); }
+
+/* ── Step 4 ──────────────────────────────────────────────────────────────── */
+.pol-addons { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(56px, 1fr); gap: 10px; }
+
+.pol-addon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 2.5%, transparent));
+  box-shadow: var(--sk-raise, none);
+  color: var(--g-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pol-addon:hover { box-shadow: var(--sk-raise-hover, 0 6px 16px -8px rgba(0, 0, 0, 0.25)); }
+.pol-addon.is-on { border-color: var(--g-brand); box-shadow: var(--sk-raise, none), inset 0 0 0 1px var(--g-brand); }
+
+.pol-box {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 2px solid var(--g-border);
+  color: #1a1204;
+}
+
+.pol-addon.is-on .pol-box { border-color: var(--g-brand); background: var(--g-brand); }
+.pol-addon-text { min-width: 0; display: flex; flex-direction: column; }
+.pol-addon-text strong { font-size: 14px; font-weight: 750; }
+.pol-addon-text small { font-size: 12.5px; color: var(--g-text-muted); }
+
+.pol-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pol-chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; color: var(--g-text); background: color-mix(in srgb, var(--g-brand) 14%, transparent); }
+
+/* ── Step 5 ──────────────────────────────────────────────────────────────── */
+.pol-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pol-checks li { padding: 10px 12px; border-radius: 12px; background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.pol-checks small { margin-left: auto; font-size: 12.5px; text-align: right; }
+.pol-check-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--g-text); cursor: pointer; }
+.pol-check-link:hover { color: var(--g-brand); }
+
+html .g-form-group.pol-notes-wrap:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+html .pol-notes:not(#\#) { flex: 1 1 auto; min-height: 80px; resize: none; }
+
+.pol-cert { gap: 14px; }
+.pol-cert-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px dashed color-mix(in srgb, var(--g-text) 20%, transparent); }
+.pol-cert-head > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.pol-cert-head small { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--g-text-muted); }
+.pol-cert-head strong { font-size: 15px; color: var(--g-text); }
+.pol-cert-ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--g-brand); background: color-mix(in srgb, var(--g-brand) 14%, transparent); }
+.pol-cert-no { font-size: 18px; font-weight: 800; color: var(--g-text); letter-spacing: 0.02em; }
+.pol-cert .pol-facts { flex: 1 1 auto; align-content: start; }
+.pol-cert-total { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px; border-radius: 12px; color: var(--g-text); background: color-mix(in srgb, var(--g-brand) 12%, transparent); }
+.pol-cert-total small { font-size: 12px; font-weight: 700; color: var(--g-text-muted); }
+.pol-cert-total strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+
+/* ── Short screens and iPad / phone ──────────────────────────────────────── */
+@media (max-height: 720px) {
+  html .aw-body.pol-body:not(#\#) { overflow-y: auto; }
+  .pol-art { min-height: 100px; }
+}
+
+@media (max-width: 1100px) {
+  .pol-layout { grid-template-columns: minmax(0, 1fr) minmax(260px, 34%); gap: 16px; }
+  .pol-covers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html .aw-type.pol-cover:not(#\#) { min-height: 104px; }
+}
+
+@media (max-width: 860px) {
+  html .aw-body.pol-body:not(#\#) { overflow-y: auto; }
+  .pol-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .pol-panel { order: -1; flex-direction: row; align-items: center; }
+  .pol-art { flex: 0 0 140px; min-height: 90px; height: 90px; }
+  .pol-art > svg, .pol-photo { max-height: 90px; }
+  .pol-panel > :not(.pol-art) { flex: 1 1 auto; }
+  .pol-cert { flex-direction: column; align-items: stretch; }
+  .pol-covered, .pol-panel-text, .pol-chips { display: none; }
+  .pol-addons { grid-auto-rows: auto; }
+}
+
+@media (max-width: 640px) {
+  html .aw-body.pol-body:not(#\#) { padding: 14px; }
+  html .aw-type.pol-cover:not(#\#) { min-height: 88px; padding: 10px; }
+  .pol-cover .aw-type-meta { display: none; }
+  .pol-addons { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .pol-addon { min-height: 50px; padding: 8px 12px; }
+  .pol-addon-text small { display: none; }
+  .pol-art { flex-basis: 96px; }
+  .pol-logo { display: none; }
+}
+
+/* ── Step 1: policies already on the vehicle ─────────────────────────────── */
+.pol-existing { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.pol-ex-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pol-ex-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3%, transparent)); box-shadow: var(--sk-well, none); }
+.pol-ex-main { min-width: 0; display: flex; flex-direction: column; }
+.pol-ex-main strong { font-size: 13px; color: var(--g-text); }
+.pol-ex-main small { font-size: 12px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pol-ex-list li.pol-ex-more { justify-content: center; font-size: 12px; font-weight: 600; color: var(--g-text-muted); }
+.pol-warn { margin: 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--g-text); background: color-mix(in srgb, var(--st-amber, #d97706) 14%, transparent); }
+
+/* ── Back button at the start of the card ───────────────────────────────── */
+.pol-top { flex-shrink: 0; display: flex; align-items: stretch; border-bottom: 1px solid var(--g-border); }
+.pol-top > .aw-steps { flex: 1; min-width: 0; border-bottom: 0; }
+.pol-back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border-right: 1px solid var(--g-border);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+  text-decoration: none;
+}
+.pol-back:hover { color: var(--g-text); background: color-mix(in srgb, var(--g-text) 5%, transparent); }
+.pol-back:focus-visible { outline: 2px solid var(--g-brand); outline-offset: -2px; }
+@media (max-width: 720px) { .pol-back > span { display: none; } .pol-back { padding: 0 12px; } }

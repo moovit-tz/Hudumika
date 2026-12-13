@@ -10,7 +10,7 @@ import { useModules } from "@/lib/module-context"
 import { WorkspaceSwitcher } from "./workspace-switcher"
 import { useI18n } from "@/lib/i18n"
 import { LANG_OPTIONS } from "@/lib/i18n-dict"
-import { WORKSPACES, workspaceFor, moduleOn, type ModuleFlags, type WorkspaceId } from "@/lib/workspaces"
+import { workspaceFor, moduleOn, type ModuleFlags, type WorkspaceId } from "@/lib/workspaces"
 import {
   LayoutDashboard, ClipboardList, Car, UserCircle,
   Receipt, Package, TrendingUp, Store, Users,
@@ -18,7 +18,7 @@ import {
   Shield, Banknote, AlertTriangle, Calculator, Plane, Truck, AlertOctagon,
   Boxes, MapPin, PackageCheck, ChevronLeft, ChevronDown, Menu, X,
   User, Lock, Building2, LogOut, ShieldCheck, KeyRound, ArrowLeftRight, Wrench, RefreshCw,
-  Maximize, Minimize, Moon, Sun, Bell, Check, CheckCheck, Palette,
+  Maximize, Minimize, Moon, Sun, Bell, Check, CheckCheck, Palette, CalendarCheck,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import {
@@ -49,43 +49,67 @@ function filterItems(items: NavItem[], role: string): NavItem[] {
 function buildSections(modules: Modules, role: string, workspace: Workspace): NavSection[] {
   if (workspace === "admin") {
     return [
-      { title: "Workspace", items: filterItems([
-        { href: "/dashboard/industries", label: "Industries", Icon: Building2, exact: false, permission: "view:settings" },
-        { href: "/dashboard/billing",    label: "Billing",    Icon: CreditCard, exact: false, permission: "view:billing"  },
-        { href: "/dashboard/settings",   label: "Settings",   Icon: Settings,   exact: false, permission: "view:settings" },
-        { href: "/dashboard/team",       label: "Team",       Icon: Users,      exact: false, permission: "view:team"     },
+      { title: "nav.setup", items: filterItems([
+        { href: "/dashboard/bookings", label: "nav.bookings", Icon: CalendarCheck, exact: false, permission: "view:settings" },
+        { href: "/dashboard/settings", label: "Settings", Icon: Settings, exact: false, permission: "view:settings" },
+        { href: "/dashboard/industries", label: "nav.industries", Icon: Building2, exact: false, permission: "view:settings" },
+        { href: "/dashboard/settings/locations", label: "Locations", Icon: MapPin, exact: false, permission: "view:settings" },
+      ], role) },
+      { title: "nav.peopleBilling", items: filterItems([
+        { href: "/dashboard/team", label: "Team", Icon: Users, exact: false, permission: "view:team" },
+        { href: "/dashboard/billing", label: "Billing", Icon: CreditCard, exact: false, permission: "view:billing" },
+        ...(role === "super_admin" ? [{ href: "/dashboard/admin", label: "Hudumika console", Icon: ShieldCheck, exact: true }] : []),
       ], role) },
     ].filter(s => s.items.length > 0)
   }
 
   if (workspace === "marketplace") {
     return [
-      { title: "Spares Store", items: filterItems([
-        { href: "/dashboard/store",            label: "Overview",   Icon: ShoppingBag,  exact: true,  permission: "view:marketplace"   },
-        { href: "/dashboard/store/products",   label: "Products",   Icon: Package,      exact: false, permission: "view:marketplace"   },
-        { href: "/dashboard/store/categories", label: "Categories", Icon: Tag,          exact: false, permission: "manage:marketplace" },
-        { href: "/dashboard/store/orders",     label: "Orders",     Icon: ShoppingCart, exact: false, permission: "view:marketplace"   },
+      { title: "nav.sales", items: filterItems([
+        { href: "/dashboard/store", label: "Overview", Icon: ShoppingBag, exact: true, permission: "view:marketplace" },
+        { href: "/dashboard/marketplace", label: "nav.storefront", Icon: Store, exact: false, permission: "view:marketplace" },
+        { href: "/dashboard/store/pos", label: "POS", Icon: CreditCard, exact: false, permission: "view:marketplace" },
+        { href: "/dashboard/store/orders", label: "Orders", Icon: ShoppingCart, exact: false, permission: "view:marketplace" },
       ], role) },
-    ].filter(s => s.items.length > 0)
-  }
-
-  if (workspace === "insurance") {
-    return [
-      { title: "Motor Insurance", items: filterItems([
-        { href: "/dashboard/insurance",          label: "Overview",  Icon: Shield,        exact: true,  permission: "view:insurance"   },
-        { href: "/dashboard/insurance/policies", label: "Policies",  Icon: FileText,      exact: false, permission: "view:insurance"   },
-        { href: "/dashboard/insurance/claims",   label: "Claims",    Icon: AlertTriangle, exact: false, permission: "view:insurance"   },
-        { href: "/dashboard/insurance/quote",    label: "Get Quote", Icon: Calculator,    exact: false, permission: "manage:insurance" },
-        { href: "/dashboard/insurance/insurers", label: "Insurers",  Icon: Shield,        exact: false, permission: "view:insurance"   },
+      { title: "nav.catalogStock", items: filterItems([
+        { href: "/dashboard/store/products", label: "Products", Icon: Package, exact: false, permission: "view:marketplace" },
+        { href: "/dashboard/store/categories", label: "Categories", Icon: Tag, exact: false, permission: "manage:marketplace" },
+        { href: "/dashboard/transfers", label: "Transfers", Icon: ArrowLeftRight, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/suppliers", label: "Suppliers", Icon: Truck, exact: false, permission: "view:dashboard" },
+      ], role) },
+      { title: "nav.rentals", items: filterItems([
+        { href: "/dashboard/hire", label: "Hire", Icon: KeyRound, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/hire/rates", label: "nav.hireRates", Icon: Tag, exact: false, permission: "view:dashboard" },
       ], role) },
     ].filter(s => s.items.length > 0)
   }
 
   if (workspace === "finance") {
     return [
-      { title: "Asset Finance", items: filterItems([
-        { href: "/dashboard/store/finance",       label: "Overview",     Icon: Banknote, exact: true,  permission: "view:finance"   },
+      { title: "nav.funding", items: filterItems([
+        { href: "/dashboard/store/finance", label: "Overview", Icon: Banknote, exact: true, permission: "view:finance" },
+        { href: "/dashboard/store/finance/market", label: "nav.financeMarket", Icon: Banknote, exact: false, permission: "view:finance" },
         { href: "/dashboard/store/finance/loans", label: "Applications", Icon: FileText, exact: false, permission: "manage:finance" },
+      ], role) },
+      { title: "nav.partners", items: filterItems([
+        { href: "/dashboard/store/finance/market/lender", label: "nav.lenderDesk", Icon: Banknote, exact: false, permission: "manage:finance" },
+      ], role) },
+    ].filter(s => s.items.length > 0)
+  }
+
+  if (workspace === "insurance") {
+    return [
+      { title: "nav.coverage", items: filterItems([
+        { href: "/dashboard/insurance", label: "Overview", Icon: Shield, exact: true, permission: "view:insurance" },
+        { href: "/dashboard/insurance/market", label: "nav.coverMarket", Icon: Shield, exact: false, permission: "view:insurance" },
+        { href: "/dashboard/insurance/quote", label: "Get Quote", Icon: Calculator, exact: false, permission: "manage:insurance" },
+        { href: "/dashboard/insurance/policies", label: "Policies", Icon: FileText, exact: false, permission: "view:insurance" },
+        { href: "/dashboard/insurance/claims", label: "Claims", Icon: AlertTriangle, exact: false, permission: "view:insurance" },
+      ], role) },
+      { title: "nav.partners", items: filterItems([
+        { href: "/dashboard/insurance/insurers", label: "Insurers", Icon: Shield, exact: false, permission: "view:insurance" },
+        { href: "/dashboard/insurance/market/insurer", label: "nav.insurerDesk", Icon: ShieldCheck, exact: false, permission: "manage:insurance" },
+        { href: "/dashboard/insurance/market/reports", label: "nav.marketReports", Icon: TrendingUp, exact: false, permission: "view:insurance" },
       ], role) },
     ].filter(s => s.items.length > 0)
   }
@@ -111,51 +135,58 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
     ].filter(s => s.items.length > 0)
   }
 
-  // GMS default — grouped cleanly for vertical sidebar
+  if (role === "customer") return [{ title: "nav.assetCare", items: [
+    { href: "/dashboard/customer-portal", label: "Service Cards", Icon: FileText, exact: false },
+  ] }]
+  const sharedStockInService = modules.marketplace === false || !can(role, "view:marketplace")
   return [
-    { title: "Workshop", items: filterItems([
-      { href: "/dashboard/gms",             label: "GMS Board",       Icon: LayoutDashboard, exact: true,  permission: "view:dashboard" },
-      { href: "/dashboard/fundi",           label: "Fundi Desk",      Icon: Wrench,          exact: false, permission: "view:jobcards"  },
-      { href: "/dashboard/jobcards",        label: "Job Cards",       Icon: ClipboardList,   exact: false, permission: "view:jobcards"  },
-      { href: "/dashboard/vehicles",        label: "Vehicles",        Icon: Car,             exact: false, permission: "view:vehicles"  },
-      { href: "/dashboard/yard",            label: "Yard & Wash",     Icon: MapPin,          exact: false, permission: "view:dashboard" },
-      { href: "/dashboard/customers",       label: "Customers",       Icon: UserCircle,      exact: false, permission: "view:customers" },
-      { href: "/dashboard/customer-portal", label: "Service Cards",   Icon: FileText,        exact: false, permission: "view:dashboard" },
-      { href: "/dashboard/reminders",       label: "Reminders",       Icon: AlertTriangle,   exact: false, permission: "view:dashboard" },
-      { href: "/dashboard/warranty",        label: "Warranty",        Icon: ShieldCheck,     exact: false, permission: "view:jobcards"  },
-      { href: "/dashboard/field-sync",      label: "Offline sync",    Icon: RefreshCw,       exact: false, permission: "view:jobcards"  },
-    ], role) },
-    { title: "Catalogue & Lifecycle", items: filterItems([
-      { href: "/dashboard/industries",        label: "Industries",       Icon: Building2, exact: false, permission: "view:dashboard"   },
-      // Aviation is one industry inside Operations, not its own product.
-      ...(modules.anga !== false ? [{ href: "/dashboard/anga", label: "Aviation", Icon: Plane, exact: false, permission: "view:anga" as Permission }] : []),
-      { href: "/dashboard/unified-catalogue", label: "Unified Stock",    Icon: PackageCheck, exact: false, permission: "view:dashboard" },
-      { href: "/dashboard/catalogue",         label: "Catalogue",        Icon: BookOpen,   exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/diagrams",    label: "Diagrams",    Icon: Boxes,      exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/assets",      label: "Passports",   Icon: Shield,     exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/hire",        label: "Hire",        Icon: KeyRound,   exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/parts",       label: "Parts Stock", Icon: Package,    exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/transfers",   label: "Transfers",   Icon: ArrowLeftRight, exact: false, permission: "view:dashboard" },
-      { href: "/dashboard/recalls",     label: "Recalls",     Icon: AlertOctagon, exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/suppliers",   label: "Suppliers",   Icon: Truck,      exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/calculator",  label: "Calculator",  Icon: Calculator, exact: false, permission: "view:dashboard"   },
-      ...(modules.marketplace !== false ? [{ href: "/dashboard/marketplace", label: "Marketplace", Icon: Store, exact: false, permission: "view:marketplace" as Permission }] : []),
-    ], role) },
-    { title: "Finance & Insights", items: filterItems([
-      { href: "/dashboard/estimates",   label: "Estimates",  Icon: FileText,   exact: false, permission: "view:invoices"  },
-      { href: "/dashboard/invoices",    label: "Invoices",   Icon: Receipt,    exact: false, permission: "view:invoices"  },
-      { href: "/dashboard/reports/tco", label: "TCO & Fuel", Icon: TrendingUp, exact: false, permission: "view:dashboard" },
-      { href: "/dashboard/analytics",   label: "Analytics",  Icon: TrendingUp, exact: false, permission: "view:analytics" },
-    ], role) },
+      { title: "nav.serviceDesk", items: filterItems([
+        // The technician's own work: only for the people who do the work.
+        ...(role === "mechanic" || role === "independent_fundi"
+          ? [{ href: "/dashboard/fundi", label: "nav.fundiDesk", Icon: Wrench, exact: false, permission: "view:dashboard" as const }]
+          : []),
+        { href: "/dashboard/gms", label: "GMS Board", Icon: LayoutDashboard, exact: true, permission: "view:dashboard" },
+        { href: "/dashboard/jobcards", label: "Job Cards", Icon: ClipboardList, exact: false, permission: "view:jobcards" },
+        { href: "/dashboard/bookings", label: "nav.bookings", Icon: CalendarCheck, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/services", label: "nav.services", Icon: Tag, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/yard", label: "Yard & Wash", Icon: MapPin, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/field-sync", label: "Offline sync", Icon: RefreshCw, exact: false, permission: "view:jobcards" },
+      ], role) },
+      { title: "nav.assetCare", items: filterItems([
+        { href: "/dashboard/customers", label: "Customers", Icon: UserCircle, exact: false, permission: "view:customers" },
+        { href: "/dashboard/vehicles", label: "Customer Vehicles", Icon: Car, exact: false, permission: "view:vehicles" },
+        { href: "/dashboard/assets", label: "Fleet & Equipment", Icon: Shield, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/customer-portal", label: "Service Cards", Icon: FileText, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/reminders", label: "Reminders", Icon: AlertTriangle, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/warranty", label: "Warranty", Icon: ShieldCheck, exact: false, permission: "view:jobcards" },
+        { href: "/dashboard/recalls", label: "Recalls", Icon: AlertOctagon, exact: false, permission: "view:dashboard" },
+      ], role) },
+      { title: "nav.workshopStock", items: filterItems([
+        { href: "/dashboard/parts", label: "Parts Stock", Icon: Package, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/catalogue", label: "Catalogue", Icon: BookOpen, exact: false, permission: "view:dashboard" },
+        ...(modules.anga !== false ? [{ href: "/dashboard/anga", label: "nav.aviation", Icon: Plane, exact: false, permission: "view:anga" as Permission }] : []),
+        ...(sharedStockInService ? [
+          { href: "/dashboard/transfers", label: "Transfers", Icon: ArrowLeftRight, exact: false, permission: "view:dashboard" as Permission },
+          { href: "/dashboard/suppliers", label: "Suppliers", Icon: Truck, exact: false, permission: "view:dashboard" as Permission },
+          { href: "/dashboard/hire", label: "Hire", Icon: KeyRound, exact: false, permission: "view:dashboard" as Permission },
+        ] : []),
+      ], role) },
+      { title: "nav.billingReports", items: filterItems([
+        { href: "/dashboard/estimates", label: "Estimates", Icon: FileText, exact: false, permission: "view:invoices" },
+        { href: "/dashboard/invoices", label: "Invoices", Icon: Receipt, exact: false, permission: "view:invoices" },
+        { href: "/dashboard/calculator", label: "Calculator", Icon: Calculator, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/reports/tco", label: "Running Costs & Fuel", Icon: TrendingUp, exact: false, permission: "view:dashboard" },
+        { href: "/dashboard/analytics", label: "Analytics", Icon: TrendingUp, exact: false, permission: "view:analytics" },
+      ], role) },
   ].filter(s => s.items.length > 0)
 }
 
 const NAV_I18N: Record<string, string> = {
   "Workshop": "nav.workshop", "Catalogue & Lifecycle": "nav.catalogueLifecycle", "Finance & Insights": "nav.financeInsights",
-  "GMS Board": "nav.gmsBoard", "Job Cards": "nav.jobCards", "Vehicles": "nav.vehicles", "Yard & Wash": "nav.yardWash",
-  "Customers": "nav.customers", "Catalogue": "nav.catalogue", "Diagrams": "nav.diagrams", "Passports": "nav.passports",
+  "GMS Board": "nav.gmsBoard", "Job Cards": "nav.jobCards", "Bookings": "nav.bookings", "Services & Pricing": "nav.services", "Customer Vehicles": "nav.vehicles", "Yard & Wash": "nav.yardWash",
+  "Customers": "nav.customers", "Catalogue": "nav.catalogue", "Diagrams": "nav.diagrams", "Fleet & Equipment": "nav.passports",
   "Parts Stock": "nav.partsStock", "Calculator": "nav.calculator", "Marketplace": "nav.marketplace",
-  "Estimates": "nav.estimates", "Invoices": "nav.invoices", "TCO & Fuel": "nav.tcoFuel", "Analytics": "nav.analytics",
+  "Estimates": "nav.estimates", "Invoices": "nav.invoices", "Running Costs & Fuel": "nav.tcoFuel", "Analytics": "nav.analytics",
   "Overview": "nav.overview", "Products": "nav.products", "Categories": "nav.categories", "Orders": "nav.orders",
   "Policies": "nav.policies", "Claims": "nav.claims", "Get Quote": "nav.getQuote", "Insurers": "nav.insurers",
   "Applications": "nav.applications", "Billing": "nav.billing", "Settings": "nav.settings", "Team": "nav.team",
@@ -194,12 +225,10 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
   const modules = useModules()
   const { data: session } = useSession()
   const { lang, setLang, t } = useI18n()
-  const tr = (label: string) => (NAV_I18N[label] ? t(NAV_I18N[label]) : label)
+  const tr = (label: string) => (label.startsWith("nav.") ? t(label) : NAV_I18N[label] ? t(NAV_I18N[label]) : label)
   const role      = session?.user?.role ?? "mechanic"
-  // A workspace switched off in Settings ▸ Modules falls back to the garage menu.
-  const here      = workspaceFor(path)
-  const workspace = moduleOn(here, modules) ? here : "gms"
-  const sections  = buildSections(modules, role, workspace)
+  const workspace = workspaceFor(path, modules, role)
+  const sections  = moduleOn(workspace, modules) ? buildSections(modules, role, workspace) : []
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -331,12 +360,10 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
   }
 
   // Determine which single section should be open by default (whichever holds the active route, else first)
-  const activeSectionIdx = Math.max(
-    0,
-    sections.findIndex(s =>
-      s.items.some(item => (item.exact ? path === item.href : path === item.href || path.startsWith(item.href + "/"))),
-    ),
-  )
+  const matches = sections.flatMap(section => section.items).filter(item =>
+    path === item.href || (!item.exact && path.startsWith(item.href + "/")))
+  const activeItem = matches.sort((a, b) => b.href.length - a.href.length)[0]
+  const activeSectionIdx = Math.max(0, sections.findIndex(section => section.items.includes(activeItem)))
 
   // Atmosphere's key rail keeps Classic's sections (one open, the rest as keys)
   // so the whole menu fits the page; Classic's icon rail still shows every link.
@@ -445,9 +472,7 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
                 {groupOpen && (
                   <ul className="vx-sb-list">
                     {section.items.map(item => {
-                      const active = item.exact
-                        ? path === item.href
-                        : path === item.href || path.startsWith(item.href + "/")
+                      const active = item === activeItem
                       return (
                         <li key={item.href}>
                           <Link

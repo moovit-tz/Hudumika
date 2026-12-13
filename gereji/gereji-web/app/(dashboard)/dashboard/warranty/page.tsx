@@ -4,8 +4,13 @@ import { Header } from "@/components/layout/header"
 import { listWarrantyClaims, WARRANTY_STATUS } from "@/lib/data/warranty"
 import { listVehicles } from "@/lib/data/vehicles"
 import { formatCurrency } from "@/lib/utils"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Warranty claims" }
+export const metadata = buildPageMetadata({
+  title: "Warranty claims",
+  description: "Warranty claims workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 const d = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 export default async function WarrantyPage() {
@@ -18,7 +23,7 @@ export default async function WarrantyPage() {
       <Header title="Warranty" />
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
-          <div><h1 className="jc-page-title">Warranty <span className="jc-page-title-accent">claims</span></h1>
+          <div><h2 className="jc-page-title">Warranty <span className="jc-page-title-accent">claims</span></h2>
             <p className="jc-page-sub">Claims against suppliers and manufacturers. A claim is closed by recording what was actually recovered, which posts to the books.</p></div>
           <div className="jc-page-actions"><Link href="/dashboard/warranty/new" className="g-btn g-btn-primary"><Plus size={15} /> New claim</Link></div>
         </div></div>

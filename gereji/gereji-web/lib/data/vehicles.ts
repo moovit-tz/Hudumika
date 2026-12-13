@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 import { uiStatus, ACTIVE_STAGES, type JobStatus } from "./job-status"
 
-/** Hudumika's finance_vehicle_records via /v1/gereji/vehicles. */
+/** Hudumika's finance_vehicle_records via /v1/gulax/vehicles. */
 type ApiVehicle = {
   id: string; customer_id: string | null; registration: string; make: string | null; model: string | null
   year: number | null; vin: string | null; mileage: number | null; color: string | null; notes: string | null
@@ -29,8 +29,8 @@ export type VehicleListItem = Vehicle & {
 
 export async function listVehicles(opts: { q?: string; customerId?: string } = {}): Promise<VehicleListItem[]> {
   const [{ vehicles }, active] = await Promise.all([
-    hudumika.get<{ vehicles: ApiVehicle[] }>("/v1/gereji/vehicles", { q: opts.q, customer_id: opts.customerId, limit: 500 }),
-    hudumika.get<{ jobCards: { vehicle_id: string; status: string; invoice_id: string | null }[] }>("/v1/gereji/job-cards", { status: ACTIVE_STAGES.join(","), limit: 500 }),
+    hudumika.get<{ vehicles: ApiVehicle[] }>("/v1/gulax/vehicles", { q: opts.q, customer_id: opts.customerId, limit: 500 }),
+    hudumika.get<{ jobCards: { vehicle_id: string; status: string; invoice_id: string | null }[] }>("/v1/gulax/job-cards", { status: ACTIVE_STAGES.join(","), limit: 500 }),
   ])
   const activeByVehicle = new Map(active.jobCards.map(j => [j.vehicle_id, uiStatus(j.status, !!j.invoice_id)]))
   return vehicles.map(v => ({
@@ -55,7 +55,7 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
       vehicle: ApiVehicle
       customer: { id: string; name: string; phone: string | null; email: string | null } | null
       jobCards: { id: string; number: string; status: string; reported_fault: string; received_at: string; invoice_id: string | null; mileage_in?: number | null }[]
-    }>(`/v1/gereji/vehicles/${encodeURIComponent(id)}`)
+    }>(`/v1/gulax/vehicles/${encodeURIComponent(id)}`)
     return {
       vehicle: toVehicle(res.vehicle),
       customer: res.customer,
@@ -93,13 +93,13 @@ function toApi(input: Partial<VehicleInput>): Record<string, unknown> {
 export async function createVehicle(input: VehicleInput): Promise<Vehicle> {
   const body = toApi(input)
   for (const k of Object.keys(body)) if (body[k] === null) delete body[k] // create takes optional, not null
-  return toVehicle(await hudumika.post<ApiVehicle>("/v1/gereji/vehicles", body))
+  return toVehicle(await hudumika.post<ApiVehicle>("/v1/gulax/vehicles", body))
 }
 
 export async function updateVehicle(id: string, input: Partial<VehicleInput>): Promise<Vehicle> {
-  return toVehicle(await hudumika.patch<ApiVehicle>(`/v1/gereji/vehicles/${encodeURIComponent(id)}`, toApi(input)))
+  return toVehicle(await hudumika.patch<ApiVehicle>(`/v1/gulax/vehicles/${encodeURIComponent(id)}`, toApi(input)))
 }
 
 export async function deleteVehicle(id: string): Promise<void> {
-  await hudumika.delete(`/v1/gereji/vehicles/${encodeURIComponent(id)}`)
+  await hudumika.delete(`/v1/gulax/vehicles/${encodeURIComponent(id)}`)
 }

@@ -27,7 +27,7 @@ import {
 } from "@/lib/skin"
 
 const SKIN_OPTIONS: Array<{ id: Skin; label: string; sub: string; swatch: string }> = [
-  { id: "classic",    label: "Gereji Classic", sub: "Warm ivory & gold glass",     swatch: "linear-gradient(135deg,#fffdf5,#ff9900)" },
+  { id: "classic",    label: "Gulax Classic", sub: "Warm ivory & gold glass",     swatch: "linear-gradient(135deg,#fffdf5,#ff9900)" },
   { id: "atmosphere", label: "Atmosphere",     sub: "Tactile chalk & tangerine",   swatch: "linear-gradient(135deg,#eef2f6,#ff6a1f)" },
 ]
 
@@ -115,7 +115,7 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
     { title: "Workshop", items: filterItems([
       { href: "/dashboard/gms",       label: "GMS Board",   Icon: LayoutDashboard, exact: true,  permission: "view:dashboard" },
       { href: "/dashboard/jobcards",  label: "Job Cards",   Icon: ClipboardList,   exact: false, permission: "view:jobcards"  },
-      { href: "/dashboard/vehicles",  label: "Vehicles",    Icon: Car,             exact: false, permission: "view:vehicles"  },
+      { href: "/dashboard/vehicles",  label: "Customer Vehicles", Icon: Car,             exact: false, permission: "view:vehicles"  },
       { href: "/dashboard/yard",      label: "Yard & Wash", Icon: MapPin,          exact: false, permission: "view:dashboard" },
       { href: "/dashboard/customers", label: "Customers",   Icon: UserCircle,      exact: false, permission: "view:customers" },
       { href: "/dashboard/warranty",  label: "Warranty",    Icon: ShieldCheck,     exact: false, permission: "view:jobcards"  },
@@ -125,8 +125,7 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
       { href: "/dashboard/catalogue",   label: "Catalogue",   Icon: BookOpen,   exact: false, permission: "view:dashboard"   },
       // Aviation is one industry inside Operations, not its own product.
       ...(modules.anga !== false ? [{ href: "/dashboard/anga", label: "Aviation", Icon: Plane, exact: false, permission: "view:anga" as Permission }] : []),
-      { href: "/dashboard/diagrams",    label: "Diagrams",    Icon: Boxes,      exact: false, permission: "view:dashboard"   },
-      { href: "/dashboard/assets",      label: "Passports",   Icon: Shield,     exact: false, permission: "view:dashboard"   },
+      { href: "/dashboard/assets",      label: "Fleet & Equipment", Icon: Shield,     exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/hire",        label: "Hire",        Icon: KeyRound,   exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/parts",       label: "Parts Stock", Icon: Package,    exact: false, permission: "view:dashboard"   },
       { href: "/dashboard/transfers",   label: "Transfers",   Icon: ArrowLeftRight, exact: false, permission: "view:dashboard" },
@@ -138,7 +137,7 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
     { title: "Finance & Insights", items: filterItems([
       { href: "/dashboard/estimates",   label: "Estimates",  Icon: FileText,   exact: false, permission: "view:invoices"  },
       { href: "/dashboard/invoices",    label: "Invoices",   Icon: Receipt,    exact: false, permission: "view:invoices"  },
-      { href: "/dashboard/reports/tco", label: "TCO & Fuel", Icon: TrendingUp, exact: false, permission: "view:dashboard" },
+      { href: "/dashboard/reports/tco", label: "Running Costs & Fuel", Icon: TrendingUp, exact: false, permission: "view:dashboard" },
       { href: "/dashboard/analytics",   label: "Analytics",  Icon: TrendingUp, exact: false, permission: "view:analytics" },
     ], role) },
   ].filter(s => s.items.length > 0)
@@ -146,10 +145,10 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
 
 const NAV_I18N: Record<string, string> = {
   "Workshop": "nav.workshop", "Catalogue & Lifecycle": "nav.catalogueLifecycle", "Finance & Insights": "nav.financeInsights",
-  "GMS Board": "nav.gmsBoard", "Job Cards": "nav.jobCards", "Vehicles": "nav.vehicles", "Yard & Wash": "nav.yardWash",
-  "Customers": "nav.customers", "Catalogue": "nav.catalogue", "Diagrams": "nav.diagrams", "Passports": "nav.passports",
+  "GMS Board": "nav.gmsBoard", "Job Cards": "nav.jobCards", "Customer Vehicles": "nav.vehicles", "Yard & Wash": "nav.yardWash",
+  "Customers": "nav.customers", "Catalogue": "nav.catalogue", "Diagrams": "nav.diagrams", "Fleet & Equipment": "nav.passports",
   "Parts Stock": "nav.partsStock", "Calculator": "nav.calculator", "Marketplace": "nav.marketplace",
-  "Estimates": "nav.estimates", "Invoices": "nav.invoices", "TCO & Fuel": "nav.tcoFuel", "Analytics": "nav.analytics",
+  "Estimates": "nav.estimates", "Invoices": "nav.invoices", "Running Costs & Fuel": "nav.tcoFuel", "Analytics": "nav.analytics",
   "Overview": "nav.overview", "Products": "nav.products", "Categories": "nav.categories", "Orders": "nav.orders",
   "Policies": "nav.policies", "Claims": "nav.claims", "Get Quote": "nav.getQuote", "Insurers": "nav.insurers",
   "Applications": "nav.applications", "Billing": "nav.billing", "Settings": "nav.settings", "Team": "nav.team",
@@ -180,7 +179,7 @@ function shortBrandName(name: string): string {
 type TopNavProps = { logoUrl?: string | null; companyName?: string | null }
 
 export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
-  const brandFull  = companyName?.trim() || "Gereji"
+  const brandFull  = companyName?.trim() || "Gulax"
   const brandShort = shortBrandName(brandFull)
   const [logoFailed, setLogoFailed] = useState(false)
   const showLogo   = !!logoUrl && !logoFailed

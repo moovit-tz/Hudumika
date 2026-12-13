@@ -3,8 +3,13 @@ import { redirect } from "next/navigation"
 import { can } from "@/lib/permissions"
 import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { AngaRfqs } from "./_rfqs-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Aviation Parts — RFQ Queue" }
+export const metadata = buildPageMetadata({
+  title: "Aviation Parts — RFQ Queue",
+  description: "Aviation Parts — RFQ Queue workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 export const dynamic = "force-dynamic"
 
 export default async function AngaRfqsPage() {

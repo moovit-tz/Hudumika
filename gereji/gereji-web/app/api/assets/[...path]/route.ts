@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Asset passports (Hudumika /v1/gereji/assets/*). Roles, history and the append-only rules are enforced there. */
+/** Asset passports (Hudumika /v1/gulax/assets/*). Roles, history and the append-only rules are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/assets/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/assets/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

@@ -7,15 +7,20 @@ import { requireRole } from '../middleware/rbac.js';
 import { InventoryService, InvalidMovement } from '../services/inventory.service.js';
 import { defaultTaxCode } from '../services/tax-code.service.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
-import { recordInvoicePayment } from '../services/invoice-payment.service.js';
+import { recordInvoicePayment, reverseInvoicePayment } from '../services/invoice-payment.service.js';
 import { dispatchDomainEvent, type DomainEvent } from '../services/domain-events.service.js';
 import { assertPeriodOpenForJurisdictions, invoiceJurisdictions, isPeriodError, reverseDocumentJournals } from '../services/vat-period.service.js';
 import { getNextCustomerDocNumber, getNextDocNumber } from '../lib/doc-numbering.js';
 import { GLService } from '../services/gl.service.js';
 import { invoiceJournalLines } from './invoices.routes.js';
+import {
+  commitUnitInTrx,
+  transitionUnitByReferenceInTrx,
+  UnitCommitmentError,
+} from '../services/gereji-unit-commitment.service.js';
 
 /**
- * The Gereji spares store on Hudumika's own records (migration 944):
+ * The Gulax spares store on Hudumika's own records (migration 944):
  *   catalogue + price → products tagged 'gereji_store' (channels), categories → product_categories
  *   stock             → inventory_items (linked by product_id) and inventory_movements
  *   money             → one FinOps sales invoice per order; payments via recordInvoicePayment
@@ -94,6 +99,7 @@ const productBody = z.object({
   category: z.string().trim().max(200).nullable().optional(),
   brand: z.string().trim().max(200).nullable().optional(),
   sale_price: z.number().finite().min(0).max(1e12).default(0),
+  trade_price: z.number().finite().min(0).max(1e12).nullable().optional(),
   compare_at_price: z.number().finite().min(0).max(1e12).nullable().optional(),
   purchase_price: z.number().finite().min(0).max(1e12).default(0),
   unit: z.string().trim().max(30).default('each'),
@@ -210,6 +216,68 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     });
   });
 
+  /**
+   * The money side of the catalogue, straight from FinOps: stock valued at FinOps's moving-average
+   * cost (inventory_items.avg_cost, the basis the inventory journals post to account 1300), the same
+   * stock at selling price, the posted balance of account 1300 to reconcile against, and each
+   * product's sales (store orders) and cost of goods sold (posted 'issue' movements) over 30 days.
+   */
+  server.get('/products/finance', { preHandler: managers }, async (request) => {
+    const { channel } = channelQuery.parse(request.query);
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const rows = await sql<{
+        id: string; avg_cost: number; qty: number; value_at_cost: number; value_at_price: number
+        sold_qty_30d: number; revenue_30d: number; cogs_30d: number; revenue_all: number
+      }>`
+        select p.id,
+               coalesce(ii.avg_cost, 0)::float8 as avg_cost,
+               coalesce(sl.q, 0)::float8 as qty,
+               (case when p.track_inventory then coalesce(sl.q, 0) * coalesce(ii.avg_cost, 0) else 0 end)::float8 as value_at_cost,
+               (case when p.track_inventory then coalesce(sl.q, 0) * coalesce(p.sale_price, 0) else 0 end)::float8 as value_at_price,
+               coalesce(s.qty_30, 0)::float8 as sold_qty_30d,
+               coalesce(s.rev_30, 0)::float8 as revenue_30d,
+               coalesce(m.cogs_30, 0)::float8 as cogs_30d,
+               coalesce(s.rev_all, 0)::float8 as revenue_all
+        from products p
+        left join inventory_items ii on ii.product_id = p.id and ii.tenant_id = p.tenant_id
+        left join lateral (select sum(x.qty_on_hand) as q from inventory_stock_levels x where x.tenant_id = p.tenant_id and x.item_id = ii.id) sl on true
+        left join lateral (
+          select sum(oi.quantity) filter (where o.created_at > now() - interval '30 days') as qty_30,
+                 sum(oi.quantity * oi.unit_price) filter (where o.created_at > now() - interval '30 days') as rev_30,
+                 sum(oi.quantity * oi.unit_price) as rev_all
+          from gereji_store_order_items oi join gereji_store_orders o on o.id = oi.order_id and o.tenant_id = oi.tenant_id
+          where oi.tenant_id = p.tenant_id and oi.product_id = p.id and o.status <> 'cancelled'
+        ) s on true
+        left join lateral (
+          select sum(abs(mv.total_cost)) as cogs_30 from inventory_movements mv
+          where mv.tenant_id = p.tenant_id and mv.item_id = ii.id and mv.movement_type = 'issue' and mv.occurred_at > now() - interval '30 days'
+        ) m on true
+        where p.tenant_id = ${tenantId}::uuid and ${inChannel(channel)} and p.status <> 'archived'
+      `.execute(trx);
+      const gl = await sql<{ balance: number | null; has_account: boolean }>`
+        select coalesce(sum(jl.debit - jl.credit), 0)::float8 as balance,
+               exists (select 1 from chart_of_accounts a2 where a2.tenant_id = ${tenantId}::uuid and a2.code = '1300') as has_account
+        from journal_lines jl
+        join journal_entries je on je.id = jl.journal_entry_id
+        join chart_of_accounts a on a.id = jl.account_id
+        where je.tenant_id = ${tenantId}::uuid and je.status = 'POSTED' and a.tenant_id = ${tenantId}::uuid and a.code = '1300'
+      `.execute(trx);
+      const cur = await trx.selectFrom('products').select('currency').where('tenant_id', '=', tenantId).where('currency', 'is not', null)
+        .groupBy('currency').orderBy(sql`count(*)`, 'desc').limit(1).executeTakeFirst();
+      const sum = (k: keyof (typeof rows.rows)[number]) => rows.rows.reduce((t, r) => t + Number(r[k] ?? 0), 0);
+      return {
+        currency: cur?.currency ?? 'TZS',
+        totals: {
+          value_at_cost: sum('value_at_cost'), value_at_price: sum('value_at_price'),
+          revenue_30d: sum('revenue_30d'), cogs_30d: sum('cogs_30d'), revenue_all: sum('revenue_all'),
+          gl_inventory_balance: gl.rows[0]?.has_account ? Number(gl.rows[0].balance ?? 0) : null,
+        },
+        products: rows.rows,
+      };
+    });
+  });
+
   server.get('/products/:id', async (request) => {
     const { id } = z.object({ id: productId }).parse(request.params);
     const { channel } = channelQuery.parse(request.query);
@@ -237,7 +305,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       const row = await trx.insertInto('products').values({
         id: `PRD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, tenant_id: tenantId, code: body.code ?? '', name: body.name,
         type: body.type, description: body.description ?? null, category: body.category ?? null, brand: body.brand ?? null,
-        sale_price: body.sale_price, purchase_price: body.purchase_price, compare_at_price: body.compare_at_price ?? null,
+        sale_price: body.sale_price, trade_price: body.trade_price ?? null, purchase_price: body.purchase_price, compare_at_price: body.compare_at_price ?? null,
         unit: body.unit, track_inventory: body.type === 'product' && body.track_inventory, low_stock_threshold: body.low_stock_threshold,
         image_urls: JSON.stringify(body.image_urls) as any, status: body.status, weight_kg: body.weight_kg ?? null,
         industry_key: 'automotive' as any, industry_attributes: JSON.stringify(body.industry_attributes ?? {}) as any,
@@ -373,7 +441,11 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       const order = await trx.selectFrom('gereji_store_orders').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
       if (!order) throw new HttpError(404, 'Order not found');
       const items = await trx.selectFrom('gereji_store_order_items').selectAll().where('tenant_id', '=', tenantId).where('order_id', '=', id).orderBy('created_at').execute();
-      const payments = await trx.selectFrom('invoice_payments').select(['id', 'amount', 'method', 'payment_date', 'note'])
+      const payments = await trx.selectFrom('invoice_payments')
+        .select([
+          'id', 'amount', 'method', 'payment_date', 'note',
+          'reverses_payment_id', 'reversed_at', 'reversed_by', 'reversal_reason', 'reversal_journal_entry_id', 'created_at',
+        ])
         .where('tenant_id', '=', tenantId).where('invoice_id', '=', order.invoice_id).orderBy('payment_date').execute();
       const totals = (await orderTotals(trx, tenantId, [order.invoice_id])).get(order.invoice_id);
       return { order: { ...order, ...totals }, items, payments };
@@ -396,15 +468,19 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       payment_method: z.string().trim().max(50).optional(),
       submitted_payment_ref: z.string().trim().max(120).optional().nullable(),
       payment_destination_id: uuid.optional().nullable(),
+      requested_price_tier: z.enum(['retail', 'trade']).optional(),
       shipping_address: z.record(z.string(), z.unknown()).optional(),
       notes: z.string().max(5000).optional(),
       source: z.string().trim().max(50).default('counter'),
       location_id: uuid.optional(),
       items: z.array(z.object({
-        product_id: productId, quantity: z.number().finite().positive().max(1e6),
+        product_id: productId.optional(),
+        service_id: uuid.optional(),
+        quantity: z.number().finite().positive().max(1e6),
         // Only users who may set prices can override the catalogue price.
         unit_price: z.number().finite().min(0).max(1e12).optional(),
-      })).min(1).max(200),
+        unit_id: uuid.optional().nullable(),
+      }).refine(i => Boolean(i.product_id || i.service_id), 'Each line needs a product_id or service_id')).min(1).max(200),
     }).parse(request.body);
     const tenantId = request.user.tenant_id;
     const canOverridePrice = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE'].includes(String(request.user.role));
@@ -419,10 +495,23 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
           invoice_id: prior.invoice_id,
           invoice_number: priorTotals?.invoice_number ?? null,
           total: priorTotals?.total ?? 0,
-          submitted_payment_ref: (prior as any).submitted_payment_ref ?? null,
-          payment_verification_status: (prior as any).payment_verification_status ?? 'unverified',
+          submitted_payment_ref: prior.submitted_payment_ref ?? null,
+          payment_verification_status: prior.payment_verification_status ?? 'unverified',
           replayed: true,
         };
+      }
+
+      if (body.payment_destination_id) {
+        const dest = await sql<{ id: string; is_active: boolean; is_verified: boolean }>`
+          SELECT id, is_active, is_verified FROM gereji_payment_destinations
+          WHERE tenant_id = ${tenantId}::uuid AND id = ${body.payment_destination_id}::uuid
+        `.execute(trx);
+        if (!dest.rows[0] || !dest.rows[0].is_active) {
+          throw new HttpError(404, 'Payment destination not found or inactive in this workspace');
+        }
+        if (!dest.rows[0].is_verified) {
+          throw new HttpError(409, 'Payment destination is unverified and cannot be used for checkout');
+        }
       }
 
       let customerId = body.customer_id ?? null;
@@ -434,17 +523,53 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       }
       if (!customerName) customerName = 'Walk-in customer';
 
-      const ids = [...new Set(body.items.map(i => i.product_id))];
-      const products = await trx.selectFrom('products').selectAll().where('tenant_id', '=', tenantId).where('id', 'in', ids).execute();
+      const tradeProfile = await sql<{ trade_verified: boolean }>`
+        SELECT trade_verified FROM gereji_profiles
+        WHERE tenant_id = ${tenantId}::uuid AND user_id = ${request.user.sub}::uuid
+          AND profile_type IN ('owner', 'staff', 'seller', 'independent_fundi', 'company_technician')
+          AND status = 'active' AND trade_verified = true
+        LIMIT 1
+      `.execute(trx);
+      const isTradeVerified = tradeProfile.rows.length > 0;
+      if (body.requested_price_tier === 'trade' && !isTradeVerified) {
+        throw new HttpError(403, 'Trade pricing requires a verified garage or fundi profile');
+      }
+      const effectiveTier: 'trade' | 'retail' =
+        body.requested_price_tier === 'trade' || (body.requested_price_tier === undefined && isTradeVerified)
+          ? 'trade'
+          : 'retail';
+
+      const ids = [...new Set(body.items.map(i => i.product_id).filter((v): v is string => Boolean(v)))];
+      const products = ids.length > 0
+        ? await trx.selectFrom('products').selectAll().where('tenant_id', '=', tenantId).where('id', 'in', ids).execute()
+        : [];
       const byId = new Map(products.map(p => [p.id, p]));
+
+      const serviceIds = [...new Set(body.items.map(i => i.service_id).filter((v): v is string => Boolean(v)))];
+      const services = serviceIds.length > 0
+        ? await trx.selectFrom('gereji_service_catalog').selectAll().where('tenant_id', '=', tenantId).where('id', 'in', serviceIds).execute()
+        : [];
+      const svcById = new Map(services.map(s => [s.id, s]));
+
+      const catalogueUnitPrice = (p: any) =>
+        effectiveTier === 'trade' && p.trade_price !== null && p.trade_price !== undefined
+          ? Number(p.trade_price)
+          : Number(p.sale_price);
       for (const i of body.items) {
-        const p = byId.get(i.product_id);
-        if (!p) throw new HttpError(404, `Product ${i.product_id} not found`);
-        if (p.status !== 'active') throw new HttpError(409, `${p.name} is not on sale (${p.status})`);
-        if (i.unit_price !== undefined && i.unit_price !== Number(p.sale_price) && !canOverridePrice) throw new HttpError(403, 'Only a manager can change a catalogue price');
+        if (i.product_id) {
+          const p = byId.get(i.product_id);
+          if (!p) throw new HttpError(404, `Product ${i.product_id} not found`);
+          if (p.status !== 'active') throw new HttpError(409, `${p.name} is not on sale (${p.status})`);
+          if (i.unit_price !== undefined && i.unit_price !== catalogueUnitPrice(p) && !canOverridePrice) throw new HttpError(403, 'Only a manager can change a catalogue price');
+        } else if (i.service_id) {
+          const s = svcById.get(i.service_id);
+          if (!s) throw new HttpError(404, `Service ${i.service_id} not found`);
+          if (!s.is_active) throw new HttpError(409, `${s.name} is inactive and cannot be billed`);
+          if (i.unit_price !== undefined && i.unit_price !== Number(s.default_price) && !canOverridePrice) throw new HttpError(403, 'Only a manager can change a catalogue service price');
+        }
       }
 
-      const currency = products[0]?.currency || 'TZS';
+      const currency = products[0]?.currency || services[0]?.currency || 'TZS';
       const taxCode = await defaultTaxCode(trx, tenantId, 'SALES');
       const invoiceNumber = (customerId ? await getNextCustomerDocNumber(trx, tenantId, customerId) : null) || await getNextDocNumber(trx, tenantId, 'invoice');
       const inv = await trx.insertInto('sales_invoices').values({
@@ -458,7 +583,7 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         .select(sql<number>`coalesce(max(substring(order_number from 5)::int), 0)`.as('last')).execute();
       const hasUnverifiedRef = Boolean(body.submitted_payment_ref?.trim()) || ['mpesa', 'tigopesa', 'airtel', 'bank'].includes(String(body.payment_method ?? '').toLowerCase());
       const initialStatus = hasUnverifiedRef ? 'pending' : 'confirmed';
-      const verificationStatus = hasUnverifiedRef ? 'unverified' : 'not_required';
+      const verificationStatus: 'unverified' | 'not_required' = hasUnverifiedRef ? 'unverified' : 'not_required';
       const order = await trx.insertInto('gereji_store_orders').values({
         tenant_id: tenantId, order_number: `ORD-${String(Number(last) + 1).padStart(5, '0')}`, invoice_id: inv.id,
         customer_id: customerId, customer_name: customerName, customer_email: body.customer_email ?? null, customer_phone: body.customer_phone ?? null,
@@ -468,14 +593,33 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         payment_destination_id: body.payment_destination_id ?? null,
         shipping_address: body.shipping_address ? JSON.stringify(body.shipping_address) : null,
         notes: body.notes ?? null, source: body.source, request_key: body.request_key, created_by: request.user.sub,
-      } as any).returningAll().executeTakeFirstOrThrow();
+      }).returningAll().executeTakeFirstOrThrow();
 
       const locationId = body.location_id ?? await defaultLocation(trx, tenantId);
       if (body.location_id) await assertLocation(trx, tenantId, body.location_id);
       const lineRows: { qty: number; rate: number; tax_pct: number; currency: string }[] = [];
       for (const [idx, i] of body.items.entries()) {
-        const p = byId.get(i.product_id)!;
-        const rate = i.unit_price ?? Number(p.sale_price);
+        if (i.service_id && !i.product_id) {
+          const svc = svcById.get(i.service_id)!;
+          const rate = canOverridePrice && i.unit_price !== undefined ? i.unit_price : Number(svc.default_price);
+          const taxPct = svc.is_taxable && taxCode ? Number(taxCode.rate) : 0;
+          const line = await trx.insertInto('sales_invoice_lines').values({
+            invoice_id: inv.id, name: svc.name.slice(0, 300),
+            description: `${svc.category} (${svc.service_code})`,
+            unit: svc.unit_label || 'service',
+            rate, qty: i.quantity, tax_pct: taxPct, tax_code_id: svc.is_taxable ? (taxCode?.id ?? null) : null,
+            line_group: order.order_number, currency, sort_order: idx,
+          }).returning('id').executeTakeFirstOrThrow();
+          lineRows.push({ qty: i.quantity, rate, tax_pct: taxPct, currency });
+          await trx.insertInto('gereji_store_order_items').values({
+            tenant_id: tenantId, order_id: order.id, product_id: null, service_catalog_id: svc.id,
+            inventory_item_id: null, name: svc.name, quantity: i.quantity, unit_price: rate,
+            invoice_line_id: line.id, issue_movement_id: null,
+          }).execute();
+          continue;
+        }
+        const p = byId.get(i.product_id!)!;
+        const rate = canOverridePrice && i.unit_price !== undefined ? i.unit_price : catalogueUnitPrice(p);
         const taxPct = taxCode ? Number(taxCode.rate) : 0;
         const line = await trx.insertInto('sales_invoice_lines').values({
           invoice_id: inv.id, name: p.name.slice(0, 300), description: p.code ? `Part no. ${p.code}` : null, unit: p.unit || 'each',
@@ -495,8 +639,24 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
           });
           movementId = String(m.id);
         }
+        if (i.unit_id) {
+          try {
+            await commitUnitInTrx(trx, tenantId, i.unit_id, {
+              commitmentType: 'sale',
+              referenceId: order.id,
+              referenceNumber: order.order_number,
+              actorId: request.user.sub,
+              quantity: i.quantity,
+              notes: `Store order ${order.order_number}`,
+              initialState: 'reserved',
+            });
+          } catch (err) {
+            if (err instanceof UnitCommitmentError) throw new HttpError(err.statusCode, err.message);
+            throw err;
+          }
+        }
         await trx.insertInto('gereji_store_order_items').values({
-          tenant_id: tenantId, order_id: order.id, product_id: p.id, inventory_item_id: itemId, name: p.name,
+          tenant_id: tenantId, order_id: order.id, product_id: p.id, service_catalog_id: null, inventory_item_id: itemId, name: p.name,
           quantity: i.quantity, unit_price: rate, invoice_line_id: line.id, issue_movement_id: movementId,
         }).execute();
       }
@@ -517,8 +677,8 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
         invoice_id: inv.id,
         invoice_number: invoiceNumber,
         total: grandTotal,
-        submitted_payment_ref: (order as any).submitted_payment_ref ?? null,
-        payment_verification_status: (order as any).payment_verification_status ?? verificationStatus,
+        submitted_payment_ref: order.submitted_payment_ref ?? null,
+        payment_verification_status: order.payment_verification_status ?? verificationStatus,
       };
     });
   });
@@ -536,6 +696,12 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       const order = await trx.selectFrom('gereji_store_orders').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!order) throw new HttpError(404, 'Order not found');
       if (order.status === 'cancelled') throw new HttpError(409, 'This order is cancelled');
+      if (order.status === 'delivered') {
+        if (body.status === 'delivered' || !body.status) {
+          return { ...order, replayed: true };
+        }
+        throw new HttpError(409, 'Delivered orders cannot transition backwards; use returns or refund');
+      }
       if (body.status === 'cancelled') {
         if (!['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE'].includes(String(request.user.role))) throw new HttpError(403, 'Only a manager can cancel a sale');
         const inv = await trx.selectFrom('sales_invoices').select(['id', 'received', 'status', 'bill_date']).where('tenant_id', '=', tenantId).where('id', '=', order.invoice_id).forUpdate().executeTakeFirstOrThrow();
@@ -560,6 +726,10 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
           });
           await trx.updateTable('gereji_store_order_items').set({ return_movement_id: String(m.id) as any }).where('tenant_id', '=', tenantId).where('id', '=', it.id).execute();
         }
+        await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: body.reason || `Cancelled ${order.order_number}` });
+      }
+      if (body.status === 'delivered') {
+        await transitionUnitByReferenceInTrx(trx, tenantId, id, 'sold', { notes: `Delivered ${order.order_number}` });
       }
       return trx.updateTable('gereji_store_orders').set({
         ...(body.status ? { status: body.status } : {}), ...(body.notes !== undefined ? { notes: body.notes } : {}),
@@ -606,6 +776,277 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
     return takePayment(tenantId, request.user as any, order.invoice_id, body);
   });
 
+  /**
+   * Manager/Finance confirmation of submitted mobile-money or bank references
+   * on an unverified store order. Distinguishes customer-submitted ref from
+   * cashier-verified confirmation and optionally records the FinOps payment.
+   */
+  server.post('/orders/:id/verify-payment', { preHandler: managers }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const body = z.object({
+      action: z.enum(['verify', 'reject']),
+      verified_ref: z.string().trim().min(2).max(120).optional(),
+      reason: z.string().trim().min(3).max(500).optional(),
+      record_payment_amount: z.number().finite().positive().max(1e12).optional(),
+      request_key: z.string().trim().min(8).max(128).optional(),
+    }).parse(request.body);
+    const tenantId = request.user.tenant_id;
+
+    let event: DomainEvent | undefined;
+    const out = await withTenant(tenantId, async (trx) => {
+      const order = await trx.selectFrom('gereji_store_orders')
+        .selectAll()
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!order) throw new HttpError(404, 'Order not found');
+      if (order.status === 'cancelled') throw new HttpError(409, 'Cancelled orders cannot be payment-verified');
+
+      const invRow = await trx.selectFrom('sales_invoices')
+        .select(['id', 'received', 'status'])
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', order.invoice_id)
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+      const netReceived = Number(invRow.received ?? 0);
+
+      if (body.action === 'reject') {
+        if (!body.reason) throw new HttpError(400, 'A rejection reason is required');
+        // Verified or paid orders cannot be rejected directly: only an authorized FinOps reversal can undo a posted payment.
+        if (order.payment_verification_status === 'verified' || netReceived > 0) {
+          throw new HttpError(409, 'Verified or paid orders cannot be rejected directly; use the authorized FinOps payment reversal workflow.');
+        }
+        if (order.payment_verification_status === 'rejected' && order.payment_rejected_reason === body.reason) {
+          return { order, payment: null, replayed: true };
+        }
+        const updated = await trx.updateTable('gereji_store_orders')
+          .set({
+            payment_verification_status: 'rejected',
+            payment_rejected_reason: body.reason,
+            payment_verified_by: request.user.sub,
+            payment_verified_at: new Date(),
+            updated_at: new Date(),
+          })
+          .where('tenant_id', '=', tenantId)
+          .where('id', '=', id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        return { order: updated, payment: null };
+      }
+
+      if (order.payment_verification_status === 'verified') {
+        // Exact replay of a prior verification request (e.g. lost HTTP response)
+        if (body.request_key && order.payment_verification_request_key && body.request_key === order.payment_verification_request_key) {
+          return {
+            order,
+            payment: body.record_payment_amount !== undefined
+              ? { received: netReceived, status: invRow.status, replayed: true }
+              : null,
+            replayed: true,
+          };
+        }
+        if (body.record_payment_amount !== undefined) {
+          if (!body.request_key) {
+            throw new HttpError(409, 'Order payment is already verified; supply original request_key to replay or use POST /orders/:id/payments for installments');
+          }
+          const existingPay = await trx.selectFrom('invoice_payments')
+            .select('id')
+            .where('tenant_id', '=', tenantId)
+            .where('invoice_id', '=', order.invoice_id)
+            .where('request_key', '=', body.request_key)
+            .executeTakeFirst();
+          if (existingPay) {
+            const replayOut = await recordInvoicePayment(trx, tenantId, order.invoice_id, {
+              amount: body.record_payment_amount,
+              method: order.payment_method ?? 'bank',
+              note: `Verified ${order.payment_method ?? 'transfer'} ref ${body.verified_ref || order.submitted_payment_ref || order.order_number}`,
+              requestKey: body.request_key,
+              actorId: request.user.sub,
+              actorName: request.user.name || request.user.email,
+            });
+            if (replayOut.outcome === 'request_key_conflict') throw new HttpError(409, 'Payment request_key conflict');
+            return {
+              order,
+              payment: { received: netReceived, status: invRow.status, replayed: true },
+              replayed: true,
+            };
+          }
+          throw new HttpError(409, 'Order payment is already verified; record additional installments via POST /orders/:id/payments');
+        }
+        return { order, payment: null, replayed: true };
+      }
+
+      const verifiedRef = body.verified_ref || order.submitted_payment_ref;
+      const updated = await trx.updateTable('gereji_store_orders')
+        .set({
+          payment_verification_status: 'verified',
+          submitted_payment_ref: verifiedRef ?? null,
+          payment_rejected_reason: null,
+          payment_verification_request_key: body.request_key ?? order.payment_verification_request_key ?? null,
+          payment_verified_by: request.user.sub,
+          payment_verified_at: new Date(),
+          status: order.status === 'pending' ? 'confirmed' : order.status,
+          updated_at: new Date(),
+        })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      let payment: Record<string, unknown> | null = null;
+      if (body.record_payment_amount !== undefined) {
+        if (!body.request_key) throw new HttpError(400, 'request_key is required when posting a verified payment');
+        const payOut = await recordInvoicePayment(trx, tenantId, order.invoice_id, {
+          amount: body.record_payment_amount,
+          method: order.payment_method ?? 'bank',
+          note: `Verified ${order.payment_method ?? 'transfer'} ref ${verifiedRef ?? order.order_number}`,
+          requestKey: body.request_key,
+          actorId: request.user.sub,
+          actorName: request.user.name || request.user.email,
+        });
+        if (payOut.outcome === 'request_key_conflict') throw new HttpError(409, 'Payment request_key conflict');
+        if (payOut.outcome === 'recent_duplicate') throw new HttpError(409, 'Recent duplicate payment');
+        if (payOut.outcome === 'not_payable' || payOut.outcome === 'not_found') {
+          throw new HttpError(409, 'Associated invoice cannot accept payment');
+        }
+        if (payOut.outcome === 'recorded') {
+          event = payOut.event;
+          payment = { received: payOut.received, status: payOut.status, credit_issued: payOut.credit_issued, payment_id: payOut.paymentId };
+        } else {
+          payment = { received: payOut.received, status: payOut.status, replayed: true, payment_id: payOut.paymentId };
+        }
+      }
+
+      return { order: updated, payment };
+    });
+
+    if (event) dispatchDomainEvent(tenantId, event);
+    return out;
+  });
+
+  /**
+   * Authorized FinOps reversal of a verified/posted store payment.
+   * Reverses the specific `invoice_payments` row via `reverseInvoicePayment`,
+   * voids its balanced GL journal via mirror posting, updates invoice balance
+   * & order verification state, and preserves full audit trail.
+   */
+  server.post('/orders/:id/reverse-payment', { preHandler: managers }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const body = z.object({
+      payment_id: uuid.optional(),
+      reason: z.string().trim().min(3).max(500),
+      request_key: z.string().trim().min(8).max(128),
+    }).parse(request.body);
+    const tenantId = request.user.tenant_id;
+
+    return withTenant(tenantId, async (trx) => {
+      const order = await trx.selectFrom('gereji_store_orders')
+        .selectAll()
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!order) throw new HttpError(404, 'Order not found');
+
+      let targetPaymentId = body.payment_id;
+      if (!targetPaymentId) {
+        const latestPosted = await trx.selectFrom('invoice_payments')
+          .select('id')
+          .where('tenant_id', '=', tenantId)
+          .where('invoice_id', '=', order.invoice_id)
+          .where('reverses_payment_id', 'is', null)
+          .where('amount', '>', 0)
+          .where('reversed_at', 'is', null)
+          .orderBy('created_at', 'desc')
+          .executeTakeFirst();
+        if (!latestPosted) {
+          // Allow idempotent replay by request_key even when the target payment was already reversed
+          const priorByKey = await trx.selectFrom('invoice_payments')
+            .select(['reverses_payment_id'])
+            .where('tenant_id', '=', tenantId)
+            .where('invoice_id', '=', order.invoice_id)
+            .where('request_key', '=', body.request_key)
+            .executeTakeFirst();
+          if (priorByKey?.reverses_payment_id) {
+            targetPaymentId = priorByKey.reverses_payment_id;
+          } else {
+            throw new HttpError(409, 'No active payment found on this order to reverse');
+          }
+        } else {
+          targetPaymentId = latestPosted.id;
+        }
+      }
+
+      const rev = await reverseInvoicePayment(trx, tenantId, order.invoice_id, targetPaymentId, {
+        reason: body.reason,
+        requestKey: body.request_key,
+        actorId: request.user.sub,
+        actorName: request.user.name || request.user.email,
+      });
+
+      switch (rev.outcome) {
+        case 'not_found':
+        case 'payment_not_found':
+          throw new HttpError(404, 'Payment not found on this order');
+        case 'request_key_conflict':
+          throw new HttpError(409, 'Reversal request_key was already used with different details');
+        case 'already_reversed':
+          throw new HttpError(409, 'This payment has already been reversed');
+        case 'not_reversible':
+        case 'period_closed':
+        case 'credit_already_applied':
+          throw new HttpError(409, rev.message);
+        case 'replayed':
+          return {
+            order,
+            reversal: {
+              payment_id: targetPaymentId,
+              reversal_payment_id: rev.reversalPaymentId,
+              reversal_journal_entry_id: rev.reversalJournalEntryId,
+              amount: rev.amount,
+              invoice_received: rev.received,
+              invoice_status: rev.status,
+              replayed: true,
+            },
+          };
+        case 'reversed': {
+          const nextVerStatus =
+            rev.received <= 0 &&
+            (order.payment_verification_status === 'verified' || order.payment_verification_status === 'not_required')
+              ? 'reversed'
+              : order.payment_verification_status;
+          const updatedOrder = await trx.updateTable('gereji_store_orders')
+            .set({
+              payment_verification_status: nextVerStatus,
+              payment_reversed_at: new Date(),
+              payment_reversed_by: request.user.sub,
+              payment_reversal_reason: body.reason,
+              updated_at: new Date(),
+            })
+            .where('tenant_id', '=', tenantId)
+            .where('id', '=', id)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+
+          return {
+            order: updatedOrder,
+            reversal: {
+              payment_id: rev.originalPaymentId,
+              reversal_payment_id: rev.reversalPaymentId,
+              original_journal_entry_id: rev.originalJournalEntryId,
+              reversal_journal_entry_id: rev.reversalJournalEntryId,
+              amount: rev.amount,
+              invoice_received: rev.received,
+              invoice_status: rev.status,
+              replayed: false,
+            },
+          };
+        }
+      }
+    });
+  });
+
   /** A cashier settling a workshop (job-card) invoice: a payment on that invoice, never a new sale. */
   server.post('/invoices/:id/payments', { preHandler: cashiers }, async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
@@ -617,6 +1058,15 @@ export async function gerejiStoreRoutes(server: FastifyInstance) {
       .select(['i.id', 'w.industry', 'o.id as order_id']).where('i.tenant_id', '=', tenantId).where('i.id', '=', id).executeTakeFirst());
     if (!inv || (inv.industry !== 'automotive' && !inv.order_id)) throw new HttpError(404, 'Gulax invoice not found');
     return takePayment(tenantId, request.user as any, id, body);
+  });
+
+  /** What the till needs before a sale: the sales tax every order line gets, so the screen shows the same total the invoice will. */
+  server.get('/pos-config', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const tax = await defaultTaxCode(trx, tenantId, 'SALES');
+      return { tax: tax ? { name: tax.name, rate: Number(tax.rate) } : null };
+    });
   });
 
   // ── Overview ───────────────────────────────────────────────────────────

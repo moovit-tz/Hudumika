@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Parts diagrams on Hudumika (/v1/gereji/diagrams/*). Roles and validation are enforced there. */
+/** Parts diagrams on Hudumika (/v1/gulax/diagrams/*). Roles and validation are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/diagrams/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/diagrams/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {
@@ -17,4 +17,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 export async function PUT(req: NextRequest, { params }: Ctx) {
   try { return Response.json(await hudumika.put(target((await params).path), await body(req))) } catch (e) { return errorResponse(e) }
+}
+export async function DELETE(_req: NextRequest, { params }: Ctx) {
+  try { return Response.json(await hudumika.delete(target((await params).path))) } catch (e) { return errorResponse(e) }
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { sql } from 'kysely';
 import { withTenant, dbPlatform } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { requireRole } from '../middleware/rbac.js';
@@ -742,9 +743,25 @@ export async function smsWebhookRoutes(fastify: FastifyInstance) {
 
     const mapped = status === 'success' ? 'delivered' : ['failed', 'rejected', 'expired'].includes(status) ? 'undelivered' : null;
     if (mapped) {
-      await withTenant(owner.tenant_id, trx => trx.updateTable('sms_messages')
-        .set({ status: mapped, delivered_at: mapped === 'delivered' ? new Date().toISOString() : null })
-        .where('provider', '=', 'africas_talking').where('provider_message_id', '=', providerMessageId).execute());
+      await withTenant(owner.tenant_id, async (trx) => {
+        await trx.updateTable('sms_messages')
+          .set({ status: mapped, delivered_at: mapped === 'delivered' ? new Date().toISOString() : null })
+          .where('provider', '=', 'africas_talking').where('provider_message_id', '=', providerMessageId).execute();
+        const msgRow = await trx.selectFrom('sms_messages').select('id')
+          .where('tenant_id', '=', owner.tenant_id).where('provider_message_id', '=', providerMessageId).executeTakeFirst();
+        if (msgRow?.id) {
+          await sql`
+            UPDATE gereji_service_reminders
+            SET delivery_state = ${mapped === 'delivered' ? 'delivered' : 'failed'},
+                last_callback_at = now(),
+                last_error = ${mapped === 'delivered' ? null : `Africa's Talking DLR: ${status}`},
+                updated_at = now()
+            WHERE tenant_id = ${owner.tenant_id}::uuid
+              AND provider_attempt_id = ${String(msgRow.id)}
+              AND delivery_state IN ('queued', 'accepted', 'sent')
+          `.execute(trx);
+        }
+      });
     }
     return { ok: true };
   });
@@ -775,9 +792,25 @@ export async function smsWebhookRoutes(fastify: FastifyInstance) {
 
     const mapped = status === 'delivered' ? 'delivered' : ['failed', 'undelivered'].includes(status) ? 'undelivered' : null;
     if (mapped) {
-      await withTenant(owner.tenant_id, trx => trx.updateTable('sms_messages')
-        .set({ status: mapped, delivered_at: mapped === 'delivered' ? new Date().toISOString() : null })
-        .where('provider', '=', 'twilio').where('provider_message_id', '=', providerMessageId).execute());
+      await withTenant(owner.tenant_id, async (trx) => {
+        await trx.updateTable('sms_messages')
+          .set({ status: mapped, delivered_at: mapped === 'delivered' ? new Date().toISOString() : null })
+          .where('provider', '=', 'twilio').where('provider_message_id', '=', providerMessageId).execute();
+        const msgRow = await trx.selectFrom('sms_messages').select('id')
+          .where('tenant_id', '=', owner.tenant_id).where('provider_message_id', '=', providerMessageId).executeTakeFirst();
+        if (msgRow?.id) {
+          await sql`
+            UPDATE gereji_service_reminders
+            SET delivery_state = ${mapped === 'delivered' ? 'delivered' : 'failed'},
+                last_callback_at = now(),
+                last_error = ${mapped === 'delivered' ? null : `Twilio DLR: ${status}`},
+                updated_at = now()
+            WHERE tenant_id = ${owner.tenant_id}::uuid
+              AND provider_attempt_id = ${String(msgRow.id)}
+              AND delivery_state IN ('queued', 'accepted', 'sent')
+          `.execute(trx);
+        }
+      });
     }
     return { ok: true };
   });
@@ -799,10 +832,26 @@ export async function smsWebhookRoutes(fastify: FastifyInstance) {
       ? 'undelivered'
       : null;
     if (mapped) {
-      await withTenant(owner.tenant_id, trx => trx.updateTable('sms_messages')
-        .set({ status: mapped, delivered_at: mapped === 'delivered' ? new Date().toISOString() : null })
-        .where(eb => eb.or([eb('provider', '=', 'beem'), eb('provider', '=', 'bongolive')]))
-        .where('provider_message_id', '=', String(providerMessageId)).execute());
+      await withTenant(owner.tenant_id, async (trx) => {
+        await trx.updateTable('sms_messages')
+          .set({ status: mapped, delivered_at: mapped === 'delivered' ? new Date().toISOString() : null })
+          .where(eb => eb.or([eb('provider', '=', 'beem'), eb('provider', '=', 'bongolive')]))
+          .where('provider_message_id', '=', String(providerMessageId)).execute();
+        const msgRow = await trx.selectFrom('sms_messages').select('id')
+          .where('tenant_id', '=', owner.tenant_id).where('provider_message_id', '=', String(providerMessageId)).executeTakeFirst();
+        if (msgRow?.id) {
+          await sql`
+            UPDATE gereji_service_reminders
+            SET delivery_state = ${mapped === 'delivered' ? 'delivered' : 'failed'},
+                last_callback_at = now(),
+                last_error = ${mapped === 'delivered' ? null : `Beem DLR: ${status}`},
+                updated_at = now()
+            WHERE tenant_id = ${owner.tenant_id}::uuid
+              AND provider_attempt_id = ${String(msgRow.id)}
+              AND delivery_state IN ('queued', 'accepted', 'sent')
+          `.execute(trx);
+        }
+      });
     }
     return { ok: true };
   });

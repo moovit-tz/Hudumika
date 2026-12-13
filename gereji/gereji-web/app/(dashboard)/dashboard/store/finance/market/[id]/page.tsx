@@ -8,8 +8,13 @@ import { getMoneyAccounts } from "@/lib/data/financing"
 import { listInvoices } from "@/lib/data/invoices"
 import { formatCurrency } from "@/lib/utils"
 import { AddDocument, SubmitToLenders, Withdraw, RespondToLender, LenderDecision, MakeOffer, OfferButtons, DealerAgreementSteps, LenderAgreementSteps } from "./actions"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Finance application" }
+export const metadata = buildPageMetadata({
+  title: "Finance application",
+  description: "Finance application workspace for Gulax Capital asset financing, schedules, and payoffs.",
+  index: false,
+})
 
 type LoanView = { loan: { id: string; loan_number: string; status: string }; balances: { principal_outstanding: number; arrears: number; overdue_instalments: number; payoff_today: number } }
 
@@ -54,7 +59,7 @@ export default async function MarketApplicationPage({ params }: { params: Promis
   const [accounts, invoices, loan] = await Promise.all([
     !dealer && live ? getMoneyAccounts().then(r => r.accounts).catch(() => []) : Promise.resolve([]),
     dealer && live ? listInvoices({ customerId: a.customer_id }).catch(() => []) : Promise.resolve([]),
-    !dealer && g?.lender_loan_id ? hudumika.get<LoanView>(`/v1/gereji/finance-market/agreements/${g.id}/loan`).catch(() => null) : Promise.resolve(null),
+    !dealer && g?.lender_loan_id ? hudumika.get<LoanView>(`/v1/gulax/finance-market/agreements/${g.id}/loan`).catch(() => null) : Promise.resolve(null),
   ])
   const open = !["withdrawn", "expired", "closed"].includes(a.status)
   return (
@@ -64,7 +69,7 @@ export default async function MarketApplicationPage({ params }: { params: Promis
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
             <Link href="/dashboard/store/finance/market" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Marketplace</Link>
-            <h1 className="jc-page-title">{a.application_number} <span className={`g-badge ${APP_STATUS[a.status]?.[1] ?? "g-badge-gray"}`} style={{ verticalAlign: "middle" }}>{APP_STATUS[a.status]?.[0] ?? a.status}</span></h1>
+            <h2 className="jc-page-title">{a.application_number} <span className={`g-badge ${APP_STATUS[a.status]?.[1] ?? "g-badge-gray"}`} style={{ verticalAlign: "middle" }}>{APP_STATUS[a.status]?.[0] ?? a.status}</span></h2>
             <p className="jc-page-sub">{a.applicant_name} · {a.vehicle_description}{a.vehicle_identifier ? ` (${a.vehicle_identifier})` : ""} · you are the {dealer ? "dealer" : "lender"}
               {d.next_actor && <> · waiting on <strong>{d.next_actor === d.viewer ? "you" : d.next_actor}</strong></>}</p>
           </div>

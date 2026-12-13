@@ -11,8 +11,13 @@ import {
   AddDocument, WithdrawRequest, SubmitToInsurers, RespondToInsurer, AcceptQuote, ShareDecision, MakeQuote, WithdrawQuote,
   Collect, Decide, Issue, Deliver, Refund, Remit, Acknowledge, PayCommission, RequestChange, DecideChange, Lapse, Renew, AttachToFinance, ReportClaim,
 } from "./actions"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Insurance quote request" }
+export const metadata = buildPageMetadata({
+  title: "Insurance quote request",
+  description: "Insurance quote request workspace for Gulax Cover underwriting, policies, and claims.",
+  index: false,
+})
 
 const EVENT: Record<string, string> = {
   request_drafted: "Request drafted", sent_to_insurer: "Sent to an insurer", information_requested: "Insurer asked for more", information_provided: "Distributor answered",
@@ -77,7 +82,7 @@ export default async function InsuranceRequestPage({ params }: { params: Promise
         <Link href="/dashboard/insurance/market" className="g-btn g-btn-ghost" style={{ marginBottom: 8 }}><ArrowLeft size={15} /> Insurance marketplace</Link>
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <h1 className="jc-page-title">{r.holder_name} <span className="jc-page-title-accent">{r.request_number}</span></h1>
+            <h2 className="jc-page-title">{r.holder_name} <span className="jc-page-title-accent">{r.request_number}</span></h2>
             <p className="jc-page-sub">{r.asset_description}{r.asset_identifier ? ` · ${r.asset_identifier}` : ""} · {COVER_LABEL[r.cover_type] ?? r.cover_type} · sum insured {formatCurrency(n(r.sum_insured), r.currency)}</p>
           </div>
           <div className="jc-page-actions">

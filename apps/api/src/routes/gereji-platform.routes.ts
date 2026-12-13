@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
+import { checkAppUsageLimit, incrementAppUsage } from '../lib/usage.js';
+import { SmsService } from '../services/sms.service.js';
 import {
 } from '../lib/gereji-lifecycle-engine.js';
 
@@ -15,7 +17,7 @@ class HttpError extends Error {
 const uuid = z.string().uuid();
 
 /**
- * Full Gereji Lifecycle Platform API (`/v1/gereji/platform/*`):
+ * Full Gulax Lifecycle Platform API (`/v1/gereji/platform/*`):
  * - Real model/parts catalogue & idempotent ingestion + provenance + media
  * - Interactive versioned clickable parts diagrams & hotspot editor (5 asset classes)
  * - Permanent asset passport, custody/plate/meter history & serialized component config
@@ -327,4 +329,132 @@ export async function gerejiPlatformRoutes(server: FastifyInstance) {
 
   // The quick calculator now builds a draft estimate (/v1/gereji/estimates) so its prices are snapshotted once,
   // in the same place as every other quote; fuel analytics and offline sync live with the asset routes.
+
+  // ── Governed Reminder Dispatch Bridge (In-App + SMS Plan Allowance) ───
+  server.post('/reminders/dispatch', async (request) => {
+    const body = z.object({
+      channel: z.enum(['in_app', 'email', 'sms']),
+      recipient_user_id: uuid.optional().nullable(),
+      recipient_phone: z.string().trim().max(40).optional().nullable(),
+      recipient_name: z.string().trim().max(200).optional().nullable(),
+      subject: z.string().trim().min(2).max(200),
+      message: z.string().trim().min(2).max(1600),
+      link: z.string().trim().max(400).optional().nullable(),
+      entity_id: uuid.optional().nullable(),
+    }).parse(request.body);
+
+    const tenantId = request.user.tenant_id;
+    const actorId = request.user.sub;
+
+    // 1. Always create an authoritative in-app notification row when requested or on fallback
+    let notificationId: string | null = null;
+    const createInApp = async () => {
+      if (!body.recipient_user_id) return null;
+      return withTenant(tenantId, async (trx) => {
+        const ins = await trx.insertInto('notifications').values({
+          tenant_id: tenantId,
+          user_id: body.recipient_user_id!,
+          app: 'gereji',
+          type: 'reminder',
+          title: body.subject.slice(0, 200),
+          message: body.message.slice(0, 1000),
+          link: body.link ?? '/dashboard/customer-portal',
+          metadata: JSON.stringify({ entity_id: body.entity_id ?? null }),
+          entity_type: 'gereji_service_reminder',
+          entity_id: body.entity_id ?? null,
+          channel: 'IN_APP',
+        } as any).returning('id').executeTakeFirst();
+        return ins?.id ?? null;
+      });
+    };
+
+    if (body.channel === 'in_app') {
+      notificationId = await createInApp();
+      return {
+        delivery_state: notificationId ? 'delivered' : 'failed',
+        channel_used: 'in_app',
+        allowance_status: 'within_allowance',
+        provider_attempt_id: notificationId,
+        notification_id: notificationId,
+      };
+    }
+
+    if (body.channel === 'sms') {
+      const tenant = await withTenant(tenantId, (trx) =>
+        trx.selectFrom('tenants').select('plan').where('id', '=', tenantId).executeTakeFirst(),
+      );
+      const plan = tenant?.plan ?? 'starter';
+      const gate = await checkAppUsageLimit(tenantId, plan, 'sms');
+      if (gate.exceeded) {
+        notificationId = await createInApp();
+        return {
+          delivery_state: 'not_sent_allowance_used',
+          channel_used: notificationId ? 'in_app' : 'sms',
+          allowance_status: 'allowance_exhausted',
+          provider_attempt_id: null,
+          notification_id: notificationId,
+          reason: gate.message,
+        };
+      }
+      if (!body.recipient_phone) {
+        notificationId = await createInApp();
+        return {
+          delivery_state: 'failed',
+          channel_used: notificationId ? 'in_app' : 'sms',
+          allowance_status: 'within_allowance',
+          provider_attempt_id: null,
+          notification_id: notificationId,
+          reason: 'Customer phone number missing',
+        };
+      }
+      const smsRes = await SmsService.sendNow(tenantId, actorId, {
+        to: body.recipient_phone,
+        body: `Gulax: ${body.message}`,
+        sourceApp: 'gereji',
+        contactName: body.recipient_name ?? undefined,
+      });
+      if (smsRes.success) {
+        await incrementAppUsage(tenantId, 'sms');
+        notificationId = await createInApp();
+        return {
+          delivery_state: 'accepted',
+          channel_used: 'sms',
+          allowance_status: 'within_allowance',
+          provider_attempt_id: smsRes.id,
+          notification_id: notificationId,
+        };
+      }
+      const optedOut = /opted out/i.test(smsRes.error ?? '');
+      if (optedOut) {
+        return {
+          delivery_state: 'suppressed',
+          channel_used: 'sms',
+          allowance_status: 'not_applicable',
+          provider_attempt_id: smsRes.id ?? null,
+          notification_id: null,
+          reason: smsRes.error ?? 'Recipient opted out of SMS',
+        };
+      }
+      notificationId = await createInApp();
+      const noProvider = /not configured|no (?:active )?sms gateway|not found or inactive/i.test(smsRes.error ?? '');
+      return {
+        delivery_state: noProvider ? 'not_sent_no_provider' : 'failed',
+        channel_used: notificationId ? 'in_app' : 'sms',
+        allowance_status: 'within_allowance',
+        provider_attempt_id: smsRes.id,
+        notification_id: notificationId,
+        reason: smsRes.error ?? 'SMS dispatch failed',
+      };
+    }
+
+    // Email channel fallback if email gateway isn't invoked separately
+    notificationId = await createInApp();
+    return {
+      delivery_state: notificationId ? 'delivered' : 'not_sent_no_provider',
+      channel_used: notificationId ? 'in_app' : 'email',
+      allowance_status: 'within_allowance',
+      provider_attempt_id: notificationId,
+      notification_id: notificationId,
+    };
+  });
 }

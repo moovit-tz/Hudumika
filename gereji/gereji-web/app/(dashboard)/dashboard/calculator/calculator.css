@@ -1,0 +1,159 @@
+/* ==========================================================================
+   Quote calculator (/dashboard/calculator): one card filling the screen.
+   Left: the lines (paged to fit, with a pager). Right: Quote / Pay over time
+   tabs. No page scrolling. Skin tokens (--sk-*) with flat fallbacks for
+   Classic / Atmosphere, light / dark. Print shows every line, the totals and
+   the plan.
+   ========================================================================== */
+
+.g-layout:has(.qc) { height: 100dvh; min-height: 0 !important; }
+html .g-main.qc-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+html .g-card.qc:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 380px);
+  overflow: hidden;
+}
+
+.qc-print-head, .qc-print-lines { display: none; }
+
+/* ── Lines ───────────────────────────────────────────────────────────────── */
+.qc-lines { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.qc-pane-head { flex-shrink: 0; padding: 14px 16px 10px; }
+.qc-pane-head h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--g-text); }
+.qc-pane-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--g-text-muted); }
+
+/* Visible overflow so the editor's search dropdowns are never clipped; rows are paged to fit. */
+.qc-editor { flex: 1 1 auto; min-height: 0; padding: 0 16px; overflow: visible; position: relative; }
+html .qc-editor .g-table-wrap:not(#\#) { overflow: visible; }
+html .qc-editor .g-table:not(#\#) { margin: 0; }
+
+.qc-foot {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px;
+  padding: 8px 16px; border-top: 1px solid var(--g-border); font-size: 12.5px; color: var(--g-text-muted);
+}
+.qc-warn { color: var(--st-amber, #8a6212); font-weight: 650; }
+.qc-pager { display: inline-flex; align-items: center; gap: 8px; }
+.qc-pager span { font-weight: 700; font-size: 12.5px; color: var(--g-text-muted); font-variant-numeric: tabular-nums; }
+.qc-pager button {
+  width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; cursor: pointer; color: var(--g-text);
+  background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, inset 0 0 0 1px var(--g-border));
+}
+.qc-pager button:disabled { opacity: 0.4; cursor: default; }
+
+/* ── Side: Quote / Pay over time ─────────────────────────────────────────── */
+.qc-side {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--g-border);
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 2%, transparent));
+}
+.qc-tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 10px 12px 0; border-bottom: 1px solid var(--g-border); }
+.qc-tabs > button {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px; border: 0;
+  background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: var(--g-text-muted); cursor: pointer; box-shadow: inset 0 -2px 0 transparent;
+}
+.qc-tabs > button.is-on { color: var(--g-text); box-shadow: inset 0 -2px 0 var(--g-brand); }
+.qc-side-body { flex: 1 1 auto; min-height: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.qc-print-only { display: none !important; }
+
+.qc-dl { margin: 0; display: grid; gap: 10px; font-variant-numeric: tabular-nums; }
+.qc-dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.qc-dl dt { color: var(--g-text-muted); font-size: 13px; }
+.qc-dl dd { margin: 0; font-weight: 700; color: var(--g-text); text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.qc-dl dd small { font-size: 11.5px; font-weight: 600; color: var(--g-text-muted); }
+.qc-dl .qc-total { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--g-text) 10%, transparent); }
+.qc-dl .qc-total dt { color: var(--g-text); font-weight: 800; font-size: 14px; }
+.qc-dl .qc-total dd { font-size: 24px; font-weight: 800; color: var(--g-text); }
+.qc-dl.is-compact { gap: 6px; }
+.qc-dl.is-compact .qc-total dd { font-size: 16px; }
+
+.qc-inline { display: flex; align-items: center; gap: 6px; }
+.qc-inline .g-input { width: 104px; text-align: right; }
+.qc-disc dd { gap: 2px; }
+
+.qc-teaser {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px;
+  font: inherit; font-size: 13px; color: var(--g-text-muted); text-align: left; cursor: pointer;
+  background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+.qc-teaser strong { color: var(--g-text); font-size: 15px; font-variant-numeric: tabular-nums; }
+.qc-teaser small { font-size: 11.5px; color: var(--g-text-muted); font-weight: 600; }
+.qc-teaser:hover { box-shadow: var(--sk-raise-hover, var(--sk-raise, none)), inset 0 0 0 1px var(--g-brand); }
+
+.qc-err { margin: 0; color: var(--st-red, #b02840); font-size: 13px; }
+.qc-note { margin: 0; font-size: 12px; color: var(--g-text-muted); line-height: 1.45; }
+.qc-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+
+/* Segmented toggles (%, currency, method, months) in a sunken well */
+.qc-seg, .qc-terms {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent));
+  box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
+}
+.qc-seg > button, .qc-terms > button {
+  min-width: 38px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-muted);
+  font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+}
+.qc-seg > button.is-on, .qc-terms > button.is-on {
+  color: var(--g-text); background: var(--sk-key-bg, var(--g-white));
+  box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand);
+}
+.qc-seg.is-wide { display: flex; }
+.qc-seg.is-wide > button { flex: 1 1 0; }
+.qc-terms { flex-wrap: wrap; align-items: center; }
+.qc-terms .g-input { width: 72px; height: 32px; margin-left: 4px; }
+
+.qc-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--g-text-muted); }
+.qc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.qc-grid .g-form-group { margin: 0; display: grid; gap: 4px; }
+.qc-grid .qc-full { grid-column: 1 / -1; }
+
+.qc-switch { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--g-text-muted); cursor: pointer; }
+.qc-switch input { width: 18px; height: 18px; accent-color: var(--g-brand); }
+
+.qc-result {
+  padding: 12px 14px; border-radius: 14px; display: grid; gap: 8px;
+  background: var(--sk-raise-bg, var(--g-card-bg, transparent));
+  box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+.qc-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.qc-big span { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--g-text-muted); }
+.qc-big strong { font-size: 24px; color: var(--g-text); font-variant-numeric: tabular-nums; }
+.qc-big small { color: var(--g-text-muted); font-weight: 600; }
+
+/* ── Schedule popup ──────────────────────────────────────────────────────── */
+.qc-modal { max-width: 760px !important; display: flex; flex-direction: column; max-height: calc(100dvh - 48px); }
+html .qc-sched-body:not(#\#) { padding: 12px 18px; overflow: hidden; }
+.qc-sched .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qc-sched tfoot td { font-weight: 700; }
+
+/* ── iPad / phone: the card stacks; the side panel keeps its tabs ────────── */
+@media (max-width: 1100px) {
+  html .g-card.qc:not(#\#) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .qc-side { border-left: 0; border-top: 1px solid var(--g-border); max-height: 46dvh; }
+}
+@media (max-width: 560px) {
+  .qc-grid { grid-template-columns: minmax(0, 1fr); }
+  .qc-pane-head p { display: none; }
+  .qc-editor { padding: 0 12px; }
+}
+
+/* Print: the whole quote, every line. */
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .qc-print-root, .qc-print-root * { visibility: visible !important; }
+  .qc-print-root { position: absolute !important; inset: 0 auto auto 0; width: 100%; display: block !important; height: auto !important; overflow: visible !important; }
+  .qc-print-head { display: block; margin-bottom: 12px; font-size: 14px; }
+  .qc-print-lines { display: table; width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  .qc-print-lines th, .qc-print-lines td { border-bottom: 1px solid #ddd; padding: 6px 4px; text-align: left; }
+  .qc-print-only { display: flex !important; }
+  tr.qc-print-only { display: table-row !important; }
+  .qc-editor, .qc-foot, .qc-tabs, .qc-teaser, .qc-pane-head p { display: none !important; }
+  .qc-side { border: 0; background: none; max-height: none; }
+  .qc-print-root button, .qc-print-root .qc-acts, .qc-print-root .qc-switch { display: none !important; }
+  .qc-plan.is-off { display: none !important; }
+}

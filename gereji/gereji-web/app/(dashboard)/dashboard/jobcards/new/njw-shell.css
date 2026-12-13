@@ -1,0 +1,459 @@
+/* ==========================================================================
+   New Job Card — one card: steps strip · active step · actions footer.
+
+   The shell is a .g-card, so each skin (Classic, Atmosphere; light and dark)
+   gives it the same surface as every other card. Inside it, the steps, the
+   step body and the button row drop their own card chrome and are separated
+   by hairlines instead of gaps.
+
+   Specificity: the skins style .njw-step / .njw-step-body with
+   `html[data-gereji-skin] :is(...)` + !important, so these rules carry an
+   extra `:not(#\#)` to win without fighting each skin individually.
+   ========================================================================== */
+
+/* ── Shell ────────────────────────────────────────────────────────────────── */
+/* .g-layout is a full-height flex column: let <main> and the card take the rest
+   of it, so the footer sits at the bottom of the screen whatever the banner height. */
+.g-main:has(> .njw-shell) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+html .njw-shell:not(#\#) {
+  flex: 1 1 auto;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* ── Steps strip ──────────────────────────────────────────────────────────── */
+html .njw-shell .njw-stepper:not(#\#) {
+  gap: 0 !important;
+  border-bottom: 1px solid var(--g-border);
+  flex-shrink: 0;
+}
+
+html .njw-shell .njw-step:not(#\#) {
+  min-height: 68px !important;
+  padding: 12px 20px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-right: 1px solid var(--g-border) !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: inset 0 -2px 0 transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  overflow: visible;
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+html .njw-shell .njw-step:last-child:not(#\#) {
+  border-right: 0 !important;
+}
+
+html .njw-shell .njw-step.active:not(#\#) {
+  background: color-mix(in srgb, var(--g-brand) 9%, transparent) !important;
+  box-shadow: inset 0 -2px 0 var(--g-brand) !important;
+}
+
+html .njw-shell .njw-step-dot:not(#\#) {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+}
+
+/* ── Active step body ─────────────────────────────────────────────────────── */
+html .njw-shell .njw-step-body:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 24px 28px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ── Error + actions footer ───────────────────────────────────────────────── */
+html .njw-shell .njw-error:not(#\#) {
+  margin: 0 28px 16px !important;
+}
+
+html .njw-shell .njw-nav:not(#\#) {
+  flex-shrink: 0;
+  margin: 0 !important;
+  padding: 14px 28px !important;
+  border-top: 1px solid var(--g-border) !important;
+  background: color-mix(in srgb, var(--g-text) 3%, transparent);
+}
+
+/* ── Tablet: steps 2 × 2 ──────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  html .njw-shell .njw-step:nth-child(2n):not(#\#) {
+    border-right: 0 !important;
+  }
+  html .njw-shell .njw-step:nth-child(-n + 2):not(#\#) {
+    border-bottom: 1px solid var(--g-border) !important;
+  }
+  html .njw-shell .njw-step-body:not(#\#) {
+    padding: 20px !important;
+  }
+  html .njw-shell .njw-nav:not(#\#) {
+    padding: 12px 20px !important;
+  }
+  html .njw-shell .njw-error:not(#\#) {
+    margin: 0 20px 14px !important;
+  }
+}
+
+/* ── Buttons never scroll away (desktop, iPad and phone) ──────────────────────
+   The card is exactly as tall as the space under the page banner: the steps
+   strip and the actions footer stay put and only the step body scrolls. */
+.g-layout:has(.njw-shell) {
+  height: 100dvh;
+  min-height: 0 !important;
+  box-sizing: border-box;
+}
+
+.g-main:has(> .njw-shell) {
+  min-height: 0;
+}
+
+html .njw-shell:not(#\#) {
+  min-height: 0;
+}
+
+html .njw-shell .njw-step-body:not(#\#) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ── Make picker: compact touch chips + search, not a wall of tiles ───────── */
+.njw-make-search {
+  margin-bottom: 10px;
+}
+
+.njw-make-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.njw-make-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: var(--g-white);
+  color: var(--g-text);
+  cursor: pointer;
+  text-align: left;
+  touch-action: manipulation;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.njw-make-chip:hover,
+.njw-make-chip:focus-visible {
+  border-color: color-mix(in srgb, var(--g-brand) 55%, transparent);
+  background: color-mix(in srgb, var(--g-brand) 8%, var(--g-white));
+}
+
+.njw-make-chip.selected,
+.njw-make-chip.is-chosen {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 10%, var(--g-white));
+}
+
+.njw-make-chip.is-more {
+  justify-content: center;
+  border-style: dashed;
+  color: var(--g-text-muted);
+}
+
+.njw-make-chip .njw-make-logo {
+  width: 30px;
+  height: 24px;
+  max-width: none;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.njw-make-chip .njw-make-init {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.njw-make-chip .njw-make-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.njw-make-chosen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.njw-make-change {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--g-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.njw-make-change:hover {
+  color: var(--g-text);
+  background: var(--g-hover);
+}
+
+/* ── Phones: slimmer chrome so the step body keeps most of the screen ─────── */
+@media (max-width: 640px) {
+  html .njw-shell .njw-stepper:not(#\#) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  html .njw-shell .njw-step:not(#\#) {
+    min-height: 56px !important;
+    padding: 8px 4px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    border-bottom: 0 !important;
+    border-right: 1px solid var(--g-border) !important;
+  }
+  html .njw-shell .njw-step:last-child:not(#\#) {
+    border-right: 0 !important;
+  }
+  html .njw-shell .njw-step-dot:not(#\#) {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+  }
+  html .njw-shell .njw-step-lbl:not(#\#) {
+    font-size: 10px !important;
+  }
+  html .njw-shell .njw-step-body:not(#\#) {
+    padding: 16px !important;
+  }
+  html .njw-shell .njw-nav:not(#\#) {
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)) !important;
+  }
+  .njw-make-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Step 1 on tablets/phones ─────────────────────────────────────────────── */
+/* A bare 1fr column grows to the plate input's intrinsic width and pushes the
+   step sideways on phones; minmax(0, 1fr) lets it shrink to the screen. */
+@media (max-width: 960px) {
+  html .njw-shell .njw-step1-split:not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start; /* stacked rows keep their height instead of sharing the spare space */
+    gap: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  html .njw-shell .njw-plate-row:not(#\#) {
+    gap: 8px !important;
+  }
+  html .njw-shell .njw-plate-input:not(#\#) {
+    height: 56px !important;
+    padding: 0 12px !important;
+    font-size: 22px !important;
+    letter-spacing: 0.08em !important;
+  }
+  html .njw-shell .njw-lookup-btn:not(#\#) {
+    min-width: 96px !important;
+    height: 56px !important;
+    padding: 0 14px !important;
+  }
+}
+
+/* ── Plate search-as-you-type suggestions ─────────────────────────────────── */
+.njw-plate-wrap {
+  position: relative;
+}
+
+.njw-plate-hits {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: var(--g-white);
+  box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.28);
+}
+
+.njw-plate-hit {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--g-text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.njw-plate-hit:hover,
+.njw-plate-hit:focus-visible {
+  background: color-mix(in srgb, var(--g-brand) 10%, transparent);
+}
+
+.njw-plate-hit-plate {
+  font-family: var(--font-mono, monospace);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.njw-plate-hit-car {
+  font-size: 13px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.njw-plate-hit-note {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--g-text-muted);
+}
+
+/* ── New vehicle: its own fields under the plate (left column) ────────────── */
+.njw-left-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.njw-left-details .njw-field {
+  margin: 0 !important;
+  min-width: 0;
+}
+
+.njw-input-logo {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.njw-input-logo .njw-make-logo,
+.njw-input-logo .njw-make-init {
+  position: absolute;
+  left: 12px;
+  width: 26px;
+  height: 22px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.njw-input-logo .njw-make-logo + .njw-input,
+.njw-input-logo .njw-make-init + .njw-input {
+  padding-left: 46px !important;
+}
+
+/* ── Make & model finder (right column) ───────────────────────────────────── */
+.njw-finder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-text);
+}
+
+.njw-finder-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--g-text-muted);
+}
+
+.njw-chip-sub {
+  font-weight: 500;
+  color: var(--g-text-muted);
+}
+
+.njw-make-chip.is-model {
+  justify-content: center;
+}
+
+.njw-step1-right .njw-car-hero {
+  margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .njw-left-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Make + model chips: make on a small first line, model below, both readable. */
+.njw-make-chip.is-pair .njw-make-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.njw-make-chip.is-pair .njw-chip-sub {
+  font-size: 11px;
+}
+
+/* Finder mode: a compact picture of the chosen car, so search + models stay in view. */
+.njw-finder-hero .njw-car-hero {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+
+.njw-finder-hero .njw-car-hero-img,
+.njw-finder-hero .njw-car-hero-fallback {
+  height: 96px;
+}
+
+.njw-finder-hero .njw-car-hero-fallback-logo {
+  height: 36px;
+}
+
+.njw-finder-hero .njw-car-hero-bar {
+  padding: 12px 16px;
+}
+
+.njw-finder-hero .njw-car-hero-brand {
+  height: 24px;
+}

@@ -1,7 +1,7 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Parts diagrams (Hudumika /v1/gereji/diagrams). */
+/** Parts diagrams (Hudumika /v1/gulax/diagrams). */
 export type DiagramSummary = {
   id: string; code: string; title: string; asset_class: string; view_type: string; is_generic: boolean; revision: number; status: string
   published_at: string | null; rights_label: string; parent_diagram_code: string | null; regions: number; mapped_parts: number; has_draft: boolean
@@ -22,7 +22,7 @@ export type DiagramDetail = {
   hotspots: DiagramHotspot[]
 }
 export const listDiagrams = (q: { asset_class?: string; model_id?: string; include_drafts?: boolean } = {}) =>
-  hudumika.get<{ diagrams: DiagramSummary[] }>("/v1/gereji/diagrams", { ...q, include_drafts: q.include_drafts ? "true" : undefined }).then(r => r.diagrams)
-export const getDiagram = (id: string, modelId?: string) => hudumika.get<DiagramDetail>(`/v1/gereji/diagrams/${id}`, { model_id: modelId })
-export const diagramCoverage = () => hudumika.get<{ by_class: { asset_class: string; published: number; model_specific: number; drafts: number }[] }>("/v1/gereji/diagrams/coverage").then(r => r.by_class)
-export const diagramRevisions = (id: string) => hudumika.get<{ code: string; revisions: { id: string; revision: number; status: string; published_at: string | null; published_by_name: string | null; uses: number }[] }>(`/v1/gereji/diagrams/${id}/revisions`)
+  hudumika.get<{ diagrams: DiagramSummary[] }>("/v1/gulax/diagrams", { ...q, include_drafts: q.include_drafts ? "true" : undefined }).then(r => r.diagrams)
+export const getDiagram = (id: string, modelId?: string) => hudumika.get<DiagramDetail>(`/v1/gulax/diagrams/${id}`, { model_id: modelId })
+export const diagramCoverage = () => hudumika.get<{ by_class: { asset_class: string; published: number; model_specific: number; drafts: number }[] }>("/v1/gulax/diagrams/coverage").then(r => r.by_class)
+export const diagramRevisions = (id: string) => hudumika.get<{ code: string; revisions: { id: string; revision: number; status: string; published_at: string | null; published_by_name: string | null; uses: number }[] }>(`/v1/gulax/diagrams/${id}/revisions`)

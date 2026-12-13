@@ -3,8 +3,13 @@ import { redirect } from "next/navigation"
 import { can } from "@/lib/permissions"
 import { angaGet, type AngaRow } from "@/lib/hudumika/anga"
 import { AngaCatalogue } from "./_anga-client"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Aviation Parts — Catalogue" }
+export const metadata = buildPageMetadata({
+  title: "Aviation Parts — Catalogue",
+  description: "Aviation Parts — Catalogue workspace inside Gulax Aviation MRO & ANGA trace-controlled inventory.",
+  index: false,
+})
 export const dynamic = "force-dynamic"
 
 export default async function AngaPage() {

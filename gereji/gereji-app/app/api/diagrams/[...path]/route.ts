@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Parts diagrams on Hudumika (/v1/gereji/diagrams/*). Roles and validation are enforced there. */
+/** Parts diagrams on Hudumika (/v1/gulax/diagrams/*). Roles and validation are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/diagrams/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/diagrams/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

@@ -34,7 +34,15 @@ const num = (v: unknown) => Number(v ?? 0);
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const addMonths = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() + n); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
-const ASSET_CLASSES = ['car', 'motorcycle', 'three_wheeler', 'truck', 'bus', 'trailer', 'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'compressor', 'other'] as const;
+const ASSET_CLASSES = [
+  'car', 'motorcycle', 'three_wheeler', 'truck', 'bus', 'trailer',
+  'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'compressor',
+  'premises', 'tools', 'workshop', 'custody', 'other',
+] as const;
+const COVER_LINES = [
+  'motor', 'plant', 'marine', 'aviation', 'goods_in_transit',
+  'garage_premises', 'tools_equipment', 'garage_liability', 'customer_custody', 'other',
+] as const;
 const COVER_TYPES = ['comprehensive', 'tpft', 'tpo', 'act_only'] as const;
 const DOC_KINDS = ['national_id', 'driving_licence', 'logbook', 'valuation_report', 'inspection_photos', 'proposal_form', 'police_abstract', 'damage_photos', 'repair_estimate',
   'assessor_report', 'repair_invoice', 'release_note', 'certificate', 'other'] as const;
@@ -277,7 +285,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
   // ── Insurer: products (versioned coverage terms; a published version is never edited) ─
   const productBody = z.object({
     product_key: z.string().trim().regex(/^[a-z0-9-]{3,60}$/), name: z.string().trim().min(3).max(200),
-    line: z.enum(['motor', 'plant', 'marine', 'aviation', 'goods_in_transit', 'other']).default('motor'), cover_type: z.enum(COVER_TYPES),
+    line: z.enum(COVER_LINES).default('motor'), cover_type: z.enum(COVER_TYPES),
     currency: z.string().length(3).toUpperCase(), asset_classes: z.array(z.enum(ASSET_CLASSES)).min(1),
     min_sum_insured: z.number().min(0).default(0), max_sum_insured: z.number().positive(), base_rate_pct: z.number().min(0).max(100), min_premium: z.number().min(0).default(0),
     policy_fee: z.number().min(0).default(0), levy_pct: z.number().min(0).max(20).default(0), excess_pct: z.number().min(0).max(100).default(0), excess_min: z.number().min(0).default(0),
@@ -405,7 +413,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         source: z.enum(['storefront', 'asset', 'vehicle_sale', 'finance_application']), customer_id: uuid.optional(), finance_application_id: uuid.optional(),
         vehicle_id: uuid.optional(), asset_class: z.enum(ASSET_CLASSES).optional(), asset_description: z.string().trim().min(3).max(300).optional(),
         asset_identifier: z.string().trim().max(80).optional(), asset_year: z.number().int().min(1950).max(2100).optional(),
-        use_type: z.enum(['private', 'commercial', 'hire', 'psv']).default('private'), sum_insured: z.number().positive().optional(), currency: z.string().length(3).toUpperCase().optional(),
+        use_type: z.enum(['private', 'commercial', 'hire', 'psv', 'garage_operations', 'premises', 'custody']).default('private'), sum_insured: z.number().positive().optional(), currency: z.string().length(3).toUpperCase().optional(),
         cover_type: z.enum(COVER_TYPES), cover_start: day, holder_id_number: z.string().trim().max(60).optional(), interested_party: z.string().trim().max(200).optional(),
         request_key: z.string().uuid(),
       }).parse(request.body);
@@ -800,6 +808,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         if (g.stage !== 'bound') throw new HttpError(409, g.stage === 'accepted' ? 'Record the binding decision first' : `The policy is ${g.stage}`);
         const r = await loadRequest(trx, tenantId, g.request_id);
         const q = await quoteOf(trx, g);
+        const prodLine = (await sql<any>`select line from gereji_ins_products where id = ${q.product_id}`.execute(trx)).rows[0]?.line ?? 'motor';
         const v = (await sql<any>`select display_name from gereji_ins_providers where provider_tenant_id = ${tenantId}`.execute(trx)).rows[0];
         // The policy goes in the insurer's own insurance book: holder, work header, policy.
         let holder = (await sql<any>`select id from customers where tenant_id = ${tenantId} and name = ${r.holder_name} and coalesce(phone,'') = ${r.holder_phone ?? ''} limit 1`.execute(trx)).rows[0];
@@ -807,18 +816,23 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
         const ref = `INS-${g.binding_number}`;
         let work = (await sql<any>`select id from finance_industry_work where tenant_id = ${tenantId} and reference = ${ref}`.execute(trx)).rows[0];
         if (!work) work = (await sql<any>`insert into finance_industry_work (tenant_id, industry, name, customer_id, currency, budget, specifications, reference, created_by, status)
-          values (${tenantId}, 'insurance', ${`Motor policy ${g.binding_number}: ${r.asset_description}`.slice(0, 200)}, ${holder.id}, ${q.currency}, ${q.total_payable},
-            ${JSON.stringify({ source: 'gereji_insurance_market', binding_id: g.id, asset: r.asset_description, asset_identifier: r.asset_identifier ?? '' })}, ${ref}, ${request.user.sub}, 'active') returning id`.execute(trx)).rows[0];
-        return { prep: { g, r, q, holder: holder.id, work: work.id, insurer: v?.display_name ?? null } };
+          values (${tenantId}, 'insurance', ${`${prodLine} policy ${g.binding_number}: ${r.asset_description}`.slice(0, 200)}, ${holder.id}, ${q.currency}, ${q.total_payable},
+            ${JSON.stringify({ source: 'gereji_insurance_market', binding_id: g.id, line: prodLine, asset: r.asset_description, asset_identifier: r.asset_identifier ?? '' })}, ${ref}, ${request.user.sub}, 'active') returning id`.execute(trx)).rows[0];
+        return { prep: { g, r, q, holder: holder.id, work: work.id, insurer: v?.display_name ?? null, prodLine } };
       }).then(async res => {
         if (!('prep' in res)) return res;
-        const { g, r, q, holder, work, insurer } = res.prep as any;
+        const { g, r, q, holder, work, insurer, prodLine } = res.prep as any;
         const find = () => withTenant(tenantId, async trx => (await sql<any>`select id, work_id from finance_insurance_policies where tenant_id = ${tenantId} and policy_number = ${b.policy_number}`.execute(trx)).rows[0]);
         let pol = await find();
         if (pol && pol.work_id !== work) throw new HttpError(409, `Policy number ${b.policy_number} is already used by another policy in your book`);
         if (!pol) {
+          const finPolicyType = prodLine === 'garage_premises' || prodLine === 'tools_equipment' ? 'property'
+            : prodLine === 'garage_liability' || prodLine === 'customer_custody' ? 'liability'
+              : prodLine === 'marine' ? 'marine'
+                : prodLine === 'motor' ? 'motor'
+                  : 'other';
           try {
-            await createPolicy(tenantId, request.user.sub, work, { policy_number: b.policy_number, policy_type: 'motor', holder_name: r.holder_name, holder_contact: r.holder_phone ?? undefined,
+            await createPolicy(tenantId, request.user.sub, work, { policy_number: b.policy_number, policy_type: finPolicyType, holder_name: r.holder_name, holder_contact: r.holder_phone ?? undefined,
               coverage_start: String(q.cover_start).slice(0, 10), coverage_end: String(q.cover_end).slice(0, 10), sum_insured: num(q.sum_insured), premium_amount: num(q.total_payable),
               premium_frequency: 'annual', currency: q.currency, deductible: num(q.excess_min), underwriter_notes: `Gulax marketplace ${g.binding_number}, quote v${q.version}` });
           } catch (e) { if ((e as any)?.code !== '23505') throw e; }
@@ -1012,6 +1026,45 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
     } catch (e) { return send(reply, e); }
   });
 
+  // Commission clawback on cancellation / pro-rata return
+  server.post('/bindings/:id/clawback-commission', async (request, reply) => {
+    try {
+      if (!isManager(request)) throw new HttpError(403, 'Recording commission clawback needs a manager');
+      const { id } = z.object({ id: uuid }).parse(request.params);
+      const b = z.object({
+        amount: z.number().positive().optional(),
+        account_code: z.string().regex(/^\d{4}$/).optional(),
+        reference: z.string().trim().min(3).max(100),
+        occurred_on: day.optional(),
+        exchange_rate: z.number().positive().optional(),
+        request_key: z.string().min(8).max(120),
+      }).parse(request.body);
+      const tenantId = T(request);
+      return await withTenant(tenantId, async trx => {
+        const g = await loadBinding(trx, tenantId, id, 'either');
+        const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
+        if (prior) return { money: prior, replayed: true };
+        const due = r2(num(g.commission_clawback_due) - num(g.commission_clawed_back));
+        const amount = b.amount ?? due;
+        if (due <= 0.005 || amount > due + 0.005) throw new HttpError(409, `Clawback due is ${due}; cannot claw back ${amount}`);
+        const acc = await moneyAccount(trx, tenantId, b.account_code, 'The account commission clawback settles through');
+        const q = await quoteOf(trx, g);
+        const legs = tenantId === g.provider_tenant_id
+          ? [{ code: acc, debit: amount, description: `Commission clawback recovered: ${g.binding_number}` }, { code: '5720', credit: amount, description: `Commission reversal: ${g.binding_number}` }]
+          : [{ code: '4630', debit: amount, description: `Commission clawback returned: ${g.binding_number}` }, { code: acc, credit: amount, description: `Commission clawback paid: ${g.binding_number}` }];
+        const m = await recordMoney(trx, tenantId, request.user.sub, {
+          binding_id: id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: g.provider_tenant_id,
+          kind: 'commission_clawback', amount, currency: q.currency, account_code: acc, reference: b.reference,
+          request_key: b.request_key, occurred_on: b.occurred_on, exchange_rate: b.exchange_rate,
+          description: `Commission clawback: ${g.binding_number}`, legs,
+        });
+        await sql`update gereji_ins_bindings set commission_clawed_back = commission_clawed_back + ${amount}, updated_at = now() where id = ${id}`.execute(trx);
+        await event(trx, { request_id: g.request_id, origin_tenant_id: g.origin_tenant_id, provider_tenant_id: g.provider_tenant_id }, tenantId, request.user.sub, 'commission_clawed_back', { amount, reference: b.reference }, null);
+        return { money: m.row, commission_clawed_back: r2(num(g.commission_clawed_back) + amount), replayed: false };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
   // ── Endorsements, cancellation, lapse, renewal ────────────────────────────
   server.post('/bindings/:id/endorsements', async (request, reply) => {
     try {
@@ -1063,7 +1116,11 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
           note = coalesce(note, '') || ${` | insurer: ${b.note}`} where id = ${id}`.execute(trx);
         if (b.decision === 'approved') {
           if (e.kind === 'cancellation') {
-            await sql`update gereji_ins_bindings set stage = 'cancelled', cancelled_at = now(), cancelled_reason = ${b.note}, updated_at = now() where id = ${g.id}`.execute(trx);
+            const netCollected = Math.max(1, num(g.premium_collected) - num(g.premium_refunded));
+            const earnedCommPortion = Math.min(1, Math.max(0, Math.abs(delta) / netCollected));
+            const clawbackDue = r2(Math.max(0, num(g.commission_settled) * earnedCommPortion - num(g.commission_clawed_back)));
+            await sql`update gereji_ins_bindings set stage = 'cancelled', cancelled_at = now(), cancelled_reason = ${b.note},
+              commission_clawback_due = ${clawbackDue}, updated_at = now() where id = ${g.id}`.execute(trx);
             if (g.policy_id) await sql`update finance_insurance_policies set status = 'cancelled', updated_at = now() where tenant_id = ${tenantId} and id = ${g.policy_id}`.execute(trx);
           } else if (delta > 0) {
             await sql`update gereji_ins_bindings set premium_due = premium_due + ${delta}, updated_at = now() where id = ${g.id}`.execute(trx);
@@ -1331,7 +1388,7 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
     } catch (e) { return send(reply, e); }
   });
 
-  // Workshop: the repair is an ordinary job card in the workshop's own Gereji (it becomes part of
+  // Workshop: the repair is an ordinary job card in the workshop's own Gulax (it becomes part of
   // the vehicle's service history), and the bill an ordinary invoice in its own FinOps.
   server.post('/claims/:id/repair', async (request, reply) => {
     try {
@@ -1382,26 +1439,46 @@ export async function gerejiInsuranceMarketRoutes(server: FastifyInstance) {
     try {
       if (!isManager(request)) throw new HttpError(403, 'Paying a claim needs a manager');
       const { id } = z.object({ id: uuid }).parse(request.params);
-      const b = z.object({ paid_from: z.string().regex(/^\d{4}$/).optional(), reference: z.string().trim().min(3).max(100), paid_on: day.optional(),
-        exchange_rate: z.number().positive().optional(), request_key: z.string().min(8).max(120) }).parse(request.body);
+      const b = z.object({
+        paid_from: z.string().regex(/^\d{4}$/).optional(),
+        reference: z.string().trim().min(3).max(100),
+        paid_on: day.optional(),
+        amount: z.number().positive().optional(),
+        settlement_kind: z.enum(['interim', 'final']).default('final'),
+        exchange_rate: z.number().positive().optional(),
+        request_key: z.string().min(8).max(120),
+      }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'insurer');
         const prior = (await sql<any>`select * from gereji_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (prior) return { money: prior, replayed: true };
-        if (c.status !== 'invoiced') throw new HttpError(409, c.status === 'in_repair' ? 'Wait for the workshop\'s invoice' : `This claim is ${c.status}`);
-        if (num(c.insurer_settled) > 0) throw new HttpError(409, 'This claim has already been paid');
-        const amount = num(c.insurer_payable);
-        if (amount <= 0) throw new HttpError(409, 'Nothing is payable by the insurer on this claim');
+        const allowedStatuses = b.settlement_kind === 'interim' ? ['authorised', 'in_repair', 'invoiced'] : ['invoiced'];
+        if (!allowedStatuses.includes(c.status)) {
+          throw new HttpError(409, b.settlement_kind === 'final' && c.status === 'in_repair' ? 'Wait for the workshop\'s invoice' : `This claim is ${c.status}`);
+        }
+        const remaining = r2(num(c.insurer_payable) - num(c.insurer_paid_out));
+        if (remaining <= 0.005) throw new HttpError(409, 'This claim has already been paid in full');
+        const amount = b.amount !== undefined ? r2(b.amount) : remaining;
+        if (amount <= 0 || amount > remaining + 0.005) throw new HttpError(409, `Only ${remaining} remains payable by the insurer`);
         const from = await moneyAccount(trx, tenantId, b.paid_from, 'The account the claim is paid from');
         const ccy = (await sql<any>`select qu.currency from gereji_ins_bindings b join gereji_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0].currency;
-        const m = await recordMoney(trx, tenantId, request.user.sub, { claim_id: id, binding_id: c.binding_id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, kind: 'claim_paid',
-          amount, currency: ccy, account_code: from, reference: b.reference, request_key: b.request_key, occurred_on: b.paid_on, exchange_rate: b.exchange_rate,
-          description: `Claim paid: ${c.claim_ref}`, legs: [{ code: '5730', debit: amount, description: `Claim ${c.claim_ref}` }, { code: from, credit: amount, description: `Claim paid to workshop: ${c.claim_ref}` }] });
-        await sql`update finance_insurance_claims set status = 'settled', settlement_date = ${b.paid_on ?? today()}, updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id}`.execute(trx);
-        await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'claim_paid',
-          { amount, reference: b.reference, money_id: m.row.id }, 'workshop');
-        return { money: m.row, replayed: m.replayed };
+        const kindTag = b.settlement_kind === 'interim' && amount < remaining - 0.005 ? 'claim_interim_paid' : 'claim_final_paid';
+        const m = await recordMoney(trx, tenantId, request.user.sub, {
+          claim_id: id, binding_id: c.binding_id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId,
+          kind: kindTag, amount, currency: ccy, account_code: from, reference: b.reference,
+          request_key: b.request_key, occurred_on: b.paid_on, exchange_rate: b.exchange_rate,
+          description: `Claim ${b.settlement_kind} payout: ${c.claim_ref}`,
+          legs: [{ code: '5730', debit: amount, description: `Claim ${c.claim_ref} (${b.settlement_kind})` }, { code: from, credit: amount, description: `Claim paid to workshop: ${c.claim_ref}` }],
+        });
+        const newPaidOut = r2(num(c.insurer_paid_out) + amount);
+        await sql`update gereji_ins_claims set insurer_paid_out = ${newPaidOut}, updated_at = now() where id = ${id}`.execute(trx);
+        if (newPaidOut >= num(c.insurer_payable) - 0.005 && c.status === 'invoiced') {
+          await sql`update finance_insurance_claims set status = 'settled', settlement_date = ${b.paid_on ?? today()}, updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id}`.execute(trx);
+        }
+        await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, kindTag,
+          { amount, settlement_kind: b.settlement_kind, total_paid_out: newPaidOut, reference: b.reference, money_id: m.row.id }, 'workshop');
+        return { money: m.row, settlement_kind: b.settlement_kind, insurer_paid_out: newPaidOut, remaining: r2(num(c.insurer_payable) - newPaidOut), replayed: m.replayed };
       });
     } catch (e) { return send(reply, e); }
   });

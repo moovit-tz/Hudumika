@@ -13,6 +13,7 @@ export const DEFAULT_META = {
   faviconUrl: "",
   enableMarketplace: true, enableInsurance: true, enableFinance: true, enableAnga: true,
   storeShipping: "free" as "free" | "flat" | "pickup", storeShippingRate: 0, storeReturnPolicy: "", storeTerms: "",
+  cctvPerPage: "auto" as NonNullable<GerejiSettings["prefs"]["cctvPerPage"]>, cctvShowLogs: true,
 }
 
 export type CompanyMeta = typeof DEFAULT_META
@@ -54,6 +55,14 @@ export async function POST(req: Request) {
           storeShippingRate: Number(d.storeShippingRate) || 0,
           ...(d.storeReturnPolicy !== undefined ? { storeReturnPolicy: d.storeReturnPolicy } : {}),
           ...(d.storeTerms !== undefined ? { storeTerms: d.storeTerms } : {}),
+        },
+      }
+      break
+    case "cctv":
+      patch = {
+        prefs: {
+          ...(d.cctvPerPage ? { cctvPerPage: d.cctvPerPage as NonNullable<GerejiSettings["prefs"]["cctvPerPage"]> } : {}),
+          ...(d.cctvShowLogs !== undefined ? { cctvShowLogs: bool(d.cctvShowLogs) } : {}),
         },
       }
       break

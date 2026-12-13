@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * The spares store on Hudumika (/v1/gereji/store, migration 944): products
+ * The spares store on Hudumika (/v1/gulax/store, migration 944): products
  * and categories are Hudumika's catalogue, stock is inventory, each order's
  * money is a FinOps invoice. Shapes are the store screens' own (camelCase).
  */
@@ -55,15 +55,15 @@ const toCategory = (c: ApiCategory): StoreCategory => ({
 })
 
 export async function listCategories(): Promise<StoreCategory[]> {
-  const { categories } = await hudumika.get<{ categories: ApiCategory[] }>("/v1/gereji/store/categories")
+  const { categories } = await hudumika.get<{ categories: ApiCategory[] }>("/v1/gulax/store/categories")
   return categories.map(toCategory)
 }
 async function rawCategories() {
-  return (await hudumika.get<{ categories: ApiCategory[] }>("/v1/gereji/store/categories")).categories
+  return (await hudumika.get<{ categories: ApiCategory[] }>("/v1/gulax/store/categories")).categories
 }
 
 export async function createCategory(b: Record<string, unknown>) {
-  return hudumika.post("/v1/gereji/store/categories", { name: b.name, description: b.description || null, sort_order: Number(b.sortOrder) || 0, status: b.isActive === false ? "inactive" : "active" })
+  return hudumika.post("/v1/gulax/store/categories", { name: b.name, description: b.description || null, sort_order: Number(b.sortOrder) || 0, status: b.isActive === false ? "inactive" : "active" })
 }
 export async function updateCategory(id: string, b: Record<string, unknown>) {
   const body: Record<string, unknown> = {}
@@ -71,16 +71,16 @@ export async function updateCategory(id: string, b: Record<string, unknown>) {
   if (b.description !== undefined) body.description = b.description
   if (b.sortOrder !== undefined) body.sort_order = Number(b.sortOrder) || 0
   if (b.isActive !== undefined) body.status = b.isActive ? "active" : "inactive"
-  return hudumika.patch(`/v1/gereji/store/categories/${encodeURIComponent(id)}`, body)
+  return hudumika.patch(`/v1/gulax/store/categories/${encodeURIComponent(id)}`, body)
 }
 export async function deleteCategory(id: string) {
-  return hudumika.delete(`/v1/gereji/store/categories/${encodeURIComponent(id)}`)
+  return hudumika.delete(`/v1/gulax/store/categories/${encodeURIComponent(id)}`)
 }
 
 export async function listProducts(q: { status?: string | null; categoryId?: string | null; type?: string | null; search?: string | null; limit?: number; offset?: number }) {
   const cats = await rawCategories()
   const category = q.categoryId ? cats.find(c => c.id === q.categoryId)?.name : undefined
-  const { products } = await hudumika.get<{ products: ApiProduct[] }>("/v1/gereji/store/products", {
+  const { products } = await hudumika.get<{ products: ApiProduct[] }>("/v1/gulax/store/products", {
     status: q.status ?? undefined, category, type: q.type === "service" || q.type === "product" ? q.type : undefined,
     search: q.search ?? undefined, limit: q.limit ?? 50, offset: q.offset ?? 0,
   })
@@ -89,7 +89,7 @@ export async function listProducts(q: { status?: string | null; categoryId?: str
 
 export async function getProduct(id: string) {
   try {
-    const [cats, res] = await Promise.all([rawCategories(), hudumika.get<{ product: ApiProduct }>(`/v1/gereji/store/products/${encodeURIComponent(id)}`)])
+    const [cats, res] = await Promise.all([rawCategories(), hudumika.get<{ product: ApiProduct }>(`/v1/gulax/store/products/${encodeURIComponent(id)}`)])
     return toProduct(res.product, cats)
   } catch (e) {
     if ((e as { status?: number }).status === 404) return null
@@ -131,7 +131,7 @@ export async function createProduct(b: Record<string, unknown>) {
   const body = await productToApi(b)
   if (b.stock !== undefined && b.stock !== null && b.stock !== "" && Number(b.stock) > 0) body.opening_stock = Number(b.stock)
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k]
-  return hudumika.post<ApiProduct>("/v1/gereji/store/products", body)
+  return hudumika.post<ApiProduct>("/v1/gulax/store/products", body)
 }
 
 /**
@@ -141,18 +141,18 @@ export async function createProduct(b: Record<string, unknown>) {
 export async function updateProduct(id: string, b: Record<string, unknown>) {
   const body = await productToApi(b)
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k]
-  if (Object.keys(body).length) await hudumika.patch(`/v1/gereji/store/products/${encodeURIComponent(id)}`, body)
+  if (Object.keys(body).length) await hudumika.patch(`/v1/gulax/store/products/${encodeURIComponent(id)}`, body)
   if (b.stock !== undefined && b.stock !== null && b.stock !== "") {
     const current = await getProduct(id)
     const delta = Number(b.stock) - Number(current?.stock ?? 0)
     if (current?.trackInventory && Math.abs(delta) > 1e-9) {
-      await hudumika.post(`/v1/gereji/store/products/${encodeURIComponent(id)}/stock`, { kind: "adjust", quantity: delta, reason: "Stock count corrected in the Gereji store" })
+      await hudumika.post(`/v1/gulax/store/products/${encodeURIComponent(id)}/stock`, { kind: "adjust", quantity: delta, reason: "Stock count corrected in the Gulax store" })
     }
   }
 }
 
 export async function archiveProduct(id: string) {
-  return hudumika.delete(`/v1/gereji/store/products/${encodeURIComponent(id)}`)
+  return hudumika.delete(`/v1/gulax/store/products/${encodeURIComponent(id)}`)
 }
 
 // ── Orders ──────────────────────────────────────────────────────────────
@@ -193,7 +193,7 @@ function toOrder(o: ApiOrder): StoreOrder {
 }
 
 export async function listOrders(q: { status?: string | null; limit?: number; offset?: number }) {
-  const { orders } = await hudumika.get<{ orders: ApiOrder[] }>("/v1/gereji/store/orders", { status: q.status ?? undefined, limit: q.limit ?? 50, offset: q.offset ?? 0 })
+  const { orders } = await hudumika.get<{ orders: ApiOrder[] }>("/v1/gulax/store/orders", { status: q.status ?? undefined, limit: q.limit ?? 50, offset: q.offset ?? 0 })
   return orders.map(toOrder)
 }
 
@@ -203,7 +203,7 @@ export async function getOrder(id: string) {
       order: ApiOrder
       items: { id: string; product_id: string | null; name: string; quantity: string | number; unit_price: string | number }[]
       payments: { id: string; amount: string | number; method: string | null; payment_date: string; note: string | null }[]
-    }>(`/v1/gereji/store/orders/${encodeURIComponent(id)}`)
+    }>(`/v1/gulax/store/orders/${encodeURIComponent(id)}`)
     const products = await Promise.all([...new Set(res.items.map(i => i.product_id).filter(Boolean))].map(pid => getProduct(pid as string)))
     const sku = new Map(products.filter(Boolean).map(p => [p!.id, p!.sku]))
     return {
@@ -225,7 +225,7 @@ export async function createOrder(b: Record<string, unknown>) {
   if (items.length === 0 || items.some(i => !i.productId)) {
     throw Object.assign(new Error("Add at least one product to the order."), { status: 400 })
   }
-  return hudumika.post<{ id: string; order_number: string; invoice_id: string; replayed?: boolean }>("/v1/gereji/store/orders", {
+  return hudumika.post<{ id: string; order_number: string; invoice_id: string; replayed?: boolean }>("/v1/gulax/store/orders", {
     request_key: String(b.requestKey || crypto.randomUUID()),
     customer_id: b.customerId || undefined, customer_name: b.customerName || undefined,
     customer_email: b.customerEmail || undefined, customer_phone: b.customerPhone || undefined,
@@ -247,11 +247,11 @@ export async function updateOrder(id: string, b: Record<string, unknown>) {
   if (b.notes) patch.notes = b.notes
   if (b.paymentMethod) patch.payment_method = b.paymentMethod
   if (b.reason) patch.reason = b.reason
-  if (Object.keys(patch).length) await hudumika.patch(`/v1/gereji/store/orders/${encodeURIComponent(id)}`, patch)
+  if (Object.keys(patch).length) await hudumika.patch(`/v1/gulax/store/orders/${encodeURIComponent(id)}`, patch)
   if (b.paymentStatus === "paid") {
     const current = await getOrder(id)
     if (current && current.order.balance > 0) {
-      await hudumika.post(`/v1/gereji/store/orders/${encodeURIComponent(id)}/payments`, {
+      await hudumika.post(`/v1/gulax/store/orders/${encodeURIComponent(id)}/payments`, {
         amount: current.order.balance, method: (b.paymentMethod as string) || current.order.paymentMethod || "cash",
         request_key: String(b.requestKey || `settle-${id}-${current.order.received}`),
       })
@@ -260,14 +260,14 @@ export async function updateOrder(id: string, b: Record<string, unknown>) {
 }
 
 export async function payInvoice(invoiceId: string, b: { amount: number; method?: string; requestKey: string; note?: string }) {
-  return hudumika.post(`/v1/gereji/store/invoices/${encodeURIComponent(invoiceId)}/payments`, {
+  return hudumika.post(`/v1/gulax/store/invoices/${encodeURIComponent(invoiceId)}/payments`, {
     amount: b.amount, method: b.method, note: b.note, request_key: b.requestKey,
   })
 }
 
 export async function getStats() {
   const [s, recent] = await Promise.all([
-    hudumika.get<{ totalProducts: number; activeProducts: number; lowStock: number; outOfStock: number; totalOrders: number; pendingOrders: number; revenue: number; received: number; stockValue: number }>("/v1/gereji/store/stats"),
+    hudumika.get<{ totalProducts: number; activeProducts: number; lowStock: number; outOfStock: number; totalOrders: number; pendingOrders: number; revenue: number; received: number; stockValue: number }>("/v1/gulax/store/stats"),
     listOrders({ limit: 200 }),
   ])
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0)

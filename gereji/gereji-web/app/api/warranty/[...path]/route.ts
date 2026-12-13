@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { hudumika, errorResponse } from "@/lib/hudumika/client"
 
-/** Warranty claims (Hudumika /v1/gereji/warranty/*). Roles and the recovery posting are enforced there. */
+/** Warranty claims (Hudumika /v1/gulax/warranty/*). Roles and the recovery posting are enforced there. */
 type Ctx = { params: Promise<{ path: string[] }> }
-const target = (path: string[]) => `/v1/gereji/warranty/${path.map(encodeURIComponent).join("/")}`
+const target = (path: string[]) => `/v1/gulax/warranty/${path.map(encodeURIComponent).join("/")}`
 const body = async (req: NextRequest) => req.json().catch(() => ({}))
 
 export async function GET(req: NextRequest, { params }: Ctx) {

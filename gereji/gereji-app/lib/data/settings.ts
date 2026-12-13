@@ -2,7 +2,7 @@ import "server-only"
 import { cache } from "react"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Gereji workspace settings (Hudumika /v1/gereji/settings, migration 945). */
+/** Gulax workspace settings (Hudumika /v1/gulax/settings, migration 945). */
 export type GerejiSettings = {
   modules: { marketplace: boolean; insurance: boolean; finance: boolean; anga: boolean }
   prefs: {
@@ -18,10 +18,10 @@ export type GerejiSettings = {
   sales_tax?: { code: string; rate: number } | null
 }
 
-export const getSettings = cache(() => hudumika.get<GerejiSettings>("/v1/gereji/settings"))
+export const getSettings = cache(() => hudumika.get<GerejiSettings>("/v1/gulax/settings"))
 
 export const updateSettings = (patch: Partial<{ modules: Partial<GerejiSettings["modules"]>; prefs: Partial<GerejiSettings["prefs"]>; branding: Partial<GerejiSettings["branding"]> }>) =>
-  hudumika.patch<GerejiSettings>("/v1/gereji/settings", patch)
+  hudumika.patch<GerejiSettings>("/v1/gulax/settings", patch)
 
 /** The settings page still speaks the standalone app's flat "meta" shape. */
 export function toMeta(s: GerejiSettings) {

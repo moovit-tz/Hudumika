@@ -7,8 +7,13 @@ import { formatCurrency } from "@/lib/utils"
 import { getModel } from "@/lib/data/catalog"
 import { TIER_BADGE } from "../../_shared"
 import { CommonsButton } from "./commons-button"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Model" }
+export const metadata = buildPageMetadata({
+  title: "Model",
+  description: "Model for part fitment, vehicle coverage, and catalogue imports in Gulax.",
+  index: false,
+})
 
 export default async function ModelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -23,7 +28,7 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
             <Link href="/dashboard/catalogue" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Catalogue</Link>
-            <h1 className="jc-page-title">{m.make} <span className="jc-page-title-accent">{m.model}</span></h1>
+            <h2 className="jc-page-title">{m.make} <span className="jc-page-title-accent">{m.model}</span></h2>
             <p className="jc-page-sub">{[m.generation, years, m.engine_code, m.trim, m.market].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="jc-page-actions">

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 /** Discard, retry as captured, or (for a meter reading) retry as a meter replacement. */
 export function ResolveConflict({ id, meter }: { id: string; meter: boolean }) {
@@ -29,7 +30,7 @@ export function ResolveConflict({ id, meter }: { id: string; meter: boolean }) {
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
           <input type="checkbox" checked={replaced} onChange={e => setReplaced(e.target.checked)} /> The meter was replaced
         </label>)}
-      {meter && replaced && <input name="old_final" type="number" min="0" step="0.1" required placeholder="Old meter's final reading" aria-label="Old meter's final reading" className="g-input" />}
+      {meter && replaced && <NumberInput name="old_final" min="0" step="0.1" required placeholder="Old meter's final reading" aria-label="Old meter's final reading" className="g-input" />}
       <input name="note" required minLength={3} maxLength={1000} placeholder="Why" aria-label="Why" className="g-input" />
       <span style={{ display: "flex", gap: 6 }}>
         <button className="g-btn g-btn-primary g-btn-sm" value="retry" disabled={busy}>Apply</button>

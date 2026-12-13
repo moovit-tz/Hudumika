@@ -29,7 +29,7 @@ export default async function FinanceOverviewPage() {
 
         <div className="g-alert" role="note" style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 16 }}>
           <Info size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <span>Gereji records, prices and approves applications. Paying out a loan and collecting instalments aren&apos;t available yet: Hudumika&apos;s lending ledger doesn&apos;t post those to the books, so they would not appear in your accounts.</span>
+          <span>Gulax records, prices and approves applications. Paying out a loan and collecting instalments aren&apos;t available yet: Hudumika&apos;s lending ledger doesn&apos;t post those to the books, so they would not appear in your accounts.</span>
         </div>
 
         <div className="bld-kpi-grid" style={{ marginBottom: 16 }}>

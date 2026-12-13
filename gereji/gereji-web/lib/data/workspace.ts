@@ -7,7 +7,7 @@ export const getWorkspace = cache(async () => {
   const me = await hudumika.get<{
     user: { id: string; name: string; role: string; avatar_url: string | null; email: string | null } | null
     tenant: { id: string; name: string; slug: string; logo_url: string | null; primary_color: string | null; country: string | null; plan: string } | null
-  }>("/v1/gereji/me")
+  }>("/v1/gulax/me")
   return {
     user: me.user ? { id: me.user.id, name: me.user.name, role: me.user.role, avatarUrl: me.user.avatar_url, email: me.user.email } : null,
     company: me.tenant ? { id: me.tenant.id, name: me.tenant.name, slug: me.tenant.slug, logoUrl: me.tenant.logo_url, country: me.tenant.country, plan: me.tenant.plan } : null,

@@ -5,7 +5,7 @@ import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
 import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
 
-// Lending reaches the general ledger (migration 961), through Gereji financing.
+// Lending reaches the general ledger (migration 961), through Gulax financing.
 // Disposable tenants (created and deleted here); "FIXTURE" customer.
 
 let a: TestTenant, b: TestTenant;

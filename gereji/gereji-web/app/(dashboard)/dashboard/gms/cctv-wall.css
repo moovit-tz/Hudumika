@@ -1,0 +1,331 @@
+/* ==========================================================================
+   Garage CCTV wall (GMS ▸ Live CCTV)
+
+   The wall fills the screen below the GMS header and never scrolls: the grid
+   is sized from the space it measures (see capacityFor/bestGrid in
+   _cctv-rail.tsx), and cameras that don't fit go to the next page.
+   Layout per page comes from Settings ▸ CCTV Cameras ▸ Wall layout.
+
+   The old side-rail rules in buildora-theme.css (.gms-cctv-feeds, flex tiles,
+   16:9 aspect boxes) don't apply here: this view uses its own .cctv-* classes,
+   and the tile rules below carry :not(#\#) to beat the old ones.
+   ========================================================================== */
+
+/* ── Full-height chain: layout → main → GMS shell → card → wall ─────────── */
+.g-layout:has(.cctv-wall) {
+  height: 100dvh;
+  min-height: 0 !important;
+}
+
+.g-main:has(.cctv-wall) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html .gms-wrap.is-cctv:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  padding-bottom: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden;
+}
+
+html .gmsc-cctv-card:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cctv-wall {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cctv-wall > .gms-cctv-head { flex-shrink: 0; }
+
+/* ── Camera grid ──────────────────────────────────────────────────────────── */
+.cctv-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.cctv-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  overflow: hidden;
+}
+
+html .cctv-grid .gms-cam-tile:not(#\#) {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+html .cctv-grid .gms-cam-viewport:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  aspect-ratio: auto !important;
+}
+
+.cctv-grid .gms-cam-media { object-fit: contain; background: #0b0d0a; }
+
+.cctv-empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--g-border);
+  border-radius: 14px;
+  color: var(--g-text-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 20px;
+}
+
+.cctv-empty a { color: var(--g-brand-text, var(--g-brand)); font-weight: 700; }
+
+/* Camera config floats over the wall instead of pushing it down. */
+html .cctv-config-panel:not(#\#) {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  margin: 0 !important;
+  background: var(--g-white);
+  border: 1px solid var(--g-border);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.35);
+  padding: 14px;
+}
+
+/* ── Pager ────────────────────────────────────────────────────────────────── */
+.cctv-pager {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.cctv-pager-btn {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border);
+  background: var(--g-white);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cctv-pager-btn:hover:not(:disabled) { background: var(--g-hover); }
+.cctv-pager-btn:disabled { opacity: 0.4; cursor: default; }
+
+.cctv-pager-dots { display: inline-flex; gap: 2px; }
+
+.cctv-dot {
+  width: 24px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  padding: 0;
+}
+
+.cctv-dot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--g-text) 25%, transparent);
+  transition: width 0.15s ease, background-color 0.15s ease;
+}
+
+.cctv-dot.is-on::after { width: 20px; background: var(--g-brand); }
+
+.cctv-pager-info {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Latest-events strip ──────────────────────────────────────────────────── */
+.cctv-logs {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-border);
+}
+
+.cctv-logs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cctv-logs-head .gms-cctv-logs-title { flex-shrink: 0; }
+
+.cctv-log-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+  flex-wrap: wrap;
+  max-height: 32px;
+}
+
+.cctv-log-tabs > button {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--g-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cctv-log-tabs > button.is-active {
+  background: var(--g-brand);
+  border-color: var(--g-brand);
+  color: var(--g-brand-text, #1a1204);
+}
+
+.cctv-log-row {
+  display: grid;
+  gap: 8px;
+}
+
+.cctv-log-row .gms-cctv-log-item { min-width: 0; }
+
+.cctv-log-row .gms-cctv-log-msg {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Full log dialog (paged) ──────────────────────────────────────────────── */
+html .cctv-log-dialog:not(#\#) {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+}
+
+.cctv-log-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cctv-log-dialog .cctv-log-tabs { max-height: none; flex: 0 0 auto; }
+
+.cctv-log-dialog-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+/* ── Phone / short screens ────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .cctv-logs-head { flex-wrap: wrap; }
+  .cctv-log-tabs { order: 3; flex-basis: 100%; }
+  .cctv-pager { gap: 6px; }
+  .cctv-pager-dots { display: none; }
+}
+
+@media (max-height: 620px) {
+  .cctv-logs { display: none; }
+}
+
+/* ── Skins: 3D pieces (tokens from classic-3d.css / atmosphere.css) ─────── */
+html[data-gereji-skin] .cctv-grid:not(#\#) { padding: 2px 2px 8px; }
+
+html[data-gereji-skin] .cctv-grid .gms-cam-tile:not(#\#) {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 4px 0 #0b0c0a, 0 14px 24px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-gereji-skin] :is(.cctv-pager-btn, .cctv-log-tabs > button):not(#\#) {
+  background: var(--sk-key-bg);
+  border: 1px solid var(--sk-rim);
+  box-shadow: var(--sk-key);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html[data-gereji-skin] :is(.cctv-pager-btn, .cctv-log-tabs > button):active:not(:disabled):not(#\#) {
+  transform: translateY(2px);
+  box-shadow: var(--sk-key-down);
+}
+
+html[data-gereji-skin] .cctv-log-tabs > button.is-active:not(#\#) {
+  background: var(--sk-accent-bg);
+  border-color: transparent;
+  color: #1a1204;
+  box-shadow: var(--sk-accent);
+}
+
+html[data-gereji-skin] .cctv-log-tabs:not(#\#) { max-height: 36px; padding-bottom: 4px; }
+
+html[data-gereji-skin] .cctv-logs .gms-cctv-log-item:not(#\#) {
+  background: var(--sk-raise-bg);
+  border: 1px solid var(--sk-rim);
+  box-shadow: var(--sk-raise);
+}
+
+html[data-gereji-skin] .cctv-logs:not(#\#) { border-top: 0; }
+
+html[data-gereji-skin] .cctv-dot::after { box-shadow: var(--sk-well); background: var(--sk-well-bg); }
+html[data-gereji-skin] .cctv-dot.is-on::after { background: var(--sk-accent-bg); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }

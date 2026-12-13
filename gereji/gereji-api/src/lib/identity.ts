@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
 
 /**
- * Who is calling: resolved by Hudumika, never by gereji-api alone.
+ * Who is calling: resolved by Hudumika, never by gulax-api alone.
  *
- * gereji-web forwards the user's Ondi access token. Ondi signs those RS256, and only Hudumika
+ * gulax-web forwards the user's Ondi access token. Ondi signs those RS256, and only Hudumika
  * can answer everything a token needs before it is trusted: signature and expiry, revocation
  * (held in Hudumika's Redis), the user's consent and scopes for this app, whether the account is
  * still active, whether the workspace is suspended, and whether the workspace is entitled to
- * Gulax (plan, add-ons, overrides). `GET /v1/gereji/me` runs all of that, so its answer is the
+ * Gulax (plan, add-ons, overrides). `GET /v1/gulax/me` runs all of that, so its answer is the
  * identity, and its 403 is the entitlement refusal.
  *
  * Successful answers are cached for at most CACHE_TTL_MS (and never past the token's own expiry),
@@ -61,7 +61,7 @@ export function hudumikaIdentityResolver(
 
     let res: Response;
     try {
-      res = await fetchImpl(`${base}/v1/gereji/me`, {
+      res = await fetchImpl(`${base}/v1/gulax/me`, {
         headers: { authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });

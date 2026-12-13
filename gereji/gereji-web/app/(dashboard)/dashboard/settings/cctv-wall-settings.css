@@ -1,0 +1,54 @@
+/* ── Settings ▸ CCTV Cameras ▸ Wall layout ───────────────────────────────── */
+.cctv-wall-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.cctv-wall-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--g-text);
+  cursor: pointer;
+  min-height: 56px;
+}
+
+.cctv-wall-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.cctv-wall-opt:has(input:focus-visible) { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+
+.cctv-wall-opt.is-on {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--g-brand);
+}
+
+.cctv-wall-settings .st-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Skins: options are keycaps; the chosen one is the orange keycap. */
+html[data-gereji-skin] .cctv-wall-opt:not(#\#) {
+  background: var(--sk-key-bg);
+  border: 1px solid var(--sk-rim);
+  box-shadow: var(--sk-key);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+html[data-gereji-skin] .cctv-wall-opt:active:not(:disabled):not(#\#) { transform: translateY(2px); box-shadow: var(--sk-key-down); }
+
+html[data-gereji-skin] .cctv-wall-opt.is-on:not(#\#) {
+  background: var(--sk-accent-bg);
+  border-color: transparent;
+  color: #1a1204;
+  box-shadow: var(--sk-accent);
+}
+
+html[data-gereji-skin] .cctv-wall-opt.is-on small:not(#\#) { color: rgba(26, 18, 4, 0.75); }

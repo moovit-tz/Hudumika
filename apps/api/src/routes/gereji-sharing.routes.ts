@@ -21,6 +21,9 @@ import { requireEntitlement } from '../middleware/entitlement.js';
  *                    allowed it, and never from before the current owner.
  *   contractor_job   the vehicle and the work asked for, never the customer; the contractor can
  *                    file a report and their charge, which lands as an unapproved sublet line.
+ *   job_report       for the customer (migration 1010): the job card's report, read-only — vehicle,
+ *                    complaint, diagnosis, check-in, each step's checks with when they were done, the
+ *                    proof list and step notes. Prices only if the sharer allowed it. Staff never named.
  */
 
 type Trx = Transaction<Database>;
@@ -47,7 +50,7 @@ export async function gerejiSharingRoutes(server: FastifyInstance) {
 
   server.get('/links', async (request, reply) => {
     try {
-      const q = z.object({ kind: z.enum(['passport', 'contractor_job']).optional(), target_id: uuid.optional() }).parse(request.query);
+      const q = z.object({ kind: z.enum(['passport', 'contractor_job', 'job_report']).optional(), target_id: uuid.optional() }).parse(request.query);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => ({
         links: (await sql<any>`select l.id, l.kind, l.target_id, l.recipient, l.purpose, l.include_costs, l.include_prior_owners, l.expires_at, l.revoked_at, l.last_used_at, l.created_at,
@@ -62,9 +65,10 @@ export async function gerejiSharingRoutes(server: FastifyInstance) {
   server.post('/links', async (request, reply) => {
     try {
       if (!isManager(request)) throw new HttpError(403, 'Sharing outside the workshop needs a manager');
-      const b = z.object({ kind: z.enum(['passport', 'contractor_job']), target_id: uuid, recipient: z.string().trim().min(2).max(200), purpose: z.string().trim().min(3).max(500),
+      const b = z.object({ kind: z.enum(['passport', 'contractor_job', 'job_report']), target_id: uuid, recipient: z.string().trim().min(2).max(200), purpose: z.string().trim().min(3).max(500),
         days: z.number().int().min(1).max(90).default(14), include_costs: z.boolean().default(false), include_prior_owners: z.boolean().default(false) }).parse(request.body);
       if (b.kind === 'contractor_job' && (b.include_costs || b.include_prior_owners)) throw new HttpError(400, 'A contractor link never carries costs or owner history');
+      if (b.kind === 'job_report' && b.include_prior_owners) throw new HttpError(400, 'A job report has no owner history to share');
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
         const found = b.kind === 'passport'
@@ -153,11 +157,46 @@ async function linkFor(token: string) {
   if (!l) throw new HttpError(404, 'This link is not valid.');
   if (l.revoked_at) throw new HttpError(410, 'This link was withdrawn by the workshop.');
   if (new Date(l.expires_at).getTime() <= Date.now()) throw new HttpError(410, 'This link has expired. Ask the workshop for a new one.');
-  return l as { id: string; tenant_id: string; kind: 'passport' | 'contractor_job'; target_id: string; recipient: string; purpose: string; include_costs: boolean; include_prior_owners: boolean; expires_at: Date };
+  return l as { id: string; tenant_id: string; kind: 'passport' | 'contractor_job' | 'job_report'; target_id: string; recipient: string; purpose: string; include_costs: boolean; include_prior_owners: boolean; expires_at: Date };
 }
 async function logUse(trx: Trx, l: { id: string; tenant_id: string }, action: string, detail: Record<string, unknown> = {}) {
   await sql`insert into gereji_share_link_access (tenant_id, link_id, action, detail) values (${l.tenant_id}, ${l.id}, ${action}, ${JSON.stringify(detail)}::jsonb)`.execute(trx);
   await sql`update gereji_share_links set last_used_at = now() where tenant_id = ${l.tenant_id} and id = ${l.id}`.execute(trx);
+}
+
+const LINE_TYPE: Record<string, string> = { time: 'labour', material: 'part', service: 'sublet', expense: 'other', milestone: 'other' };
+const asObj = (v: unknown) => { if (v && typeof v === 'object') return v as Record<string, unknown>; try { return v ? JSON.parse(String(v)) : null; } catch { return null; } };
+
+/** A job card's report as its customer may see it: no staff names, prices only if allowed. */
+export async function sharedJobReport(trx: Trx, l: { tenant_id: string; target_id: string; include_costs: boolean }) {
+  const j = (await sql<any>`select j.id, w.reference, w.currency, j.status, j.priority, j.reported_fault, j.diagnosis, j.mileage_in, j.mileage_out, j.fuel_level,
+      j.checkin_items, j.inspection, j.scratch_map, j.created_at, j.updated_at, j.work_id,
+      v.registration, v.make, v.model, v.year, c.name as customer_name
+    from finance_job_cards j join finance_industry_work w on w.id = j.work_id and w.tenant_id = j.tenant_id
+    left join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = j.tenant_id
+    left join customers c on c.id = w.customer_id and c.tenant_id = w.tenant_id
+    where j.tenant_id = ${l.tenant_id} and j.id = ${l.target_id}`.execute(trx)).rows[0];
+  if (!j) throw new HttpError(410, 'This job is no longer available.');
+  const lines = (await sql<any>`select id, kind, description, quantity, rate from finance_industry_work_lines
+    where tenant_id = ${l.tenant_id} and work_id = ${j.work_id} order by created_at`.execute(trx)).rows;
+  const inspection = asObj(j.inspection) ?? {};
+  const workflow = (inspection.workflow && typeof inspection.workflow === 'object') ? inspection.workflow as Record<string, any> : {};
+  const items = lines.map((x: any) => {
+    const quantity = Number(x.quantity); const unit = Number(x.rate);
+    return { id: x.id, type: LINE_TYPE[x.kind] ?? 'other', description: x.description, quantity, ...(l.include_costs ? { unit_price: unit, total: quantity * unit } : {}) };
+  });
+  return {
+    // job_id lets the web app find this job's proof files for the link (it lists only these files).
+    job_id: j.id, reference: j.reference, status: j.status, priority: j.priority, opened_at: j.created_at, updated_at: j.updated_at,
+    vehicle: { registration: j.registration, make: j.make, model: j.model, year: j.year }, customer_name: j.customer_name,
+    reported_fault: j.reported_fault, diagnosis: j.diagnosis, mileage_in: j.mileage_in, mileage_out: j.mileage_out, fuel_level: j.fuel_level,
+    checkin_items: asObj(j.checkin_items), scratch_map: typeof j.scratch_map === 'string' ? j.scratch_map : null,
+    // Step ticks, step notes and the proof list; who ticked is never stored, so no staff are named.
+    workflow: { checks: workflow.checks ?? {}, parts_on_order: workflow.parts_on_order ?? null, notes: workflow.notes ?? [], evidence: workflow.evidence ?? [], proof_required: workflow.proof_required ?? {} },
+    items,
+    ...(l.include_costs ? { currency: j.currency, total: items.reduce((s: number, i: any) => s + (i.total ?? 0), 0) } : {}),
+    costs_shown: l.include_costs,
+  };
 }
 
 /** The passport as an outsider may see it (see the file comment for the privacy rules). */
@@ -219,6 +258,7 @@ export async function gerejiShareLinkRoutes(server: FastifyInstance) {
         await logUse(trx, l, 'viewed');
         const shared = { kind: l.kind, shared_by: ws?.name ?? 'the workshop', recipient: l.recipient, purpose: l.purpose, expires_at: l.expires_at };
         if (l.kind === 'passport') return { ...shared, passport: await sharedPassport(trx, l) };
+        if (l.kind === 'job_report') return { ...shared, report: await sharedJobReport(trx, l) };
         const j = (await sql<any>`select j.id, w.reference, j.status, j.reported_fault, j.diagnosis, v.registration, v.make, v.model, v.year
           from finance_job_cards j join finance_industry_work w on w.id = j.work_id and w.tenant_id = j.tenant_id
           left join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = j.tenant_id where j.tenant_id = ${l.tenant_id} and j.id = ${l.target_id}`.execute(trx)).rows[0];

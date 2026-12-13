@@ -2,7 +2,7 @@ import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
 /**
- * Recalls, provenance and branch transfers (Hudumika /v1/gereji, migration 964). A recall holds
+ * Recalls, provenance and branch transfers (Hudumika /v1/gulax, migration 964). A recall holds
  * its batches everywhere (counter, marketplace, POS, workshop); the accounting is worked out
  * from stock movements, not typed in.
  */
@@ -33,11 +33,11 @@ export type RecallDetail = {
   to_contact: { target_type: string; target_id: string; who: string | null; via: string; qty: number }[]
   anonymous_needs_notice: boolean
 }
-export type TransferRow = { id: string; transfer_number: string; batch_no: string; qty: number; status: "in_transit" | "received"; dispatched_at: string; received_at: string | null; item_name: string; sku: string; from_name: string; to_name: string }
+export type TransferRow = { id: string; transfer_number: string; batch_no: string; qty: number; status: "in_transit" | "received" | "returned"; dispatched_at: string; received_at: string | null; return_reason: string | null; item_name: string; sku: string; from_name: string; to_name: string }
 
-export const listRecalls = () => hudumika.get<{ recalls: RecallRow[] }>("/v1/gereji/recalls").then(r => r.recalls)
-export const getRecall = (id: string) => hudumika.get<RecallDetail>(`/v1/gereji/recalls/${id}`)
-export const listStockItems = (search?: string) => hudumika.get<{ items: StockItem[] }>("/v1/gereji/stock/items", { search }).then(r => r.items)
-export const listStockLocations = () => hudumika.get<{ locations: StockLocation[] }>("/v1/gereji/stock/locations").then(r => r.locations)
-export const listBatches = (itemId: string) => hudumika.get<{ batches: Batch[] }>("/v1/gereji/stock/batches", { item_id: itemId }).then(r => r.batches)
-export const listTransfers = (status?: string) => hudumika.get<{ transfers: TransferRow[] }>("/v1/gereji/stock-transfers", { status }).then(r => r.transfers)
+export const listRecalls = () => hudumika.get<{ recalls: RecallRow[] }>("/v1/gulax/recalls").then(r => r.recalls)
+export const getRecall = (id: string) => hudumika.get<RecallDetail>(`/v1/gulax/recalls/${id}`)
+export const listStockItems = (search?: string) => hudumika.get<{ items: StockItem[] }>("/v1/gulax/stock/items", { search }).then(r => r.items)
+export const listStockLocations = () => hudumika.get<{ locations: StockLocation[] }>("/v1/gulax/stock/locations").then(r => r.locations)
+export const listBatches = (itemId: string) => hudumika.get<{ batches: Batch[] }>("/v1/gulax/stock/batches", { item_id: itemId }).then(r => r.batches)
+export const listTransfers = (status?: string) => hudumika.get<{ transfers: TransferRow[] }>("/v1/gulax/stock-transfers", { status }).then(r => r.transfers)

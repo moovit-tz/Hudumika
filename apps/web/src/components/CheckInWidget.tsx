@@ -170,7 +170,7 @@ export const CheckInWidget: React.FC = () => {
       .then(d => { if (Array.isArray(d)) setShipments(d); })
       .catch(() => {});
 
-    // 3. Cross-app work items (Tasks, CRM, Support, Tuma, Seal, Freight, FinOps, ComplyOS, Gereji)
+    // 3. Cross-app work items (Tasks, CRM, Support, Tuma, Seal, Freight, FinOps, ComplyOS, Gulax)
     apiFetch('/v1/hr/time/work-items')
       .then(d => {
         if (Array.isArray(d?.items)) setWorkItems(d.items);
@@ -925,7 +925,7 @@ export const CheckInWidget: React.FC = () => {
               );
             })}
 
-            {/* 3. Cross-App Work Items (CRM, Support, Tuma, Seal, Freight, FinOps, ComplyOS, Gereji, etc.) */}
+            {/* 3. Cross-App Work Items (CRM, Support, Tuma, Seal, Freight, FinOps, ComplyOS, Gulax, etc.) */}
             {filteredWorkItems
               .filter(item => categoryFilter === 'all' || categoryFilter === item.app_id)
               .map(item => {

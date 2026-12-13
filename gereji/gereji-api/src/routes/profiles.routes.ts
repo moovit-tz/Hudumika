@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
-import { isManager } from '../middleware/auth.js';
+import { isManager, isStaff } from '../middleware/auth.js';
 
 const uuid = z.string().uuid();
 const PROFILE_TYPES = [
@@ -20,12 +20,15 @@ export async function profilesRoutes(server: FastifyInstance) {
       status: z.enum(['invited', 'active', 'suspended', 'revoked']).optional(),
     }).parse(request.query);
     const tenantId = request.gerejiUser.tenant_id;
+    const callerId = request.gerejiUser.sub;
+    const callerIsStaff = isStaff(request.gerejiUser);
     return withTenant(tenantId, async (trx) => {
       const res = await sql<any>`
         SELECT p.*, u.email AS user_email
         FROM gereji_profiles p
         LEFT JOIN users u ON u.id = p.user_id
         WHERE p.tenant_id = ${tenantId}::uuid
+          AND (${callerIsStaff} OR p.user_id = ${callerId}::uuid)
           AND (${q.profile_type ?? null}::text IS NULL OR p.profile_type = ${q.profile_type ?? null})
           AND (${q.status ?? null}::text IS NULL OR p.status = ${q.status ?? null})
         ORDER BY p.created_at DESC
@@ -47,6 +50,9 @@ export async function profilesRoutes(server: FastifyInstance) {
       email: z.string().trim().email().optional().nullable(),
       trade_specialties: z.array(z.string()).default([]),
       qualifications: z.array(z.string()).default([]),
+      license_number: z.string().trim().max(120).optional().nullable(),
+      license_expires_at: z.string().datetime({ offset: true }).optional().nullable(),
+      verified: z.boolean().default(false),
       customer_id: uuid.optional().nullable(),
       status: z.enum(['invited', 'active']).default('active'),
     }).parse(request.body);
@@ -61,13 +67,15 @@ export async function profilesRoutes(server: FastifyInstance) {
       const res = await sql<any>`
         INSERT INTO gereji_profiles (
           tenant_id, user_id, profile_type, display_name, phone, email,
-          trade_specialties, qualifications, customer_id, status, invited_by,
-          accepted_at
+          trade_specialties, qualifications, license_number, license_expires_at,
+          verified_by, verified_at, customer_id, status, invited_by, accepted_at
         ) VALUES (
           ${tenantId}::uuid, ${body.user_id ?? null}::uuid, ${body.profile_type}, ${body.display_name},
           ${body.phone ?? null}, ${body.email ?? null},
           ${JSON.stringify(body.trade_specialties)}::jsonb,
           ${JSON.stringify(body.qualifications)}::jsonb,
+          ${body.license_number ?? null}, ${body.license_expires_at ?? null}::timestamptz,
+          ${body.verified ? actorId : null}::uuid, ${body.verified ? new Date().toISOString() : null}::timestamptz,
           ${body.customer_id ?? null}::uuid, ${body.status}, ${actorId}::uuid,
           ${body.status === 'active' ? new Date().toISOString() : null}::timestamptz
         )
@@ -76,6 +84,115 @@ export async function profilesRoutes(server: FastifyInstance) {
       return res.rows[0];
     });
     return reply.status(201).send({ profile: created });
+  });
+
+  // Self-onboarding for an independent fundi into the active workspace
+  server.post('/profiles/fundi-onboard', async (request, reply) => {
+    const body = z.object({
+      display_name: z.string().trim().min(2).max(160),
+      phone: z.string().trim().max(40).optional().nullable(),
+      email: z.string().trim().email().optional().nullable(),
+      trade_specialties: z.array(z.string()).default([]),
+      qualifications: z.array(z.string()).default([]),
+      license_number: z.string().trim().max(120).optional().nullable(),
+      license_expires_at: z.string().datetime({ offset: true }).optional().nullable(),
+    }).parse(request.body);
+
+    const tenantId = request.gerejiUser.tenant_id;
+    const userId = request.gerejiUser.sub;
+    const manager = isManager(request.gerejiUser);
+
+    const profile = await withTenant(tenantId, async (trx) => {
+      const existing = await sql<any>`
+        SELECT * FROM gereji_profiles
+        WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
+          AND profile_type = 'independent_fundi'
+        ORDER BY created_at DESC LIMIT 1
+      `.execute(trx);
+
+      if (existing.rows[0]) {
+        const cur = existing.rows[0];
+        if (cur.status === 'revoked' || cur.status === 'suspended') {
+          throw Object.assign(new Error(`Your fundi profile in this workspace is ${cur.status}`), { statusCode: 403 });
+        }
+        const upd = await sql<any>`
+          UPDATE gereji_profiles SET
+            display_name = ${body.display_name},
+            phone = COALESCE(${body.phone ?? null}, phone),
+            email = COALESCE(${body.email ?? null}, email),
+            trade_specialties = ${JSON.stringify(body.trade_specialties)}::jsonb,
+            qualifications = ${JSON.stringify(body.qualifications)}::jsonb,
+            license_number = COALESCE(${body.license_number ?? null}, license_number),
+            license_expires_at = COALESCE(${body.license_expires_at ?? null}::timestamptz, license_expires_at),
+            updated_at = now()
+          WHERE tenant_id = ${tenantId}::uuid AND id = ${cur.id}::uuid
+          RETURNING *
+        `.execute(trx);
+        return upd.rows[0];
+      }
+
+      const initialStatus = manager ? 'active' : 'invited';
+      const ins = await sql<any>`
+        INSERT INTO gereji_profiles (
+          tenant_id, user_id, profile_type, display_name, phone, email,
+          trade_specialties, qualifications, license_number, license_expires_at,
+          status, invited_by, accepted_at
+        ) VALUES (
+          ${tenantId}::uuid, ${userId}::uuid, 'independent_fundi', ${body.display_name},
+          ${body.phone ?? null}, ${body.email ?? request.gerejiUser.email ?? null},
+          ${JSON.stringify(body.trade_specialties)}::jsonb,
+          ${JSON.stringify(body.qualifications)}::jsonb,
+          ${body.license_number ?? null}, ${body.license_expires_at ?? null}::timestamptz,
+          ${initialStatus}, ${userId}::uuid,
+          ${initialStatus === 'active' ? new Date().toISOString() : null}::timestamptz
+        )
+        RETURNING *
+      `.execute(trx);
+      return ins.rows[0];
+    });
+    return reply.status(201).send({ profile });
+  });
+
+  // List the current user's profiles & contractor affiliations across the active workspace
+  server.get('/profiles/me/affiliations', async (request) => {
+    const tenantId = request.gerejiUser.tenant_id;
+    const userId = request.gerejiUser.sub;
+    return withTenant(tenantId, async (trx) => {
+      const profiles = await sql<any>`
+        SELECT p.*, t.name AS workspace_name
+        FROM gereji_profiles p
+        JOIN tenants t ON t.id = p.tenant_id
+        WHERE p.tenant_id = ${tenantId}::uuid AND p.user_id = ${userId}::uuid
+        ORDER BY p.created_at DESC
+      `.execute(trx);
+      const assignments = await sql<any>`
+        SELECT a.*, ast.name AS asset_name, ast.permanent_code
+        FROM gereji_contractor_assignments a
+        LEFT JOIN gereji_assets ast ON ast.id = a.asset_id AND ast.tenant_id = a.tenant_id
+        WHERE a.tenant_id = ${tenantId}::uuid AND a.contractor_user_id = ${userId}::uuid
+        ORDER BY a.created_at DESC
+      `.execute(trx);
+      return { profiles: profiles.rows, assignments: assignments.rows };
+    });
+  });
+
+  // Independent fundi/technician accepts an invited affiliation in the active workspace
+  server.post('/profiles/me/accept', async (request, reply) => {
+    const body = z.object({ profile_id: uuid }).parse(request.body);
+    const tenantId = request.gerejiUser.tenant_id;
+    const userId = request.gerejiUser.sub;
+    const updated = await withTenant(tenantId, async (trx) => {
+      const res = await sql<any>`
+        UPDATE gereji_profiles
+        SET status = 'active', accepted_at = COALESCE(accepted_at, now()), updated_at = now()
+        WHERE tenant_id = ${tenantId}::uuid AND id = ${body.profile_id}::uuid
+          AND user_id = ${userId}::uuid AND status = 'invited'
+        RETURNING *
+      `.execute(trx);
+      return res.rows[0] ?? null;
+    });
+    if (!updated) return reply.status(404).send({ error: 'Invited affiliation not found for your account' });
+    return { profile: updated };
   });
 
   // Update profile status (accept, suspend, revoke, role change)
@@ -89,9 +206,13 @@ export async function profilesRoutes(server: FastifyInstance) {
       status: z.enum(['invited', 'active', 'suspended', 'revoked']).optional(),
       trade_specialties: z.array(z.string()).optional(),
       qualifications: z.array(z.string()).optional(),
+      license_number: z.string().trim().max(120).optional().nullable(),
+      license_expires_at: z.string().datetime({ offset: true }).optional().nullable(),
+      verified: z.boolean().optional(),
     }).parse(request.body);
 
     const tenantId = request.gerejiUser.tenant_id;
+    const actorId = request.gerejiUser.sub;
     const updated = await withTenant(tenantId, async (trx) => {
       const existing = await sql<any>`
         SELECT * FROM gereji_profiles WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
@@ -99,12 +220,18 @@ export async function profilesRoutes(server: FastifyInstance) {
       if (!existing.rows[0]) return null;
       const cur = existing.rows[0];
       const nextStatus = body.status ?? cur.status;
+      const verifiedBy = body.verified === true ? actorId : body.verified === false ? null : cur.verified_by;
+      const verifiedAt = body.verified === true ? new Date().toISOString() : body.verified === false ? null : cur.verified_at;
       const res = await sql<any>`
         UPDATE gereji_profiles SET
           profile_type = ${body.profile_type ?? cur.profile_type},
           status = ${nextStatus},
           trade_specialties = ${JSON.stringify(body.trade_specialties ?? cur.trade_specialties)}::jsonb,
           qualifications = ${JSON.stringify(body.qualifications ?? cur.qualifications)}::jsonb,
+          license_number = ${body.license_number !== undefined ? body.license_number : cur.license_number},
+          license_expires_at = ${body.license_expires_at !== undefined ? body.license_expires_at : cur.license_expires_at}::timestamptz,
+          verified_by = ${verifiedBy}::uuid,
+          verified_at = ${verifiedAt}::timestamptz,
           accepted_at = CASE WHEN ${nextStatus} = 'active' AND accepted_at IS NULL THEN now() ELSE accepted_at END,
           suspended_at = CASE WHEN ${nextStatus} = 'suspended' THEN now() ELSE suspended_at END,
           revoked_at = CASE WHEN ${nextStatus} = 'revoked' THEN now() ELSE revoked_at END,

@@ -5,8 +5,13 @@ import { can } from "@/lib/permissions"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { getVisit, getSpaces } from "@/lib/data/yard"
 import { VisitWorkspace } from "./visit-workspace"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Visit" }
+export const metadata = buildPageMetadata({
+  title: "Visit",
+  description: "Visit management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  index: false,
+})
 
 export default async function VisitPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

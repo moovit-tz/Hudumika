@@ -55,7 +55,7 @@ export function GerejiAngaStockUnits() {
 
   const reload = useCallback(() => {
     setLoading(true);
-    apiFetch('/v1/gereji/anga/stock-units')
+    apiFetch('/v1/gulax/anga/stock-units')
       .then((d) => {
         const live: StockUnit[] = d.stockUnits ?? [];
         if (live.length > 0) {
@@ -84,7 +84,7 @@ export function GerejiAngaStockUnits() {
       setTraceLinks(found?.trace_chain ?? []);
       return;
     }
-    const d = await apiFetch(`/v1/gereji/anga/stock-units/${id}`).catch(() => ({ certificates: [], trace_chain: [] }));
+    const d = await apiFetch(`/v1/gulax/anga/stock-units/${id}`).catch(() => ({ certificates: [], trace_chain: [] }));
     setCerts(d.certificates ?? []);
     setTraceLinks(d.trace_chain ?? []);
   }
@@ -96,7 +96,7 @@ export function GerejiAngaStockUnits() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/stock-units/${id}/availability`, { method: 'PATCH', body: JSON.stringify({ availability }) });
+      await apiFetch(`/v1/gulax/anga/stock-units/${id}/availability`, { method: 'PATCH', body: JSON.stringify({ availability }) });
       reload();
     } catch (e: any) { showAlert(e.message); }
   }
@@ -111,12 +111,12 @@ export function GerejiAngaStockUnits() {
       return;
     }
     try {
-      await apiFetch(`/v1/gereji/anga/stock-units/${certDialog}/certificates`, {
+      await apiFetch(`/v1/gulax/anga/stock-units/${certDialog}/certificates`, {
         method: 'POST', body: JSON.stringify({ type: certType, expiry_date: certExpiry || undefined }),
       });
       setCertDialog(null);
       setCertExpiry('');
-      const d = await apiFetch(`/v1/gereji/anga/stock-units/${certDialog}`);
+      const d = await apiFetch(`/v1/gulax/anga/stock-units/${certDialog}`);
       setCerts(d.certificates ?? []);
     } catch (e: any) { showAlert(e.message || 'Failed to add certificate.'); }
   }

@@ -1,20 +1,20 @@
 import { ENV } from './env.js';
 
 /**
- * Gereji is one app: the standalone Next.js app (gereji/gereji-app) on Hudumika's API.
- * Hudumika's Gereji tile and any /gereji/* link hand the browser to it through its Ondi
+ * Gulax is one app: the standalone Next.js app (gereji/gereji-app) on Hudumika's API.
+ * Hudumika's Gulax tile and any /gereji/* link hand the browser to it through its Ondi
  * entry (/auth/ondi?next=…), so a Hudumika-signed-in user lands there without a second login.
  *
- * Base URL: VITE_GEREJI_URL / NEXT_PUBLIC_GEREJI_URL; in development, the Gereji dev server on
+ * Base URL: VITE_GEREJI_URL / NEXT_PUBLIC_GEREJI_URL; in development, the Gulax dev server on
  * port 3000. With neither (a production build without the variable), this returns null and the
- * older in-Hudumika Gereji pages keep working.
+ * older in-Hudumika Gulax pages keep working.
  */
 export function gerejiAppBase(): string | null {
   if (ENV.GEREJI_URL) return ENV.GEREJI_URL.replace(/\/+$/, '');
   return ENV.DEV ? 'http://localhost:3000' : null;
 }
 
-// Hudumika's old /gereji paths → the Gereji app's pages.
+// Hudumika's old /gereji paths → the Gulax app's pages.
 const PATHS: Record<string, string> = {
   '': '/dashboard',
   'job-cards': '/dashboard/jobcards',
@@ -34,11 +34,11 @@ const PATHS: Record<string, string> = {
   'anga/rental': '/dashboard/anga',
 };
 
-/** The Gereji app URL for a Hudumika /gereji/* path, or null when no Gereji app is configured. */
-export function gerejiAppUrl(hudumikaPath = '/gereji'): string | null {
+/** The Gulax app URL for a Hudumika /gereji/* path, or null when no Gulax app is configured. */
+export function gerejiAppUrl(hudumikaPath = '/gulax'): string | null {
   const base = gerejiAppBase();
   if (!base) return null;
-  const rest = hudumikaPath.replace(/^\/gereji\/?/, '').replace(/\/+$/, '');
+  const rest = hudumikaPath.replace(/^\/(?:gereji|gulax)\/?/, '').replace(/\/+$/, '');
   const next = PATHS[rest] ?? '/dashboard';
   return `${base}/auth/ondi?next=${encodeURIComponent(next)}`;
 }

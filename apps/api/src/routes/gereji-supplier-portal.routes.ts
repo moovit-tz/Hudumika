@@ -4,9 +4,12 @@ import { z } from 'zod';
 import { sql, type Transaction } from 'kysely';
 import { dbPlatform, withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
+import { partyVisibleSql } from '../lib/party-visibility.js';
+import { PartyService, PartyError } from '../services/party.service.js';
+import { registerSupplierCrmRoutes, SUPPLIER_CATEGORY } from './gereji-supplier-crm.routes.js';
 
 /**
- * Gereji supplier portal (migration 960).
+ * Gulax supplier portal (migration 960).
  *
  * Staff side, /v1/gereji/supplier-portal: the garage picks one of its suppliers (FinOps
  * `suppliers`), issues a private link, revokes it, and reads the price lists suppliers keep.
@@ -106,16 +109,25 @@ async function updateListing(trx: Trx, tenantId: string, supplierId: string | nu
 export async function gerejiSupplierPortalRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
   server.addHook('preHandler', requireEntitlement('gereji'));
+  registerSupplierCrmRoutes(server);
 
-  // Suppliers with their listing counts and current link.
+  // Suppliers with their listing counts, CRM link status, and current portal link.
   server.get('/suppliers', async (r) => withTenant(T(r), async (trx) => {
     const rows = await trx.selectFrom('suppliers as s')
-      .select(['s.id', 's.name', 's.contact_name', 's.email', 's.phone', 's.currency', 's.status'])
+      .select(['s.id', 's.party_id', 's.name', 's.contact_name', 's.email', 's.phone', 's.currency', 's.status', 's.category'])
       .select(eb => [
         eb.selectFrom('gereji_supplier_listings as l').whereRef('l.supplier_id', '=', 's.id').where('l.tenant_id', '=', T(r))
           .where('l.is_active', '=', true).select(sql<number>`count(*)::int`.as('n')).as('active_listings'),
         eb.selectFrom('gereji_supplier_listings as l').whereRef('l.supplier_id', '=', 's.id').where('l.tenant_id', '=', T(r))
           .select(sql<Date | null>`max(l.updated_at)`.as('m')).as('listings_updated_at'),
+        eb.selectFrom('party_affiliations as a').where('a.tenant_id', '=', T(r)).whereRef('a.organization_party_id', '=', 's.party_id')
+          .where('a.status', '=', 'ACTIVE').select(sql<number>`count(*)::int`.as('n')).as('crm_people_count'),
+        eb.selectFrom('party_relationships as pr').where('pr.tenant_id', '=', T(r)).where('pr.relationship_type', '=', 'SAME_ORGANIZATION')
+          .where('pr.status', '=', 'ACTIVE').where(sql<boolean>`(pr.from_party_id = s.party_id OR pr.to_party_id = s.party_id)`)
+          .select(sql<number>`count(*)::int`.as('n')).as('crm_customer_count'),
+        eb.selectFrom('crm_tasks as t').where('t.tenant_id', '=', T(r)).where('t.subject_type', '=', 'supplier')
+          .whereRef('t.subject_id', '=', 's.id').where('t.done', '=', false)
+          .select(sql<number>`count(*)::int`.as('n')).as('open_tasks_count'),
       ])
       .where('s.tenant_id', '=', T(r)).orderBy('s.name').execute();
     const links = await trx.selectFrom('gereji_supplier_portal_links')
@@ -125,16 +137,210 @@ export async function gerejiSupplierPortalRoutes(server: FastifyInstance) {
     return rows.map(s => ({ ...s, active_link: bySupplier.get(s.id) ?? null }));
   }));
 
-  // Add a supplier to the workspace's supplier list (the FinOps suppliers table).
+  // Add a supplier (and sync its CRM contact / company link atomically when requested).
   server.post('/suppliers', async (r, reply) => {
-    const b = z.object({ name: text(200).min(2), contact_name: opt(200), email: z.string().trim().email().max(200).optional().nullable().or(z.literal('')),
-      phone: opt(40), currency: z.string().length(3).toUpperCase().optional() }).safeParse(r.body);
+    const b = z.object({
+      name: text(200).min(2),
+      contact_name: opt(200),
+      contact_role: opt(150),
+      email: z.string().trim().email().max(200).optional().nullable().or(z.literal('')),
+      phone: opt(40),
+      currency: z.string().length(3).toUpperCase().optional(),
+      category: SUPPLIER_CATEGORY.optional(),
+      create_crm_contact: z.boolean().optional(),
+      attach_contact_id: uuid.optional().nullable(),
+      same_as_customer_id: uuid.optional().nullable(),
+    }).safeParse(r.body);
     if (!b.success) return reply.status(400).send({ error: b.error.issues[0]?.message ?? 'Invalid supplier' });
-    const s = await withTenant(T(r), trx => trx.insertInto('suppliers').values({
-      tenant_id: T(r), name: b.data.name, contact_name: b.data.contact_name ?? null, email: b.data.email || null,
-      phone: b.data.phone ?? null, ...(b.data.currency ? { currency: b.data.currency } : {}), created_by: r.user.sub,
-    }).returning(['id', 'name', 'contact_name', 'email', 'phone', 'currency', 'status']).executeTakeFirstOrThrow());
-    reply.status(201); return { ...s, active_listings: 0, listings_updated_at: null, active_link: null };
+
+    const actor = { id: r.user.sub as string, tenantId: T(r), role: String(r.user.role) };
+    const shouldCreateCrmContact = b.data.create_crm_contact !== false;
+
+    try {
+      const result = await withTenant(T(r), async trx => {
+        // Check optional customer link up front before creating the supplier.
+        let customerPartyId: string | null = null;
+        let customerName: string | null = null;
+        if (b.data.same_as_customer_id) {
+          if (!MANAGE.includes(String(r.user.role))) {
+            throw new HttpError(403, 'Only management roles can link a supplier to an existing customer.');
+          }
+          const cust = await trx.selectFrom('customers').select(['id', 'name', 'party_id'])
+            .where('tenant_id', '=', T(r)).where('id', '=', b.data.same_as_customer_id).executeTakeFirst();
+          if (!cust?.party_id) throw new HttpError(404, 'Selected customer was not found or has no CRM company record.');
+          customerPartyId = cust.party_id;
+          customerName = cust.name;
+        }
+
+        // Resolve attached CRM contact first so blank supplier contact fields inherit from it cleanly.
+        let attachedContact: { id: string; party_id: string; name: string; email: string | null; phone: string | null; job_title: string | null } | null = null;
+        if (b.data.attach_contact_id) {
+          const c = await trx.selectFrom('contacts as c')
+            .innerJoin('parties', join => join.onRef('parties.id', '=', 'c.party_id').on('parties.tenant_id', '=', T(r)))
+            .select(['c.id', 'c.party_id', 'c.first_name', 'c.last_name', 'c.email', 'c.phone', 'c.job_title'])
+            .where('c.tenant_id', '=', T(r)).where('c.id', '=', b.data.attach_contact_id).where(partyVisibleSql(actor))
+            .executeTakeFirst();
+          if (!c?.party_id) throw new HttpError(404, 'Selected CRM contact not found.');
+          attachedContact = {
+            id: c.id,
+            party_id: c.party_id,
+            name: [c.first_name, c.last_name].filter(Boolean).join(' '),
+            email: c.email,
+            phone: c.phone,
+            job_title: c.job_title,
+          };
+        }
+
+        const effectiveContactName = b.data.contact_name ?? attachedContact?.name ?? null;
+        const effectiveEmail = (b.data.email || null) ?? attachedContact?.email ?? null;
+        const effectivePhone = b.data.phone ?? attachedContact?.phone ?? null;
+
+        const s = await trx.insertInto('suppliers').values({
+          tenant_id: T(r),
+          name: b.data.name,
+          contact_name: effectiveContactName,
+          email: effectiveEmail,
+          phone: effectivePhone,
+          ...(b.data.currency ? { currency: b.data.currency } : {}),
+          ...(b.data.category ? { category: b.data.category } : {}),
+          created_by: r.user.sub,
+        }).returning(['id', 'party_id', 'name', 'contact_name', 'email', 'phone', 'currency', 'status', 'category']).executeTakeFirstOrThrow();
+
+        const orgPartyId = (s as { party_id?: string | null }).party_id ?? s.id;
+        let crmPeopleCount = 0;
+
+        if (attachedContact) {
+          await trx.insertInto('party_affiliations').values({
+            tenant_id: T(r),
+            person_party_id: attachedContact.party_id,
+            organization_party_id: orgPartyId,
+            relationship_type: 'REPRESENTATIVE',
+            job_title: b.data.contact_role ?? attachedContact.job_title ?? null,
+            is_primary: true,
+            start_date: new Date().toISOString().slice(0, 10),
+            created_by: actor.id,
+          } as any).execute();
+          crmPeopleCount = 1;
+        } else if (shouldCreateCrmContact && (b.data.contact_name || b.data.email || b.data.phone)) {
+          let personPartyId: string | null = null;
+          if (effectiveEmail) {
+            const existingContact = await trx.selectFrom('contacts').select(['id', 'party_id'])
+              .where('tenant_id', '=', T(r)).where(sql`lower(email)`, '=', effectiveEmail.toLowerCase()).executeTakeFirst();
+            if (existingContact?.party_id) personPartyId = existingContact.party_id;
+          }
+
+          if (!personPartyId) {
+            const rawName = (b.data.contact_name || b.data.name).trim();
+            const parts = rawName.split(/\s+/);
+            const firstName = parts[0] || rawName;
+            const lastName = parts.length > 1 ? parts.slice(1).join(' ') : null;
+            const personParty = await trx.insertInto('parties').values({
+              tenant_id: T(r),
+              party_type: 'PERSON',
+              display_name: rawName,
+              visibility: 'TENANT',
+              owner_user_id: null,
+              source_system: 'GULAX',
+              created_by: actor.id,
+            } as any).returning('id').executeTakeFirstOrThrow();
+            personPartyId = personParty.id;
+
+            await trx.insertInto('party_people').values({
+              tenant_id: T(r),
+              party_id: personParty.id,
+              first_name: firstName,
+              last_name: lastName,
+              title: b.data.contact_role ?? null,
+            } as any).execute();
+
+            await trx.insertInto('contacts').values({
+              id: personParty.id,
+              party_id: personParty.id,
+              tenant_id: T(r),
+              first_name: firstName,
+              last_name: lastName,
+              email: effectiveEmail,
+              phone: effectivePhone,
+              job_title: b.data.contact_role ?? null,
+              company: s.name,
+              status: 'ACTIVE',
+              source: 'party',
+            } as any).execute();
+
+            for (const [chType, chVal] of [['EMAIL', effectiveEmail], ['PHONE', effectivePhone]] as const) {
+              if (!chVal) continue;
+              await trx.insertInto('party_channels').values({
+                tenant_id: T(r),
+                party_id: personParty.id,
+                channel_type: chType,
+                value: chVal,
+                normalized_value: PartyService.normalizeChannel(chType, chVal),
+                label: 'work',
+                context: 'WORK',
+                is_primary: true,
+                visibility: 'TENANT',
+              } as any).onConflict(oc => oc.columns(['tenant_id', 'party_id', 'channel_type', 'normalized_value']).doNothing()).execute();
+            }
+          }
+
+          await trx.insertInto('party_affiliations').values({
+            tenant_id: T(r),
+            person_party_id: personPartyId,
+            organization_party_id: orgPartyId,
+            relationship_type: 'REPRESENTATIVE',
+            job_title: b.data.contact_role ?? null,
+            is_primary: true,
+            start_date: new Date().toISOString().slice(0, 10),
+            created_by: actor.id,
+          } as any).execute();
+          crmPeopleCount = 1;
+        }
+
+        await trx.insertInto('crm_activities').values({
+          tenant_id: T(r),
+          subject_type: 'supplier',
+          subject_id: s.id,
+          type: 'note',
+          body: crmPeopleCount > 0 ? `Added supplier ${s.name} with primary CRM contact.` : `Added supplier ${s.name}.`,
+          meta: JSON.stringify({ kind: 'supplier_created', party_id: orgPartyId }),
+          actor_id: actor.id,
+          actor_name: (r.user as { name?: string }).name ?? null,
+        }).execute();
+
+        return { s, orgPartyId, crmPeopleCount, customerPartyId, customerName };
+      });
+
+      let crmCustomerCount = 0;
+      if (result.customerPartyId) {
+        await PartyService.linkOrganizations(actor, result.orgPartyId, result.customerPartyId);
+        await withTenant(T(r), trx => trx.insertInto('crm_activities').values({
+          tenant_id: T(r),
+          subject_type: 'supplier',
+          subject_id: result.s.id,
+          type: 'note',
+          body: `Marked as the same company as customer ${result.customerName}.`,
+          meta: JSON.stringify({ customer_id: b.data.same_as_customer_id, kind: 'same_as_customer' }),
+          actor_id: actor.id,
+          actor_name: (r.user as { name?: string }).name ?? null,
+        }).execute());
+        crmCustomerCount = 1;
+      }
+
+      reply.status(201);
+      return {
+        ...result.s,
+        party_id: result.orgPartyId,
+        active_listings: 0,
+        listings_updated_at: null,
+        active_link: null,
+        crm_people_count: result.crmPeopleCount,
+        crm_customer_count: crmCustomerCount,
+        open_tasks_count: 0,
+      };
+    } catch (e) {
+      if (e instanceof PartyError) return reply.status(e.status).send({ error: e.message, code: e.code });
+      return send(reply, e);
+    }
   });
 
   // Issue a link (revokes the supplier's previous one). The token is returned once and never stored.

@@ -50,7 +50,7 @@ function setNativeSelectValue(sel: HTMLSelectElement, nextValue: string) {
 
 /**
  * Progressive global enhancer that upgrades every single-value <select>
- * across all Gereji pages into a Hudumika Design System floating dropdown menu
+ * across all Gulax pages into a Hudumika Design System floating dropdown menu
  * (warm #fffdf8 surface, 16px radius, #ff9900 active highlight & checkmark,
  * viewport auto-flip, keyboard navigation, and optional search for 10+ items).
  */

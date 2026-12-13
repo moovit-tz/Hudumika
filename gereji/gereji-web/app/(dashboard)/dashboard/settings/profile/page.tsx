@@ -1,7 +1,12 @@
 import { getWorkspace } from "@/lib/data/workspace"
 import { ManagedInHudumika, hudumikaWebUrl } from "@/components/ui/managed-in-hudumika"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "My Profile" }
+export const metadata = buildPageMetadata({
+  title: "My Profile",
+  description: "My Profile workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 /** Name, email and photo are the person's Ondi identity, shared by every Hudumika app. */
 export default async function ProfilePage() {

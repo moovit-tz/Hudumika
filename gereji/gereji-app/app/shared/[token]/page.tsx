@@ -26,13 +26,13 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
   let problem = ""
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) problem = "This link is not valid."
   else {
-    try { data = await publicRequest<Shared>("GET", `/v1/gereji-share/${token}`) }
+    try { data = await publicRequest<Shared>("GET", `/v1/gulax-share/${token}`) }
     catch (e) { problem = e instanceof HudumikaError && e.status < 500 ? e.message : "We couldn't load this just now. Please try again shortly." }
   }
   return (
     <div style={{ minHeight: "100vh", background: "var(--g-bg)" }}>
       <header className="g-header" style={{ marginLeft: 0, gap: 8 }}>
-        <img src="/gereji-logo.svg" alt="Gereji" height={28} />
+        <img src="/gereji-logo.svg" alt="Gulax" height={28} />
         <span style={{ fontSize: 13, color: "var(--g-text-muted)" }}>{data ? `Shared by ${data.shared_by}` : "Shared link"}</span>
       </header>
       <main style={{ padding: "24px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1000, margin: "0 auto", display: "grid", gap: 16 }}>
@@ -88,7 +88,7 @@ function PassportView({ p }: { p: Passport }) {
             <tbody>{p.components.map(c => <tr key={c.serial_number + c.installed_at}><td className="g-mono">{c.position_code}</td><td>{c.component_name}</td><td className="g-mono">{c.serial_number}</td>
               <td className="g-td-sm">{d(c.installed_at)}{c.removed_at ? ` → ${d(c.removed_at)}` : ""}</td><td style={{ textAlign: "right" }}>{c.hours_since_new}</td></tr>)}</tbody></table>
         </section>)}
-      <section className="g-card" style={{ padding: 16 }} aria-label="Passport history"><strong>Passport history</strong>
+      <section className="g-card" style={{ padding: 16 }} aria-label="Service history"><strong>Service history</strong>
         <ol style={{ margin: "8px 0 0", paddingLeft: 18, display: "grid", gap: 4 }}>
           {p.history.map((h, i) => <li key={i}>{d(h.at)} · {EVENT[h.event] ?? h.event}{h.from || h.to ? `: ${h.from ?? "—"} → ${h.to ?? "—"}` : ""}{h.notes ? <span className="g-td-sm"> · {h.notes}</span> : null}</li>)}
         </ol>

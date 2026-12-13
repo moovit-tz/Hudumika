@@ -8,14 +8,14 @@ import { assertCanTransitionCondition, type Condition } from '../lib/anga-stock-
 import { assertCertifiedForShipment } from '../lib/anga-certificate-gate.js';
 
 /**
- * ANGA endpoints the Gereji app needs that the first port (744/745 routes)
+ * ANGA endpoints the Gulax app needs that the first port (744/745 routes)
  * didn't have: single-record reads/edits/deletes, stock-unit create/edit, and
- * the full four-axis stock transition with the Gereji gates:
+ * the full four-axis stock transition with the Gulax gates:
  *   - QUARANTINE → AVAILABLE needs quality sign-off (ADMIN and above);
  *   - a prohibited part can never be shipped (no override exists);
  *   - a part that needs a certificate can't ship without one unless quality
  *     overrides it with a written reason (audited ':override').
- * Writes need MANAGER and above (Gereji's manage:anga); every write is audited
+ * Writes need MANAGER and above (Gulax's manage:anga); every write is audited
  * in gereji_anga_audit_events. Deletes refuse while anything references the row.
  */
 
@@ -113,6 +113,7 @@ export async function gerejiAngaExtraRoutes(fastify: FastifyInstance) {
       await assertUnreferenced(trx, T(request), [
         ['gereji_anga_rfqs', 'customer_id', id, 'RFQs'], ['gereji_anga_quotes', 'customer_id', id, 'quotes'],
         ['gereji_anga_aog_cases', 'customer_id', id, 'AOG cases'], ['gereji_anga_aircraft', 'customer_id', id, 'aircraft'],
+        ['gereji_anga_hire_reservations', 'customer_id', id, 'hire reservations'],
       ]);
       await trx.deleteFrom('gereji_anga_customers').where('tenant_id', '=', T(request)).where('id', '=', id).execute();
       await audit(trx, request, 'anga_customer', id, 'delete', before, null);
@@ -178,7 +179,7 @@ export async function gerejiAngaExtraRoutes(fastify: FastifyInstance) {
     const { id } = idParams.parse(request.params);
     return withTenant(T(request), async trx => {
       const before = await getOr404(trx.selectFrom('gereji_anga_locations').selectAll().where('tenant_id', '=', T(request)).where('id', '=', id).executeTakeFirst(), 'Location');
-      await assertUnreferenced(trx, T(request), [['gereji_anga_stock_units', 'location_id', id, 'stock units']]);
+      await assertUnreferenced(trx, T(request), [['gereji_anga_stock_units', 'location_id', id, 'stock units'], ['gereji_anga_goods_receipt_lines', 'putaway_location_id', id, 'goods receipt lines']]);
       await trx.deleteFrom('gereji_anga_locations').where('tenant_id', '=', T(request)).where('id', '=', id).execute();
       await audit(trx, request, 'anga_location', id, 'delete', before, null);
       return { ok: true };

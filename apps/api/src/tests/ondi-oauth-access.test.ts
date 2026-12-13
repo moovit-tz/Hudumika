@@ -12,11 +12,12 @@ describe('Ondi OAuth shared API scope mapping', () => {
     expect(oauthResourceForPath('/v1/admin/platform')).toBeNull();
   });
 
-  it('maps the standalone Gereji backend and FinOps customers (migrations 940, 942)', () => {
+  it('maps the standalone Gulax backend and FinOps customers (migrations 940, 942)', () => {
     expect(oauthResourceForPath('/v1/gereji/job-cards/:id/lines')).toBe('gereji');
     expect(oauthResourceForPath('/v1/gereji/anga/parts')).toBe('gereji');
     expect(oauthResourceForPath('/v1/gereji')).toBe('gereji');
     expect(oauthResourceForPath('/v1/customers/:id')).toBe('customers');
+    expect(oauthResourceForPath('/v1/suppliers/:id')).toBe('suppliers'); // migration 999
     expect(oauthResourceForPath('/v1/gerejix')).toBeNull();
     expect(oauthResourceForPath('/v1/customers-admin')).toBeNull();
   });

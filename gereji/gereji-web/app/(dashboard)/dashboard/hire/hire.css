@@ -1,0 +1,301 @@
+/* ==========================================================================
+   Equipment Hire (/dashboard/hire)
+
+   Adapts cleanly across Classic 3D and Atmosphere skins in light and dark
+   modes using Gulax semantic surface tokens (--sk-*, --g-text, --g-brand).
+   Fills desktop viewports without page scroll via ResizeObserver pagination.
+   ========================================================================== */
+
+/* ── Full-height viewport chain ─────────────────────────────────────────── */
+.g-layout:has(.hr-viewport) { height: 100dvh; min-height: 0 !important; }
+
+html main.kb-page:has(> .hr-viewport):not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html .hr-viewport:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+
+/* ── Summary strip: sunken 4-cell metric well ───────────────────────────── */
+html .g-card.hr-summary-card:not(#\#) { flex-shrink: 0; margin: 0 !important; padding: 10px !important; }
+
+.hr-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+.hr-stat-cell { min-width: 0; padding: 12px 18px; display: flex; flex-direction: column; gap: 2px; }
+.hr-stat-cell + .hr-stat-cell { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--g-text) 9%, transparent); }
+.hr-stat-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--g-text-muted); }
+.hr-stat-val { font-size: 21px; font-weight: 800; line-height: 1.2; color: var(--g-text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hr-stat-sub { font-size: 12px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Two columns: contracts table + rate cards rail ─────────────────────── */
+.hr-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 14px;
+  align-items: stretch;
+}
+
+html :is(.g-card.hr-table-card, .g-card.hr-side-card):not(#\#) {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hr-card-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent);
+}
+
+.hr-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hr-card-title { margin: 0; font-size: 14px; font-weight: 800; color: var(--g-text); }
+
+.hr-search-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--g-brand) 12%, transparent);
+  color: var(--g-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hr-search-clear {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--g-text) 10%, transparent);
+  color: var(--g-text);
+  cursor: pointer;
+}
+
+/* Tabs: segmented sunken well; active rises with brand underline */
+.hr-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent));
+  box-shadow: var(--sk-well, none);
+}
+
+html .hr-tab:not(#\#) {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--g-text-muted) !important;
+  font: inherit;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transform: none !important;
+}
+
+html .hr-tab:hover:not(#\#) { color: var(--g-text) !important; }
+
+html .hr-tab.is-active:not(#\#) {
+  color: var(--g-text) !important;
+  background: var(--sk-key-bg, var(--g-white)) !important;
+  box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand) !important;
+}
+
+/* ── Table: neutral row dividers & hover without rainbow zebra stripes ──── */
+.hr-table-area { flex: 1 1 auto; min-height: 0; padding: 4px 16px 6px; overflow: hidden; }
+
+html .hr-table:not(#\#) {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+html .hr-table thead th:not(#\#) {
+  height: 36px;
+  padding: 4px 8px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 10%, transparent);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+html .hr-table tbody tr:not(#\#) {
+  background: transparent !important;
+  transition: background-color 0.12s ease;
+}
+
+html .hr-table tbody tr:hover:not(#\#) td {
+  background: color-mix(in srgb, var(--g-text) 4%, transparent) !important;
+}
+
+html .hr-table td:not(#\#) {
+  height: 54px;
+  padding: 4px 8px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent);
+  vertical-align: middle;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html .hr-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
+
+.hr-link { color: var(--g-text); font-weight: 700; text-decoration: none; }
+.hr-link:hover { color: var(--g-brand-text, var(--g-text)); text-decoration: underline; text-underline-offset: 2px; }
+.hr-sub { font-size: 12px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Side rail: Rate cards & FinOps note ────────────────────────────────── */
+.hr-side-body { flex: 1 1 auto; min-height: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+
+.hr-channel-box {
+  flex-shrink: 0;
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--sk-rim, color-mix(in srgb, var(--g-text) 8%, transparent));
+  background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 3%, transparent));
+  box-shadow: var(--sk-raise, none);
+}
+
+.hr-channel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 800; color: var(--g-text); }
+.hr-channel-desc { margin: 0; font-size: 12px; line-height: 1.45; color: var(--g-text-muted); }
+.hr-channel-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.hr-rate-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+
+.hr-rate-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--g-text) 3%, transparent);
+  transition: background-color 0.15s ease;
+}
+
+.hr-rate-row:hover { background: color-mix(in srgb, var(--g-brand) 10%, transparent); }
+
+.hr-gl-note {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent);
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+}
+
+/* ── Pager Footer ────────────────────────────────────────────────────────── */
+.hr-pager {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hr-pager-btns { display: inline-flex; align-items: center; gap: 6px; }
+
+.hr-pag-btn {
+  height: 34px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-key-bg, transparent);
+  box-shadow: var(--sk-key, none);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hr-pag-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--sk-key-down, none); }
+.hr-pag-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ── iPad / Phone Breakpoints ────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  .hr-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .hr-side-body { flex-direction: row; flex-wrap: wrap; }
+  .hr-side-body > .hr-channel-box { flex: 1 1 260px; }
+  .hr-rate-list, .hr-gl-note { display: none; }
+  .hr-table th:nth-child(4), .hr-table td:nth-child(4) { display: none; }
+}
+
+@media (max-width: 720px) {
+  .g-layout:has(.hr-viewport) { height: auto; min-height: 100dvh !important; }
+  html main.kb-page:has(> .hr-viewport):not(#\#),
+  html .hr-viewport:not(#\#) { overflow: visible; }
+  html .g-card.hr-summary-card:not(#\#) { padding: 8px !important; }
+  .hr-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hr-stat-cell:nth-child(3) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--g-text) 9%, transparent); }
+  .hr-stat-cell:nth-child(4) { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--g-text) 9%, transparent), inset 0 1px 0 color-mix(in srgb, var(--g-text) 9%, transparent); }
+  .hr-stat-val { font-size: 17px; }
+  .hr-card-bar { padding: 10px 12px; }
+  .hr-tabs { width: 100%; overflow-x: auto; }
+  .hr-table-area { padding: 4px 12px 6px; overflow-x: auto; }
+  .hr-side-body { padding: 10px 12px; gap: 8px; }
+  .hr-table th:nth-child(5), .hr-table td:nth-child(5) { display: none; }
+}

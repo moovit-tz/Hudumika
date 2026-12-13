@@ -1,0 +1,112 @@
+/* ==========================================================================
+   Catalogue part (/dashboard/catalogue/parts/[id]) as one card filling the
+   screen: head · figures · tabs · tab body (fitment pages to fit) · pager.
+   Theme colours only (--g-*, skin --sk-* with flat fallbacks). cpd- prefix.
+   ========================================================================== */
+
+.g-layout:has(.cpd) { height: 100dvh; min-height: 0 !important; }
+html .g-main.cpd-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+html .g-card.cpd:not(#\#) { flex: 1 1 auto; min-height: 0; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Head ────────────────────────────────────────────────────────────────── */
+.cpd-head { flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--g-border); }
+.cpd-back {
+  flex-shrink: 0; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: var(--g-text-muted);
+  background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+.cpd-back:hover { color: var(--g-text); }
+.cpd-back:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.cpd-avatar {
+  flex-shrink: 0; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; font-weight: 800; font-size: 16px;
+  color: var(--g-text); background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent));
+}
+.cpd-title { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.cpd-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.cpd-title h2 { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.2; color: var(--g-text); }
+.cpd-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--g-text-muted); }
+.cpd-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.cpd-actions { flex-shrink: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+
+.cpd-warn { flex-shrink: 0; margin: 10px 16px 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: var(--g-text); background: color-mix(in srgb, var(--g-brand) 12%, transparent); }
+.cpd-warn a { font-weight: 700; color: inherit; }
+
+/* ── Figures ─────────────────────────────────────────────────────────────── */
+.cpd-stats { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 14px 16px 0; }
+.cpd-stat {
+  min-width: 0; padding: 10px 12px; border-radius: 12px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+.cpd-stat small { font-size: 11.5px; font-weight: 700; color: var(--g-text-muted); }
+.cpd-stat strong { font-size: 17px; font-weight: 800; color: var(--g-text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.cpd-tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 12px 16px 0; border-bottom: 1px solid var(--g-border); overflow-x: auto; }
+.cpd-tabs > button {
+  display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border: 0; background: transparent; font: inherit;
+  font-size: 13.5px; font-weight: 700; color: var(--g-text-muted); cursor: pointer; white-space: nowrap; box-shadow: inset 0 -2px 0 transparent;
+}
+.cpd-tabs > button.is-on { color: var(--g-text); box-shadow: inset 0 -2px 0 var(--g-brand); }
+.cpd-count { min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 999px; font-size: 11px; background: color-mix(in srgb, var(--g-text) 8%, transparent); }
+
+/* ── Body ────────────────────────────────────────────────────────────────── */
+.cpd-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px 16px; }
+.cpd-body.is-pad { padding: 16px; overflow: auto; }
+.cpd-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 24px; text-align: center; color: var(--g-text-muted); font-size: 13.5px; }
+.cpd-empty strong { color: var(--g-text); font-size: 15px; }
+
+html .cpd-table:not(#\#) { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+html .cpd-table thead th:not(#\#) { height: 36px; padding: 4px 10px !important; font-size: 11.5px; text-align: left; color: var(--g-text-muted); border-bottom: 1px solid color-mix(in srgb, var(--g-text) 10%, transparent); background: transparent !important; }
+html .cpd-table tbody tr:not(#\#) { height: 60px; background: transparent !important; }
+html .cpd-table tbody tr:hover:not(#\#) td { background: color-mix(in srgb, var(--g-text) 4%, transparent) !important; }
+html .cpd-table td:not(#\#) { padding: 6px 10px !important; vertical-align: middle; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent); background: transparent !important; color: var(--g-text-muted); }
+html .cpd-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
+.cpd-table th:nth-child(1), .cpd-table td:nth-child(1) { width: 34%; }
+.cpd-table th:nth-child(2), .cpd-table td:nth-child(2) { width: 120px; }
+.cpd-table th:nth-child(3), .cpd-table td:nth-child(3) { width: 20%; }
+.cpd-row { cursor: pointer; }
+.cpd-row:focus-visible { outline: 2px solid var(--g-brand); outline-offset: -2px; }
+.cpd-model { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cpd-fit { flex-shrink: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; color: var(--g-text); background: color-mix(in srgb, var(--g-text) 8%, transparent); }
+.cpd-fit.is-no { color: var(--st-red, #b02840); background: color-mix(in srgb, var(--st-red, #b02840) 12%, transparent); }
+.cpd-two { min-width: 0; display: flex; flex-direction: column; }
+.cpd-two strong, .cpd-two small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpd-two strong { color: var(--g-text); font-weight: 700; }
+.cpd-two small { font-size: 12px; color: var(--g-text-muted); }
+.cpd-clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.cpd-rows { display: grid; gap: 0; max-width: 720px; }
+.cpd-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--g-border); font-size: 13.5px; }
+.cpd-kv:last-child { border-bottom: 0; }
+.cpd-kv > span:first-child { color: var(--g-text-muted); font-weight: 600; }
+.cpd-kv > span:last-child { color: var(--g-text); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.cpd-kv a { color: inherit; }
+.cpd-lede { margin: 0 0 8px; font-size: 13.5px; color: var(--g-text-muted); max-width: 720px; line-height: 1.5; }
+
+.cpd-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.cpd-gallery figure { margin: 0; display: grid; gap: 6px; }
+.cpd-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 10px; background: color-mix(in srgb, var(--g-text) 5%, transparent); }
+.cpd-gallery figcaption { font-size: 11.5px; color: var(--g-text-muted); }
+
+.cpd-foot { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 16px; border-top: 1px solid var(--g-border); font-size: 12.5px; color: var(--g-text-muted); }
+.cpd-pager { display: inline-flex; align-items: center; gap: 8px; }
+.cpd-pager span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cpd-pager button {
+  width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; cursor: pointer; color: var(--g-text);
+  background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, inset 0 0 0 1px var(--g-border));
+}
+.cpd-pager button:disabled { opacity: 0.4; cursor: default; }
+
+/* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .cpd-col-evidence { display: none; }
+  .cpd-head { flex-wrap: wrap; }
+  .cpd-actions { width: 100%; }
+}
+@media (max-width: 640px) {
+  .cpd-avatar { display: none; }
+  .cpd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 10px 12px 0; }
+  .cpd-head, .cpd-tabs { padding-left: 12px; padding-right: 12px; }
+  .cpd-body { padding: 4px 12px; }
+  .cpd-col-market { display: none; }
+  .cpd-table th:nth-child(1), .cpd-table td:nth-child(1) { width: 55%; }
+}

@@ -1,0 +1,192 @@
+/* ==========================================================================
+   Job card ▸ step-linked tabs and proof (job-tabs.tsx, job-proof.tsx).
+   Skin tokens (--sk-*) with flat fallbacks, so Classic / Atmosphere and
+   light / dark all render.
+   ========================================================================== */
+
+/* ── Proof button (paperclip + count) ────────────────────────────────────── */
+.jpf-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  min-width: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-key-bg, transparent);
+  box-shadow: var(--sk-key, none);
+  color: var(--g-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.jpf-btn.has { color: var(--g-text); }
+.jpf-btn.is-missing { color: #b45309; border-color: rgba(245, 158, 11, 0.6); }
+.jpf-btn:active { transform: translateY(1px); box-shadow: var(--sk-key-down, none); }
+
+.jst-hint.is-warn { color: #b45309; font-weight: 600; }
+[data-theme="dark"] .jst-hint.is-warn, [data-theme="dark"] .jpf-btn.is-missing { color: #fcd34d; }
+
+/* ── Proof popup ─────────────────────────────────────────────────────────── */
+.jpf-require {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--g-text);
+  background: color-mix(in srgb, var(--g-brand) 10%, transparent);
+}
+
+.jpf-require input { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--g-brand); }
+
+.jpf-add { display: grid; gap: 8px; }
+.jpf-add .g-btn { justify-self: start; }
+
+.jpf-thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.jpf-thumb {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jpf-thumb-media {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--g-text) 6%, transparent);
+}
+
+.jpf-thumb-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jpf-thumb-icon { width: 100%; height: 100%; display: grid; place-items: center; color: var(--g-brand); }
+.jpf-thumb-cap { font-size: 12.5px; font-weight: 700; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jpf-thumb-meta { font-size: 11.5px; color: var(--g-text-muted); }
+
+.jpf-thumb-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* ── Work items: status column, proof + remove in the last column ────────── */
+.jcx-table .jtb-col-status { width: 104px; }
+.jcx-table td.jtb-row-acts { white-space: nowrap; }
+.jcx-table td.jtb-row-acts > * { vertical-align: middle; }
+.jcx-table td.jtb-row-acts .jpf-btn { margin-right: 4px; }
+
+/* ── Parts status chip (tab bar) ─────────────────────────────────────────── */
+.jtb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--g-text-muted);
+  background: color-mix(in srgb, var(--g-text) 6%, transparent);
+}
+
+.jtb-chip.is-ok { color: #3f434b; background: rgba(140, 138, 132, 0.12); }
+.jtb-chip.is-warn { color: #b45309; background: rgba(245, 158, 11, 0.14); }
+[data-theme="dark"] .jtb-chip.is-ok { color: #e4e1da; }
+[data-theme="dark"] .jtb-chip.is-warn { color: #fcd34d; }
+
+/* ── Quality check panel ─────────────────────────────────────────────────── */
+.jtb-qc { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+
+.jtb-qc li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--g-text-muted);
+}
+
+.jtb-qc li.is-ok { color: var(--g-text); }
+.jtb-qc li.is-ok svg { color: #3f434b; }
+.jtb-qc li span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jtb-qc li small { font-size: 11.5px; color: var(--g-text-muted); }
+
+/* ── Notes: activity timeline ────────────────────────────────────────────── */
+.jcx-notes:has(.jtb-timeline) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); }
+
+.jtb-add { flex-shrink: 0; display: flex; gap: 6px; }
+.jtb-add .g-input { flex: 1 1 auto; min-width: 0; }
+
+.jtb-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.jtb-events li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+
+.jtb-dot {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--g-text-muted);
+}
+
+.jtb-events li.is-tick .jtb-dot { background: #3f434b; }
+.jtb-events li.is-proof .jtb-dot { background: var(--g-brand); color: #1a1204; }
+.jtb-events li.is-note .jtb-dot { background: #2563eb; }
+
+.jtb-ev-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.jtb-ev-text { font-size: 13px; color: var(--g-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.jtb-ev-meta { font-size: 11.5px; color: var(--g-text-muted); }
+
+.jst-foot-left { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 1100px) {
+  .jcx-notes:has(.jtb-timeline) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .jcx-notes:has(.jtb-timeline) .jtb-timeline { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .jcx-table .jtb-col-status { width: 78px; }
+  /* Status moved Qty to column 4 and Unit price to 5: keep Qty, hide Unit price on phones. */
+  html .jcx-table th:nth-child(4):not(#\#), html .jcx-table td:nth-child(4):not(#\#) { display: table-cell; }
+  html .jcx-table th:nth-child(5):not(#\#), html .jcx-table td:nth-child(5):not(#\#) { display: none; }
+  .jcx-notes:has(.jtb-timeline) { grid-template-columns: minmax(0, 1fr); }
+  .jtb-chip { display: none; }
+}

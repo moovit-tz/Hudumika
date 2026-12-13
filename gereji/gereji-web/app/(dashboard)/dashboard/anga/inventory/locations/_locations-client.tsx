@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
 import { MapPin, Plus, ArrowLeft } from "lucide-react"
+import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 
 type Location = {
   id: string
@@ -58,7 +59,7 @@ export function AngaLocations({ initialLocations, canManage }: { initialLocation
         </Link>
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Bin <span className="jc-page-title-accent">Locations</span>.</h1>
+            <h2 className="jc-page-title">Bin <span className="jc-page-title-accent">Locations</span>.</h2>
             <p className="jc-page-sub">{locations.length} location{locations.length === 1 ? "" : "s"}</p>
           </div>
           {canManage && (
@@ -120,7 +121,7 @@ export function AngaLocations({ initialLocations, canManage }: { initialLocation
           ) : (
             <div className="g-table-wrap">
               <table className="g-table">
-                <thead><tr><th>Warehouse</th><th>Zone</th><th>Rack</th><th>Shelf</th><th>Bin</th><th>Customs Zone</th></tr></thead>
+                <thead><tr><th>Warehouse</th><th>Zone</th><th>Rack</th><th>Shelf</th><th>Bin</th><th>Customs Zone</th>{canManage && <th><span className="sr-only">Actions</span></th>}</tr></thead>
                 <tbody>
                   {locations.map(l => (
                     <tr key={l.id}>
@@ -130,6 +131,13 @@ export function AngaLocations({ initialLocations, canManage }: { initialLocation
                       <td>{l.shelf ?? "—"}</td>
                       <td>{l.bin ?? "—"}</td>
                       <td><span className={`g-badge ${l.customsZone === "BONDED" ? "g-badge-orange" : "g-badge-blue"}`}>{l.customsZone === "BONDED" ? "Bonded" : "Duty-paid"}</span></td>
+                      {canManage && (
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          <Link href={`/dashboard/anga/inventory/locations/${l.id}/edit`} className="g-btn g-btn-ghost g-btn-sm">Edit</Link>
+                          <DeleteRecordButton endpoint={`/api/anga/locations/${l.id}`} confirmText="Delete this bin location?"
+                            onDone={() => setLocations(list => list.filter(x => x.id !== l.id))} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

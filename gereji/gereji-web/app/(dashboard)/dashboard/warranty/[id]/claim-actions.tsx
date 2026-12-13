@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Props = { id: string; status: string; claimed: number; approved: number | null; currency: string; accounts: { code: string; name: string }[] }
 
@@ -35,7 +36,7 @@ export function ClaimActions({ id, status, claimed, approved, currency, accounts
       <strong>Supplier&apos;s answer</strong>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Decision</span>
         <select name="decision" className="g-input" defaultValue="approved"><option value="approved">Accepted (fully or in part)</option><option value="rejected">Rejected</option></select></label>
-      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount they accepted ({currency})</span><input name="approved_amount" type="number" min="0" step="0.01" defaultValue={claimed} className="g-input" /></label>
+      <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount they accepted ({currency})</span><NumberInput name="approved_amount" min="0" step="0.01" defaultValue={claimed} className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Notes</span><input name="notes" maxLength={2000} className="g-input" /></label>
       {error && <span role="alert" style={{ color: "var(--st-red)" }}>{error}</span>}
       <div><button className="g-btn g-btn-primary" disabled={busy}>{busy ? "Saving…" : "Record answer"}</button></div>
@@ -47,9 +48,9 @@ export function ClaimActions({ id, status, claimed, approved, currency, accounts
       void go("POST", "settle", { recovered_amount: Number(f.get("amount")), received_into: f.get("into"), recovered_on: f.get("on") || undefined, reference: f.get("reference") || undefined })
     }}>
       <strong>Record the recovery</strong>
-      <p className="g-td-sm" style={{ margin: 0 }}>When the money (or credit note) arrives. It is posted as cash in and a reduction of direct costs, and lowers the lifetime cost of the vehicle&apos;s passport if it is your own fleet.</p>
+      <p className="g-td-sm" style={{ margin: 0 }}>When the money (or credit note) arrives. It is posted as cash in and a reduction of direct costs, and lowers the vehicle&apos;s lifetime cost in its service record if it is in your own fleet.</p>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Amount received ({currency}), up to {(approved ?? claimed).toLocaleString()}</span>
-        <input name="amount" type="number" min="0.01" max={approved ?? claimed} step="0.01" required defaultValue={approved ?? claimed} className="g-input" /></label>
+        <NumberInput name="amount" min="0.01" max={approved ?? claimed} step="0.01" required defaultValue={approved ?? claimed} className="g-input" /></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Received into</span>
         <select name="into" className="g-input" defaultValue={accounts.some(a => a.code === "1010") ? "1010" : accounts[0]?.code}>{accounts.map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label>
       <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Date received</span><input name="on" type="date" max={new Date().toISOString().slice(0, 10)} defaultValue={new Date().toISOString().slice(0, 10)} className="g-input" /></label>

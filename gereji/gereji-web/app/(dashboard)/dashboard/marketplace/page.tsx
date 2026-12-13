@@ -6,9 +6,14 @@ import { listProducts } from "@/lib/data/store"
 import { getWorkspace } from "@/lib/data/workspace"
 import { ShopClient, type ShopProduct, type ShopCategory } from "./_shop-client"
 import { CartDrawer } from "./_cart-drawer"
-import { Store } from "lucide-react"
+import { Store, CreditCard } from "lucide-react"
+import { buildPageMetadata } from "@/lib/seo"
 
-export const metadata = { title: "Parts Marketplace" }
+export const metadata = buildPageMetadata({
+  title: "Parts Marketplace",
+  description: "Parts Marketplace workspace in Gulax Multi-Industry Garage, Fleet & Asset Operations.",
+  index: false,
+})
 
 export default async function MarketplacePage() {
   const session  = await auth()
@@ -44,10 +49,13 @@ export default async function MarketplacePage() {
       <main className="g-main">
         <div className="jc-page-head">
           <div className="jc-page-head-inner">
-            <h1 className="jc-page-title">Parts <span className="jc-page-title-accent">Marketplace</span>.</h1>
+            <h2 className="jc-page-title">Parts <span className="jc-page-title-accent">Marketplace</span>.</h2>
             <p className="jc-page-sub">
               {products.length} product{products.length !== 1 ? "s" : ""} · {categories.length} categor{categories.length !== 1 ? "ies" : "y"}
             </p>
+          </div>
+          <div className="jc-page-actions">
+            <Link href="/dashboard/store/pos" className="g-btn g-btn-primary"><CreditCard size={15} /> Point of sale</Link>
           </div>
         </div>
 

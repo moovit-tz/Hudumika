@@ -6,6 +6,13 @@ export const USER_ROLES = [
   "admin",
   "mechanic",
   "receptionist",
+  "independent_fundi",
+  "fleet_rep",
+  "customer",
+  "seller",
+  "insurer",
+  "lender",
+  "aviation_quality",
 ] as const
 
 export type UserRole = typeof USER_ROLES[number]
@@ -92,6 +99,49 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     "view:insurance",
     "view:tasks",
   ],
+
+  independent_fundi: [
+    "view:dashboard",
+    "view:marketplace",
+    "view:tasks", "manage:tasks",
+  ],
+
+  fleet_rep: [
+    "view:dashboard",
+    "view:vehicles",
+    "view:insurance",
+    "view:finance",
+    "view:marketplace",
+  ],
+
+  customer: [
+    "view:marketplace",
+    "view:insurance",
+    "view:finance",
+  ],
+
+  seller: [
+    "view:dashboard",
+    "view:parts",     "manage:parts",
+    "view:marketplace", "manage:marketplace",
+    "view:invoices",  "manage:invoices",
+    "view:settings",
+  ],
+
+  insurer: [
+    "view:dashboard",
+    "view:insurance", "manage:insurance",
+  ],
+
+  lender: [
+    "view:dashboard",
+    "view:finance",   "manage:finance",
+  ],
+
+  aviation_quality: [
+    "view:dashboard",
+    "view:anga",      "manage:anga-quality",
+  ],
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -108,19 +158,33 @@ export function canAny(role: string, permissions: Permission[]): boolean {
 // ─── UI metadata ─────────────────────────────────────────────────────────────
 
 export const ROLE_LABELS: Record<string, string> = {
-  super_admin:  "Super Admin",
-  owner:        "Owner",
-  admin:        "Admin",
-  mechanic:     "Mechanic",
-  receptionist: "Receptionist",
+  super_admin:       "Super Admin",
+  owner:             "Owner",
+  admin:             "Admin",
+  mechanic:          "Mechanic",
+  receptionist:      "Receptionist",
+  independent_fundi: "Independent Fundi",
+  fleet_rep:         "Fleet Representative",
+  customer:          "Customer",
+  seller:            "Parts Seller",
+  insurer:           "Insurer Partner",
+  lender:            "Lender Partner",
+  aviation_quality:  "Aviation Quality",
 }
 
 export const ROLE_BADGE: Record<string, string> = {
-  super_admin:  "g-badge-red",
-  owner:        "g-badge-blue",
-  admin:        "g-badge-orange",
-  mechanic:     "g-badge-green",
-  receptionist: "g-badge-gray",
+  super_admin:       "g-badge-red",
+  owner:             "g-badge-blue",
+  admin:             "g-badge-orange",
+  mechanic:          "g-badge-green",
+  receptionist:      "g-badge-gray",
+  independent_fundi: "g-badge-orange",
+  fleet_rep:         "g-badge-blue",
+  customer:          "g-badge-green",
+  seller:            "g-badge-blue",
+  insurer:           "g-badge-blue",
+  lender:            "g-badge-blue",
+  aviation_quality:  "g-badge-red",
 }
 
 /*

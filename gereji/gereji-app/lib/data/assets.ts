@@ -1,7 +1,7 @@
 import "server-only"
 import { hudumika } from "@/lib/hudumika/client"
 
-/** Asset passports, fuel and lifetime cost (Hudumika /v1/gereji/assets, migrations 952–953). API shapes (snake_case). */
+/** Asset passports, fuel and lifetime cost (Hudumika /v1/gulax/assets, migrations 952–953). API shapes (snake_case). */
 export type AssetRow = {
   id: string; permanent_code: string; asset_class: string; name: string; status: "active" | "off_road" | "disposed"
   registration_or_hull: string | null; serial_or_vin: string | null; custodian_name: string | null; ministry_agency: string | null
@@ -37,6 +37,6 @@ export const ASSET_CLASSES: [string, string][] = [
 export const METER_LABEL: Record<string, string> = { km: "km", miles: "mi", engine_hours: "engine h", hydraulic_hours: "hydraulic h", flight_hours: "flight h", cycles: "cycles" }
 
 export const listAssets = (q: { q?: string; asset_class?: string; status?: string } = {}) =>
-  hudumika.get<{ assets: AssetRow[] }>("/v1/gereji/assets", q).then(r => r.assets)
-export const getPassport = (id: string, asOf?: string) => hudumika.get<Passport>(`/v1/gereji/assets/${id}`, { as_of: asOf })
-export const fleetTco = (q: { asset_class?: string } = {}) => hudumika.get<{ currency: string; rows: FleetRow[] }>("/v1/gereji/assets/tco", q)
+  hudumika.get<{ assets: AssetRow[] }>("/v1/gulax/assets", q).then(r => r.assets)
+export const getPassport = (id: string, asOf?: string) => hudumika.get<Passport>(`/v1/gulax/assets/${id}`, { as_of: asOf })
+export const fleetTco = (q: { asset_class?: string } = {}) => hudumika.get<{ currency: string; rows: FleetRow[] }>("/v1/gulax/assets/tco", q)

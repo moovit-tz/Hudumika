@@ -13,9 +13,12 @@ import {
   ToggleLeft, Palette, ExternalLink, Video,
 } from "lucide-react"
 import { CamerasSettings } from "./_cameras-settings"
+import { CctvWallSettings } from "./_cctv-wall-settings"
+import { TeamCredentials } from "./_team-credentials"
 import type { LucideIcon } from "lucide-react"
 import { Glyph } from "@/components/ui/glyph"
 import { applyFont, applySkin, HEADING_FONT_OPTIONS, setDeviceFont, setDeviceSkin, type HeadingFont } from "@/lib/skin"
+import { NumberInput } from "@/components/ui/number-input"
 
 type Company = {
   id: string; name: string; slug: string; country: string | null; currency: string
@@ -31,7 +34,7 @@ const SECTIONS: Section[] = [
   { id: "localization",  label: "Localization",          Icon: Globe,       desc: "Country, timezone, date format"        },
   { id: "vehicles",      label: "Vehicles & Jobs",       Icon: Car,         desc: "Fuel types, mileage, check-in rules"   },
   { id: "notifications", label: "Notifications",         Icon: Bell,        desc: "Email alerts for system events"        },
-  { id: "team",          label: "Team & Staff",          Icon: Users,       desc: "Default roles and access settings"     },
+  { id: "team",          label: "Team & Staff",          Icon: Users,       desc: "Licences for sign-off; roles in Hudumika" },
   { id: "branding",      label: "Branding",              Icon: Palette,     desc: "Accent, card corners and density"      },
   { id: "cameras",       label: "CCTV Cameras",          Icon: Video,       desc: "Set up, add and remove cameras"        },
   { id: "modules",       label: "Modules",               Icon: ToggleLeft,  desc: "Enable store, insurance and finance"   },
@@ -351,7 +354,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
               </div>
               <div className="g-form-group">
                 <label className="g-label" htmlFor="fin-due">Invoice Due Days</label>
-                <input id="fin-due" className="g-input" name="invoiceDueDays" type="number" min="1" value={meta.invoiceDueDays} onChange={e => setM("invoiceDueDays", Number(e.target.value))} />
+                <NumberInput id="fin-due" className="g-input" name="invoiceDueDays" min="1" value={meta.invoiceDueDays} onChange={e => setM("invoiceDueDays", Number(e.target.value))} />
                 <div className="st-hint">Days after issue date</div>
               </div>
             </div>
@@ -457,59 +460,19 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
 
         {/* ── Team & Staff ── */}
         {active === "team" && (
-          <form onSubmit={handleSubmit("team")}>
-            <SectionHeader title="Team & Staff" desc="Control default permissions and access levels for your workshop team." />
-            <div className="st-grid-2 st-mb28">
-              <div className="g-form-group">
-                <label className="g-label" htmlFor="team-role">Default Role for New Staff</label>
-                <select id="team-role" className="g-select" name="defaultRole" value={meta.defaultRole} onChange={e => setM("defaultRole", e.target.value)}>
-                  <option value="mechanic">Mechanic — Can view and update job cards</option>
-                  <option value="service_advisor">Service Advisor — Can create jobs and invoices</option>
-                  <option value="parts_manager">Parts Manager — Can manage inventory</option>
-                  <option value="accountant">Accountant — Finance and invoicing access</option>
-                  <option value="manager">Manager — Full access except billing</option>
-                  <option value="owner">Owner — Full admin access</option>
-                </select>
-              </div>
+          <div>
+            <SectionHeader title="Team & Staff" desc="Who can do regulated sign-off, and where roles are managed." />
+            <div className="st-info-blue st-mb20" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <span>
+                <strong>Roles and access</strong> (owner, admin, mechanic, receptionist…) are assigned in your Hudumika workspace,
+                so a person has the same access in every Hudumika app. Invite people there too.
+              </span>
+              <a href={`${hudumikaUrl}/workspace/team`} className="g-btn g-btn-sm g-btn-primary" target="_blank" rel="noreferrer">
+                <ExternalLink size={14} /> Manage roles in Hudumika
+              </a>
             </div>
-
-            <div className="st-subsec st-mb16">Role Permissions Overview</div>
-            <div className="g-table-wrap">
-              <table className="g-table">
-                <thead>
-                  <tr>
-                    <th>Feature</th>
-                    <th>Mechanic</th>
-                    <th>Advisor</th>
-                    <th>Parts Mgr</th>
-                    <th>Accountant</th>
-                    <th>Manager</th>
-                    <th>Owner</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["View Job Cards",    "✓","✓","✓","✓","✓","✓"],
-                    ["Create Job Cards",  "✓","✓","—","—","✓","✓"],
-                    ["Manage Vehicles",   "—","✓","—","—","✓","✓"],
-                    ["Manage Customers",  "—","✓","—","—","✓","✓"],
-                    ["Parts Inventory",   "—","—","✓","—","✓","✓"],
-                    ["Invoices & Quotes", "—","✓","—","✓","✓","✓"],
-                    ["Team Management",   "—","—","—","—","✓","✓"],
-                    ["Settings",          "—","—","—","—","—","✓"],
-                  ].map(([feat, ...perms]) => (
-                    <tr key={feat as string}>
-                      <td className="st-perm-feat">{feat}</td>
-                      {perms.map((p, i) => (
-                        <td key={i} className={p === "✓" ? "st-perm-check" : "st-perm-no"}>{p}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <SaveBar saving={isSaving("team")} saved={isSaved("team")} error={error?.section === "team" ? error.message : null} />
-          </form>
+            <TeamCredentials canEdit={canEdit} />
+          </div>
         )}
 
         {/* ── Modules ── */}
@@ -581,7 +544,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                   {meta.storeShipping === "flat" && (
                     <div className="g-form-group">
                       <label className="g-label" htmlFor="mod-ship-rate">Shipping Rate ({company.currency})</label>
-                      <input id="mod-ship-rate" className="g-input" name="storeShippingRate" type="number" min="0" step="0.01" value={meta.storeShippingRate} onChange={e => setM("storeShippingRate", Number(e.target.value))} />
+                      <NumberInput id="mod-ship-rate" className="g-input" name="storeShippingRate" min="0" step="0.01" value={meta.storeShippingRate} onChange={e => setM("storeShippingRate", Number(e.target.value))} />
                     </div>
                   )}
                   <div className="g-form-group st-full">
@@ -678,7 +641,12 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
         )}
 
         {/* ── CCTV Cameras ── */}
-        {active === "cameras" && <CamerasSettings canEdit={canEdit} />}
+        {active === "cameras" && (
+          <>
+            <CctvWallSettings canEdit={canEdit} />
+            <CamerasSettings canEdit={canEdit} />
+          </>
+        )}
 
         {/* ── Billing & Plan ── */}
         {active === "billing" && (

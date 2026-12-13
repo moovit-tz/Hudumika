@@ -14,7 +14,7 @@ import { listCustomers } from "@/lib/data/customers"
 import { isAssetManager } from "../roles"
 import { PassportActions, VoidCost, RemoveComponent } from "./passport-actions"
 
-export const metadata = { title: "Asset passport" }
+export const metadata = { title: "Service record" }
 
 const EVENT: Record<string, string> = {
   acquisition: "Taken on", custody_change: "Custody changed", plate_change: "Plate changed", owner_change: "Owner changed", meter_reading: "Meter reading",
@@ -51,7 +51,7 @@ export default async function PassportPage({ params, searchParams }: { params: P
       <main className="g-main">
         <div className="jc-page-head"><div className="jc-page-head-inner">
           <div>
-            <Link href="/dashboard/assets" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Passports</Link>
+            <Link href="/dashboard/assets" className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Fleet &amp; Equipment</Link>
             <h1 className="jc-page-title">{a.name}</h1>
             <p className="jc-page-sub">
               <span className="g-mono">{a.permanent_code}</span> · {Object.fromEntries(ASSET_CLASSES)[a.asset_class] ?? a.asset_class}

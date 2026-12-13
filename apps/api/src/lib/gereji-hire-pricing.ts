@@ -1,5 +1,5 @@
 /**
- * Gereji hire pricing: pure, no I/O (tests: tests/gereji-hire-pricing.test.ts).
+ * Gulax hire pricing: pure, no I/O (tests: tests/gereji-hire-pricing.test.ts).
  *
  * A contract snapshots its terms when it is created, so a later rate change never reprices it:
  *   basis          'elapsed_hour' (clock hours out), 'meter_hour' (return − out meter), 'day' (24 h)

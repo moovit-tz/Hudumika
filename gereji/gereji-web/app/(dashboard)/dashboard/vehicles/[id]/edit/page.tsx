@@ -3,8 +3,15 @@ import { Header } from "@/components/layout/header"
 import { RecordForm } from "@/components/ui/record-form"
 import { getVehicle } from "@/lib/data/vehicles"
 import { listCustomers } from "@/lib/data/customers"
+import { buildPageMetadata } from "@/lib/seo"
 
 const FUELS = ["Petrol", "Diesel", "Hybrid", "Electric", "LPG"].map(v => ({ value: v, label: v }))
+
+export const metadata = buildPageMetadata({
+  title: "Edit Vehicle",
+  description: "Update vehicle specifications, registration details, current mileage, and customer owner.",
+  index: false,
+})
 
 export default async function EditVehiclePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

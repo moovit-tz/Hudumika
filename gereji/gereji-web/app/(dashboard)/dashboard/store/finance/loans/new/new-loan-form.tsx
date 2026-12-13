@@ -56,7 +56,7 @@ export function NewLoanForm({ customers, assets }: { customers: { id: string; na
         <div className="g-card-header"><h2 id="nl-a">Customer and item</h2></div>
         <div className="g-form-group"><label className="g-label" htmlFor="nl-c">Customer</label>
           <select id="nl-c" className="g-select" value={f.customer_id} onChange={e => set("customer_id", e.target.value)}><option value="">Choose…</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-        {assets.length > 0 && <div className="g-form-group"><label className="g-label" htmlFor="nl-as">Asset passport (optional)</label>
+        {assets.length > 0 && <div className="g-form-group"><label className="g-label" htmlFor="nl-as">Equipment (optional)</label>
           <select id="nl-as" className="g-select" value={f.asset_id} onChange={e => { const a = assets.find(x => x.id === e.target.value); setF(p => ({ ...p, asset_id: e.target.value, item_description: p.item_description || a?.name || "" })) }}>
             <option value="">Not linked</option>{assets.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</select></div>}
         {input("item_description", "What is being financed", { placeholder: "e.g. Toyota Hilux 2019, T 123 ABC" })}

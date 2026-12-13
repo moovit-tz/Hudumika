@@ -7,7 +7,7 @@ import { InventoryService, InvalidMovement } from '../services/inventory.service
 import { provenanceStatus, PROVENANCE_LABEL, type Evidence } from '../lib/gereji-provenance.js';
 
 /**
- * Gereji recalls, provenance and branch transfers (migration 964), under /v1/gereji.
+ * Gulax recalls, provenance and branch transfers (migration 964), under /v1/gereji.
  *
  *   /stock-transfers  dispatch moves stock into a transit location (not pickable, so nothing can be
  *                     sold from it); receive moves it on to the destination.
@@ -201,10 +201,10 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
 
   // ── Branch transfers with a transit leg ─────────────────────────────────────
   server.get('/stock-transfers', async (request) => {
-    const q = z.object({ status: z.enum(['in_transit', 'received']).optional() }).parse(request.query);
+    const q = z.object({ status: z.enum(['in_transit', 'received', 'returned']).optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => ({
-      transfers: (await sql<any>`select t.id, t.transfer_number, t.batch_no, t.qty::float8 as qty, t.status, t.dispatched_at, t.received_at, i.name as item_name, i.sku,
+      transfers: (await sql<any>`select t.id, t.transfer_number, t.batch_no, t.qty::float8 as qty, t.status, t.dispatched_at, t.received_at, t.return_reason, i.name as item_name, i.sku,
           fl.name as from_name, tl.name as to_name
         from gereji_stock_transfers t join inventory_items i on i.id = t.item_id join inventory_locations fl on fl.id = t.from_location_id join inventory_locations tl on tl.id = t.to_location_id
         where t.tenant_id = ${tenantId} and (${q.status ?? null}::text is null or t.status = ${q.status ?? null}) order by t.dispatched_at desc limit 300`.execute(trx)).rows,
@@ -243,12 +243,32 @@ export async function gerejiRecallRoutes(server: FastifyInstance) {
       const t = await trx.selectFrom('gereji_stock_transfers').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!t) throw new HttpError(404, 'Transfer not found');
       if (t.status === 'received') return { status: 'received', replayed: true };
+      if (t.status === 'returned') throw new HttpError(409, 'This transfer was called back to the sending branch');
       const item = await trx.selectFrom('inventory_items').select(['base_uom']).where('tenant_id', '=', tenantId).where('id', '=', t.item_id).executeTakeFirstOrThrow();
       const m = await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'transfer', itemId: t.item_id, fromLocationId: t.transit_location_id,
         toLocationId: t.to_location_id, enteredQty: Number(t.qty), enteredUom: item.base_uom, batchNo: t.batch_no || null, reasonCode: 'BRANCH_TRANSFER', reference: t.transfer_number });
       await trx.updateTable('gereji_stock_transfers').set({ status: 'received', receive_movement_id: String(m.id), received_by: request.user.sub, received_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       return { status: 'received', replayed: false };
+    });
+  });
+
+  /** Call back a transfer still in transit: the stock returns to the sending branch. */
+  server.post('/stock-transfers/:id/return', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const t = await trx.selectFrom('gereji_stock_transfers').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!t) throw new HttpError(404, 'Transfer not found');
+      if (t.status === 'returned') return { status: 'returned', replayed: true };
+      if (t.status !== 'in_transit') throw new HttpError(409, 'It has already been received; send it back as a new transfer');
+      const item = await trx.selectFrom('inventory_items').select(['base_uom']).where('tenant_id', '=', tenantId).where('id', '=', t.item_id).executeTakeFirstOrThrow();
+      const m = await InventoryService.recordMovement(trx, tenantId, { actorId: request.user.sub, movementType: 'transfer', itemId: t.item_id, fromLocationId: t.transit_location_id,
+        toLocationId: t.from_location_id, enteredQty: Number(t.qty), enteredUom: item.base_uom, batchNo: t.batch_no || null, reasonCode: 'BRANCH_TRANSFER', reference: `${t.transfer_number} returned` });
+      await trx.updateTable('gereji_stock_transfers').set({ status: 'returned', return_reason: reason, return_movement_id: String(m.id) })
+        .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
+      return { status: 'returned', replayed: false };
     });
   });
 

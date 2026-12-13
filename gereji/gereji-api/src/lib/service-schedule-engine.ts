@@ -1,5 +1,5 @@
 /**
- * Gereji Multi-Industry Service Schedule Evaluation Engine
+ * Gulax Multi-Industry Service Schedule Evaluation Engine
  *
  * Pure domain logic supporting:
  * - Calendar time (days), km, miles, engine_hours, hydraulic_hours, flight_hours, cycles

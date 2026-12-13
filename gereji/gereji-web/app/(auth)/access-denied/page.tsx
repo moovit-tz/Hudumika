@@ -1,10 +1,17 @@
 import { GulaxWordmark } from "@/components/ui/gulax-wordmark"
 import Link from "next/link"
+import { buildPageMetadata } from "@/lib/seo"
 
 const REASONS: Record<string, string> = {
   unmapped:
     "Your Ondi account isn't linked to a Gulax account yet. Ask a Gulax admin to connect your Ondi identity, or sign in with your email and password instead.",
 }
+
+export const metadata = buildPageMetadata({
+  title: "Access Denied",
+  description: "You do not have permission or an active Gulax entitlement to access this workspace route.",
+  index: false,
+})
 
 export default async function AccessDeniedPage({
   searchParams,

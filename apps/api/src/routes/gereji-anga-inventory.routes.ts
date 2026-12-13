@@ -10,9 +10,9 @@ import { computeRentalCost } from '../lib/anga-rate-card-pricing.js';
 import { intervalsOverlap } from '../lib/anga-reservation-overlap.js';
 
 /**
- * Gereji port, Milestone 5 — ANGA inventory core (stock units on four
+ * Gulax port, Milestone 5 — ANGA inventory core (stock units on four
  * independent status axes), certificates/traceability, and the rental
- * engine. Ported from the standalone Gereji app's goods-receipt/stock-unit/
+ * engine. Ported from the standalone Gulax app's goods-receipt/stock-unit/
  * certificate/rate-card/hire-reservation routes, reusing the same pure,
  * well-tested state-machine libraries this session already ported for
  * Milestone 5's lib files.
@@ -21,7 +21,7 @@ import { intervalsOverlap } from '../lib/anga-reservation-overlap.js';
 export async function gerejiAngaInventoryRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', fastify.authenticate);
   fastify.addHook('preHandler', requireEntitlement('gereji.anga'));
-  // Writes need a manager or above (the Gereji app's manage:anga).
+  // Writes need a manager or above (the Gulax app's manage:anga).
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'GET' && !['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role))) {
       return reply.status(403).send({ error: 'Changing ANGA records needs a manager or above' });

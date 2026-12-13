@@ -228,7 +228,7 @@ export interface DealsTable {
 export interface CrmActivitiesTable {
   id: Generated<string>;
   tenant_id: string;
-  subject_type: 'lead' | 'deal' | 'customer';
+  subject_type: 'lead' | 'deal' | 'customer' | 'supplier'; // supplier: migration 1011 (Gulax)
   subject_id: string;
   type: 'call' | 'email' | 'meeting' | 'note' | 'stage_change' | 'created' | 'owner_change' | 'task_added' | 'task_done';
   body: string;
@@ -335,7 +335,7 @@ export interface CrmSearchHistoryTable {
 export interface CrmTasksTable {
   id: Generated<string>;
   tenant_id: string;
-  subject_type: 'deal' | 'lead';
+  subject_type: 'deal' | 'lead' | 'supplier'; // supplier: migration 1011 (Gulax)
   subject_id: string;
   title: string;
   due_at: Date | null;
@@ -3852,6 +3852,11 @@ export interface InvoicePaymentsTable {
   method: string | null;
   payment_date: DateOnlyNull;
   note: string | null;
+  reverses_payment_id: Generated<string | null>;
+  reversed_at: Date | null;
+  reversed_by: string | null;
+  reversal_reason: string | null;
+  reversal_journal_entry_id: string | null;
   created_by: string | null;
   created_at: Generated<Date>;
 }
@@ -6929,11 +6934,13 @@ export interface Database {
     estimated_hours: number | null; actual_hours: number | null;
     status: Generated<'received' | 'diagnosing' | 'awaiting_parts' | 'in_progress' | 'quality_check' | 'ready' | 'delivered' | 'cancelled'>;
     received_at: Generated<Date>; completed_at: Date | null; delivered_at: Date | null;
-    /** Migration 941: what the Gereji check-in records. The JSON columns keep the UI's own structures. */
+    /** Migration 941: what the Gulax check-in records. The JSON columns keep the UI's own structures. */
     priority: Generated<'low' | 'normal' | 'high' | 'urgent'>; mileage_out: number | null; fuel_level: number | null;
     checkin_items: unknown | null; scratch_map: unknown | null; inspection: unknown | null;
     insurance_company: string | null; insurance_policy_no: string | null; insurance_cover: string | null;
     insurance_expiry: string | null; cancelled_at: Date | null;
+    /** Migration 1012: when the vehicle should come back. */
+    next_service_date: string | null; next_service_km: number | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
   finance_insurance_policies: {
@@ -8639,9 +8646,9 @@ export interface Database {
   tanzania_holidays: {
     id: Generated<string>; date: string; name: string;
   };
-  // ─── Gereji — Automotive Workshop (Migration 658) ─────────────
+  // ─── Gulax — Automotive Workshop (Migration 658) ─────────────
   /** Migration 944: a store order's fulfilment; its money is the linked sales invoice. */
-  /** Migrations 943 + 949 — Gereji catalogue import batches and their change log. */
+  /** Migrations 943 + 949 — Gulax catalogue import batches and their change log. */
   gereji_catalog_imports: {
     id: Generated<string>; tenant_id: string; kind: Generated<'models' | 'parts' | 'fitment' | 'images'>;
     source_name: string; license_terms: string; license_url: string | null; source_url: string | null; territory: string;
@@ -8663,7 +8670,7 @@ export interface Database {
     work_line_id: string | null; return_movement_id: string | number | null; returned_at: Date | null;
     request_key: string | null; notes: string | null; created_by: string | null; created_at: Generated<Date>;
   };
-  /** Migration 945 — Gereji workspace settings (no secrets; validated by the API). */
+  /** Migration 945 — Gulax workspace settings (no secrets; validated by the API). */
   gereji_workspace_settings: {
     tenant_id: string;
     modules: Generated<unknown>;
@@ -8678,6 +8685,16 @@ export interface Database {
     customer_id: string | null; customer_name: string; customer_email: string | null; customer_phone: string | null;
     status: Generated<'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'>;
     payment_method: string | null; shipping_address: unknown | null; notes: string | null;
+    submitted_payment_ref: string | null;
+    payment_verification_status: Generated<'not_required' | 'unverified' | 'verified' | 'rejected' | 'reversed'>;
+    payment_destination_id: string | null;
+    payment_verified_by: string | null;
+    payment_verified_at: Date | null;
+    payment_rejected_reason: string | null;
+    payment_verification_request_key: string | null;
+    payment_reversed_at: Date | null;
+    payment_reversed_by: string | null;
+    payment_reversal_reason: string | null;
     source: Generated<string>; request_key: string | null; created_by: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>; cancelled_at: Date | null;
   };
@@ -8727,9 +8744,10 @@ export interface Database {
   };
   gereji_stock_transfers: {
     id: Generated<string>; tenant_id: string; transfer_number: string; item_id: string; batch_no: Generated<string>; qty: number | string;
-    from_location_id: string; to_location_id: string; transit_location_id: string; status: Generated<'in_transit' | 'received'>;
+    from_location_id: string; to_location_id: string; transit_location_id: string; status: Generated<'in_transit' | 'received' | 'returned'>;
     dispatch_movement_id: string | number | null; receive_movement_id: string | number | null;
     dispatched_by: string | null; dispatched_at: Generated<Date>; received_by: string | null; received_at: Date | null; request_key: string | null;
+    /** Migration 1001 */ return_reason: string | null; return_movement_id: string | number | null;
   };
   /** Migration 962 — hire of assets by elapsed hour, meter hour or day. */
   gereji_hire_rates: {
@@ -8752,7 +8770,7 @@ export interface Database {
   };
   gereji_hire_events: {
     id: Generated<string>; tenant_id: string; contract_id: string;
-    kind: 'reserved' | 'extended' | 'deposit_received' | 'out' | 'returned' | 'damage_assessed' | 'invoiced' | 'deposit_applied' | 'deposit_refunded' | 'cancelled';
+    kind: 'reserved' | 'extended' | 'amended' | 'deposit_received' | 'out' | 'returned' | 'damage_assessed' | 'invoiced' | 'deposit_applied' | 'deposit_refunded' | 'cancelled';
     detail: Generated<unknown>; amount: number | string | null; journal_id: string | null; request_key: string | null;
     actor_id: string | null; created_at: Generated<Date>;
   };
@@ -8760,8 +8778,16 @@ export interface Database {
     id: Generated<string>; tenant_id: string; contract_id: string; description: string; amount: number | string;
     decision: 'charge' | 'waive'; reason: string | null; assessed_by: string | null; created_at: Generated<Date>;
   };
+  gereji_service_catalog: {
+    id: Generated<string>; tenant_id: string; industry_key: string; service_code: string; category: string; name: string;
+    description: string | null; line_type: Generated<'labour' | 'sublet' | 'other'>; unit_label: Generated<string>;
+    currency: Generated<string>; default_price: Generated<number | string>; cost_price: Generated<number | string>;
+    estimated_hours: number | string | null; is_taxable: Generated<boolean>; is_active: Generated<boolean>;
+    is_default_preset: Generated<boolean>; sort_order: Generated<number>; created_by: string | null;
+    created_at: Generated<Date>; updated_at: Generated<Date>;
+  };
   gereji_store_order_items: {
-    id: Generated<string>; tenant_id: string; order_id: string; product_id: string | null; inventory_item_id: string | null;
+    id: Generated<string>; tenant_id: string; order_id: string; product_id: string | null; service_catalog_id: string | null; inventory_item_id: string | null;
     name: string; quantity: number | string; unit_price: number | string; invoice_line_id: string | null;
     issue_movement_id: string | number | null; return_movement_id: string | number | null; created_at: Generated<Date>;
   };
@@ -8808,7 +8834,7 @@ export interface Database {
     recovered_amount: number | string | null; recovered_on: string | null; recovered_into: string | null;
     recovery_reference: string | null; recovery_journal_id: string | null; recovery_asset_cost_id: string | null;
   };
-  // ─── Gereji — ANGA PartsOS foundation (Migration 744) ─────────
+  // ─── Gulax — ANGA PartsOS foundation (Migration 744) ─────────
   gereji_anga_audit_events: {
     id: Generated<string>; tenant_id: string; actor_id: string | null;
     entity_type: string; entity_id: string; action: string;
@@ -8858,7 +8884,7 @@ export interface Database {
     customs_zone: Generated<'DUTY_PAID' | 'BONDED' | 'FREE_ZONE'>;
     is_active: Generated<boolean>; created_at: Generated<Date>; updated_at: Generated<Date>;
   };
-  // ─── Gereji — ANGA RFQ + quote engine (Migration 745) ─────────
+  // ─── Gulax — ANGA RFQ + quote engine (Migration 745) ─────────
   gereji_anga_rfqs: {
     id: Generated<string>; tenant_id: string; number: string; customer_id: string | null;
     source: Generated<'phone' | 'email' | 'portal' | 'walk_in' | 'other' | 'whatsapp' | 'marketplace'>;
@@ -8889,7 +8915,7 @@ export interface Database {
     line_cost_minor: Generated<number>; margin_minor: Generated<number>; sell_price_minor: Generated<number>;
     created_at: Generated<Date>;
   };
-  // ─── Gereji — ANGA AOG case + SLA engine (Migration 746) ───────
+  // ─── Gulax — ANGA AOG case + SLA engine (Migration 746) ───────
   gereji_anga_aog_cases: {
     id: Generated<string>; tenant_id: string; rfq_id: string | null; customer_id: string | null;
     aircraft_reg: string | null; aircraft_type: string | null; operator: string | null; station: string | null;
@@ -8908,7 +8934,7 @@ export interface Database {
     reason: 'AWAITING_CUSTOMER' | 'PUBLIC_HOLIDAY' | 'CARRIER_DELAY' | 'CUSTOMS_QUERY';
     paused_at: Generated<Date>; resumed_at: Date | null; created_at: Generated<Date>;
   };
-  // ─── Gereji — ANGA inventory, certificates, rental (Migration 747) ───
+  // ─── Gulax — ANGA inventory, certificates, rental (Migration 747) ───
   gereji_anga_goods_receipts: {
     id: Generated<string>; tenant_id: string; supplier_id: string | null; po_reference: string | null;
     received_at: Generated<Date>; received_by: string | null; notes: string | null;

@@ -41,7 +41,7 @@ export function GerejiAngaLocations() {
   const [customsZone, setCustomsZone] = useState('DUTY_PAID');
 
   const reload = useCallback(() => {
-    apiFetch('/v1/gereji/anga/locations')
+    apiFetch('/v1/gulax/anga/locations')
       .then((d) => {
         const live: Location[] = d.locations ?? [];
         if (live.length > 0) {
@@ -67,7 +67,7 @@ export function GerejiAngaLocations() {
     if (!warehouse.trim()) { showAlert('Enter the warehouse name.'); return; }
     setSaving(true);
     try {
-      await apiFetch('/v1/gereji/anga/locations', {
+      await apiFetch('/v1/gulax/anga/locations', {
         method: 'POST',
         body: JSON.stringify({
           warehouse: warehouse.trim(), zone: zone.trim() || undefined, rack: rack.trim() || undefined,
