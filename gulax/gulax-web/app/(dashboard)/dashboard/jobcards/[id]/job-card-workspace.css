@@ -1,3 +1,17 @@
+/* Corner scale for the job card, from the theme's card radius (Settings ▸ Branding ▸ card corners), so
+   every layer nests: card R · panels R-6 · inner cards R-8 · controls R-10 · small buttons R-12.
+   Anything that holds pills (the stage bar, badges) is itself a pill, so the curves run parallel. */
+:root {
+  --jcx-r: var(--g-card-radius, 20px);
+  --jcx-r-panel: max(6px, calc(var(--jcx-r) - 6px));
+  --jcx-r-inner: max(6px, calc(var(--jcx-r) - 8px));
+  --jcx-r-ctl: max(5px, calc(var(--jcx-r) - 10px));
+  --jcx-r-sm: max(4px, calc(var(--jcx-r) - 12px));
+}
+html .g-card.jcx:not(#\#) { border-radius: var(--jcx-r) !important; }
+html .jcx :is(.g-badge, .jcx-chip):not(#\#) { border-radius: 999px !important; }
+html .jcx .g-btn:not(#\#) { border-radius: var(--jcx-r-ctl) !important; }
+
 /* ==========================================================================
    Job card workspace (/dashboard/jobcards/[id]) — one screen, no page scroll.
 
@@ -76,7 +90,7 @@ html .g-card.jcx:not(#\#) {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-radius: 14px;
+  border-radius: var(--jcx-r-panel);
   overflow: hidden;
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
   box-shadow: var(--sk-well, none);
@@ -130,8 +144,8 @@ a.jcx-fact:hover { background: color-mix(in srgb, var(--g-brand) 8%, transparent
   min-width: 0;
   list-style: none;
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 14px;
+  padding: 8px; /* equal on all sides, so the end pills sit concentric in the rail */
+  border-radius: 999px;
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
   box-shadow: var(--sk-well, inset 0 1px 2px rgba(0, 0, 0, 0.08));
   display: flex;
@@ -418,7 +432,7 @@ html .jcx-table td:not(#\#) {
   align-items: center;
   gap: 7px;
   padding: 5px 9px;
-  border-radius: 9px;
+  border-radius: var(--jcx-r-ctl);
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3.5%, transparent));
   border: 1px solid color-mix(in srgb, var(--g-text) 6%, transparent);
   color: var(--g-text);
@@ -536,7 +550,7 @@ html .jcx-table td:not(#\#) {
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--jcx-r-panel);
   background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 3%, transparent));
   border: 1px solid var(--sk-rim, color-mix(in srgb, var(--g-text) 8%, transparent));
   box-shadow: var(--sk-raise, none);
@@ -593,7 +607,7 @@ html .jcx-table td:not(#\#) {
 .jcx-fuel-fill.is-low { background: #dc2626; }
 .jcx-fuel-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--g-text-muted); }
 
-.jcx-map { flex: 1 1 auto; min-height: 0; width: 100%; object-fit: contain; border-radius: 10px; background: color-mix(in srgb, var(--g-text) 4%, transparent); }
+.jcx-map { flex: 1 1 auto; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--jcx-r-ctl); background: color-mix(in srgb, var(--g-text) 4%, transparent); }
 
 .jcx-note {
   margin: 0;
@@ -630,7 +644,7 @@ html .jcx-table td:not(#\#) {
   height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--jcx-r-ctl);
   border: 1px solid var(--sk-rim, var(--g-border));
   background: var(--sk-key-bg, transparent);
   box-shadow: var(--sk-key, none);
@@ -661,7 +675,7 @@ html .jcx-table td:not(#\#) {
   align-items: center;
   gap: 10px;
   padding: 9px 9px 9px 14px;
-  border-radius: 12px;
+  border-radius: var(--jcx-r-inner);
   background: var(--g-text);
   color: var(--g-bg, #fff);
   font-size: 13px;
@@ -679,7 +693,7 @@ html .jcx-table td:not(#\#) {
   display: inline-grid;
   place-items: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--jcx-r-sm);
   background: transparent;
   color: var(--g-text-muted);
   cursor: pointer;
@@ -709,7 +723,7 @@ html .jcx-modal.is-wide:not(#\#) { max-width: 760px; }
   gap: 8px;
   height: 44px;
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: var(--jcx-r-inner);
   color: var(--g-text-muted);
   background: var(--sk-well-bg, transparent);
   box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
@@ -725,7 +739,7 @@ html .jcx-modal.is-wide:not(#\#) { max-width: 760px; }
   width: 100%;
   min-height: 52px;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: var(--jcx-r-inner);
   border: 1px solid var(--sk-rim, var(--g-border));
   background: var(--sk-key-bg, transparent);
   box-shadow: var(--sk-key, none);
@@ -744,7 +758,7 @@ html .jcx-modal.is-wide:not(#\#) { max-width: 760px; }
 .jcx-hit small, .jcx-action small, .jcx-picked small { font-size: 12px; color: var(--g-text-muted); }
 .jcx-action.is-danger svg, .jcx-action.is-danger strong { color: var(--st-red, #b91c1c); }
 
-.jcx-picked { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--g-brand) 10%, transparent); }
+.jcx-picked { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--jcx-r-inner); background: color-mix(in srgb, var(--g-brand) 10%, transparent); }
 
 .jcx-action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .jcx-share { margin-top: 16px; display: grid; gap: 8px; }
@@ -789,3 +803,8 @@ html .jcx-modal.is-wide:not(#\#) { max-width: 760px; }
   .jcx-totals > div:not(.is-grand) { display: none; }
   .jcx-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Delivered waits for the invoice: the step reads as locked (dashed dot, muted label). */
+.jcx-node.is-locked .jcx-node-dot { background: transparent; color: var(--g-text-muted); box-shadow: inset 0 0 0 1.5px var(--g-text-muted); border-style: dashed; }
+.jcx-node.is-locked .jcx-node-lbl { color: var(--g-text-muted); }
+.jcx-node.is-locked .jcx-node-btn { cursor: not-allowed; }

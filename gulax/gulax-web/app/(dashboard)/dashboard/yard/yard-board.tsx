@@ -19,6 +19,21 @@ type WashService = {
   id: string; name: string; size_class: string; duration_minutes: number; price: string; currency: string
 }
 type VehicleHit = { id: string; plate: string; make: string; model: string; customerName: string | null }
+type VehicleContextInfo = {
+  vehicle: {
+    id: string; registration: string; customer_id: string | null
+    make: string | null; model: string | null; year: number | null; color: string | null
+    fuel_type: string | null; mileage: number | null; notes: string | null
+    size_class: "small" | "medium" | "large" | "heavy"
+  } | null
+  customer: { id: string; name: string; phone: string | null; email: string | null } | null
+  active_visit: {
+    id: string; visit_number: string; branch_id: string; current_space_id: string | null
+    branch_name: string | null; space_code: string | null; space_zone: string | null
+    status: string; billable_total: number; parking_due: number; washes_due: number; job_due: number; currency: string
+  } | null
+  open_job_cards: { id: string; reference: string; status: string; reported_fault: string | null; billable_total?: number }[]
+}
 type WashSlot = { starts: string; free_lanes: string[] }
 type WashBooking = {
   id: string; lane_space_id: string; lane_code: string; registration: string
@@ -59,6 +74,9 @@ export function YardBoard({
   tariffs,
   washServices,
   isManager,
+  initialPlate,
+  initialVehicleId,
+  initialJobId,
 }: {
   branchId: string
   branchName: string
@@ -68,6 +86,9 @@ export function YardBoard({
   tariffs: Tariff[]
   washServices: WashService[]
   isManager: boolean
+  initialPlate?: string
+  initialVehicleId?: string
+  initialJobId?: string
 }) {
   const router = useRouter()
   const { format } = useCurrency()
@@ -80,6 +101,7 @@ export function YardBoard({
   const [zone, setZone] = useState("All")
   const [viewMode, setViewMode] = useState<"map" | "visits" | "wash">("map")
   const [sizeFilter, setSizeFilter] = useState<"" | "small" | "medium" | "large" | "heavy">("")
+  const [assignSizeClass, setAssignSizeClass] = useState<"small" | "medium" | "large" | "heavy">("medium")
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(
     () => spaces.find(s => s.occupant)?.id ?? spaces[0]?.id ?? "",
   )
@@ -100,9 +122,14 @@ export function YardBoard({
   // Right-side form state: Assign Location vs Book Hourly Wash Bay
   const [bookTab, setBookTab] = useState<"assign" | "wash">("assign")
   const [assignTiming, setAssignTiming] = useState<"now" | "reserve">("now")
-  const [plate, setPlate] = useState("")
+  const [plate, setPlate] = useState(() => (initialPlate ?? "").toUpperCase())
   const [vehHits, setVehHits] = useState<VehicleHit[]>([])
-  const [pickedVeh, setPickedVeh] = useState<VehicleHit | null>(null)
+  const [pickedVeh, setPickedVeh] = useState<VehicleHit | null>(() =>
+    initialVehicleId && initialPlate
+      ? { id: initialVehicleId, plate: initialPlate.toUpperCase(), make: "", model: "", customerName: null }
+      : null,
+  )
+  const [vehCtx, setVehCtx] = useState<VehicleContextInfo | null>(null)
   const [assignSpaceId, setAssignSpaceId] = useState(
     () => spaces.find(s => s.active && !s.blocked_reason && !s.occupant)?.id ?? "",
   )
@@ -111,6 +138,12 @@ export function YardBoard({
   const [resEnd, setResEnd] = useState("12:00")
   const [driverName, setDriverName] = useState("")
   const [driverPhone, setDriverPhone] = useState("")
+  const [yardNote, setYardNote] = useState("")
+  // The vehicle's open job cards: the visit links to one so its parking and washes bill with the job.
+  const [openJobs, setOpenJobs] = useState<{ id: string; reference: string; status: string; reported_fault: string | null; billable_total?: number }[]>([])
+  const [linkJobId, setLinkJobId] = useState(() => initialJobId ?? "")
+  const userTouchedSizeRef = useRef(false)
+  const seedClearedRef = useRef(false)
 
   // Wash hourly booking state
   const [washSvcId, setWashSvcId] = useState(washServices[0]?.id ?? "")
@@ -142,6 +175,62 @@ export function YardBoard({
     return () => clearTimeout(timer)
   }, [plate, pickedVeh])
 
+  // Look up and auto-confirm the vehicle, customer owner, color, class, and open job cards.
+  useEffect(() => {
+    const reg = plate.trim()
+    const hasSeedParams = !seedClearedRef.current && !!(initialVehicleId || initialJobId)
+    if (!pickedVeh && !hasSeedParams && reg.replace(/\s/g, "").length < 4) {
+      setOpenJobs([])
+      setLinkJobId("")
+      setVehCtx(null)
+      return
+    }
+    let live = true
+    const delay = hasSeedParams && !vehCtx ? 0 : 260
+    const timer = setTimeout(async () => {
+      const qs = new URLSearchParams()
+      if (pickedVeh?.id) qs.set("vehicle_id", pickedVeh.id)
+      else if (hasSeedParams && initialVehicleId && (!reg || reg === (initialPlate ?? "").toUpperCase())) qs.set("vehicle_id", initialVehicleId)
+      if (reg.length >= 2) qs.set("registration", reg)
+      if (hasSeedParams && initialJobId) qs.set("job_card_id", initialJobId)
+      const r = await fetch(`/api/yard/vehicle-context?${qs.toString()}`).catch(() => null)
+      const d = (r?.ok ? await r.json().catch(() => null) : null) as VehicleContextInfo | null
+      if (!live || !d) return
+      setVehCtx(d)
+      if (d.vehicle) {
+        const canonicalPlate = d.vehicle.registration.toUpperCase()
+        if (!plate.trim()) setPlate(canonicalPlate)
+        setPickedVeh(prev => prev?.id === d.vehicle!.id
+          ? { ...prev, plate: canonicalPlate, make: d.vehicle!.make ?? "", model: d.vehicle!.model ?? "", customerName: d.customer?.name ?? null }
+          : { id: d.vehicle!.id, plate: canonicalPlate, make: d.vehicle!.make ?? "", model: d.vehicle!.model ?? "", customerName: d.customer?.name ?? null })
+        if (!userTouchedSizeRef.current && d.vehicle.size_class) {
+          const order = ["small", "medium", "large", "heavy"]
+          const hasHeavyBay = spaces.some(s => s.active && !s.blocked_reason && s.size_class === "heavy")
+          const fitClass = d.vehicle.size_class === "heavy" && !hasHeavyBay ? "large" : d.vehicle.size_class
+          setAssignSizeClass(fitClass)
+          const minIdx = order.indexOf(fitClass)
+          const curBay = freeSpaces.find(s => s.id === assignSpaceId)
+          if (!curBay || order.indexOf(curBay.size_class) < minIdx) {
+            const compat = freeSpaces.find(s => order.indexOf(s.size_class) >= minIdx)
+            if (compat) setAssignSpaceId(compat.id)
+          }
+        }
+      }
+      if (d.customer) {
+        setDriverName(prev => prev.trim() ? prev : (d.customer!.name ?? ""))
+        setDriverPhone(prev => prev.trim() ? prev : (d.customer!.phone ?? ""))
+      }
+      const jobs = Array.isArray(d.open_job_cards) ? d.open_job_cards : []
+      setOpenJobs(jobs)
+      const preferredJob = initialJobId ? jobs.find(j => j.id === initialJobId)?.id : undefined
+      setLinkJobId(preferredJob ?? jobs[0]?.id ?? "")
+      if (d.active_visit?.current_space_id && d.active_visit.branch_id === branchId) {
+        setSelectedSpaceId(d.active_visit.current_space_id)
+      }
+    }, delay)
+    return () => { live = false; clearTimeout(timer) }
+  }, [plate, pickedVeh?.id, initialPlate, initialVehicleId, initialJobId, branchId])
+
   // Hourly wash slots loader (step_minutes=60)
   useEffect(() => {
     if (!washSvcId) return
@@ -160,10 +249,13 @@ export function YardBoard({
   }, [branchId, washSvcId, washDate])
 
   const filteredSpaces = useMemo(() => {
+    const order = ["small", "medium", "large", "heavy"]
     return spaces.filter(s => {
       if (zone !== "All" && s.zone !== zone) return false
       if (sizeFilter) {
-        if (sizeFilter === "large") return s.size_class === "large" || s.size_class === "heavy"
+        const minIdx = order.indexOf(sizeFilter)
+        const bayIdx = order.indexOf(s.size_class)
+        if (minIdx >= 0 && bayIdx >= 0) return bayIdx >= minIdx
         return s.size_class === sizeFilter
       }
       return true
@@ -222,11 +314,14 @@ export function YardBoard({
       branch_id: branchId,
       space_id: assignSpaceId,
       registration: plate.trim().toUpperCase(),
-      vehicle_id: pickedVeh?.id,
-      size_class: sizeFilter || "medium",
+      vehicle_id: pickedVeh?.id || vehCtx?.vehicle?.id,
+      customer_id: vehCtx?.customer?.id || undefined,
+      job_card_id: linkJobId || undefined,
+      size_class: sizeFilter || assignSizeClass || vehCtx?.vehicle?.size_class || "medium",
       mode: assignTiming,
       driver_name: driverName.trim() || undefined,
       driver_phone: driverPhone.trim() || undefined,
+      notes: yardNote.trim() || undefined,
       request_key: reqKey.current,
     }
     if (assignTiming === "reserve") {
@@ -245,16 +340,29 @@ export function YardBoard({
       return
     }
     reqKey.current = crypto.randomUUID()
+    seedClearedRef.current = true
     setPlate("")
     setPickedVeh(null)
+    setVehCtx(null)
+    userTouchedSizeRef.current = false
+    setAssignSizeClass("medium")
+    setSizeFilter("")
     setDriverName("")
     setDriverPhone("")
+    setYardNote("")
+    setOpenJobs([])
+    setLinkJobId("")
     setSelectedSpaceId(assignSpaceId)
+    const syncedParts = [
+      d.synced?.location?.space_code ? `Bay ${d.synced.location.space_code}` : null,
+      d.synced?.customer?.name ? `Owner: ${d.synced.customer.name}` : null,
+      d.synced?.synced_note_id ? "Customer note synced" : null,
+    ].filter(Boolean).join(" · ")
     setMsg({
       ok: true,
       text: assignTiming === "reserve"
-        ? `Reserved space for ${d.visit?.registration ?? plate.toUpperCase()}`
-        : `Assigned ${d.visit?.registration ?? plate.toUpperCase()} to bay`,
+        ? `Reserved space for ${d.visit?.registration ?? plate.toUpperCase()}${syncedParts ? ` · ${syncedParts}` : ""}`
+        : `Assigned ${d.visit?.registration ?? plate.toUpperCase()} (${syncedParts || "yard updated"})`,
     })
     router.refresh()
   }
@@ -514,10 +622,18 @@ export function YardBoard({
                       <div>
                         <strong>{v.registration}</strong>
                         <div className="g-td-sm">
-                          {[v.visit_number, v.customer_name, v.space_code ?? "Unplaced"].filter(Boolean).join(" · ")}
+                          {[
+                            v.visit_number,
+                            [v.vehicle_make, v.vehicle_model, v.vehicle_color].filter(Boolean).join(" "),
+                            v.customer_name ?? v.driver_name,
+                            v.space_code ? `${v.space_code} (${v.space_zone ?? "Yard"})` : "Unplaced",
+                            v.job_reference,
+                          ].filter(Boolean).join(" · ")}
                         </div>
                       </div>
-                      <span className="g-badge g-badge-blue">{v.hours_on_site} h · {v.next_action ?? v.status.replaceAll("_", " ")}</span>
+                      <span className="g-badge g-badge-blue">
+                        {format(v.billable_total ?? 0)} · {v.hours_on_site} h · {v.next_action ?? v.status.replaceAll("_", " ")}
+                      </span>
                     </Link>
                   ))}
                 </div>
@@ -615,7 +731,12 @@ export function YardBoard({
                 className="g-input"
                 placeholder="e.g. T 123 ABC"
                 value={plate}
-                onChange={e => { setPlate(e.target.value.toUpperCase()); setPickedVeh(null) }}
+                onChange={e => {
+                  setPlate(e.target.value.toUpperCase())
+                  setPickedVeh(null)
+                  setVehCtx(null)
+                  userTouchedSizeRef.current = false
+                }}
                 autoComplete="off"
               />
               {plate.trim().length >= 2 && vehHits.length > 0 && !pickedVeh && (
@@ -633,10 +754,47 @@ export function YardBoard({
                   ))}
                 </div>
               )}
+              {vehCtx?.vehicle && (
+                <div className="yp-confirm-card" role="status" aria-label="Confirmed vehicle profile">
+                  <div className="yp-confirm-head">
+                    <span className="yp-confirm-badge"><Check size={12} /> {vehCtx.vehicle.registration} confirmed</span>
+                    <div className="yp-confirm-chips">
+                      {vehCtx.vehicle.color && <span className="yp-chip">{vehCtx.vehicle.color}</span>}
+                      <span className="yp-chip">{vehCtx.vehicle.size_class}</span>
+                    </div>
+                  </div>
+                  <div className="yp-confirm-meta">
+                    {[vehCtx.vehicle.make, vehCtx.vehicle.model, vehCtx.vehicle.year].filter(Boolean).join(" ") || "Registered vehicle"}
+                    {vehCtx.customer ? ` · Owner: ${vehCtx.customer.name}` : ""}
+                  </div>
+                  {(vehCtx.active_visit || openJobs.find(j => j.id === linkJobId)) && (
+                    <div className="yp-confirm-meta">
+                      {vehCtx.active_visit
+                        ? `On site: ${vehCtx.active_visit.space_code ?? vehCtx.active_visit.visit_number} (${vehCtx.active_visit.branch_name ?? branchName}) · Billable ${format(vehCtx.active_visit.billable_total ?? 0)}`
+                        : (() => {
+                            const j = openJobs.find(x => x.id === linkJobId)
+                            return j ? `Job ${j.reference} · Est. ${format(Number(j.billable_total ?? 0))}` : ""
+                          })()}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {bookTab === "assign" ? (
               <>
+                {openJobs.length > 0 && (
+                  <div className="yp-field-box">
+                    <label className="yp-field-lbl" htmlFor="yp-job">Job card</label>
+                    <select id="yp-job" className="g-select" value={linkJobId} onChange={e => setLinkJobId(e.target.value)}>
+                      {openJobs.map(j => (
+                        <option key={j.id} value={j.id}>{j.reference} · {j.status.replace(/_/g, " ")}{j.reported_fault ? ` · ${j.reported_fault.slice(0, 40)}` : ""}</option>
+                      ))}
+                      <option value="">Don&apos;t link to a job card</option>
+                    </select>
+                    <span className="yp-field-hint">{linkJobId ? "Parking and washes for this visit bill with the job card." : "Parking and washes bill on their own when the car leaves."}</span>
+                  </div>
+                )}
                 <div className="yp-form-grid-2">
                   <div className="yp-field-box">
                     <label className="yp-field-lbl" htmlFor="yp-space">Target Space</label>
@@ -687,13 +845,25 @@ export function YardBoard({
 
                 <div className="yp-form-grid-2">
                   <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-dn">Driver (optional)</label>
+                    <label className="yp-field-lbl" htmlFor="yp-dn">Driver / Owner</label>
                     <input id="yp-dn" className="g-input" value={driverName} onChange={e => setDriverName(e.target.value)} placeholder="Name" />
                   </div>
                   <div className="yp-field-box">
                     <label className="yp-field-lbl" htmlFor="yp-dp">Phone</label>
                     <input id="yp-dp" className="g-input" value={driverPhone} onChange={e => setDriverPhone(e.target.value)} placeholder="+255..." />
                   </div>
+                </div>
+
+                <div className="yp-field-box">
+                  <label className="yp-field-lbl" htmlFor="yp-note">Yard Note (syncs to Customer Notes &amp; Vehicle History)</label>
+                  <input
+                    id="yp-note"
+                    className="g-input"
+                    value={yardNote}
+                    onChange={e => setYardNote(e.target.value)}
+                    placeholder="e.g. Key in office safe, awaiting brake pads…"
+                    maxLength={500}
+                  />
                 </div>
 
                 <button type="button" className="g-btn g-btn-primary" disabled={busy} onClick={submitAssignment} style={{ width: "100%" }}>
@@ -804,23 +974,52 @@ export function YardBoard({
           <OverheadCarSvg className="yp-parked-watermark" />
           <div className="yp-card-head">
             <h2 className="yp-card-title" style={{ fontSize: 15 }}>Current Parked</h2>
-            {activeVisit && (
-              <span className="g-badge g-badge-green">{activeVisit.visit_number}</span>
-            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              {activeVisit?.job_reference && (
+                <Link href={`/dashboard/jobcards/${activeVisit.job_card_id}`} className="g-badge g-badge-blue">
+                  {activeVisit.job_reference}
+                </Link>
+              )}
+              {activeVisit && (
+                <span className="g-badge g-badge-green">{activeVisit.visit_number}</span>
+              )}
+            </div>
           </div>
 
           <div className="yp-parked-meta">
             <div className="yp-parked-kv">
-              <span>Price per hour</span>
-              <strong>{currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h` : "Free"}</strong>
+              <span>Amount Billable</span>
+              <strong>{activeVisit ? format(activeVisit.billable_total ?? 0) : (currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h` : "Free")}</strong>
+              <small>{activeVisit ? (currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h · Park ${format(activeVisit.parking_due ?? 0)}` : "No hourly tariff") : "No car selected"}</small>
             </div>
             <div className="yp-parked-kv">
-              <span>Car number</span>
+              <span>Car &amp; Type</span>
               <strong>{activeSpace?.occupant ?? activeVisit?.registration ?? "No car selected"}</strong>
+              <small>
+                {activeVisit
+                  ? ([activeVisit.vehicle_make, activeVisit.vehicle_model, activeVisit.vehicle_color, activeVisit.size_class].filter(Boolean).join(" · ") || activeVisit.size_class || "Standard")
+                  : "—"}
+              </small>
             </div>
             <div className="yp-parked-kv">
               <span>Location Slot</span>
-              <strong>{activeSpace ? `Bay ${activeSpace.code} (${activeSpace.zone})` : "—"}</strong>
+              <strong>{activeSpace ? `${activeSpace.code} (${activeSpace.zone})` : "—"}</strong>
+              <small>{activeVisit?.branch_name ?? branchName}</small>
+            </div>
+            <div className="yp-parked-kv">
+              <span>Owner</span>
+              <strong>{activeVisit?.customer_name ?? activeVisit?.driver_name ?? "—"}</strong>
+              <small>{activeVisit?.customer_phone ?? activeVisit?.driver_phone ?? "—"}</small>
+            </div>
+            <div className="yp-parked-kv">
+              <span>Job &amp; Washes Due</span>
+              <strong>{activeVisit ? format((activeVisit.job_due ?? 0) + (activeVisit.washes_due ?? 0)) : "—"}</strong>
+              <small>{activeVisit?.job_reference ? `${activeVisit.job_reference} + Washes` : "Direct visit"}</small>
+            </div>
+            <div className="yp-parked-kv">
+              <span>Next Action</span>
+              <strong>{activeVisit?.next_action ?? (activeVisit ? activeVisit.status.replaceAll("_", " ") : "Idle")}</strong>
+              <small>{activeVisit?.open_holds ? `${activeVisit.open_holds} hold(s)` : "Clear"}</small>
             </div>
           </div>
 
@@ -858,14 +1057,14 @@ export function YardBoard({
           <div className="yp-card-head">
             <h2 className="yp-card-title" style={{ fontSize: 15 }}>Vehicle Class</h2>
             {sizeFilter && (
-              <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setSizeFilter("")}>Reset</button>
+              <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => { userTouchedSizeRef.current = true; setSizeFilter("") }}>Reset</button>
             )}
           </div>
           <div className="yp-class-grid">
             <button
               type="button"
               className={`yp-class-tile${sizeFilter === "small" ? " is-active" : ""}`}
-              onClick={() => setSizeFilter(p => p === "small" ? "" : "small")}
+              onClick={() => { userTouchedSizeRef.current = true; setSizeFilter(p => p === "small" ? "" : "small") }}
             >
               <Bike size={22} />
               <span>Small</span>
@@ -873,15 +1072,15 @@ export function YardBoard({
             <button
               type="button"
               className={`yp-class-tile${sizeFilter === "medium" ? " is-active" : ""}`}
-              onClick={() => setSizeFilter(p => p === "medium" ? "" : "medium")}
+              onClick={() => { userTouchedSizeRef.current = true; setSizeFilter(p => p === "medium" ? "" : "medium") }}
             >
               <Car size={22} />
               <span>Car</span>
             </button>
             <button
               type="button"
-              className={`yp-class-tile${sizeFilter === "heavy" ? " is-active" : ""}`}
-              onClick={() => setSizeFilter(p => p === "heavy" ? "" : "heavy")}
+              className={`yp-class-tile${sizeFilter === "heavy" || sizeFilter === "large" ? " is-active" : ""}`}
+              onClick={() => { userTouchedSizeRef.current = true; setSizeFilter(p => (p === "heavy" || p === "large") ? "" : "large") }}
             >
               <Truck size={22} />
               <span>Truck / SUV</span>

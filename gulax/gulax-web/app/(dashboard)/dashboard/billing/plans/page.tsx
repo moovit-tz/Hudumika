@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/require-permission"
 import { getWorkspace, currencyFor } from "@/lib/data/workspace"
+import { fetchLivePlans } from "@/lib/data/billing"
 import { hudumikaWebUrl } from "@/components/ui/managed-in-hudumika"
 import { buildPageMetadata } from "@/lib/seo"
 import PageClient from "./_page-client"
@@ -16,9 +17,12 @@ export default async function Page() {
   const portalBase = hudumikaWebUrl()
   const hudumikaBillingUrl = portalBase ? `${portalBase}/workspace/billing` : ""
   const currency = currencyFor(workspace.company?.country)
+  const { allPlans, currencyPlans } = await fetchLivePlans(currency)
 
   return (
     <PageClient
+      plans={currencyPlans}
+      allPlans={allPlans}
       currentPlan={workspace.company?.plan ?? null}
       companyName={workspace.company?.name ?? null}
       currency={currency}

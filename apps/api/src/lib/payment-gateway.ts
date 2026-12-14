@@ -15,6 +15,7 @@ import { withTenant } from '../db/client.js';
 // point in the flow. The two stay separate concerns, same as before.
 export interface ActiveGateway {
   id: string;
+  enabled: boolean;
   sandbox: boolean;
   /** The raw per-gateway fields submitted on the Settings form (clientId,
    *  clientSecret, apiKey, publicKey, ...) — whatever that provider's
@@ -41,7 +42,7 @@ export async function getActiveGateway(tenantId: string): Promise<ActiveGateway 
       const gw = settings[key];
       if (gw && gw.enabled) {
         const { enabled, sandbox, ...config } = gw;
-        return { id: key.slice(3), sandbox: !!sandbox, config };
+        return { id: key.slice(3), enabled: !!enabled, sandbox: !!sandbox, config };
       }
     }
     return null;
@@ -63,7 +64,7 @@ export async function getGatewayConfig(tenantId: string, gatewayId: string): Pro
     const gw = settings?.[`gw-${gatewayId}`];
     if (!gw) return null;
     const { enabled, sandbox, ...config } = gw;
-    return { id: gatewayId, sandbox: !!sandbox, config };
+    return { id: gatewayId, enabled: !!enabled, sandbox: !!sandbox, config };
   });
 }
 

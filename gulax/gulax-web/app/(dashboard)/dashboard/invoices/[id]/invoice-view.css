@@ -1,0 +1,114 @@
+/* ==========================================================================
+   Invoice (/dashboard/invoices/[id]): the action bar, the sheet scaled to fit,
+   and a side panel. The sheet itself (#invoice-print) is untouched. No page
+   scroll at any width; print shows the sheet alone at full size. ivx- prefix.
+   ========================================================================== */
+
+.g-layout:has(.ivx) { height: 100dvh; min-height: 0 !important; }
+html .g-main.ivx-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+.ivx { --ivx-r: var(--g-card-radius, 20px); --ivx-r-in: max(6px, calc(var(--ivx-r) - 8px)); position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+.ivx-bar {
+  flex-shrink: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--ivx-r);
+  background: var(--sk-raise-bg, var(--g-white, #fff)); box-shadow: var(--sk-raise, 0 0 0 1px var(--g-border));
+}
+.ivx-back {
+  flex-shrink: 0; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: var(--g-text);
+  background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, inset 0 0 0 1px var(--g-border));
+}
+.ivx-back:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.ivx-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.ivx-title strong { font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--g-text); }
+.ivx-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.ivx-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+
+/* The desk the sheet sits on; the sheet is scaled (never enlarged) to fit it whole. */
+.ivx-stage {
+  position: relative; min-height: 0; min-width: 0; overflow: hidden; border-radius: var(--ivx-r);
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent)); box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
+}
+.ivx-scale { position: absolute; top: 12px; left: 50%; width: 760px; transform-origin: top center; }
+html .ivx-scale > #invoice-print:not(#\#) { margin: 0 !important; }
+/* The sheet is white paper in every theme, so its ink stays the light theme's: in dark mode the
+   inherited tokens would otherwise turn its text light-on-white. */
+.ivx-scale { color: var(--g-text); }
+html[data-theme="dark"] .ivx-scale {
+  --g-text: #1f2733; --g-text-muted: #5c6775; --g-hover: #1f27330a; --g-brand-text: #a8380a;
+  color-scheme: light;
+}
+
+.ivx-side { min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.ivx-panel {
+  flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--ivx-r); color: var(--g-text);
+  background: var(--sk-raise-bg, var(--g-white, #fff)); box-shadow: var(--sk-raise, 0 0 0 1px var(--g-border));
+}
+.ivx-grow { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.ivx-k { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--g-text-muted); }
+.ivx-big { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ivx-meter { height: 8px; border-radius: 999px; overflow: hidden; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 8%, transparent)); box-shadow: var(--sk-well, none); }
+.ivx-meter span { display: block; height: 100%; border-radius: inherit; background: var(--g-brand); }
+.ivx-dl { margin: 0; display: grid; gap: 6px; }
+.ivx-dl > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.ivx-dl dt { color: var(--g-text-muted); }
+.ivx-dl dd { margin: 0; font-weight: 600; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ivx-dl a { color: var(--g-brand-text, var(--g-brand)); }
+
+.ivx-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.ivx-mode { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--g-text-muted); background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent)); }
+.ivx-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--g-text-muted); }
+.ivx-reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; min-height: 0; overflow: hidden; }
+.ivx-reqs li { display: flex; gap: 10px; align-items: flex-start; }
+.ivx-dot { flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; display: grid; place-items: center; border-radius: 999px; color: var(--g-text-muted); background: var(--sk-chip, color-mix(in srgb, var(--g-text) 8%, transparent)); }
+.ivx-dot.is-success { color: var(--g-brand-text, var(--g-brand)); background: color-mix(in srgb, var(--g-brand) 14%, transparent); }
+.ivx-dot.is-failed { color: var(--st-red, #b02840); background: color-mix(in srgb, var(--st-red, #b02840) 12%, transparent); }
+.ivx-req { min-width: 0; display: flex; flex-direction: column; }
+.ivx-req b { font-size: 13px; }
+.ivx-req small { font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ivx-req small.ivx-bad, .ivx-bad { color: var(--st-red, #b02840); white-space: normal; }
+.ivx-wide { width: 100%; justify-content: center; margin-top: auto; }
+.ivx-exports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ivx-exports .g-btn { justify-content: center; padding-inline: 6px; }
+
+.ivx-toast {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5; max-width: min(560px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px; font-size: 13px;
+  color: var(--g-white, #fff); background: var(--g-text);
+}
+.ivx-toast.is-err { background: var(--st-red, #b02840); color: #fff; }
+.ivx-toast button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+
+/* HuduPay popup */
+html .g-modal.ivx-modal:not(#\#) { width: min(520px, calc(100vw - 24px)); max-width: none; }
+.ivx-modal .g-modal-title { display: inline-flex; align-items: center; gap: 8px; }
+.ivx-modal .g-modal-body { display: grid; gap: 12px; }
+.ivx-fields { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ivx-wait { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; text-align: center; font-size: 13.5px; color: var(--g-text-muted); }
+.ivx-wait strong { font-size: 16px; color: var(--g-text); }
+.ivx-wait small { font-size: 12px; }
+.ivx-wait-art { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 999px; color: var(--g-brand); background: color-mix(in srgb, var(--g-brand) 11%, transparent); }
+.ivx-wait-art.is-pending { animation: ivx-pulse 1.6s ease-in-out infinite; }
+.ivx-wait-art.is-failed { color: var(--st-red, #b02840); background: color-mix(in srgb, var(--st-red, #b02840) 12%, transparent); }
+@keyframes ivx-pulse { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--g-brand) 10%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .ivx-wait-art.is-pending { animation: none; } }
+
+@media (max-width: 1000px) {
+  .ivx-body { grid-template-columns: minmax(0, 1fr); }
+  .ivx-side { display: none; }
+}
+@media (max-width: 640px) {
+  .ivx-lbl { display: none; }
+  .ivx-bar { padding: 8px; gap: 8px; }
+  .ivx-acts { gap: 6px; }
+  .ivx-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  .g-sidebar, .ivx-bar, .ivx-side, .ivx-toast { display: none !important; }
+  .g-layout:has(.ivx) { height: auto; }
+  html .g-main.ivx-main:not(#\#), .ivx, .ivx-body, .ivx-stage { display: block; overflow: visible; height: auto; background: none; box-shadow: none; padding: 0; }
+  .ivx-scale { position: static; transform: none !important; width: auto; }
+  #invoice-print { box-shadow: none !important; border-radius: 0 !important; max-width: 100% !important; }
+  body { background: white; }
+}

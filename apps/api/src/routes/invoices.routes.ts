@@ -6,7 +6,13 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { InvoiceListPage } from '@hudumika/types';
 import { withTenant } from '../db/client.js';
-import { invoicePaymentSummary } from '../services/invoice-payment-link.service.js';
+import {
+  invoicePaymentSummary,
+  createGatewayCheckoutLink,
+  listTenantPaymentOptions,
+  hudumikaAppBaseUrl,
+  GatewayCheckoutError,
+} from '../services/invoice-payment-link.service.js';
 import { renderInvoicePdf } from '../services/invoice-pdf.service.js';
 import { DocumentService } from '../services/document.service.js';
 import { applyStamp, StampAccessDeniedError } from '../services/stamp.service.js';
@@ -14,7 +20,6 @@ import { MinioIntegration } from '../integrations/minio.js';
 import { tenantHasEnabledFinanceCapability } from '../services/finance-capability.service.js';
 import { requireFinanceCapability } from '../middleware/finance-capability.js';
 import { prepareIndustryBilling, attachIndustryInvoice } from '../services/finance-industry-work.service.js';
-import { getActiveGateway, getConfiguredGateways } from '../lib/payment-gateway.js';
 import { recordInvoicePayment, reverseInvoicePayment } from '../services/invoice-payment.service.js';
 
 // Real values — Billing.tsx's own `Status` type.
@@ -1703,152 +1708,37 @@ export async function invoiceRoutes(fastify: FastifyInstance) {
       customer_name: z.string().max(200).optional(),
     }).parse(request.body);
 
-    return withTenant(user.tenant_id, async (trx) => {
-      const inv = await trx.selectFrom('sales_invoices').selectAll()
-        .where('id', '=', id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
-      if (!inv) return reply.status(404).send({ error: 'Invoice not found' });
-      if (['Draft', 'Paid', 'Credited'].includes(inv.status)) {
-        return reply.status(409).send({ error: 'Only issued, unpaid invoices can receive online payments.' });
-      }
-
-      const gateway = await getActiveGateway(user.tenant_id);
-      if (!gateway) return reply.status(422).send({ error: 'No payment gateway is configured. Set one up in Settings → Finance → Payment Gateways.' });
-
-      const lines = await trx.selectFrom('sales_invoice_lines').selectAll().where('invoice_id', '=', id).execute();
-      const grandTotal = invoiceGrandTotal(lines, inv.currency, Number(inv.exchange_rate) || 1);
-      const cnTotal = await sql<{ credited: string }>`
-        SELECT coalesce(round(sum(cl.rate * cl.qty * (1 + coalesce(cl.tax_pct, 0) / 100)), 2), 0) credited
-        FROM credit_note_lines cl JOIN credit_notes cn ON cn.id = cl.credit_note_id
-        WHERE cn.original_invoice_id = ${id}::uuid AND cn.status = 'POSTED' AND cn.tenant_id = ${user.tenant_id}
-      `.execute(trx);
-      const creditedAmt = Number(cnTotal.rows[0]?.credited) || 0;
-      const balance = Math.max(0, grandTotal - Number(inv.received || 0) - creditedAmt);
-      if (balance <= 0) return reply.status(409).send({ error: 'This invoice has no outstanding balance.' });
-
-      const txRef = `INV-${inv.invoice_number}-${Date.now()}`;
-      const tenant = await trx.selectFrom('tenants').select('name').where('id', '=', user.tenant_id).executeTakeFirst();
-      const redirectUrl = `${request.protocol}://${request.hostname}/pay/invoice/${id}?status=complete`;
-
-      let checkoutUrl: string;
-      switch (gateway.id) {
-        case 'stripe': {
-          if (!gateway.config.secretKey) return reply.status(422).send({ error: 'Stripe secret key not configured.' });
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 15_000);
-          try {
-            const params = new URLSearchParams({
-              'payment_method_types[0]': 'card',
-              'line_items[0][price_data][currency]': inv.currency.toLowerCase(),
-              'line_items[0][price_data][unit_amount]': String(Math.round(balance * 100)),
-              'line_items[0][price_data][product_data][name]': `Invoice ${inv.invoice_number}`,
-              mode: 'payment',
-              success_url: redirectUrl,
-              cancel_url: redirectUrl.replace('status=complete', 'status=cancelled'),
-              'metadata[invoice_id]': id,
-              'metadata[tenant_id]': user.tenant_id,
-              'metadata[tx_ref]': txRef,
-              customer_email: body.customer_email,
-            });
-            const res = await fetch(`https://api.stripe.com/v1/checkout/sessions`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${gateway.config.secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: params.toString(),
-              signal: ctrl.signal,
-            });
-            const session: any = await res.json();
-            if (!res.ok) throw new Error(session?.error?.message || `Stripe returned ${res.status}`);
-            checkoutUrl = session.url;
-          } finally { clearTimeout(timer); }
-          break;
-        }
-        case 'flutterwave': {
-          const key = gateway.config.secretKey || gateway.config.apiKey;
-          if (!key) return reply.status(422).send({ error: 'Flutterwave secret key not configured.' });
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 15_000);
-          try {
-            const res = await fetch('https://api.flutterwave.com/v3/payments', {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                tx_ref: txRef, amount: balance, currency: inv.currency,
-                redirect_url: redirectUrl,
-                customer: { email: body.customer_email, name: body.customer_name || inv.client_name || '' },
-                customizations: { title: `Invoice ${inv.invoice_number}`, description: `Payment for invoice ${inv.invoice_number} – ${tenant?.name || ''}` },
-                meta: { invoice_id: id, tenant_id: user.tenant_id },
-              }),
-              signal: ctrl.signal,
-            });
-            const data: any = await res.json();
-            if (data?.status !== 'success' || !data?.data?.link) throw new Error(data?.message || `Flutterwave returned ${res.status}`);
-            checkoutUrl = data.data.link;
-          } finally { clearTimeout(timer); }
-          break;
-        }
-        case 'paystack': {
-          const key = gateway.config.secretKey;
-          if (!key) return reply.status(422).send({ error: 'Paystack secret key not configured.' });
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 15_000);
-          try {
-            const res = await fetch('https://api.paystack.co/transaction/initialize', {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: body.customer_email,
-                amount: Math.round(balance * 100),
-                currency: inv.currency,
-                reference: txRef,
-                callback_url: redirectUrl,
-                metadata: { invoice_id: id, tenant_id: user.tenant_id, invoice_number: inv.invoice_number },
-              }),
-              signal: ctrl.signal,
-            });
-            const data: any = await res.json();
-            if (!data?.status || !data?.data?.authorization_url) throw new Error(data?.message || `Paystack returned ${res.status}`);
-            checkoutUrl = data.data.authorization_url;
-          } finally { clearTimeout(timer); }
-          break;
-        }
-        default:
-          return reply.status(422).send({ error: `Online checkout is not yet available for the "${gateway.id}" gateway. Supported: Stripe, Flutterwave, Paystack.` });
-      }
-
-      // One row per checkout attempt, independent of whether this
-      // gateway's webhook is wired up yet — this is what lets a later
-      // inbound confirmation (webhook, or a manual "check status" poll)
-      // resolve tx_ref back to this invoice/tenant and settle exactly
-      // once, regardless of whether the cashier's own browser ever saw
-      // the redirect (S05's "timeout followed by late success" case).
-      await trx.insertInto('gateway_checkout_sessions').values({
-        tenant_id: user.tenant_id, invoice_id: id, gateway: gateway.id, tx_ref: txRef,
-        amount: balance, currency: inv.currency, created_by: user.sub,
-      }).execute();
-
-      await trx.insertInto('invoice_activity_log').values({
-        tenant_id: user.tenant_id, invoice_id: id, actor_id: user.sub,
-        actor_name: user.name || user.email, action: 'gateway_checkout_created',
-        detail: `${gateway.id} checkout link created for ${inv.currency} ${balance.toLocaleString()}`,
-        created_at: new Date(),
-      }).execute();
-
-      return { checkout_url: checkoutUrl, gateway: gateway.id, tx_ref: txRef, amount: balance, currency: inv.currency };
-    });
+    try {
+      return await withTenant(user.tenant_id, (trx) =>
+        createGatewayCheckoutLink(trx, {
+          tenantId: user.tenant_id,
+          invoiceId: id,
+          gatewayId: body.gateway_id,
+          customerEmail: body.customer_email,
+          customerName: body.customer_name,
+          actorId: user.sub,
+          actorName: user.name || user.email,
+          redirectUrl: `${hudumikaAppBaseUrl()}/pay/invoice/${id}?status=complete`,
+        }),
+      );
+    } catch (e) {
+      if (e instanceof GatewayCheckoutError) return reply.status(e.statusCode).send({ error: e.message });
+      throw e;
+    }
   });
 
   // GET /v1/invoices/:id/payment-options — what's available for this invoice
   fastify.get('/:id/payment-options', { preHandler: requireRole('SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE', 'SALES') }, async (request) => {
     const user = request.user;
     const { id } = request.params as { id: string };
-    const gateways = await getConfiguredGateways(user.tenant_id);
-    const activeGateway = await getActiveGateway(user.tenant_id);
-    const enabledGateways = Object.entries(gateways).filter(([, v]) => v.enabled).map(([k, v]) => ({ id: k, sandbox: v.sandbox }));
+    const opts = await listTenantPaymentOptions(user.tenant_id);
     return {
       manual: true,
       payment_link: `/pay/invoice/${id}`,
-      online: enabledGateways.length > 0,
-      active_gateway: activeGateway ? { id: activeGateway.id, sandbox: activeGateway.sandbox } : null,
-      gateways: enabledGateways,
+      hudupay: opts.hudupay,
+      online: opts.gateways.length > 0,
+      active_gateway: opts.active_gateway ? { id: opts.active_gateway.id, sandbox: opts.active_gateway.sandbox } : null,
+      gateways: opts.gateways.map(g => ({ id: g.id, name: g.name, sandbox: g.sandbox, hosted_checkout: g.hosted_checkout })),
     };
   });
 

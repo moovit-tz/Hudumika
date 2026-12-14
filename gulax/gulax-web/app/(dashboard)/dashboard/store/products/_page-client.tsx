@@ -19,7 +19,7 @@ import "./products.css"
 type Category = { id: string; name: string }
 type Product = {
   id: string; name: string; sku: string | null; brand: string | null; type: string; productType: string
-  price: number; comparePrice: number | null; cost: number | null; stock: number | null; minStock: number; unit: string
+  price: number; comparePrice: number | null; cost: number | null; stock: number | null; held?: number; minStock: number; unit: string
   status: string; isFeatured: boolean; thumbnail: string | null; categoryId: string | null; categoryName: string | null
   totalSold: number
 }
@@ -49,9 +49,10 @@ const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
 
 function Stock({ p }: { p: Product }) {
   if (p.stock === null) return <span className="spl-stock">Not tracked</span>
-  if (p.stock <= 0) return <span className="g-badge g-badge-red">Out of stock</span>
-  if (p.stock <= p.minStock) return <span className="g-badge g-badge-yellow">{p.stock} {p.unit} · low</span>
-  return <span className="spl-stock is-ok">{p.stock} {p.unit}</span>
+  const held = p.held ? <small className="spl-held" title="Held for orders awaiting payment: still on the shelf, not free to sell">{p.held} held</small> : null
+  if (p.stock <= 0) return <><span className="g-badge g-badge-red">{p.held ? "None free" : "Out of stock"}</span>{held}</>
+  if (p.stock <= p.minStock) return <><span className="g-badge g-badge-yellow">{p.stock} {p.unit} · low</span>{held}</>
+  return <><span className="spl-stock is-ok">{p.stock} {p.unit}</span>{held}</>
 }
 
 /** Rows that fit the measured list area. */

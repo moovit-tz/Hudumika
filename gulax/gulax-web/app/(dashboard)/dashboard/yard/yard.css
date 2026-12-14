@@ -6,7 +6,7 @@
 .yp-shell {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
   min-width: 0;
   color: var(--g-text);
 }
@@ -72,7 +72,7 @@
 .yp-main-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
-  gap: 16px;
+  gap: 8px;
   align-items: stretch;
 }
 
@@ -308,7 +308,7 @@
 .yp-rail {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -434,6 +434,11 @@
   color: var(--g-text-muted);
 }
 
+.yp-field-hint {
+  font-size: 11px;
+  color: var(--g-text-muted);
+}
+
 .yp-slots-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -468,7 +473,7 @@
 .yp-bottom-grid {
   display: grid;
   grid-template-columns: minmax(220px, 0.9fr) minmax(300px, 1.45fr) minmax(240px, 1fr);
-  gap: 16px;
+  gap: 8px;
   align-items: stretch;
 }
 
@@ -531,16 +536,80 @@
 
 .yp-parked-kv span {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--g-text-muted);
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 
 .yp-parked-kv strong {
-  font-size: 14px;
+  display: block;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--g-text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yp-parked-kv small {
+  display: block;
+  font-size: 11px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yp-confirm-card {
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--st-green, #16a34a) 9%, var(--g-field-bg, var(--g-hover)));
+  border: 1px solid color-mix(in srgb, var(--st-green, #16a34a) 28%, var(--g-border));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.yp-confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yp-confirm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--st-green, #15803d);
+}
+
+.yp-confirm-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.yp-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: capitalize;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--g-white);
+  border: 1px solid var(--g-border);
+  color: var(--g-text);
+}
+
+.yp-confirm-meta {
+  font-size: 11.5px;
+  color: var(--g-text-muted);
+  line-height: 1.35;
 }
 
 .yp-parked-foot {
@@ -624,3 +693,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Cards sit close together: the layout gaps above set the spacing, so cards add no margin of their own. */
+html .yp-shell .g-card:not(#\#) { margin: 0 !important; }

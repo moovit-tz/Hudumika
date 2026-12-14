@@ -18,6 +18,7 @@ import { NumberInput } from "@/components/ui/number-input"
 import { Modal } from "../suppliers/supplier-popup"
 import { Bell, CalendarClock, Check, CheckCircle, ChevronLeft, ChevronRight, ClipboardList, ListChecks, Pencil, Plus, Search, Sun, Wrench, X } from "lucide-react"
 import "../suppliers/suppliers.css"
+import { IssueServiceCard } from "@/components/service-card/service-card"
 import "./my-work.css"
 
 interface Booking {
@@ -45,6 +46,8 @@ interface Booking {
   customer_estimate_total: number | string
   currency: string
   requested_tasks: Array<{ title: string; service_item_id?: string }>
+  asset_meter?: number | string | null
+  asset_meter_unit?: string | null
 }
 
 interface JobCardRow {
@@ -65,10 +68,6 @@ const CANCELLABLE = ["requested", "assigned", "accepted", "in_inspection", "esti
 const CLOSED = ["completed", "partially_completed", "cancelled", "declined"]
 const JOB_DONE = ["ready", "delivered", "cancelled"]
 
-type TaskOutcome = "completed" | "deferred" | "not_done"
-const OUTCOME_LABEL: Record<TaskOutcome, string> = { completed: "Done", deferred: "Deferred", not_done: "Not done" }
-type PartRow = { name: string; part_number: string; quantity: string }
-const EMPTY_PART: PartRow = { name: "", part_number: "", quantity: "1" }
 
 type Tab = "today" | "upcoming" | "done" | "tasks"
 type WorkItem =
@@ -344,18 +343,11 @@ export default function MyWorkPage({ canBook }: { canBook: boolean }) {
 
 /** One booking with every action the fundi can take on it. */
 function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => void; onChanged: (text: string, err?: boolean) => Promise<void> | void }) {
-  const [panel, setPanel] = useState<"none" | "estimate" | "card">("none")
+  const [panel, setPanel] = useState<"none" | "estimate">("none")
+  const [issuing, setIssuing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
   const [estimate, setEstimate] = useState("")
-  const [findings, setFindings] = useState("")
-  const [outcomes, setOutcomes] = useState<Record<number, TaskOutcome>>(() => {
-    const init: Record<number, TaskOutcome> = {}
-    if (b.status === "completed") (b.requested_tasks ?? []).forEach((_, i) => { init[i] = "completed" })
-    return init
-  })
-  const [deferReasons, setDeferReasons] = useState<Record<number, string>>({})
-  const [parts, setParts] = useState<PartRow[]>([])
   const tasks = b.requested_tasks ?? []
 
   async function post(url: string, body: unknown) {
@@ -377,37 +369,6 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
     const amount = Number(estimate)
     if (!(amount > 0)) { setErr("Enter the estimate amount."); return }
     await transition("send_estimate", { customer_estimate_total: amount })
-  }
-
-  async function issueServiceCard() {
-    if (!findings.trim()) { setErr("Write what you found and did."); return }
-    const unset = tasks.findIndex((_, i) => !outcomes[i])
-    if (unset >= 0) { setErr(`Choose what happened to “${tasks[unset].title}”.`); return }
-    const noReason = tasks.findIndex((_, i) => outcomes[i] === "deferred" && !deferReasons[i]?.trim())
-    if (noReason >= 0) { setErr(`Say why “${tasks[noReason].title}” was deferred.`); return }
-    if (b.status === "completed" && tasks.some((_, i) => outcomes[i] !== "completed")) {
-      setErr("This booking was signed off as fully done. If some work was deferred, sign it off as Partly done instead."); return
-    }
-    if (b.status === "partially_completed" && tasks.length > 0 && tasks.every((_, i) => outcomes[i] === "completed")) {
-      setErr("This booking was signed off as partly done, so at least one task should be deferred or not done."); return
-    }
-    const badPart = parts.find(p => (p.name.trim() || p.part_number.trim()) && !(Number(p.quantity) > 0))
-    if (badPart) { setErr(`Enter a quantity for ${badPart.name || badPart.part_number}.`); return }
-    const { ok, d } = await post("/api/gulax-v2/service-cards", {
-      asset_id: b.asset_id,
-      customer_id: b.customer_id,
-      booking_id: b.id,
-      components_serviced: tasks.map((t, i) => ({ name: t.title, status: outcomes[i], ...(t.service_item_id ? { service_item_id: t.service_item_id } : {}) })),
-      deferred_work: tasks.flatMap((t, i) => outcomes[i] === "deferred"
-        ? [{ title: t.title, reason: deferReasons[i].trim(), ...(t.service_item_id ? { service_item_id: t.service_item_id } : {}) }]
-        : []),
-      parts_fitted: parts
-        .filter(p => p.name.trim() || p.part_number.trim())
-        .map(p => ({ name: p.name.trim() || p.part_number.trim(), part_number: p.part_number.trim() || null, quantity: Number(p.quantity) })),
-      findings: findings.trim(),
-    })
-    if (ok) { await onChanged(`Service card ${d.card?.card_number ?? ""} issued to the customer.`); onClose() }
-    else setErr(d.error ?? "Could not issue the service card")
   }
 
   async function remind() {
@@ -435,7 +396,7 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
           <button type="button" className="g-btn g-btn-sm g-btn-ghost" disabled={busy} onClick={() => transition("partial_complete")}>Partly done</button>
         </>
       )}
-      {["completed", "partially_completed"].includes(b.status) && <button type="button" className="g-btn g-btn-sm g-btn-primary" disabled={busy} onClick={() => { setPanel("card"); setErr("") }}><ClipboardList size={13} /> Issue service card</button>}
+      {["completed", "partially_completed"].includes(b.status) && <button type="button" className="g-btn g-btn-sm g-btn-primary" disabled={busy} onClick={() => { setIssuing(true); setErr("") }}><ClipboardList size={13} /> Issue service card</button>}
       {!CLOSED.includes(b.status) && <button type="button" className="g-btn g-btn-sm g-btn-ghost" disabled={busy} onClick={remind}><Bell size={13} /> Remind</button>}
       {EDITABLE.includes(b.status) && <Link href={`/dashboard/fundi/${b.id}/edit`} className="g-btn g-btn-sm g-btn-ghost"><Pencil size={13} /> Edit</Link>}
       {CANCELLABLE.includes(b.status) && (
@@ -473,57 +434,12 @@ function BookingPopup({ b, onClose, onChanged }: { b: Booking; onClose: () => vo
           </div>
         )}
 
-        {panel === "card" && (
-          <div className="mw-panel">
-            {tasks.length > 0 && (
-              <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6 }}>
-                <legend className="g-label" style={{ marginBottom: 4 }}>What happened to each task</legend>
-                {tasks.map((t, i) => (
-                  <div key={i} style={{ display: "grid", gap: 4 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 13, flex: "1 1 140px", minWidth: 0 }}>{t.title}</span>
-                      <div role="radiogroup" aria-label={`Outcome for ${t.title}`} style={{ display: "inline-flex", gap: 4 }}>
-                        {(Object.keys(OUTCOME_LABEL) as TaskOutcome[]).map(o => (
-                          <button key={o} type="button" role="radio" aria-checked={outcomes[i] === o}
-                            className={`g-btn g-btn-sm ${outcomes[i] === o ? "g-btn-primary" : "g-btn-ghost"}`}
-                            onClick={() => setOutcomes(prev => ({ ...prev, [i]: o }))}>
-                            {OUTCOME_LABEL[o]}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {outcomes[i] === "deferred" && (
-                      <input className="g-input" aria-label={`Why ${t.title} was deferred`} placeholder="Why it was deferred, and when it is due"
-                        value={deferReasons[i] ?? ""} onChange={e => setDeferReasons(prev => ({ ...prev, [i]: e.target.value }))} />
-                    )}
-                  </div>
-                ))}
-              </fieldset>
-            )}
-            <span className="g-label" style={{ margin: 0 }}>Parts fitted</span>
-            {parts.map((p, i) => (
-              <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1.4fr) 72px auto", gap: 4 }}>
-                <input className="g-input" aria-label="Part name" placeholder="Part" value={p.name}
-                  onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
-                <input className="g-input" aria-label="Part number or serial" placeholder="Part no. / serial" value={p.part_number}
-                  onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, part_number: e.target.value } : x))} />
-                <NumberInput className="g-input" aria-label="Quantity" min={0} step="any" value={p.quantity}
-                  onChange={e => setParts(prev => prev.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} />
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" aria-label="Remove part" onClick={() => setParts(prev => prev.filter((_, j) => j !== i))}><X size={13} /></button>
-              </div>
-            ))}
-            <button type="button" className="g-btn g-btn-sm g-btn-ghost" style={{ justifySelf: "start" }} onClick={() => setParts(prev => [...prev, { ...EMPTY_PART }])}><Plus size={13} /> Add part</button>
-            <label className="g-label" htmlFor={`find-${b.id}`} style={{ margin: 0 }}>Findings and work done</label>
-            <textarea id={`find-${b.id}`} className="g-textarea" rows={3} value={findings} onChange={e => setFindings(e.target.value)} />
-            <div className="mw-actions">
-              <button type="button" className="g-btn g-btn-sm g-btn-primary" disabled={busy} onClick={issueServiceCard}>Issue card</button>
-              <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setPanel("none")}>Back</button>
-            </div>
-          </div>
-        )}
-
         {err && <div className="g-alert" role="alert" style={{ background: "color-mix(in srgb, var(--st-red, #b02840) 12%, transparent)", color: "var(--st-red, #b02840)" }}>{err}</div>}
       </div>
+      {issuing && (
+        <IssueServiceCard b={b} onClose={() => setIssuing(false)}
+          onIssued={async (no) => { setIssuing(false); await onChanged(`Service card ${no} issued to the customer.`); onClose() }} />
+      )}
     </Modal>
   )
 }

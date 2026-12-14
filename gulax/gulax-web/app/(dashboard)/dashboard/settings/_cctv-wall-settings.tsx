@@ -5,7 +5,7 @@
  * Saved as workspace prefs (cctvPerPage, cctvShowLogs) through /api/settings, section "cctv".
  */
 import { useEffect, useState } from "react"
-import { Check, CheckCircle, LayoutGrid } from "lucide-react"
+import { Check, CheckCircle } from "lucide-react"
 import "./cctv-wall-settings.css"
 
 export type CctvPerPage = "auto" | "1" | "2" | "4" | "6" | "9"
@@ -59,13 +59,11 @@ export function CctvWallSettings({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <form onSubmit={save} className="st-mb24 cctv-wall-settings" aria-busy={!loaded}>
-      <div className="st-sec-title"><LayoutGrid size={15} aria-hidden="true" />Live CCTV wall</div>
-      <div className="st-sec-desc">
+    <form onSubmit={save} className="cctv-wall-settings" aria-busy={!loaded}>
+      <div className="st-sec-desc cctv-wall-desc">
         How the Service board&apos;s Live CCTV view lays cameras out. Cameras always fit the screen; when there are more
         than one page holds, the wall pages through them instead of scrolling.
       </div>
-      <div className="st-divider" />
 
       <div className="st-label" id="cctv-per-page-lbl">Cameras per page</div>
       <div className="cctv-wall-options" role="radiogroup" aria-labelledby="cctv-per-page-lbl">

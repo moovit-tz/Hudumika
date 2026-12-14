@@ -2,7 +2,7 @@ import { getJobCard } from "@/lib/data/job-cards"
 import { getWorkspace } from "@/lib/data/workspace"
 import { notFound } from "next/navigation"
 import { formatDate } from "@/lib/utils"
-import { PrintButton } from "@/app/(dashboard)/dashboard/invoices/[id]/print-button"
+import { PrintButton } from "@/components/print-button"
 import { buildPageMetadata } from "@/lib/seo"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -34,7 +34,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <a href={`/dashboard/jobcards/${id}`} style={{ color: "var(--g-text-muted)", textDecoration: "none", fontSize: 14 }}>← Job Card {job.number}</a>
         </div>
-        <PrintButton />
+        <PrintButton label="Print" />
       </div>
 
       <div id="invoice-print" style={{ maxWidth: 760, margin: "0 auto 40px", background: "white", borderRadius: 12, boxShadow: "0 0 0 1px rgba(0,0,0,0.08)" }}>

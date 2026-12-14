@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useState, useRef, useEffect } from "react"
+import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
@@ -12,8 +13,7 @@ import {
   Check, CheckCircle, ChevronRight, ImageIcon, Upload, Eye, EyeOff, Send, Receipt,
   ToggleLeft, Palette, ExternalLink, Video,
 } from "lucide-react"
-import { CamerasSettings } from "./_cameras-settings"
-import { CctvWallSettings } from "./_cctv-wall-settings"
+import { CctvSettings } from "./_cameras-settings"
 import { TeamCredentials } from "./_team-credentials"
 import type { LucideIcon } from "lucide-react"
 import { Glyph } from "@/components/ui/glyph"
@@ -42,6 +42,69 @@ const SECTIONS: Section[] = [
   { id: "modules",       label: "Modules",               Icon: ToggleLeft,  desc: "Enable store, insurance and finance"   },
   { id: "billing",       label: "Billing & Plan",        Icon: CreditCard,  desc: "Subscription and payment history"      },
 ]
+
+type ModuleKey = "enableMarketplace" | "enableInsurance" | "enableFinance"
+const MODULES: { key: ModuleKey; name: string; icon: string; desc: string; href: string; open: string }[] = [
+  { key: "enableMarketplace", name: "Store / Marketplace", icon: "ShoppingBag", href: "/dashboard/store", open: "Open Store",
+    desc: "Sell spare parts and products. Manage products, categories and orders from a store dashboard." },
+  { key: "enableInsurance", name: "Insurance", icon: "ShieldCheck", href: "/dashboard/insurance", open: "Open Insurance",
+    desc: "Offer motor insurance to your customers. Track policies, premiums and claims in one place." },
+  { key: "enableFinance", name: "Finance & Loans", icon: "Wallet", href: "/dashboard/store/finance", open: "Open Finance",
+    desc: "Offer financing so customers can pay for vehicles, repairs or insurance premiums over time." },
+]
+
+/** Store shipping, returns and terms, edited in a popup; the Modules form saves them. */
+function StoreSettingsPopup({ meta, currency, setM, onClose }: {
+  meta: Meta; currency: string; setM: <K extends keyof Meta>(key: K, val: Meta[K]) => void; onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose])
+  if (typeof document === "undefined") return null
+  return createPortal(
+    <div className="g-modal-backdrop" style={{ zIndex: 1000 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="g-modal stm-modal" role="dialog" aria-modal="true" aria-label="Store settings">
+        <div className="g-modal-header">
+          <div className="g-modal-title">Store settings</div>
+          <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <div className="stm-modal-body">
+          <div className="stm-row">
+            <div className="g-form-group">
+              <label className="g-label" htmlFor="mod-shipping">Shipping</label>
+              <select id="mod-shipping" className="g-select" value={meta.storeShipping} onChange={e => setM("storeShipping", e.target.value as Meta["storeShipping"])}>
+                <option value="free">Always free</option>
+                <option value="flat">Flat rate</option>
+                <option value="pickup">Collection only</option>
+              </select>
+            </div>
+            {meta.storeShipping === "flat" && (
+              <div className="g-form-group">
+                <label className="g-label" htmlFor="mod-ship-rate">Shipping rate ({currency})</label>
+                <NumberInput id="mod-ship-rate" className="g-input" min="0" step="0.01" value={meta.storeShippingRate} onChange={e => setM("storeShippingRate", Number(e.target.value))} />
+              </div>
+            )}
+          </div>
+          <div className="g-form-group">
+            <label className="g-label" htmlFor="mod-return">Return policy</label>
+            <textarea id="mod-return" className="g-textarea" rows={3} value={meta.storeReturnPolicy} onChange={e => setM("storeReturnPolicy", e.target.value)} placeholder="e.g. Returns accepted within 7 days with original receipt." />
+          </div>
+          <div className="g-form-group">
+            <label className="g-label" htmlFor="mod-terms">Terms at checkout</label>
+            <textarea id="mod-terms" className="g-textarea" rows={3} value={meta.storeTerms} onChange={e => setM("storeTerms", e.target.value)} placeholder="Terms that appear at checkout." />
+          </div>
+          <p className="stm-note">Press Save changes on the Modules page to keep these.</p>
+        </div>
+        <div className="g-modal-footer">
+          <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={onClose}>Done</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
 
 function Toggle({ name, checked, onChange, ariaLabel }: {
   name: string; checked: boolean; onChange: (v: boolean) => void; ariaLabel?: string
@@ -212,6 +275,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
   const [meta, setMeta] = useState<Meta>(initialMeta)
   const [error, setError] = useState<{ section: string; message: string } | null>(null)
   const [branding, setBranding] = useState<Branding>(initialBranding)
+  const [storeOpen, setStoreOpen] = useState(false)
 
   // Live preview of the branding choice on this page (saved values apply app-wide on next load).
   useEffect(() => {
@@ -479,89 +543,68 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
 
         {/* ── Modules ── */}
         {active === "modules" && (
-          <form onSubmit={handleSubmit("modules")}>
-            <SectionHeader title="Modules" desc="Enable or disable optional Gulax feature modules. Changes take effect immediately." />
+          <form onSubmit={handleSubmit("modules")} className="stm">
+            <SectionHeader title="Modules" desc="Turn optional Gulax modules on or off. Save to apply." />
 
-            <div className="st-subsec st-mb12">Core Modules</div>
-            <div className="st-modules-grid st-mb28">
-              <div className={`st-module-card${meta.enableMarketplace ? " active" : ""}`}>
-                <div className="st-module-head">
-                  <div className="st-module-icon st-module-icon-blue"><Glyph name="ShoppingBag" size={28} /></div>
-                  <Toggle name="enableMarketplace" checked={meta.enableMarketplace} onChange={v => setM("enableMarketplace", v)} ariaLabel="Enable Store" />
+            <div className="stm-grid">
+              {MODULES.map(mod => {
+                const on = meta[mod.key]
+                return (
+                  <div key={mod.key} className={`stm-card${on ? " is-on" : ""}`}>
+                    <div className="stm-top">
+                      <span className="stm-ic"><Glyph name={mod.icon} size={22} /></span>
+                      <div className="stm-text">
+                        <div className="stm-name">{mod.name}</div>
+                        <div className="stm-desc" title={mod.desc}>{mod.desc}</div>
+                      </div>
+                      <Toggle name={mod.key} checked={on} onChange={v => setM(mod.key, v)} ariaLabel={`Enable ${mod.name}`} />
+                    </div>
+                    <div className="stm-foot">
+                      <span className="stm-state">{on ? "On" : "Off"}</span>
+                      {on && mod.key === "enableMarketplace" && (
+                        <button type="button" className="stm-link" onClick={() => setStoreOpen(true)}>Store settings</button>
+                      )}
+                      {on && <a href={mod.href} className="stm-link">{mod.open} →</a>}
+                    </div>
+                  </div>
+                )
+              })}
+              <div className="stm-card is-on">
+                <div className="stm-top">
+                  <span className="stm-ic"><Glyph name="Layers" size={22} /></span>
+                  <div className="stm-text">
+                    <div className="stm-name">Multi-Industry Operations</div>
+                    <div className="stm-desc">Configure Automotive, Commercial, Marine, Generators &amp; Aviation packs in one workspace.</div>
+                  </div>
                 </div>
-                <div className="st-module-name">Store / Marketplace</div>
-                <div className="st-module-desc">Sell auto spare parts and products. Manage products, categories, and orders from a dedicated store dashboard.</div>
-                {meta.enableMarketplace && (
-                  <a href="/dashboard/store" className="st-module-link">Open Store →</a>
-                )}
-              </div>
-              <div className={`st-module-card${meta.enableInsurance ? " active" : ""}`}>
-                <div className="st-module-head">
-                  <div className="st-module-icon st-module-icon-green"><Glyph name="ShieldCheck" size={28} /></div>
-                  <Toggle name="enableInsurance" checked={meta.enableInsurance} onChange={v => setM("enableInsurance", v)} ariaLabel="Enable Insurance" />
+                <div className="stm-foot">
+                  <span className="stm-state">Active</span>
+                  <a href="/dashboard/industries" className="stm-link">Configure Industries →</a>
                 </div>
-                <div className="st-module-name">Insurance</div>
-                <div className="st-module-desc">Offer motor insurance products to your customers. Track policies, premiums, and claims in one place.</div>
-                {meta.enableInsurance && (
-                  <a href="/dashboard/insurance" className="st-module-link">Open Insurance →</a>
-                )}
-              </div>
-              <div className={`st-module-card${meta.enableFinance ? " active" : ""}`}>
-                <div className="st-module-head">
-                  <div className="st-module-icon st-module-icon-amber"><Glyph name="Wallet" size={28} /></div>
-                  <Toggle name="enableFinance" checked={meta.enableFinance} onChange={v => setM("enableFinance", v)} ariaLabel="Enable Finance" />
-                </div>
-                <div className="st-module-name">Finance & Loans</div>
-                <div className="st-module-desc">Offer financing and loan products to help customers pay for vehicles, repairs, or insurance premiums.</div>
-                {meta.enableFinance && (
-                  <a href="/dashboard/store/finance" className="st-module-link">Open Finance →</a>
-                )}
-              </div>
-              <div className={`st-module-card${meta.enableAnga ? " active" : ""}`}>
-                <div className="st-module-head">
-                  <div className="st-module-icon st-module-icon-cyan"><Glyph name="Plane" size={28} /></div>
-                  <Toggle name="enableAnga" checked={meta.enableAnga} onChange={v => setM("enableAnga", v)} ariaLabel="Enable Aviation industry tools" />
-                </div>
-                <div className="st-module-name">Aviation industry tools</div>
-                <div className="st-module-desc">Extra tools for workspaces that serve aircraft: serialised parts, certificates, AOG cases and consignment. Turn off if you don't work on aircraft.</div>
-                {meta.enableAnga && (
-                  <a href="/dashboard/anga" className="st-module-link">Open Aviation tools →</a>
-                )}
               </div>
             </div>
+            <input type="hidden" name="enableAnga" value="false" />
 
             {meta.enableMarketplace && (
-              <>
-                <div className="st-divider" />
-                <div className="st-subsec st-mb12">Store Settings</div>
-                <div className="st-grid-2 st-mb20">
-                  <div className="g-form-group">
-                    <label className="g-label" htmlFor="mod-shipping">Shipping</label>
-                    <select id="mod-shipping" className="g-select" name="storeShipping" value={meta.storeShipping} onChange={e => setM("storeShipping", e.target.value as Meta["storeShipping"])}>
-                      <option value="free">Always Free</option>
-                      <option value="flat">Flat rate</option>
-                      <option value="pickup">Collection only</option>
-                    </select>
-                  </div>
-                  {meta.storeShipping === "flat" && (
-                    <div className="g-form-group">
-                      <label className="g-label" htmlFor="mod-ship-rate">Shipping Rate ({company.currency})</label>
-                      <NumberInput id="mod-ship-rate" className="g-input" name="storeShippingRate" min="0" step="0.01" value={meta.storeShippingRate} onChange={e => setM("storeShippingRate", Number(e.target.value))} />
-                    </div>
-                  )}
-                  <div className="g-form-group st-full">
-                    <label className="g-label" htmlFor="mod-return">Return Policy</label>
-                    <textarea id="mod-return" className="g-textarea" name="storeReturnPolicy" rows={3} value={meta.storeReturnPolicy} onChange={e => setM("storeReturnPolicy", e.target.value)} placeholder="e.g. Returns accepted within 7 days with original receipt." />
-                  </div>
-                  <div className="g-form-group st-full">
-                    <label className="g-label" htmlFor="mod-terms">Store Terms & Conditions</label>
-                    <textarea id="mod-terms" className="g-textarea" name="storeTerms" rows={3} value={meta.storeTerms} onChange={e => setM("storeTerms", e.target.value)} placeholder="Terms that appear at checkout." />
-                  </div>
-                </div>
-              </>
+              <div className="stm-store">
+                <span className="stm-ic"><Glyph name="ShoppingBag" size={18} /></span>
+                <dl className="stm-facts">
+                  <div><dt>Shipping</dt><dd>{meta.storeShipping === "flat" ? `Flat ${company.currency} ${Number(meta.storeShippingRate || 0).toLocaleString("en-GB")}` : meta.storeShipping === "pickup" ? "Collection only" : "Always free"}</dd></div>
+                  <div><dt>Return policy</dt><dd className={meta.storeReturnPolicy ? "" : "is-missing"} title={meta.storeReturnPolicy || undefined}>{meta.storeReturnPolicy || "Not set"}</dd></div>
+                  <div><dt>Terms at checkout</dt><dd className={meta.storeTerms ? "" : "is-missing"} title={meta.storeTerms || undefined}>{meta.storeTerms || "Not set"}</dd></div>
+                </dl>
+                <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setStoreOpen(true)}>Edit</button>
+                <input type="hidden" name="storeShipping" value={meta.storeShipping} />
+                <input type="hidden" name="storeShippingRate" value={String(meta.storeShippingRate ?? 0)} />
+                <input type="hidden" name="storeReturnPolicy" value={meta.storeReturnPolicy} />
+                <input type="hidden" name="storeTerms" value={meta.storeTerms} />
+              </div>
             )}
             <SaveBar saving={isSaving("modules")} saved={isSaved("modules")} error={error?.section === "modules" ? error.message : null} />
           </form>
+        )}
+        {storeOpen && (
+          <StoreSettingsPopup meta={meta} currency={company.currency} setM={setM} onClose={() => setStoreOpen(false)} />
         )}
 
         {/* ── Branding ── */}
@@ -644,10 +687,7 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
 
         {/* ── CCTV Cameras ── */}
         {active === "cameras" && (
-          <>
-            <CctvWallSettings canEdit={canEdit} />
-            <CamerasSettings canEdit={canEdit} />
-          </>
+          <CctvSettings canEdit={canEdit} />
         )}
 
         {/* ── Billing & Plan ── */}

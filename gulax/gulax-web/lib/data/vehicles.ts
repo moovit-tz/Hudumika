@@ -43,10 +43,52 @@ export async function listVehicles(opts: { q?: string; customerId?: string } = {
   }))
 }
 
+export type YardMovement = {
+  id: string
+  movedAt: string
+  fromCode: string | null
+  toCode: string | null
+  toZone: string | null
+  movedByName: string | null
+  notes: string | null
+}
+
+export type YardVisitSummary = {
+  id: string
+  visitNumber: string
+  branchId: string
+  branchName: string | null
+  spaceCode: string | null
+  spaceZone: string | null
+  spaceType: string | null
+  status: string
+  sizeClass: string | null
+  nextAction: string | null
+  arrivedAt: string | null
+  collectedAt: string | null
+  expectedAt: string | null
+  jobCardId: string | null
+  jobReference: string | null
+  washesTotal: number
+  movements: YardMovement[]
+}
+
+export type SyncedCustomerNote = {
+  id: string
+  title: string | null
+  content: string | null
+  visibility: string
+  authorName: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export type VehicleDetail = {
   vehicle: Vehicle
   customer: { id: string; name: string; phone: string | null; email: string | null } | null
   jobs: { id: string; number: string; status: JobStatus; stage: string; description: string | null; mileageIn: number | null; checkinAt: string }[]
+  yardVisits: YardVisitSummary[]
+  syncedNotes: SyncedCustomerNote[]
 }
 
 export async function getVehicle(id: string): Promise<VehicleDetail | null> {
@@ -55,6 +97,18 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
       vehicle: ApiVehicle
       customer: { id: string; name: string; phone: string | null; email: string | null } | null
       jobCards: { id: string; number: string; status: string; reported_fault: string; received_at: string; invoice_id: string | null; mileage_in?: number | null }[]
+      yardVisits?: {
+        id: string; visit_number: string; branch_id: string; branch_name: string | null
+        space_code: string | null; space_zone: string | null; space_type: string | null
+        status: string; size_class: string | null; next_action: string | null
+        arrived_at: string | null; collected_at: string | null; expected_at: string | null
+        job_card_id: string | null; job_reference: string | null; washes_total?: number
+        movements?: { id: string; moved_at: string; from_code: string | null; to_code: string | null; to_zone: string | null; moved_by_name: string | null; notes: string | null }[]
+      }[]
+      syncedNotes?: {
+        id: string; title: string | null; content: string | null; visibility: string
+        author_name: string | null; created_at: string; updated_at: string
+      }[]
     }>(`/v1/gulax/vehicles/${encodeURIComponent(id)}`)
     return {
       vehicle: toVehicle(res.vehicle),
@@ -62,6 +116,42 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
       jobs: res.jobCards.map(j => ({
         id: j.id, number: j.number, status: uiStatus(j.status, !!j.invoice_id), stage: j.status,
         description: j.reported_fault, mileageIn: j.mileage_in ?? null, checkinAt: j.received_at,
+      })),
+      yardVisits: (res.yardVisits ?? []).map(yv => ({
+        id: yv.id,
+        visitNumber: yv.visit_number,
+        branchId: yv.branch_id,
+        branchName: yv.branch_name,
+        spaceCode: yv.space_code,
+        spaceZone: yv.space_zone,
+        spaceType: yv.space_type,
+        status: yv.status,
+        sizeClass: yv.size_class,
+        nextAction: yv.next_action,
+        arrivedAt: yv.arrived_at,
+        collectedAt: yv.collected_at,
+        expectedAt: yv.expected_at,
+        jobCardId: yv.job_card_id,
+        jobReference: yv.job_reference,
+        washesTotal: Number(yv.washes_total ?? 0),
+        movements: (yv.movements ?? []).map(m => ({
+          id: m.id,
+          movedAt: m.moved_at,
+          fromCode: m.from_code,
+          toCode: m.to_code,
+          toZone: m.to_zone,
+          movedByName: m.moved_by_name,
+          notes: m.notes,
+        })),
+      })),
+      syncedNotes: (res.syncedNotes ?? []).map(n => ({
+        id: n.id,
+        title: n.title,
+        content: n.content,
+        visibility: n.visibility,
+        authorName: n.author_name,
+        createdAt: n.created_at,
+        updatedAt: n.updated_at,
       })),
     }
   } catch (e) {

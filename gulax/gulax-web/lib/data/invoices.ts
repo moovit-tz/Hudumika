@@ -12,7 +12,7 @@ type ApiInvoice = {
   id: string; invoice_number: string; status: string; currency: string; received: number | string
   bill_date: string | null; due_date: string | null; notes: string | null; created_at: string
   customer_id: string | null; tra_status: string | null; tra_rctvnum: string | null; tra_qr_url: string | null
-  work_reference: string; job_card_id: string | null; vehicle_id: string | null
+  work_reference: string; job_card_id: string | null; hire_contract_id?: string | null; vehicle_id: string | null
   registration: string | null; make: string | null; model: string | null
   customer_name: string | null; customer_email: string | null; customer_phone: string | null
   net?: number; tax?: number; total?: number
@@ -21,7 +21,7 @@ type ApiInvoice = {
 export type Invoice = {
   id: string; number: string; status: string; currency: string
   subtotal: number; taxAmount: number; total: number; received: number; balance: number
-  dueDate: Date | null; createdAt: Date; notes: string | null; jobCardId: string | null; workReference: string
+  dueDate: Date | null; createdAt: Date; notes: string | null; jobCardId: string | null; hireContractId: string | null; workReference: string
   customerId: string | null; vehicleId: string | null
   fiscal: { status: string | null; receipt: string | null; qrUrl: string | null }
   customerName: string | null; plate: string | null; vehicleLabel: string | null
@@ -35,7 +35,7 @@ function toInvoice(i: ApiInvoice): Invoice {
     subtotal: Number(i.net ?? 0), taxAmount: Number(i.tax ?? 0), total, received,
     balance: Math.max(0, Math.round((total - received) * 100) / 100),
     dueDate: i.due_date ? new Date(i.due_date) : null, createdAt: new Date(i.created_at), notes: i.notes,
-    jobCardId: i.job_card_id, workReference: i.work_reference,
+    jobCardId: i.job_card_id, hireContractId: i.hire_contract_id ?? null, workReference: i.work_reference,
     customerId: i.customer_id ?? null, vehicleId: i.vehicle_id ?? null,
     fiscal: { status: i.tra_status, receipt: i.tra_rctvnum, qrUrl: i.tra_qr_url },
     customerName: i.customer_name, plate: i.registration,

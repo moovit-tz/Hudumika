@@ -1,0 +1,8 @@
+/* Store dashboard: each stat card opens the list behind its number. */
+a.ec-stat-card.ec-stat-link { display: block; color: inherit; text-decoration: none; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+a.ec-stat-card.ec-stat-link:hover { transform: translateY(-2px); }
+a.ec-stat-card.ec-stat-link:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.ec-stat-link .ec-stat-go { position: absolute; top: 18px; right: 18px; color: var(--g-text-muted); opacity: 0; transform: translateX(-4px); transition: opacity .15s ease, transform .15s ease; }
+.ec-stat-link:hover .ec-stat-go, .ec-stat-link:focus-visible .ec-stat-go { opacity: 1; transform: none; color: var(--g-brand); }
+@media (hover: none) { .ec-stat-link .ec-stat-go { opacity: .7; transform: none; } }
+@media (prefers-reduced-motion: reduce) { a.ec-stat-card.ec-stat-link, .ec-stat-link .ec-stat-go { transition: none; } a.ec-stat-card.ec-stat-link:hover { transform: none; } }

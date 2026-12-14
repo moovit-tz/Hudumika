@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
-import { errorResponse } from "@/lib/hudumika/client"
+import { errorResponse, hudumika } from "@/lib/hudumika/client"
+import { getJobCard } from "@/lib/data/job-cards"
 import { applyOp, type WorkflowOp } from "@/lib/job-workflow"
 import { mutateWorkflow, isUuid } from "@/lib/job-workflow-server"
 
@@ -34,6 +35,23 @@ export async function PATCH(req: Request, { params }: Ctx) {
       }
       return applyOp(current, op)
     })
+    if (op.op === "note") {
+      try {
+        const detail = await getJobCard(id)
+        if (detail?.customer?.id) {
+          const plate = detail.vehicle?.plate ? ` · ${detail.vehicle.plate}` : ""
+          await hudumika.post("/v1/notes", {
+            title: `Job Card ${detail.job.number}${plate}`,
+            content: `[${op.stage.replace(/_/g, " ")}] ${op.text.trim()}`,
+            subjectType: "customer",
+            subjectId: detail.customer.id,
+            visibility: "team",
+          })
+        }
+      } catch {
+        // Note sync to Hudumika is best-effort so local job card notes never fail if Notes access differs.
+      }
+    }
     return NextResponse.json({ workflow: wf })
   } catch (e) {
     const status = (e as { status?: number }).status

@@ -91,6 +91,7 @@ describe('Industry Domains Service Layer (Migrations 621 & 622)', () => {
           'finance_insurance_claims',
           'finance_insurance_policies',
           'finance_job_cards',
+          'finance_industry_work_lines',
           'finance_vehicle_records',
           'finance_progress_measurements',
           'finance_progress_certificates',
@@ -417,7 +418,13 @@ describe('Industry Domains Service Layer (Migrations 621 & 622)', () => {
       expect(c5.status).toBe('ready');
       expect(c5.completed_at).toBeDefined();
 
-      // ready -> delivered
+      // ready -> delivered: not before the job is invoiced
+      await expect(progressJobCard(tenant.tenantId, jobCard.id, 'delivered')).rejects.toThrow('Create the invoice before delivery');
+      // A job whose only work is under warranty has nothing chargeable, so it can be handed over.
+      await withTenant(tenant.tenantId, trx => trx.insertInto('finance_industry_work_lines').values({
+        tenant_id: tenant.tenantId, work_id: work.id, kind: 'service', description: 'Brake pads under warranty', quantity: 1, unit: 'job',
+        rate: 0, cost_rate: 0, billable: false, approved: true, work_date: new Date().toISOString().slice(0, 10), created_by: tenant.userId,
+      } as any).execute())
       const c6 = await progressJobCard(tenant.tenantId, jobCard.id, 'delivered');
       expect(c6.status).toBe('delivered');
       expect(c6.delivered_at).toBeDefined();

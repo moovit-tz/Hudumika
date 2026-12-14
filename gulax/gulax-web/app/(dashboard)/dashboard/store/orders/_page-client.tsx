@@ -48,15 +48,31 @@ const PAY_BADGE: Record<string, [string, string]> = {
 
 function formatMethodLabel(method: string | null) {
   if (!method) return null
+  const low = method.toLowerCase()
   const map: Record<string, string> = {
     cash: "Cash",
     mpesa: "M-Pesa",
+    tigopesa: "Tigo Pesa",
+    airtel: "Airtel Money",
+    hudupay: "HuduPay (Petti)",
+    hudupay_simulated: "HuduPay (Simulated)",
+    petti: "Petti Wallet",
+    payment_link: "Payment Link",
+    stripe: "Stripe",
+    flutterwave: "Flutterwave",
+    paystack: "Paystack",
+    selcom: "Selcom",
+    azampay: "Azam Pay",
     card: "Card",
     bank: "Bank transfer",
     credit: "Store credit",
     mobile_money: "Mobile money",
   }
-  return map[method.toLowerCase()] ?? method.replace(/_/g, " ")
+  if (low.startsWith("gateway:")) {
+    const gw = low.slice(8)
+    return map[gw] ?? `${gw.charAt(0).toUpperCase()}${gw.slice(1)} Link`
+  }
+  return map[low] ?? method.replace(/_/g, " ")
 }
 
 function formatSourceLabel(source: string) {
@@ -269,6 +285,11 @@ export default function OrdersClient({
   const displayCurrency = activeCurrency || currency
   const [orders, setOrders] = useState<StoreOrder[]>(initialOrders)
   const [filter, setFilter] = useState<FilterKey>("all")
+  // A dashboard card can open this page on a tab: /dashboard/store/orders?filter=active
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("filter")
+    if (want && FILTERS.some(f => f.key === want)) setFilter(want as FilterKey)
+  }, [])
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(6)

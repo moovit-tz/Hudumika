@@ -1,0 +1,178 @@
+/* ==========================================================================
+   Marketplace cart drawer: checkout steps that fit the drawer without
+   scrolling. Compact header (back · title · close), a summary strip, a tight
+   form, and payment chosen on the Payment step. Theme tokens only, so it
+   matches Classic / Atmosphere, light / dark. mcd- prefix on top of mkt2-.
+   ========================================================================== */
+
+/* Header: one row, round icon buttons at both ends */
+html .mkt2-drawer.mcd .mcd-head:not(#\#) { gap: 10px; padding: 12px 14px; }
+.mcd-title { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcd-icon-btn {
+  flex-shrink: 0; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; cursor: pointer;
+  color: var(--g-text); background: var(--sk-key-bg, color-mix(in srgb, var(--g-text) 6%, transparent)); box-shadow: var(--sk-key, none);
+}
+.mcd-icon-btn:hover { background: color-mix(in srgb, var(--g-text) 10%, transparent); }
+.mcd-icon-btn:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.mcd-icon-spacer { width: 36px; flex-shrink: 0; }
+html .mkt2-drawer.mcd .mkt2-steps:not(#\#) { padding-top: 10px; padding-bottom: 10px; }
+
+/* A step fills the drawer; nothing inside it scrolls */
+.mcd-step { min-height: 0; }
+.mcd-summary {
+  flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 18px;
+  border-bottom: 1px solid var(--g-border); font-size: 13.5px; color: var(--g-text-muted);
+}
+.mcd-summary strong { font-size: 16px; color: var(--g-text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html .mkt2-drawer.mcd .mcd-form:not(#\#) { flex: 1; min-height: 0; overflow: hidden; padding: 12px 18px; display: flex; flex-direction: column; gap: 10px; }
+html .mkt2-drawer.mcd .mcd-form .g-form-group:not(#\#) { margin: 0; display: grid; gap: 4px; }
+html .mkt2-drawer.mcd .mcd-form .g-label:not(#\#) { margin: 0; font-size: 12.5px; }
+html .mkt2-drawer.mcd .mcd-form .g-input:not(#\#) { height: 42px; }
+.mcd-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.mcd-sec { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--g-text-muted); }
+
+/* Payment methods: compact two-column choice */
+.mcd-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mcd-method {
+  position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 50px; padding: 0 10px; border: 0; border-radius: 12px; cursor: pointer;
+  font: inherit; text-align: left; color: var(--g-text);
+  background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+.mcd-method:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.mcd-method.is-on { box-shadow: var(--sk-raise, none), inset 0 0 0 2px var(--g-brand); }
+.mcd-method:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.mcd-method-ic { flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--g-text-muted); background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent)); }
+.mcd-method.is-on .mcd-method-ic { color: #1a1204; background: var(--g-brand); }
+.mcd-method-txt { min-width: 0; display: flex; flex-direction: column; }
+.mcd-method-txt strong { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcd-method-txt small { font-size: 11px; color: var(--g-text-muted); }
+.mcd-method-tick { position: absolute; top: 6px; right: 7px; color: var(--g-brand); opacity: 0; }
+.mcd-method.is-on .mcd-method-tick { opacity: 1; }
+
+/* Where to pay */
+.mcd-dest { padding: 10px 12px; border-radius: 12px; font-size: 13px; color: var(--g-text); background: var(--sk-well-bg, transparent); box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border)); }
+.mcd-dest.is-plain { display: flex; align-items: center; gap: 8px; color: var(--g-text-muted); }
+.mcd-dest-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12.5px; font-weight: 800; color: var(--g-text); }
+.mcd-dest-head svg { color: var(--g-brand); }
+.mcd-dest dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.mcd-dest dl > div { min-width: 0; }
+.mcd-dest dl .is-full { grid-column: 1 / -1; }
+.mcd-dest dt { font-size: 11px; font-weight: 700; color: var(--g-text-muted); }
+.mcd-dest dd { margin: 1px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.mcd-notice { display: flex; gap: 8px; align-items: flex-start; }
+
+/* Footer */
+html .mkt2-drawer.mcd .mcd-foot:not(#\#) { flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 18px; }
+html .mkt2-drawer.mcd .mcd-go:not(#\#) { width: 100%; height: 46px; justify-content: center; gap: 6px; }
+.mcd-hint { font-size: 12px; color: var(--g-text-muted); text-align: center; }
+
+/* Online payment link & HuduPay additions */
+html .mkt2-drawer.mcd .mcd-pay-form:not(#\#) { overflow-y: auto; }
+.mcd-dest-copy { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--g-text-muted); }
+
+.mcd-done { padding: 16px 18px !important; gap: 10px !important; overflow-y: auto; }
+.mkt2-done-checkmark.is-paid { color: var(--st-green, #16a34a); }
+
+.mcd-paylink-card {
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-brand) 5%, transparent));
+  box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.mcd-paylink-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--g-text);
+}
+.mcd-paylink-head span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+.mcd-paylink-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mcd-paylink-pill.is-wait {
+  background: color-mix(in srgb, var(--g-brand) 16%, transparent);
+  color: var(--g-brand);
+}
+.mcd-paylink-pill.is-paid {
+  background: color-mix(in srgb, #16a34a 15%, transparent);
+  color: #16a34a;
+}
+.mcd-paylink-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--sk-surface, var(--g-card-bg));
+  border: 1px solid var(--g-border);
+}
+.mcd-paylink-url span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--g-text);
+}
+.mcd-copy-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--sk-chip, color-mix(in srgb, var(--g-text) 8%, transparent));
+  color: var(--g-text);
+}
+.mcd-copy-btn:hover { background: color-mix(in srgb, var(--g-text) 14%, transparent); }
+.mcd-paylink-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--g-text-muted); }
+.mcd-paylink-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mcd-paylink-actions .mcd-link-open {
+  flex: 1 1 130px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 13px;
+}
+.mcd-paylink-actions button {
+  flex: 1 1 120px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.mcd-spin { animation: mcd-rot 1s linear infinite; }
+@keyframes mcd-rot { to { transform: rotate(360deg); } }
+
+@media (max-height: 640px) {
+  html .mkt2-drawer.mcd .mcd-form .g-input:not(#\#) { height: 38px; }
+  .mcd-method { height: 44px; }
+  .mcd-sec { display: none; }
+}
+@media (max-width: 420px) {
+  .mcd-row { grid-template-columns: minmax(0, 1fr); }
+}

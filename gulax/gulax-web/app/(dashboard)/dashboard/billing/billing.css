@@ -585,7 +585,7 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
 }
 
@@ -625,6 +625,7 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  flex: 1 1 auto;
 }
 
 .bl-chr-mod-tile {

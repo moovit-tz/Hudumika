@@ -380,7 +380,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async (trx) => {
       if (role === 'CUSTOMER') {
         const res = await sql<any>`
-          SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
+          SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull, a.current_meter AS asset_meter, a.meter_type AS asset_meter_unit,
                  loc.name AS branch_name, puser.name AS assigned_provider_name
           FROM gulax_service_bookings b
           JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
@@ -397,7 +397,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
       if (role === 'FLEET_REP') {
         const res = await sql<any>`
-          SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
+          SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull, a.current_meter AS asset_meter, a.meter_type AS asset_meter_unit,
                  loc.name AS branch_name, puser.name AS assigned_provider_name
           FROM gulax_service_bookings b
           JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
@@ -422,7 +422,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
 
       if (role === 'CONTRACTOR' || role === 'INDEPENDENT_FUNDI') {
         const res = await sql<any>`
-          SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
+          SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull, a.current_meter AS asset_meter, a.meter_type AS asset_meter_unit,
                  c.name AS customer_name, c.phone AS customer_phone, loc.name AS branch_name,
                  puser.name AS assigned_provider_name
           FROM gulax_service_bookings b
@@ -445,7 +445,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       }
 
       const res = await sql<any>`
-        SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull,
+        SELECT b.*, a.name AS asset_name, a.permanent_code, a.registration_or_hull, a.current_meter AS asset_meter, a.meter_type AS asset_meter_unit,
                c.name AS customer_name, c.phone AS customer_phone,
                loc.name AS branch_name, puser.name AS assigned_provider_name
         FROM gulax_service_bookings b
@@ -1259,6 +1259,20 @@ export async function bookingsRoutes(server: FastifyInstance) {
       const meterReading = body.meter_reading ?? Number(a.rows[0].current_meter ?? 0);
       const meterUnit = body.meter_unit ?? a.rows[0].meter_type;
 
+      // The card is headed by the workshop (this workspace), and names the technician who did the
+      // work (the booking's assigned provider) separately from whoever signs it off.
+      const ws = await sql<any>`SELECT name FROM tenants WHERE id = ${tenantId}::uuid`.execute(trx);
+      const providerName = body.provider_name ?? ws.rows[0]?.name ?? request.gulaxUser.name ?? request.gulaxUser.email ?? 'Service provider';
+      let technicianName: string | null = typeof body.template_snapshot.technician_name === 'string' ? body.template_snapshot.technician_name : null;
+      if (!technicianName && body.booking_id) {
+        const t = await sql<any>`
+          SELECT u.name FROM gulax_service_bookings b JOIN users u ON u.id = b.assigned_provider_id
+          WHERE b.tenant_id = ${tenantId}::uuid AND b.id = ${body.booking_id}::uuid
+        `.execute(trx);
+        technicianName = t.rows[0]?.name ?? null;
+      }
+      const snapshot = { ...body.template_snapshot, technician_name: technicianName ?? actorName };
+
       const ins = await sql<any>`
         INSERT INTO gulax_digital_service_cards (
           tenant_id, card_number, asset_id, customer_id, booking_id, job_card_id,
@@ -1269,11 +1283,11 @@ export async function bookingsRoutes(server: FastifyInstance) {
           ${tenantId}::uuid, ${cardNumber}, ${body.asset_id}::uuid,
           ${body.customer_id ?? a.rows[0].owner_customer_id ?? null}::uuid,
           ${body.booking_id ?? null}::uuid, ${body.job_card_id ?? null}::uuid,
-          ${body.provider_name ?? (request.gulaxUser.name || request.gulaxUser.email || "Service provider")}, ${actorId}::uuid,
+          ${providerName}, ${actorId}::uuid,
           ${body.service_date ?? new Date().toISOString()}::timestamptz,
           ${meterReading},
           ${meterUnit},
-          ${JSON.stringify(body.template_snapshot)}::jsonb,
+          ${JSON.stringify(snapshot)}::jsonb,
           ${JSON.stringify(body.components_serviced)}::jsonb,
           ${JSON.stringify(body.parts_fitted)}::jsonb,
           ${body.findings ?? null},
@@ -1410,7 +1424,7 @@ export async function bookingsRoutes(server: FastifyInstance) {
       }
 
       const assets = await sql<any>`
-        SELECT id, permanent_code, name, asset_class, industry_key, registration_or_hull,
+        SELECT id, permanent_code, owner_customer_id, name, asset_class, industry_key, registration_or_hull,
                serial_or_vin, make, model, model_year, meter_type, current_meter, last_meter_at, status
         FROM gulax_assets
         WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${assetIds}::uuid[])

@@ -34,7 +34,8 @@ export async function createIndustryWork(tenantId: string, actorId: string, inpu
   });
 }
 /** Billing locks the parent row, which also serializes additions and approvals. */
-export async function prepareIndustryBilling(trx: Transaction<Database>, tenantId: string, id: string) {
+/** allowEmpty: the caller has other lines to bill (a job card's yard parking and washes), so no work lines is fine. */
+export async function prepareIndustryBilling(trx: Transaction<Database>, tenantId: string, id: string, opts: { allowEmpty?: boolean } = {}) {
   const work = await getIndustryWork(trx, tenantId, id, true);
   if (!['active', 'completed'].includes(work.status)) throw new IndustryWorkError('Activate the work before billing.');
   const pendingProduction = await trx.selectFrom('finance_production_orders').select('id').where('tenant_id', '=', tenantId).where('work_id', '=', id).where('status', '!=', 'completed').executeTakeFirst();
@@ -42,7 +43,7 @@ export async function prepareIndustryBilling(trx: Transaction<Database>, tenantI
   const lines = await trx.selectFrom('finance_industry_work_lines').selectAll()
     .where('tenant_id', '=', tenantId).where('work_id', '=', id)
     .where('approved', '=', true).where('billable', '=', true).where('invoice_id', 'is', null).execute();
-  if (!lines.length) throw new IndustryWorkError('No approved, unbilled lines are available.');
+  if (!lines.length && !opts.allowEmpty) throw new IndustryWorkError('No approved, unbilled lines are available.');
   if (lines.some(line => Number(line.rate) <= 0)) throw new IndustryWorkError('Billable lines need a positive rate.');
   const customer = await trx.selectFrom('customers').select(['id', 'name']).where('tenant_id', '=', tenantId).where('id', '=', work.customer_id).executeTakeFirst();
   if (!customer) throw new IndustryWorkError('The linked customer is unavailable.', 400);
@@ -51,10 +52,30 @@ export async function prepareIndustryBilling(trx: Transaction<Database>, tenantI
     currency: work.currency, line_group: work.reference,
   })) };
 }
+/**
+ * A job is invoiced before it's handed over: every chargeable line must be on an invoice, and the job
+ * must have one. The one exception is a job with lines where nothing is chargeable (all warranty /
+ * goodwill), which has no invoice to raise.
+ */
+export async function assertInvoicedForDelivery(trx: Transaction<Database>, tenantId: string, workId: string) {
+  const unbilled = await trx.selectFrom('finance_industry_work_lines').select('id')
+    .where('tenant_id', '=', tenantId).where('work_id', '=', workId)
+    .where('billable', '=', true).where('invoice_id', 'is', null).executeTakeFirst();
+  if (unbilled) throw new IndustryWorkError('Create the invoice before delivery: some labour or parts on this job are not invoiced yet.');
+  const work = await trx.selectFrom('finance_industry_work').select('invoice_id')
+    .where('tenant_id', '=', tenantId).where('id', '=', workId).executeTakeFirst();
+  if (work?.invoice_id) return;
+  const anyLine = await trx.selectFrom('finance_industry_work_lines').select('id')
+    .where('tenant_id', '=', tenantId).where('work_id', '=', workId).executeTakeFirst();
+  if (!anyLine) throw new IndustryWorkError('Create the invoice before delivery: add the labour and parts done on this job, then invoice it.');
+  // Lines exist and none is chargeable: warranty or goodwill work, nothing to invoice.
+}
 export async function attachIndustryInvoice(trx: Transaction<Database>, tenantId: string, workId: string, lineIds: string[], invoiceId: string) {
   await trx.updateTable('sales_invoices').set({ industry_work_id: workId }).where('tenant_id', '=', tenantId).where('id', '=', invoiceId).execute();
-  await trx.updateTable('finance_industry_work_lines').set({ invoice_id: invoiceId })
-    .where('tenant_id', '=', tenantId).where('work_id', '=', workId).where('id', 'in', lineIds).where('invoice_id', 'is', null).execute();
+  if (lineIds.length) {
+    await trx.updateTable('finance_industry_work_lines').set({ invoice_id: invoiceId })
+      .where('tenant_id', '=', tenantId).where('work_id', '=', workId).where('id', 'in', lineIds).where('invoice_id', 'is', null).execute();
+  }
   await trx.updateTable('finance_industry_work').set({ invoice_id: invoiceId, updated_at: new Date() })
     .where('tenant_id', '=', tenantId).where('id', '=', workId).execute();
 }

@@ -6831,10 +6831,12 @@ export interface Database {
     created_by: string; created_at: Generated<Date>;
   };
   finance_stock_allocations: {
-    id: Generated<string>; tenant_id: string; work_id: string; item_id: string; location_id: string;
+    id: Generated<string>; tenant_id: string; work_id: string | null; item_id: string; location_id: string;
     batch: string; quantity: number; dispatched_quantity: Generated<number>; released: Generated<boolean>;
     quality_hold: Generated<boolean>;
     created_by: string; created_at: Generated<Date>;
+    /** Migration 1016: a store order reserving stock until its payment is verified (work_id is then null). */
+    store_order_id: ColumnType<string | null, string | null | undefined, string | null>;
   };
   finance_production_orders: {
     id: Generated<string>; tenant_id: string; work_id: string; output_item_id: string;
@@ -8790,6 +8792,8 @@ export interface Database {
     id: Generated<string>; tenant_id: string; order_id: string; product_id: string | null; service_catalog_id: string | null; inventory_item_id: string | null;
     name: string; quantity: number | string; unit_price: number | string; invoice_line_id: string | null;
     issue_movement_id: string | number | null; return_movement_id: string | number | null; created_at: Generated<Date>;
+    /** Migration 1016: the reservation holding this line until payment is verified. */
+    reservation_id: ColumnType<string | null, string | null | undefined, string | null>;
   };
   gulax_estimates: {
     id: Generated<string>; tenant_id: string; estimate_number: string;

@@ -243,7 +243,7 @@ html[data-gulax-skin="atmosphere"] {
   --g-icon-tile: var(--am-accent-wash);
   --g-icon-ink: var(--am-accent-text);
 
-  --row-mint: #e6f2ec;
+  --row-mint: #efedea; /* neutral stone: no green in Gulax */
   --row-blue: #e5eef7;
   --row-lilac: #ebe9f4;
   --row-peach: #f8ebe3;
@@ -294,7 +294,7 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] {
   --g-focus: 0 0 0 3px #ff6a1f8c;
   --g-brand-ink: #1f2733;
 
-  --row-mint: #3fae7e14;
+  --row-mint: #ffffff0d; /* neutral: no green in Gulax */
   --row-blue: #5bb8ff12;
   --row-lilac: #9b8cff12;
   --row-peach: #ff6a1f12;

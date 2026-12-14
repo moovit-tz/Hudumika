@@ -15,8 +15,8 @@ export const metadata = buildPageMetadata({
   index: false,
 })
 
-export default async function YardPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
-  const { branch } = await searchParams
+export default async function YardPage({ searchParams }: { searchParams: Promise<{ branch?: string; plate?: string; vehicleId?: string; jobId?: string }> }) {
+  const { branch, plate, vehicleId, jobId } = await searchParams
   const session = await auth()
   const isManager = !!session && can(session.user.role, "manage:settings")
   const branches = await listBranches()
@@ -59,6 +59,9 @@ export default async function YardPage({ searchParams }: { searchParams: Promise
           tariffs={tariffs}
           washServices={washServices}
           isManager={isManager}
+          initialPlate={plate}
+          initialVehicleId={vehicleId}
+          initialJobId={jobId}
         />
       </main>
     </>

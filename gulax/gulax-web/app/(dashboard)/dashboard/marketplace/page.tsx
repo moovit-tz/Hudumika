@@ -27,7 +27,7 @@ export default async function MarketplacePage() {
   const seller = ws?.company?.name ?? null
 
   const products: ShopProduct[] = rows.map(r => ({
-    id: r.id, name: r.name, shortDesc: r.shortDesc, sku: r.sku, brand: r.brand, category: r.categoryName, categoryId: r.categoryId,
+    id: r.id, name: r.name, shortDesc: r.shortDesc, description: r.description, sku: r.sku, brand: r.brand, category: r.categoryName, categoryId: r.categoryId,
     price: r.price, comparePrice: r.comparePrice, stock: r.stock, unit: r.unit, thumbnail: r.thumbnail, images: r.images,
     tags: r.tags, meta: r.meta, supplierName: seller, isFeatured: r.isFeatured,
   }))
@@ -45,20 +45,16 @@ export default async function MarketplacePage() {
 
   return (
     <>
-      <Header title="Parts Marketplace" />
-      <main className="g-main">
-        <div className="jc-page-head">
-          <div className="jc-page-head-inner">
-            <h2 className="jc-page-title">Parts <span className="jc-page-title-accent">Marketplace</span>.</h2>
-            <p className="jc-page-sub">
-              {products.length} product{products.length !== 1 ? "s" : ""} · {categories.length} categor{categories.length !== 1 ? "ies" : "y"}
-            </p>
-          </div>
-          <div className="jc-page-actions">
-            <Link href="/dashboard/store/pos" className="g-btn g-btn-primary"><CreditCard size={15} /> Point of sale</Link>
-          </div>
-        </div>
-
+      <Header
+        title="Parts Marketplace"
+        badge={`${products.length} product${products.length !== 1 ? "s" : ""}`}
+        actions={
+          <Link href="/dashboard/store/pos" className="g-btn g-btn-primary">
+            <CreditCard size={15} /> Point of sale
+          </Link>
+        }
+      />
+      <main className="g-main mktv-main">
         {products.length === 0 ? (
           <div className="g-card">
             <div className="g-empty">
@@ -75,7 +71,7 @@ export default async function MarketplacePage() {
         ) : (
           <>
             <ShopClient products={products} categories={categories} currency={currency} />
-            <CartDrawer currency={currency} buyerName={session?.user?.name ?? ""} />
+            <CartDrawer currency={currency} buyerName={session?.user?.name ?? ""} hideFab />
           </>
         )}
       </main>

@@ -83,6 +83,8 @@ export async function listJobCards(opts: { status?: HudumikaStage[]; vehicleId?:
 export type JobItem = {
   id: string; type: "labour" | "part" | "sublet" | "other"; description: string
   quantity: number; unitPrice: number; total: number; approved: boolean; invoiced: boolean
+  /** False for warranty / goodwill work that is never charged to the customer. */
+  billable: boolean
 }
 
 export type JobCardDetail = {
@@ -100,7 +102,7 @@ export async function getJobCard(id: string): Promise<JobCardDetail | null> {
       jobCard: ApiJobCard
       vehicle: Parameters<typeof toVehicle>[0] | null
       customer: JobCardDetail["customer"]
-      items: { id: string; type: JobItem["type"]; description: string; quantity: number; unit_price: number; total: number; approved: boolean; invoice_id: string | null }[]
+      items: { id: string; type: JobItem["type"]; description: string; quantity: number; unit_price: number; total: number; approved: boolean; billable?: boolean; invoice_id: string | null }[]
       totals: JobCardDetail["totals"]
       invoice: { id: string; invoice_number: string; status: string; currency: string } | null
     }>(`/v1/gulax/job-cards/${encodeURIComponent(id)}`)
@@ -108,7 +110,7 @@ export async function getJobCard(id: string): Promise<JobCardDetail | null> {
       job: { ...toJobCard(res.jobCard), estimatedCost: res.totals.total },
       vehicle: res.vehicle ? toVehicle(res.vehicle) : null,
       customer: res.customer,
-      items: res.items.map(i => ({ id: i.id, type: i.type, description: i.description, quantity: i.quantity, unitPrice: i.unit_price, total: i.total, approved: i.approved, invoiced: !!i.invoice_id })),
+      items: res.items.map(i => ({ id: i.id, type: i.type, description: i.description, quantity: i.quantity, unitPrice: i.unit_price, total: i.total, approved: i.approved, invoiced: !!i.invoice_id, billable: i.billable !== false })),
       totals: res.totals,
       invoice: res.invoice ? { id: res.invoice.id, number: res.invoice.invoice_number, status: res.invoice.status, currency: res.invoice.currency } : null,
     }

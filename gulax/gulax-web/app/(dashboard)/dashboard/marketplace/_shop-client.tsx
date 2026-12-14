@@ -1,19 +1,21 @@
 "use client"
 
-import { useState, useMemo, useCallback } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import {
-  Search, X, SlidersHorizontal, Star, ShoppingCart, Package,
-  Tag, ChevronDown, ChevronUp, CheckSquare, Square, TrendingDown,
+  Check, ChevronLeft, ChevronRight, ExternalLink, Minus, Package, Plus,
+  Search, ShieldCheck, ShoppingCart, SlidersHorizontal, Star, Tag, X,
 } from "lucide-react"
 import { useCart } from "@/lib/use-cart"
-import { Glyph } from "@/components/ui/glyph"
 import { NumberInput } from "@/components/ui/number-input"
+import "./marketplace.css"
 
 export type ShopProduct = {
   id: string
   name: string
   shortDesc: string | null
+  description?: string | null
   sku: string | null
   brand: string | null
   category: string | null
@@ -32,9 +34,12 @@ export type ShopProduct = {
 
 export type ShopCategory = { id: string; name: string; count: number }
 
+const PAGE_SIZE = 8
+
 function parseTags(raw: string): string[] {
   try { return JSON.parse(raw) as string[] } catch { return [] }
 }
+
 function parseMeta(raw: string) {
   try { return JSON.parse(raw) as Record<string, unknown> } catch { return {} }
 }
@@ -43,91 +48,105 @@ function pct(price: number, compare: number) {
   return Math.round(100 - (price / compare) * 100)
 }
 
-function ProductCard({ p, fmt }: { p: ShopProduct; fmt: (n: number) => string }) {
+function openCartDrawer() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("gulax:open-cart"))
+  }
+}
+
+function ProductCard({ p, fmt, onOpen }: {
+  p: ShopProduct
+  fmt: (n: number) => string
+  onOpen: (p: ShopProduct) => void
+}) {
   const { add, cart } = useCart()
   const [imgErr, setImgErr] = useState(false)
   const inCart = cart.find(c => c.id === p.id)
   const soldOut = p.stock !== null && p.stock === 0
   const discount = p.comparePrice && p.comparePrice > p.price ? pct(p.price, p.comparePrice) : null
   const meta = parseMeta(p.meta)
+  const hasPhoto = Boolean(p.thumbnail && !imgErr)
 
   function addToCart(e: React.MouseEvent) {
-    e.preventDefault(); e.stopPropagation()
+    e.stopPropagation()
     if (soldOut) return
-    add({ id: p.id, name: p.name, brand: p.brand, sku: p.sku, price: p.price, thumbnail: p.thumbnail, unit: p.unit, stock: p.stock, supplierName: p.supplierName, category: p.category })
+    add({
+      id: p.id, name: p.name, brand: p.brand, sku: p.sku, price: p.price,
+      thumbnail: p.thumbnail, unit: p.unit, stock: p.stock, supplierName: p.supplierName, category: p.category,
+    })
   }
 
   return (
-    <Link href={`/dashboard/marketplace/${p.id}`} className="mkt2-card">
-      <div className="mkt2-card-img-wrap">
-        {p.thumbnail && !imgErr
-          ? <img src={p.thumbnail} alt={p.name} className="mkt2-card-img" onError={() => setImgErr(true)} />
-          : <div className="mkt2-card-img-placeholder"><Package size={40} /></div>
-        }
-        {discount && <span className="mkt2-discount-badge">−{discount}%</span>}
-        {p.isFeatured && <span className="mkt2-featured-badge"><Star size={9} /> Featured</span>}
-        {soldOut && <div className="mkt2-soldout-overlay">Out of Stock</div>}
-        {inCart && <span className="mkt2-in-cart-badge">In Cart ✓</span>}
-      </div>
-
-      <div className="mkt2-card-body">
-        {p.brand && <div className="mkt2-card-brand">{p.brand}</div>}
-        <div className="mkt2-card-name">{p.name}</div>
-        {p.shortDesc && <div className="mkt2-card-desc">{p.shortDesc.slice(0, 72)}{p.shortDesc.length > 72 ? "…" : ""}</div>}
-
-        <div className="mkt2-card-specs">
-          {p.sku && <span className="mkt2-spec-tag"><Tag size={9} /> {p.sku}</span>}
-          {p.stock !== null && p.stock > 0 && p.stock <= 5 && <span className="mkt2-low-stock-tag">Only {p.stock} left</span>}
-          {typeof meta.warranty === "string" && <span className="mkt2-warranty-tag"><Glyph name="ShieldCheck" size={13} /> {meta.warranty}</span>}
+    <article className="mktv-card">
+      <button type="button" className="mktv-card-open" onClick={() => onOpen(p)} aria-label={`Inspect ${p.name}`}>
+        <div className={`mktv-card-top ${hasPhoto ? "has-img" : "no-img"}`}>
+          {hasPhoto ? (
+            <div className="mktv-card-photo-box">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.thumbnail!} alt={p.name} className="mktv-card-img" onError={() => setImgErr(true)} />
+              <div className="mktv-top-badges">
+                {discount && <span className="mktv-badge is-disc">−{discount}%</span>}
+                {p.isFeatured && <span className="mktv-badge is-feat"><Star size={9} aria-hidden="true" /> Featured</span>}
+                {soldOut && <span className="mktv-badge is-sold">Sold out</span>}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mktv-card-brand-row">
+                <span className="mktv-card-ic" aria-hidden="true"><Package size={14} /></span>
+                <span className="mktv-brand-txt">{p.brand || p.category || "Auto Part"}</span>
+              </div>
+              <div className="mktv-top-badges">
+                {discount && <span className="mktv-badge is-disc">−{discount}%</span>}
+                {p.isFeatured && <span className="mktv-badge is-feat"><Star size={9} aria-hidden="true" /> Featured</span>}
+                {soldOut && <span className="mktv-badge is-sold">Sold out</span>}
+              </div>
+            </>
+          )}
         </div>
 
-        <div className="mkt2-card-price-row">
-          <div>
-            <span className="mkt2-price">{fmt(p.price)}</span>
-            {p.comparePrice && <span className="mkt2-old-price">{fmt(p.comparePrice)}</span>}
+        <div className="mktv-card-body">
+          {hasPhoto && (p.brand || p.category) && (
+            <div className="mktv-card-cat">{[p.brand, p.category].filter(Boolean).join(" · ")}</div>
+          )}
+          {!hasPhoto && p.category && p.brand && (
+            <div className="mktv-card-cat">{p.category}</div>
+          )}
+          <div className="mktv-card-name">{p.name}</div>
+          {(p.shortDesc || p.description) && (
+            <div className="mktv-card-desc">{p.shortDesc ?? p.description}</div>
+          )}
+          <div className="mktv-card-tags">
+            {p.sku && <span className="mktv-tag"><Tag size={9} aria-hidden="true" /> {p.sku}</span>}
+            {p.stock !== null && p.stock > 0 && p.stock <= 5 && (
+              <span className="mktv-tag is-low">Only {p.stock} left</span>
+            )}
+            {typeof meta.warranty === "string" && (
+              <span className="mktv-tag is-warr"><ShieldCheck size={10} aria-hidden="true" /> {meta.warranty}</span>
+            )}
           </div>
-          <button
-            type="button"
-            className={`mkt2-add-btn ${soldOut ? "mkt2-add-btn-disabled" : inCart ? "mkt2-add-btn-active" : ""}`}
-            onClick={addToCart}
-            disabled={soldOut}
-            aria-label={soldOut ? "Out of stock" : "Add to cart"}
-          >
-            <ShoppingCart size={13} />
-            {soldOut ? "Sold Out" : inCart ? "Added" : "Add"}
-          </button>
         </div>
-      </div>
-    </Link>
-  )
-}
-
-function PriceSlider({ min, max, value, onChange }: { min: number; max: number; value: [number, number]; onChange: (v: [number, number]) => void }) {
-  const fmt = (n: number) => n.toLocaleString()
-  return (
-    <div className="mkt2-price-range">
-      <div className="mkt2-price-inputs">
-        <NumberInput className="mkt2-price-input" value={value[0]} min={min} max={value[1] - 1}
-          onChange={e => onChange([Math.max(min, Number(e.target.value)), value[1]])} />
-        <span>—</span>
-        <NumberInput className="mkt2-price-input" value={value[1]} min={value[0] + 1} max={max}
-          onChange={e => onChange([value[0], Math.min(max, Number(e.target.value))])} />
-      </div>
-      <div className="mkt2-price-display">{fmt(value[0])} — {fmt(value[1])}</div>
-    </div>
-  )
-}
-
-function SidebarSection({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen)
-  return (
-    <div className="mkt2-sb-section">
-      <button type="button" className="mkt2-sb-heading" onClick={() => setOpen(!open)}>
-        {title}
-        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button>
-      {open && <div className="mkt2-sb-body">{children}</div>}
-    </div>
+
+      <div className="mktv-card-foot">
+        <div className="mktv-price-col">
+          <span className="mktv-price">{fmt(p.price)}</span>
+          {p.comparePrice && p.comparePrice > p.price && (
+            <span className="mktv-old-price">{fmt(p.comparePrice)}</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className={`g-btn g-btn-sm mktv-add-btn ${inCart ? "g-btn-outline" : "g-btn-primary"}`}
+          onClick={addToCart}
+          disabled={soldOut}
+          aria-label={soldOut ? `${p.name} out of stock` : `Add ${p.name} to cart`}
+        >
+          {inCart ? <Check size={13} /> : <ShoppingCart size={13} />}
+          {soldOut ? "Sold out" : inCart ? `In cart (${inCart.qty})` : "Add"}
+        </button>
+      </div>
+    </article>
   )
 }
 
@@ -140,9 +159,12 @@ export function ShopClient({
   categories: ShopCategory[]
   currency: string
 }) {
-  const fmt = useCallback((n: number) => new Intl.NumberFormat("en-KE", {
-    style: "currency", currency: currency || "TZS", maximumFractionDigits: 0,
-  }).format(n), [currency])
+  const fmt = useMemo(
+    () => (n: number) => new Intl.NumberFormat("en-KE", {
+      style: "currency", currency: currency || "TZS", maximumFractionDigits: 0,
+    }).format(n),
+    [currency],
+  )
 
   const maxPrice = Math.max(...products.map(p => p.price), 100000)
   const allBrands = useMemo(() => {
@@ -151,183 +173,443 @@ export function ShopClient({
     return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 16)
   }, [products])
 
-  const [query, setQuery]           = useState("")
-  const [selCats, setSelCats]       = useState<string[]>([])
-  const [selBrands, setSelBrands]   = useState<string[]>([])
+  const [query, setQuery] = useState("")
+  const [selCats, setSelCats] = useState<string[]>([])
+  const [selBrands, setSelBrands] = useState<string[]>([])
   const [priceRange, setPriceRange] = useState<[number, number]>([0, maxPrice])
   const [inStockOnly, setInStockOnly] = useState(false)
-  const [sort, setSort]             = useState<"featured" | "price-asc" | "price-desc" | "name">("featured")
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
-  const { count } = useCart()
+  const [sort, setSort] = useState<"featured" | "price-asc" | "price-desc" | "name">("featured")
+  const [page, setPage] = useState(0)
+
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [selected, setSelected] = useState<ShopProduct | null>(null)
+  const [modalQty, setModalQty] = useState(1)
+
+  const { add, cart, count, total } = useCart()
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFiltersOpen(false)
+        setSelected(null)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase()
+    const q = query.trim().toLowerCase()
     let list = products.filter(p => {
-      const matchQ = !q || p.name.toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q) || (p.brand ?? "").toLowerCase().includes(q) || parseTags(p.tags).some(t => t.toLowerCase().includes(q))
+      const matchQ = !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.sku ?? "").toLowerCase().includes(q) ||
+        (p.brand ?? "").toLowerCase().includes(q) ||
+        parseTags(p.tags).some(t => t.toLowerCase().includes(q))
       const matchC = selCats.length === 0 || (p.categoryId !== null && selCats.includes(p.categoryId))
       const matchB = selBrands.length === 0 || (p.brand !== null && selBrands.includes(p.brand))
       const matchP = p.price >= priceRange[0] && p.price <= priceRange[1]
       const matchS = !inStockOnly || (p.stock === null || p.stock > 0)
       return matchQ && matchC && matchB && matchP && matchS
     })
-    if (sort === "price-asc")  list = [...list].sort((a, b) => a.price - b.price)
+    if (sort === "price-asc") list = [...list].sort((a, b) => a.price - b.price)
     if (sort === "price-desc") list = [...list].sort((a, b) => b.price - a.price)
-    if (sort === "name")       list = [...list].sort((a, b) => a.name.localeCompare(b.name))
-    if (sort === "featured")   list = [...list].sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0))
+    if (sort === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name))
+    if (sort === "featured") list = [...list].sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0))
     return list
   }, [products, query, selCats, selBrands, priceRange, inStockOnly, sort])
 
-  const hasFilters = selCats.length > 0 || selBrands.length > 0 || priceRange[0] > 0 || priceRange[1] < maxPrice || inStockOnly || query
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safePage = Math.min(page, pageCount - 1)
+  const pageItems = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
+
+  const filterBadgeCount =
+    selCats.length + selBrands.length + (inStockOnly ? 1 : 0) + (priceRange[0] > 0 || priceRange[1] < maxPrice ? 1 : 0)
+  const hasFilters = filterBadgeCount > 0 || Boolean(query.trim())
 
   function clearAll() {
-    setQuery(""); setSelCats([]); setSelBrands([]); setPriceRange([0, maxPrice]); setInStockOnly(false)
+    setQuery("")
+    setSelCats([])
+    setSelBrands([])
+    setPriceRange([0, maxPrice])
+    setInStockOnly(false)
+    setPage(0)
   }
 
   function toggleCat(id: string) {
-    setSelCats(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
+    setSelCats(prev => (prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]))
+    setPage(0)
   }
+
   function toggleBrand(b: string) {
-    setSelBrands(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b])
+    setSelBrands(prev => (prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b]))
+    setPage(0)
   }
 
-  const sidebar = (
-    <aside className="mkt2-sidebar">
-      {/* Search */}
-      <div className="mkt2-sb-section mkt2-sb-search">
-        <div className="mkt2-search-wrap">
-          <Search size={14} className="mkt2-search-icon" />
-          <input className="mkt2-search" placeholder="Search parts, brand, SKU…" value={query} onChange={e => setQuery(e.target.value)} />
-          {query && <button type="button" className="mkt2-search-clear" onClick={() => setQuery("")} aria-label="Clear"><X size={12} /></button>}
-        </div>
-      </div>
+  function openProduct(p: ShopProduct) {
+    setModalQty(1)
+    setSelected(p)
+  }
 
-      {hasFilters && (
-        <div className="mkt2-sb-section">
-          <button type="button" className="mkt2-clear-filters" onClick={clearAll}>
-            <X size={12} /> Clear all filters
-          </button>
-        </div>
-      )}
+  const singleCatValue = selCats.length === 1 ? selCats[0] : selCats.length === 0 ? "" : "__multi__"
 
-      {/* Categories */}
-      <SidebarSection title="Category">
-        {categories.map(c => {
-          const active = selCats.includes(c.id)
+  const modalPortal = typeof document !== "undefined" && (filtersOpen || selected)
+    ? createPortal(
+      <>
+        {filtersOpen && (
+          <div className="g-modal-backdrop" style={{ zIndex: 1100 }} onMouseDown={e => { if (e.target === e.currentTarget) setFiltersOpen(false) }}>
+            <div className="g-modal mktv-modal" role="dialog" aria-modal="true" aria-label="Marketplace filters">
+              <div className="g-modal-header">
+                <div className="g-modal-title"><SlidersHorizontal size={16} /> Filter Parts Catalogue</div>
+                <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setFiltersOpen(false)} aria-label="Close filters">
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="mktv-modal-body">
+                <div>
+                  <div className="mktv-fsec-title">Categories</div>
+                  <div className="mktv-fgrid">
+                    {categories.map(c => {
+                      const on = selCats.includes(c.id)
+                      return (
+                        <button key={c.id} type="button" className={`mktv-fchip${on ? " is-on" : ""}`} onClick={() => toggleCat(c.id)}>
+                          <span>{c.name}</span>
+                          <small>{c.count}</small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {allBrands.length > 0 && (
+                  <div>
+                    <div className="mktv-fsec-title">Brands</div>
+                    <div className="mktv-fgrid">
+                      {allBrands.map(([brand, cnt]) => {
+                        const on = selBrands.includes(brand)
+                        return (
+                          <button key={brand} type="button" className={`mktv-fchip${on ? " is-on" : ""}`} onClick={() => toggleBrand(brand)}>
+                            <span>{brand}</span>
+                            <small>{cnt}</small>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="mktv-fsec-title">Price range ({currency})</div>
+                  <div className="mktv-price-row">
+                    <NumberInput
+                      className="g-input"
+                      aria-label="Minimum price"
+                      min={0}
+                      max={priceRange[1]}
+                      value={priceRange[0]}
+                      onChange={e => { setPriceRange([Math.max(0, Number(e.target.value)), priceRange[1]]); setPage(0) }}
+                    />
+                    <span style={{ color: "var(--g-text-muted)" }}>—</span>
+                    <NumberInput
+                      className="g-input"
+                      aria-label="Maximum price"
+                      min={priceRange[0]}
+                      max={maxPrice}
+                      value={priceRange[1]}
+                      onChange={e => { setPriceRange([priceRange[0], Math.min(maxPrice, Number(e.target.value) || maxPrice)]); setPage(0) }}
+                    />
+                  </div>
+                </div>
+
+                <label className="mktv-stock-toggle" htmlFor="mktv-instock">
+                  <span>Show in-stock parts only</span>
+                  <input
+                    id="mktv-instock"
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={e => { setInStockOnly(e.target.checked); setPage(0) }}
+                  />
+                </label>
+              </div>
+              <div className="mktv-modal-foot">
+                <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={clearAll}>Clear all</button>
+                <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={() => setFiltersOpen(false)}>
+                  Show {filtered.length} product{filtered.length === 1 ? "" : "s"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {selected && (() => {
+          const soldOut = selected.stock !== null && selected.stock === 0
+          const inCart = cart.find(c => c.id === selected.id)
+          const meta = parseMeta(selected.meta)
+          const specs = meta.specifications && typeof meta.specifications === "object"
+            ? Object.entries(meta.specifications as Record<string, string>)
+            : []
           return (
-            <button key={c.id} type="button" className={`mkt2-sb-check ${active ? "active" : ""}`} onClick={() => toggleCat(c.id)}>
-              {active ? <CheckSquare size={14} className="mkt2-check-icon active" /> : <Square size={14} className="mkt2-check-icon" />}
-              <span className="mkt2-sb-check-label">{c.name}</span>
-              <span className="mkt2-sb-count">{c.count}</span>
-            </button>
+            <div className="g-modal-backdrop" style={{ zIndex: 1100 }} onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null) }}>
+              <div className="g-modal mktv-modal is-detail" role="dialog" aria-modal="true" aria-label={selected.name}>
+                <div className="g-modal-header">
+                  <div className="g-modal-title"><Package size={16} /> {[selected.brand, selected.category].filter(Boolean).join(" · ") || "Part Details"}</div>
+                  <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setSelected(null)} aria-label="Close part details">
+                    <X size={15} />
+                  </button>
+                </div>
+
+                <div className="mktv-modal-body">
+                  <div className="mktv-detail-head">
+                    <div className={`mktv-detail-media${selected.thumbnail ? " has-img" : ""}`}>
+                      {selected.thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={selected.thumbnail} alt={selected.name} />
+                      ) : (
+                        <Package size={36} />
+                      )}
+                    </div>
+                    <div>
+                      <div className="mktv-card-tags" style={{ paddingTop: 0, marginBottom: 4 }}>
+                        {selected.sku && <span className="mktv-tag"><Tag size={10} /> {selected.sku}</span>}
+                        {selected.stock !== null && (
+                          <span className={`mktv-tag${soldOut ? "" : selected.stock <= 5 ? " is-low" : " is-warr"}`}>
+                            {soldOut ? "Out of stock" : `${selected.stock} ${selected.unit} available`}
+                          </span>
+                        )}
+                        {typeof meta.warranty === "string" && (
+                          <span className="mktv-tag is-warr"><ShieldCheck size={10} /> {meta.warranty}</span>
+                        )}
+                      </div>
+                      <h2 className="mktv-detail-title">{selected.name}</h2>
+                      <p className="mktv-detail-desc">
+                        {selected.description || selected.shortDesc || "OEM / workshop-grade spare part ready for dispatch."}
+                      </p>
+                      {selected.supplierName && (
+                        <div style={{ marginTop: 8, fontSize: 12, color: "var(--g-text-muted)" }}>
+                          Supplied by <strong>{selected.supplierName}</strong>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {specs.length > 0 && (
+                    <div>
+                      <div className="mktv-fsec-title">Specifications</div>
+                      <div className="mktv-fgrid">
+                        {specs.map(([k, v]) => (
+                          <span key={k} className="mktv-chip"><strong>{k}:</strong> {v}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mktv-modal-foot">
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <span className="mktv-price" style={{ fontSize: 18 }}>{fmt(selected.price)}</span>
+                    <div className="mktv-qty-box">
+                      <button type="button" onClick={() => setModalQty(q => Math.max(1, q - 1))} disabled={soldOut || modalQty <= 1} aria-label="Decrease quantity">
+                        <Minus size={13} />
+                      </button>
+                      <span>{modalQty}</span>
+                      <button
+                        type="button"
+                        onClick={() => setModalQty(q => selected.stock !== null ? Math.min(selected.stock, q + 1) : q + 1)}
+                        disabled={soldOut || (selected.stock !== null && modalQty >= selected.stock)}
+                        aria-label="Increase quantity"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <Link href={`/dashboard/marketplace/${selected.id}`} className="g-btn g-btn-outline g-btn-sm">
+                      <ExternalLink size={13} /> Full page
+                    </Link>
+                    <button
+                      type="button"
+                      className="g-btn g-btn-primary g-btn-sm"
+                      disabled={soldOut}
+                      onClick={() => {
+                        for (let i = 0; i < modalQty; i++) {
+                          add({
+                            id: selected.id, name: selected.name, brand: selected.brand, sku: selected.sku,
+                            price: selected.price, thumbnail: selected.thumbnail, unit: selected.unit,
+                            stock: selected.stock, supplierName: selected.supplierName, category: selected.category,
+                          })
+                        }
+                        setSelected(null)
+                      }}
+                    >
+                      <ShoppingCart size={13} /> {soldOut ? "Sold out" : inCart ? `Add ${modalQty} more` : "Add to cart"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           )
-        })}
-      </SidebarSection>
-
-      {/* Brands */}
-      {allBrands.length > 0 && (
-        <SidebarSection title="Brand">
-          {allBrands.map(([brand, cnt]) => {
-            const active = selBrands.includes(brand)
-            return (
-              <button key={brand} type="button" className={`mkt2-sb-check ${active ? "active" : ""}`} onClick={() => toggleBrand(brand)}>
-                {active ? <CheckSquare size={14} className="mkt2-check-icon active" /> : <Square size={14} className="mkt2-check-icon" />}
-                <span className="mkt2-sb-check-label">{brand}</span>
-                <span className="mkt2-sb-count">{cnt}</span>
-              </button>
-            )
-          })}
-        </SidebarSection>
-      )}
-
-      {/* Price */}
-      <SidebarSection title="Price Range">
-        <PriceSlider min={0} max={maxPrice} value={priceRange} onChange={setPriceRange} />
-      </SidebarSection>
-
-      {/* Availability */}
-      <SidebarSection title="Availability">
-        <button type="button" className={`mkt2-sb-check ${inStockOnly ? "active" : ""}`} onClick={() => setInStockOnly(!inStockOnly)}>
-          {inStockOnly ? <CheckSquare size={14} className="mkt2-check-icon active" /> : <Square size={14} className="mkt2-check-icon" />}
-          <span className="mkt2-sb-check-label">In Stock Only</span>
-        </button>
-      </SidebarSection>
-    </aside>
-  )
+        })()}
+      </>,
+      document.body,
+    )
+    : null
 
   return (
-    <div className="mkt2-root">
-      {/* Mobile filter toggle */}
-      <div className="mkt2-mobile-bar">
-        <button type="button" className="mkt2-mobile-filter-btn" onClick={() => setMobileFiltersOpen(!mobileFiltersOpen)}>
-          <SlidersHorizontal size={15} /> Filters {hasFilters ? `(${selCats.length + selBrands.length + (inStockOnly ? 1 : 0)})` : ""}
-        </button>
-        <div className="mkt2-sort-wrap">
-          <TrendingDown size={13} />
-          <select className="mkt2-sort-select" value={sort} onChange={e => setSort(e.target.value as typeof sort)} title="Sort by">
+    <section className="g-card mktv" aria-label="Parts Marketplace">
+      {/* Unified Toolbar */}
+      <div className="mktv-bar">
+        <div className="mktv-search-box">
+          <Search size={14} className="mktv-search-ic" aria-hidden="true" />
+          <input
+            className="g-input"
+            placeholder="Search parts, brand, SKU…"
+            aria-label="Search parts, brand, or SKU"
+            value={query}
+            onChange={e => { setQuery(e.target.value); setPage(0) }}
+          />
+          {query && (
+            <button type="button" className="mktv-search-clr" onClick={() => { setQuery(""); setPage(0) }} aria-label="Clear search">
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
+        <div className="mktv-bar-controls">
+          <select
+            className="g-select mktv-cat-select"
+            aria-label="Filter by category"
+            value={singleCatValue}
+            onChange={e => {
+              const v = e.target.value
+              if (v === "__multi__") return
+              setSelCats(v ? [v] : [])
+              setPage(0)
+            }}
+          >
+            <option value="">All Categories</option>
+            {selCats.length > 1 && <option value="__multi__">{selCats.length} categories selected</option>}
+            {categories.map(c => (
+              <option key={c.id} value={c.id}>{c.name} ({c.count})</option>
+            ))}
+          </select>
+
+          <button type="button" className="g-btn g-btn-outline" onClick={() => setFiltersOpen(true)}>
+            <SlidersHorizontal size={14} />
+            Filters
+            {filterBadgeCount > 0 && <span className="mktv-filter-badge">{filterBadgeCount}</span>}
+          </button>
+
+          <select
+            className="g-select mktv-sort-select"
+            aria-label="Sort products"
+            value={sort}
+            onChange={e => { setSort(e.target.value as typeof sort); setPage(0) }}
+          >
             <option value="featured">Featured First</option>
             <option value="price-asc">Price: Low to High</option>
             <option value="price-desc">Price: High to Low</option>
             <option value="name">Name A–Z</option>
           </select>
+
+          <button type="button" className="g-btn g-btn-primary mktv-cart-btn" onClick={openCartDrawer}>
+            <ShoppingCart size={14} />
+            Cart {count > 0 ? `(${count})` : ""}
+            {count > 0 && <span className="mktv-cart-pill">{fmt(total)}</span>}
+          </button>
         </div>
-        <span className="mkt2-count-badge">{filtered.length} products</span>
       </div>
 
-      {mobileFiltersOpen && (
-        <div className="mkt2-mobile-filters">
-          {sidebar}
-          <button type="button" className="g-btn g-btn-primary mkt2-apply-btn" onClick={() => setMobileFiltersOpen(false)}>
-            Show {filtered.length} Results
+      {/* Optional Active Filter Chips */}
+      {hasFilters && (
+        <div className="mktv-chips">
+          {selCats.map(id => {
+            const cat = categories.find(c => c.id === id)
+            return cat ? (
+              <span key={id} className="mktv-chip">
+                {cat.name}
+                <button type="button" onClick={() => toggleCat(id)} aria-label={`Remove ${cat.name}`}><X size={11} /></button>
+              </span>
+            ) : null
+          })}
+          {selBrands.map(b => (
+            <span key={b} className="mktv-chip">
+              {b}
+              <button type="button" onClick={() => toggleBrand(b)} aria-label={`Remove ${b}`}><X size={11} /></button>
+            </span>
+          ))}
+          {inStockOnly && (
+            <span className="mktv-chip">
+              In stock only
+              <button type="button" onClick={() => { setInStockOnly(false); setPage(0) }} aria-label="Remove stock filter"><X size={11} /></button>
+            </span>
+          )}
+          <button type="button" className="g-btn g-btn-ghost g-btn-sm" style={{ height: 24, padding: "0 8px", fontSize: 11.5 }} onClick={clearAll}>
+            Clear all
           </button>
         </div>
       )}
 
-      <div className="mkt2-layout">
-        {/* Desktop sidebar */}
-        <div className="mkt2-sidebar-wrap">{sidebar}</div>
-
-        {/* Main content */}
-        <div className="mkt2-content">
-          {/* Desktop toolbar */}
-          <div className="mkt2-desktop-bar">
-            <span className="mkt2-count-badge">{filtered.length} product{filtered.length !== 1 ? "s" : ""}</span>
-            {hasFilters && (
-              <div className="mkt2-active-filters">
-                {selCats.map(id => {
-                  const cat = categories.find(c => c.id === id)
-                  return cat ? <span key={id} className="mkt2-filter-chip">{cat.name} <button type="button" onClick={() => toggleCat(id)} aria-label={`Remove ${cat.name}`}><X size={10} /></button></span> : null
-                })}
-                {selBrands.map(b => (
-                  <span key={b} className="mkt2-filter-chip">{b} <button type="button" onClick={() => toggleBrand(b)} aria-label={`Remove ${b}`}><X size={10} /></button></span>
-                ))}
-                {inStockOnly && <span className="mkt2-filter-chip">In Stock <button type="button" onClick={() => setInStockOnly(false)} aria-label="Remove"><X size={10} /></button></span>}
-              </div>
-            )}
-            <div className="mkt2-sort-wrap">
-              <TrendingDown size={13} />
-              <select className="mkt2-sort-select" value={sort} onChange={e => setSort(e.target.value as typeof sort)} title="Sort products">
-                <option value="featured">Featured First</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-                <option value="name">Name A–Z</option>
-              </select>
-            </div>
+      {/* Paginated 4x2 Grid Stage */}
+      <div className="mktv-stage">
+        {pageItems.length === 0 ? (
+          <div className="mkt2-empty" style={{ flex: 1 }}>
+            <Package size={48} className="mkt2-empty-icon" />
+            <div className="mkt2-empty-title">No parts found</div>
+            <p className="mkt2-empty-sub">Adjust your search or clear active filters.</p>
+            {hasFilters && <button type="button" className="g-btn g-btn-outline" onClick={clearAll}>Clear Filters</button>}
           </div>
-
-          {filtered.length === 0 ? (
-            <div className="mkt2-empty">
-              <Package size={56} className="mkt2-empty-icon" />
-              <div className="mkt2-empty-title">No parts found</div>
-              <p className="mkt2-empty-sub">Try adjusting your search or filters</p>
-              {hasFilters && <button type="button" className="g-btn g-btn-outline" onClick={clearAll}>Clear Filters</button>}
-            </div>
-          ) : (
-            <div className="mkt2-grid">
-              {filtered.map(p => <ProductCard key={p.id} p={p} fmt={fmt} />)}
-            </div>
-          )}
-        </div>
+        ) : (
+          <div className="mktv-grid">
+            {pageItems.map(p => <ProductCard key={p.id} p={p} fmt={fmt} onOpen={openProduct} />)}
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* Pagination Footer */}
+      <footer className="mktv-foot">
+        <span>
+          {filtered.length === 0
+            ? "0 parts"
+            : `Showing ${safePage * PAGE_SIZE + 1}–${Math.min(filtered.length, (safePage + 1) * PAGE_SIZE)} of ${filtered.length} parts`}
+        </span>
+        {pageCount > 1 && (
+          <div className="mktv-pager">
+            <button
+              type="button"
+              className="mktv-pg-btn"
+              disabled={safePage === 0}
+              onClick={() => setPage(p => Math.max(0, p - 1))}
+              aria-label="Previous page"
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            {Array.from({ length: pageCount }, (_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={`mktv-pg-btn${idx === safePage ? " is-on" : ""}`}
+                onClick={() => setPage(idx)}
+                aria-label={`Page ${idx + 1}`}
+                aria-current={idx === safePage ? "page" : undefined}
+              >
+                {idx + 1}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="mktv-pg-btn"
+              disabled={safePage >= pageCount - 1}
+              onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}
+              aria-label="Next page"
+            >
+              Next <ChevronRight size={14} />
+            </button>
+          </div>
+        )}
+      </footer>
+
+      {modalPortal}
+    </section>
   )
 }

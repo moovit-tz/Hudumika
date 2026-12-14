@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { buildPageMetadata } from "@/lib/seo"
 import PageClient from "./_page-client"
 
@@ -8,5 +9,9 @@ export const metadata = buildPageMetadata({
 })
 
 export default function Page() {
-  return <PageClient />
+  return (
+    <Suspense>
+      <PageClient />
+    </Suspense>
+  )
 }

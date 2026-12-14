@@ -447,14 +447,18 @@ export async function gulaxPlatformRoutes(server: FastifyInstance) {
       };
     }
 
-    // Email channel fallback if email gateway isn't invoked separately
+    // Gulax has no email gateway: nothing is emailed. Say so rather than reporting "delivered";
+    // the customer still gets the in-app notice when they have a portal login.
     notificationId = await createInApp();
     return {
-      delivery_state: notificationId ? 'delivered' : 'not_sent_no_provider',
+      delivery_state: 'not_sent_no_provider',
       channel_used: notificationId ? 'in_app' : 'email',
-      allowance_status: 'within_allowance',
+      allowance_status: 'not_applicable',
       provider_attempt_id: notificationId,
       notification_id: notificationId,
+      reason: notificationId
+        ? 'Email is not connected for Gulax; shown in the customer portal instead'
+        : 'Email is not connected for Gulax, and the customer has no portal login',
     };
   });
 }

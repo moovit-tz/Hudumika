@@ -35,6 +35,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
       {/* No <Header>: the profile card carries the back link, breadcrumbs and search itself. */}
       <main className="g-main">
         <VehicleProfile vehicle={detail.vehicle} customer={detail.customer} jobs={detail.jobs}
+          yardVisits={detail.yardVisits} syncedNotes={detail.syncedNotes}
           serviceRecord={serviceRecord} canManage={isAssetManager(session?.user.role)} />
       </main>
     </>

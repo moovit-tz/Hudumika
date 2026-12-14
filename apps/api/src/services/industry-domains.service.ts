@@ -1,6 +1,6 @@
 import { sql, type Transaction } from 'kysely';
 import { withTenant, type Database } from '../db/client.js';
-import { getIndustryWork, IndustryWorkError } from './finance-industry-work.service.js';
+import { getIndustryWork, IndustryWorkError, assertInvoicedForDelivery } from './finance-industry-work.service.js';
 import { GLService } from './gl.service.js';
 import { scheduleRows } from '../lib/loan-schedule.js';
 import { getNextDocNumber, getNextCustomerDocNumber } from '../lib/doc-numbering.js';
@@ -412,7 +412,10 @@ export async function progressJobCard(tenantId: string, jobCardId: string, statu
     if (!allowed.includes(status)) throw new IndustryWorkError(`Cannot move from ${card.status} to ${status}.`);
     const updates: Record<string, any> = { status, updated_at: new Date() };
     if (status === 'ready') updates.completed_at = new Date();
-    if (status === 'delivered') updates.delivered_at = new Date();
+    if (status === 'delivered') {
+      await assertInvoicedForDelivery(trx, tenantId, card.work_id);
+      updates.delivered_at = new Date();
+    }
     return trx.updateTable('finance_job_cards').set(updates)
       .where('tenant_id', '=', tenantId).where('id', '=', jobCardId)
       .returningAll().executeTakeFirstOrThrow();

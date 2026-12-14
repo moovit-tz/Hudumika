@@ -9,7 +9,6 @@ import {
   ShoppingBag,
   Shield,
   Banknote,
-  Plane,
   Zap,
   TrendingUp,
   Building2,
@@ -24,12 +23,17 @@ import {
   planHasModule,
   resolvePlanSpec,
   type BillingModuleSpec,
+  type BillingPlanSpec,
 } from "../_plans-catalog"
 
 const PLAN_ICONS: Record<string, typeof Zap> = {
+  "workspace-free": Zap,
   starter: Zap,
+  "starter-tzs": Zap,
   growth: TrendingUp,
+  "business-tzs": Rocket,
   professional: Rocket,
+  "scale-tzs": Building2,
   enterprise: Building2,
 }
 
@@ -38,25 +42,39 @@ const MODULE_ICONS: Record<BillingModuleSpec["key"], typeof Wrench> = {
   marketplace: ShoppingBag,
   insurance: Shield,
   finance: Banknote,
-  anga: Plane,
 }
 
-const CORE_PLANS_MODULES = BILLING_MODULES.filter(m => !m.addOnOnly)
+function fmtPrice(currency: string, price: number): string {
+  if (price === 0) return "Free"
+  if (price >= 1000 && currency === "TZS") return `${currency} ${(price / 1000).toFixed(price % 1000 === 0 ? 0 : 1)}k`
+  return `${currency} ${price.toLocaleString("en-US")}`
+}
 
 export default function PlansPage({
+  plans = BILLING_PLANS,
+  allPlans = BILLING_PLANS,
   currentPlan,
   companyName,
   currency = "TZS",
   hudumikaBillingUrl = "",
 }: {
+  plans?: BillingPlanSpec[]
+  allPlans?: BillingPlanSpec[]
   currentPlan?: string | null
   companyName?: string | null
   currency?: string
   hudumikaBillingUrl?: string
 }) {
   const [annual, setAnnual] = useState(false)
-  const activeSpec = resolvePlanSpec(currentPlan)
-  const currentTitle = formatPlanName(currentPlan)
+  const activeSpec = resolvePlanSpec(currentPlan, allPlans)
+  const currentTitle = formatPlanName(currentPlan, activeSpec)
+  const currencies = Array.from(new Set(allPlans.map(p => p.currency))).filter(Boolean)
+  const [selectedCurrency, setSelectedCurrency] = useState<string>(
+    () => activeSpec?.currency ?? plans[0]?.currency ?? currency,
+  )
+  const visiblePlans = currencies.length > 1
+    ? allPlans.filter(p => p.currency === selectedCurrency)
+    : plans
 
   return (
     <main className="g-main bl-chr-shell">
@@ -67,35 +85,58 @@ export default function PlansPage({
             Subscription Tiers{companyName ? ` · ${companyName}` : ""}
           </h2>
           <div style={{ fontSize: 12.5, color: "var(--chr-muted)" }}>
-            Current tier: <strong style={{ color: "var(--chr-ink)" }}>{currentTitle}</strong> · ANGA aviation add-on available on all plans.
+            Current tier: <strong style={{ color: "var(--chr-ink)" }}>{currentTitle}</strong> · Multi-industry packs &amp; add-ons managed in Hudumika.
           </div>
         </div>
 
-        <div className="bl-chr-plans-toggle">
-          <span className={`bl-toggle-label${!annual ? " bl-toggle-active" : ""}`}>Monthly</span>
-          <button
-            type="button"
-            className={`bl-toggle-switch${annual ? " bl-toggle-on" : ""}`}
-            onClick={() => setAnnual(v => !v)}
-            role="switch"
-            aria-checked={annual}
-            aria-label="Toggle annual billing"
-          >
-            <span className="bl-toggle-thumb" />
-          </button>
-          <span className={`bl-toggle-label${annual ? " bl-toggle-active" : ""}`}>
-            Annual <span className="bl-toggle-save">-20%</span>
-          </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {currencies.length > 1 && (
+            <div className="bl-chr-plans-toggle" role="group" aria-label="Plan currency">
+              {currencies.map(cur => (
+                <button
+                  key={cur}
+                  type="button"
+                  onClick={() => setSelectedCurrency(cur)}
+                  className={selectedCurrency === cur ? "bl-chr-subnav-tab is-active" : "bl-chr-subnav-tab"}
+                  style={{ height: 26, padding: "0 10px", fontSize: 11.5 }}
+                >
+                  {cur}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="bl-chr-plans-toggle">
+            <span className={`bl-toggle-label${!annual ? " bl-toggle-active" : ""}`}>Monthly</span>
+            <button
+              type="button"
+              className={`bl-toggle-switch${annual ? " bl-toggle-on" : ""}`}
+              onClick={() => setAnnual(v => !v)}
+              role="switch"
+              aria-checked={annual}
+              aria-label="Toggle annual billing"
+            >
+              <span className="bl-toggle-thumb" />
+            </button>
+            <span className={`bl-toggle-label${annual ? " bl-toggle-active" : ""}`}>
+              Annual <span className="bl-toggle-save">Save ~17%</span>
+            </span>
+          </div>
         </div>
       </section>
 
-      {/* ── 4-Card Chromium Isometric Tier Matrix (no sliding comparison table) */}
-      <section className="bl-chr-plans-grid" aria-label="Workspace plan options">
-        {BILLING_PLANS.map(plan => {
+      {/* ── Chromium Isometric Tier Matrix (no sliding comparison table) ────── */}
+      <section
+        className="bl-chr-plans-grid"
+        aria-label="Workspace plan options"
+        style={visiblePlans.length === 3 ? { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } : undefined}
+      >
+        {visiblePlans.map(plan => {
           const Icon = PLAN_ICONS[plan.slug] ?? Zap
           const price = annual ? plan.annualPrice : plan.price
-          const isCurrent = activeSpec?.id === plan.id
+          const isCurrent = activeSpec?.id === plan.id || activeSpec?.slug === plan.slug
           const isFeatured = Boolean(plan.badge)
+          const planCurrency = plan.currency || currency
 
           return (
             <article
@@ -110,11 +151,12 @@ export default function PlansPage({
 
               <div className="bl-plan-hdr">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-                  <div className={`bl-chr-iso-cube tone-${plan.slug === "growth" ? "emerald" : plan.slug === "enterprise" ? "indigo" : "brand"}`}>
+                  <div className={`bl-chr-iso-cube tone-${plan.slug.includes("business") || plan.slug.includes("growth") ? "emerald" : plan.slug.includes("scale") || plan.slug.includes("enterprise") ? "indigo" : "brand"}`}>
                     <Icon size={17} />
                   </div>
                   <span className="bl-chr-country-plate">
-                    {plan.maxUsers >= 999999 ? "∞ seats" : `${plan.maxUsers} seats`} · {plan.maxVehicles >= 999999 ? "∞ fleet" : `${plan.maxVehicles} fleet`}
+                    {plan.maxUsers >= 999999 ? "∞ seats" : `${plan.maxUsers} seat${plan.maxUsers === 1 ? "" : "s"}`}
+                    {plan.maxLocations ? ` · ${plan.maxLocations} branch${plan.maxLocations === 1 ? "" : "es"}` : ""}
                   </span>
                 </div>
 
@@ -124,13 +166,17 @@ export default function PlansPage({
                 </p>
 
                 <div className="bl-plan-hdr-price">
-                  <span className="bl-price-amt">{currency} {(price / 1000).toFixed(0)}k</span>
-                  <span className="bl-price-cycle">/mo{annual ? " annual" : ""}</span>
+                  <span className="bl-price-amt">{fmtPrice(planCurrency, price)}</span>
+                  {price > 0 && (
+                    <span className="bl-price-cycle">
+                      /mo{plan.pricePerSeat ? ` + ${planCurrency} ${plan.pricePerSeat}/seat` : annual ? " annual eq." : ""}
+                    </span>
+                  )}
                 </div>
               </div>
 
               <div className="bl-chr-plan-well">
-                {CORE_PLANS_MODULES.map(m => {
+                {BILLING_MODULES.map(m => {
                   const included = planHasModule(plan, m.key)
                   const ModIcon = MODULE_ICONS[m.key]
                   return (
@@ -167,7 +213,7 @@ export default function PlansPage({
                   className={isFeatured ? "bl-chr-btn-primary" : "bl-chr-btn-chrome"}
                   style={{ width: "100%" }}
                 >
-                  {plan.slug === "enterprise" ? "Upgrade in Hudumika" : "Switch in Hudumika"}
+                  {plan.slug.includes("scale") || plan.slug.includes("enterprise") ? "Upgrade in Hudumika" : "Switch in Hudumika"}
                   <ExternalLink size={13} />
                 </a>
               ) : (

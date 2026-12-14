@@ -1,0 +1,736 @@
+/* ==========================================================================
+   Parts Marketplace (/dashboard/marketplace)
+   Single zero-scroll workspace on desktop: toolbar (search, category, filter
+   popup, sort, cart button) + 4x2 paginated product grid + footer pager +
+   Filter & Product Quick-View modals. Classic 3D & Atmosphere (light/dark).
+   ========================================================================== */
+
+.g-layout:has(.mktv) {
+  height: 100dvh;
+  min-height: 0 !important;
+}
+
+html .g-main.mktv-main:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html .g-card.mktv:not(#\#) {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Top Unified Toolbar ─────────────────────────────────────────────────── */
+.mktv-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  padding: 10px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent);
+}
+
+.mktv-search-box {
+  position: relative;
+  flex: 1 1 200px;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+}
+
+.mktv-search-ic {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--g-text-muted);
+  pointer-events: none;
+  z-index: 2;
+}
+
+html .mktv-search-box input.g-input:not(#\#) {
+  width: 100%;
+  min-height: 40px !important;
+  height: 40px;
+  padding-left: 38px !important;
+  padding-right: 34px !important;
+  font-size: 13.5px;
+}
+
+.mktv-search-clr {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--g-text-muted);
+  cursor: pointer;
+}
+
+.mktv-search-clr:hover {
+  background: var(--g-hover);
+  color: var(--g-text);
+}
+
+.mktv-bar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+html .mktv-bar :is(.g-select, .g-btn):not(#\#) {
+  min-height: 40px !important;
+  height: 40px;
+  font-size: 13px;
+}
+
+.mktv-cat-select {
+  width: 168px;
+  min-width: 0;
+}
+
+.mktv-sort-select {
+  width: 154px;
+  min-width: 0;
+}
+
+.mktv-filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--g-brand);
+  color: #1a1204;
+}
+
+.mktv-cart-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.mktv-cart-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, #000 18%, transparent);
+}
+
+/* ── Active Filters Strip ────────────────────────────────────────────────── */
+.mktv-chips {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent);
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 2.5%, transparent));
+}
+
+.mktv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  background: var(--sk-key-bg, var(--g-surface));
+  border: 1px solid var(--sk-rim, var(--g-border));
+}
+
+.mktv-chip button {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--g-text-muted);
+  cursor: pointer;
+}
+
+/* ── Paginated 4x2 Product Grid Stage ────────────────────────────────────── */
+.mktv-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mktv-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mktv-card {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--sk-rim, color-mix(in srgb, var(--g-text) 8%, transparent));
+  background: var(--sk-raise-bg, color-mix(in srgb, var(--g-text) 2.5%, transparent));
+  box-shadow: var(--sk-raise, 0 1px 2px rgba(0, 0, 0, 0.04));
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mktv-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--g-brand) 48%, transparent);
+  box-shadow: var(--sk-raise-hover, var(--sk-raise, 0 8px 20px rgba(0, 0, 0, 0.08)));
+}
+
+.mktv-card-open {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mktv-card-top {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent);
+}
+
+.mktv-card-top.has-img {
+  height: 110px;
+  padding: 8px 8px 0;
+  background: transparent;
+  border-bottom: 0;
+}
+
+.mktv-card-photo-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #e7e8ea;
+  border: 1px solid var(--sk-rim, color-mix(in srgb, var(--g-text) 9%, transparent));
+  box-shadow: var(--sk-well, inset 0 0 0 1px rgba(0, 0, 0, 0.04));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.mktv-card-top.no-img {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.mktv-card-img {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.mktv-card-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mktv-card-ic {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--g-brand-text, var(--g-brand));
+  background: color-mix(in srgb, var(--g-brand) 14%, transparent);
+}
+
+.mktv-brand-txt {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--g-brand-text, var(--g-brand));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mktv-top-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mktv-card-top.has-img .mktv-top-badges {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+
+.mktv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.mktv-badge.is-disc {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.mktv-badge.is-feat {
+  background: var(--g-brand);
+  color: #1a1204;
+}
+
+.mktv-badge.is-sold {
+  background: color-mix(in srgb, var(--g-text) 70%, transparent);
+  color: var(--g-bg, #fff);
+}
+
+.mktv-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mktv-card-cat {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mktv-card-name {
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.28;
+  color: var(--g-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mktv-card-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--g-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mktv-card-tags {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mktv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--g-text-muted);
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent));
+  font-family: var(--g-font-mono, inherit);
+}
+
+.mktv-tag.is-low {
+  color: var(--st-amber, #b45309);
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  font-family: inherit;
+}
+
+.mktv-tag.is-warr {
+  color: var(--st-green, #15803d);
+  background: color-mix(in srgb, #16a34a 12%, transparent);
+  font-family: inherit;
+}
+
+.mktv-card-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent);
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 2%, transparent));
+}
+
+.mktv-price-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mktv-price {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--g-brand-text, var(--g-brand));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mktv-old-price {
+  font-size: 11px;
+  color: var(--g-text-muted);
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+}
+
+html .mktv-add-btn:not(#\#) {
+  min-height: 32px !important;
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+/* ── Pagination Footer ───────────────────────────────────────────────────── */
+.mktv-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 8px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent);
+  background: color-mix(in srgb, var(--g-text) 2.5%, transparent);
+  font-size: 12.5px;
+  color: var(--g-text-muted);
+}
+
+.mktv-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mktv-pg-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 9px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-key-bg, var(--g-surface));
+  box-shadow: var(--sk-key, none);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mktv-pg-btn.is-on {
+  background: var(--sk-accent-bg, var(--g-brand));
+  box-shadow: var(--sk-accent, none);
+  border-color: transparent;
+  color: #1a1204;
+}
+
+.mktv-pg-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ── Modals (Filters & Product Quick-View) ───────────────────────────────── */
+html .g-modal.mktv-modal:not(#\#) {
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html .g-modal.mktv-modal.is-detail:not(#\#) {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.mktv-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: grid;
+  gap: 16px;
+}
+
+.mktv-modal-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent);
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 2.5%, transparent));
+}
+
+.mktv-fsec-title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--g-text-muted);
+}
+
+.mktv-fgrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mktv-fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-well-bg, transparent);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mktv-fchip.is-on {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 14%, transparent);
+  color: var(--g-text);
+}
+
+.mktv-fchip small {
+  font-size: 11px;
+  color: var(--g-text-muted);
+}
+
+.mktv-price-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.mktv-stock-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3%, transparent));
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--g-text);
+  cursor: pointer;
+}
+
+.mktv-stock-toggle input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--g-brand);
+}
+
+.mktv-detail-head {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.mktv-detail-media {
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
+  display: grid;
+  place-items: center;
+  color: var(--g-text-muted);
+}
+
+.mktv-detail-media.has-img {
+  background: #e7e8ea;
+  padding: 8px;
+}
+
+.mktv-detail-media img {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.mktv-detail-title {
+  margin: 4px 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--g-text);
+  line-height: 1.25;
+}
+
+.mktv-detail-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--g-text-muted);
+}
+
+.mktv-qty-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--sk-rim, var(--g-border));
+  background: var(--sk-well-bg, transparent);
+}
+
+.mktv-qty-box button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--g-text);
+  cursor: pointer;
+}
+
+.mktv-qty-box button:hover:not(:disabled) {
+  background: var(--g-hover);
+}
+
+.mktv-qty-box span {
+  min-width: 24px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Tablet & Phone Fallback ─────────────────────────────────────────────── */
+@media (max-width: 1120px) {
+  .g-layout:has(.mktv) {
+    height: auto;
+    min-height: 100dvh !important;
+  }
+
+  html .g-main.mktv-main:not(#\#),
+  html .g-card.mktv:not(#\#),
+  .mktv-stage {
+    overflow: visible;
+  }
+
+  .mktv-bar,
+  .mktv-bar-controls {
+    flex-wrap: wrap;
+  }
+
+  .mktv-bar-controls {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .mktv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .mktv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mktv-detail-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

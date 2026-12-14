@@ -8,12 +8,14 @@
  * footer that never moves. Adding a line, issuing a part and the documents/actions all open
  * as popups over the card. Every action calls the same routes the old rail did.
  */
+import { JobYard } from "./job-yard"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   ArrowUpRight, Car, Check, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, FileText, Fuel, ListChecks, MoreHorizontal,
   Package, PackageMinus, Pencil, Plus, Printer, Receipt, Search, Share2, Shield, StickyNote, Undo2, User, Wrench, X,
+  ParkingSquare,
 } from "lucide-react"
 import { NEXT_STAGES, STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-status"
 import type { IssuedPart, JobItem } from "@/lib/data/job-cards"
@@ -31,7 +33,7 @@ const PRIORITY: Record<string, string> = { low: "g-badge-gray", normal: "g-badge
 const ROW_H = 52
 const HEAD_H = 48 // header row (32px) + the tables' 8px row gaps above and below it
 
-type Tab = "step" | "work" | "parts" | "inspection" | "notes"
+type Tab = "step" | "work" | "parts" | "inspection" | "yard" | "notes"
 type PartHit = { id: string; name: string; sku: string | null; sellPrice: number; quantity: number; unit: string }
 type ServiceHit = {
   id: string; industry_key: string; service_code: string; category: string; name: string
@@ -159,7 +161,18 @@ export function JobCardWorkspace(p: WorkspaceProps) {
     if (await moveTo("cancelled")) setModal(null)
   }
 
+  // Lines not yet on an invoice. With none, a delivered card has nothing to bill (it can't take new
+  // lines); an open one can still bill a linked yard visit's parking and washes, so it may try.
+  const unbilled = items.filter(it => it.billable && !it.invoiced).length
+  const nothingToBill = !invoice && unbilled === 0 && closed
+  // Mirrors the API's rule: delivery waits for the invoice, unless every line is warranty / goodwill.
+  const awaitingInvoice = unbilled > 0 || (!invoice && !items.some(it => !it.billable))
+
   async function createInvoice() {
+    if (nothingToBill) {
+      setToast({ text: "Nothing to invoice: this job was delivered with no labour or parts lines.", err: true })
+      return
+    }
     if (await call("bill", `/api/jobcards/${job.id}/bill`, { method: "POST" }, "Invoice created.")) setModal(null)
   }
 
@@ -210,6 +223,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
     { id: "work", label: "Work items", icon: <Wrench size={14} />, count: items.length },
     { id: "parts", label: "Parts issued", icon: <Package size={14} />, count: liveParts },
     { id: "inspection", label: "Inspection", icon: <ClipboardCheck size={14} /> },
+    { id: "yard", label: "Yard", icon: <ParkingSquare size={14} /> },
     { id: "notes", label: "Notes", icon: <StickyNote size={14} /> },
   ]
 
@@ -273,7 +287,9 @@ export function JobCardWorkspace(p: WorkspaceProps) {
               const isDone = i < stageIdx
               const isCurr = i === stageIdx
               const canMove = forward.some(f => f === st)
-              const cls = `jcx-node${isCurr ? " is-current" : isDone ? " is-done" : ""}${canMove ? " can-move" : ""}`
+              // Handover waits for the invoice; the server enforces it, this says so up front.
+              const locked = canMove && st === "delivered" && awaitingInvoice
+              const cls = `jcx-node${isCurr ? " is-current" : isDone ? " is-done" : ""}${canMove ? " can-move" : ""}${locked ? " is-locked" : ""}`
               const content = (
                 <>
                   <span className="jcx-node-dot">{isDone ? <Check size={11} /> : i + 1}</span>
@@ -286,10 +302,10 @@ export function JobCardWorkspace(p: WorkspaceProps) {
                     <button
                       type="button"
                       className="jcx-node-btn"
-                      onClick={() => moveTo(st)}
+                      onClick={() => { if (locked) { setTab("step"); setToast({ err: true, text: "Create the invoice before delivery. Use Create invoice under This step or Actions." }) } else void moveTo(st) }}
                       disabled={busy !== null}
-                      title={`Move to ${STAGE_LABEL[st]}`}
-                      aria-label={`Move job to ${STAGE_LABEL[st]}`}
+                      title={locked ? "Create the invoice before delivery" : `Move to ${STAGE_LABEL[st]}`}
+                      aria-label={locked ? `${STAGE_LABEL[st]}: create the invoice first` : `Move job to ${STAGE_LABEL[st]}`}
                     >
                       {content}
                     </button>
@@ -511,6 +527,8 @@ export function JobCardWorkspace(p: WorkspaceProps) {
           </div>
         )}
 
+        {tab === "yard" && <JobYard jobId={job.id} plate={v?.plate} vehicleId={v?.id} closed={closed} invoiced={!!invoice} onToast={setToast} />}
+
         {tab === "notes" && (
           <div className="jcx-notes">
             <div className="jcx-panel">
@@ -559,8 +577,13 @@ export function JobCardWorkspace(p: WorkspaceProps) {
             <Link href={`${jobUrl}/booking`} className="jcx-action"><Printer size={16} /><span><strong>Booking form</strong><small>Printable check-in sheet</small></span></Link>
             <a href={`${jobUrl}/report`} target="_blank" rel="noreferrer" className="jcx-action"><FileText size={16} /><span><strong>Job report (PDF)</strong><small>Every step, proof and note; print or save as PDF</small></span></a>
             {!invoice && job.stage !== "cancelled" && (
-              <button type="button" className="jcx-action" onClick={createInvoice} disabled={busy !== null}>
-                <Receipt size={16} /><span><strong>{busy === "bill" ? "Creating invoice…" : "Create invoice"}</strong><small>Bills the open labour and parts lines</small></span>
+              <button type="button" className="jcx-action" onClick={createInvoice} disabled={busy !== null || nothingToBill}>
+                <Receipt size={16} /><span>
+                  <strong>{busy === "bill" ? "Creating invoice…" : nothingToBill ? "Nothing to invoice" : "Create invoice"}</strong>
+                  <small>{nothingToBill
+                    ? "Delivered with no labour or parts lines. Raise a quote for any extra work."
+                    : unbilled === 0 ? "No labour or parts yet; bills linked yard charges only" : `Bills ${unbilled} open line${unbilled === 1 ? "" : "s"} and any yard charges`}</small>
+                </span>
               </button>
             )}
             <Link href={`/dashboard/estimates/new?jobCardId=${job.id}&vehicleId=${job.vehicleId ?? ""}`} className="jcx-action">

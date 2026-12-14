@@ -285,9 +285,11 @@ html .hr-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
 }
 
 @media (max-width: 720px) {
-  .g-layout:has(.hr-viewport) { height: auto; min-height: 100dvh !important; }
-  html main.kb-page:has(> .hr-viewport):not(#\#),
-  html .hr-viewport:not(#\#) { overflow: visible; }
+  /* Phones keep the one-screen layout too: the side rail only repeats the banner's
+     New hire / Rate cards, so it goes, and the ledger pages to fit. No sliding. */
+  .hr-grid { grid-template-rows: minmax(0, 1fr); }
+  html .g-card.hr-side-card:not(#\#) { display: none; }
+  .hr-viewport { gap: 10px; }
   html .g-card.hr-summary-card:not(#\#) { padding: 8px !important; }
   .hr-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hr-stat-cell:nth-child(3) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--g-text) 9%, transparent); }
@@ -295,7 +297,8 @@ html .hr-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
   .hr-stat-val { font-size: 17px; }
   .hr-card-bar { padding: 10px 12px; }
   .hr-tabs { width: 100%; overflow-x: auto; }
-  .hr-table-area { padding: 4px 12px 6px; overflow-x: auto; }
+  .hr-table-area { padding: 4px 12px 6px; overflow: hidden; }
+  .hr-table th:nth-child(3), .hr-table td:nth-child(3) { display: none; }
   .hr-side-body { padding: 10px 12px; gap: 8px; }
   .hr-table th:nth-child(5), .hr-table td:nth-child(5) { display: none; }
 }

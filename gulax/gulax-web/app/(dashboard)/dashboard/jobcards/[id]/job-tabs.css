@@ -13,7 +13,7 @@
   height: 30px;
   min-width: 34px;
   padding: 0 8px;
-  border-radius: 9px;
+  border-radius: var(--jcx-r-ctl);
   border: 1px solid var(--sk-rim, var(--g-border));
   background: var(--sk-key-bg, transparent);
   box-shadow: var(--sk-key, none);
@@ -38,7 +38,7 @@
   gap: 10px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--jcx-r-inner);
   font-size: 13px;
   color: var(--g-text);
   background: color-mix(in srgb, var(--g-brand) 10%, transparent);
@@ -69,7 +69,7 @@
 .jpf-thumb-media {
   display: block;
   aspect-ratio: 4 / 3;
-  border-radius: 10px;
+  border-radius: var(--jcx-r-ctl);
   overflow: hidden;
   background: color-mix(in srgb, var(--g-text) 6%, transparent);
 }
@@ -88,7 +88,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--jcx-r-sm);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   cursor: pointer;
@@ -170,7 +170,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: var(--jcx-r-ctl);
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3.5%, transparent));
   border: 1px solid color-mix(in srgb, var(--g-text) 6%, transparent);
   font-size: 12.5px;
@@ -237,7 +237,7 @@
 .jtb-map-stage {
   flex: 1 1 auto;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--jcx-r-inner);
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 3.5%, transparent));
   box-shadow: var(--sk-well, inset 0 0 0 1px color-mix(in srgb, var(--g-text) 7%, transparent));
   display: grid;

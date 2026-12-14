@@ -11,7 +11,9 @@ import {
   type HireContractRow,
   type HireRate,
 } from "@/lib/data/hire-labels"
+import { NewHireDialog } from "./new/new-hire-form"
 import "./hire.css"
+import "./hire-pages.css"
 
 type FilterKey = "all" | "reserved" | "out" | "returned" | "settled" | "cancelled"
 
@@ -34,11 +36,16 @@ export default function HireClient({
   rates,
   currency,
   initialStatus,
+  customers,
+  openNew,
 }: {
   contracts: HireContractRow[]
   rates: HireRate[]
   currency: string
   initialStatus?: string
+  customers: { id: string; name: string }[]
+  /** Opened from /dashboard/hire/new (and ?asset= to preselect the unit). */
+  openNew?: { asset?: string }
 }) {
   const startFilter: FilterKey =
     initialStatus && FILTERS.some(f => f.key === initialStatus) ? (initialStatus as FilterKey) : "all"
@@ -48,6 +55,13 @@ export default function HireClient({
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(6)
   const tableAreaRef = useRef<HTMLDivElement | null>(null)
+  const [newHire, setNewHire] = useState<{ asset?: string } | null>(null)
+  // Opened after mount: the popup is a portal into document.body, which the server doesn't have.
+  useEffect(() => {
+    if (!openNew) return
+    setNewHire(openNew)
+    window.history.replaceState(null, "", window.location.pathname)
+  }, [openNew])
 
   useEffect(() => {
     function onFilter(e: Event) {
@@ -116,9 +130,9 @@ export default function HireClient({
               <Link href="/dashboard/hire/rates" className="g-btn g-btn-outline">
                 <Tags size={14} /> Rate cards
               </Link>
-              <Link href="/dashboard/hire/new" className="g-btn g-btn-primary jc-new-btn">
+              <button type="button" className="g-btn g-btn-primary jc-new-btn" aria-haspopup="dialog" onClick={() => setNewHire({})}>
                 <Plus size={15} /> New hire
-              </Link>
+              </button>
             </div>
           }
         />
@@ -212,9 +226,9 @@ export default function HireClient({
                     <Link href="/dashboard/hire/rates" className="g-btn g-btn-outline g-btn-sm">
                       <Tags size={14} /> Rate cards
                     </Link>
-                    <Link href="/dashboard/hire/new" className="g-btn g-btn-primary g-btn-sm">
+                    <button type="button" className="g-btn g-btn-primary g-btn-sm" aria-haspopup="dialog" onClick={() => setNewHire({})}>
                       <Plus size={14} /> New hire
-                    </Link>
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -348,9 +362,9 @@ export default function HireClient({
                   Each hire locks the unit&apos;s rate at issue so rate changes never reprice active contracts.
                 </p>
                 <div className="hr-channel-actions">
-                  <Link href="/dashboard/hire/new" className="g-btn g-btn-primary g-btn-sm">
+                  <button type="button" className="g-btn g-btn-primary g-btn-sm" aria-haspopup="dialog" onClick={() => setNewHire({})}>
                     <Plus size={13} /> New hire
-                  </Link>
+                  </button>
                   <Link href="/dashboard/hire/rates" className="g-btn g-btn-outline g-btn-sm">
                     Rate cards
                   </Link>
@@ -392,6 +406,7 @@ export default function HireClient({
           </aside>
         </div>
       </div>
+      {newHire && <NewHireDialog rates={rates} customers={customers} preselect={newHire.asset} onClose={() => setNewHire(null)} />}
     </main>
   )
 }

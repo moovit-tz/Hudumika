@@ -979,10 +979,10 @@ export class ContactsService {
       // three formats) are caught even though the exact-match pass above
       // treats them as unrelated strings.
       const normPhoneRows = await sql<{ norm: string; ids: string[] }>`
-        SELECT right(regexp_replace(phone, '\D', '', 'g'), 9) AS norm, array_agg(id::text) AS ids
+        SELECT right(regexp_replace(phone, '[^0-9]', '', 'g'), 9) AS norm, array_agg(id::text) AS ids
         FROM contacts
         WHERE tenant_id = ${resolvedTenantId} AND status = 'ACTIVE' AND phone IS NOT NULL
-          AND length(regexp_replace(phone, '\D', '', 'g')) >= 9
+          AND length(regexp_replace(phone, '[^0-9]', '', 'g')) >= 9
         GROUP BY norm
         HAVING count(*) > 1
       `.execute(trx);

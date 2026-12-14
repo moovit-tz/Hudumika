@@ -19,6 +19,7 @@ function normalizeCamera(c: RawCamera, idx: number) {
     streamUrl: String(c.streamUrl ?? c.stream_url ?? ""),
     refreshMs: Number(c.refreshMs ?? c.refresh_interval_ms ?? 5000),
     autoLogMotion: Boolean(c.autoLogMotion ?? c.auto_log_motion ?? false),
+    locationId: c.locationId ?? c.location_id ? String(c.locationId ?? c.location_id) : null,
     enabled: c.enabled !== undefined ? Boolean(c.enabled) : c.is_active !== undefined ? Boolean(c.is_active) : true,
   };
 }
@@ -61,6 +62,10 @@ function toSnakeCameraPayload(body: Record<string, unknown>) {
   }
   if (body.camera_code !== undefined || body.code !== undefined) {
     out.camera_code = body.camera_code ?? body.code;
+  }
+  if (body.locationId !== undefined || body.location_id !== undefined) {
+    const loc = body.location_id ?? body.locationId;
+    out.location_id = loc ? String(loc) : null;
   }
   return out;
 }

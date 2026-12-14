@@ -1,6 +1,4 @@
-import Link from "next/link"
 import { redirect } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
@@ -26,13 +24,8 @@ export default async function YardSetupPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <Header title="Yard setup" />
-      <main className="g-main">
-        <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <Link href={`/dashboard/yard?branch=${current.id}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Yard</Link>
-          <h2 className="jc-page-title">Yard setup · {current.name}</h2>
-          <p className="jc-page-sub">Spaces, parking tariff and wash services for this branch. A tariff change applies from its start date; visits keep the tariff they arrived under.</p>
-        </div></div></div>
-        <YardSetup branchId={current.id} spaces={spaces} tariffs={tariffs} services={services} />
+      <main className="g-main ysu-main">
+        <YardSetup branchId={current.id} branchName={current.name} spaces={spaces} tariffs={tariffs} services={services} />
       </main>
     </>
   )

@@ -1,0 +1,110 @@
+/* Job card ▸ Yard tab and its "Book a wash" popup. Theme tokens only (both skins, light + dark). No green. jyd- prefix. */
+.jyd { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; overflow: hidden; }
+
+.jyd-visit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--jcx-r-panel);
+  border: 1px solid var(--g-border);
+  background: var(--sk-raise-bg, var(--g-white));
+  box-shadow: var(--sk-raise, 0 1px 2px rgba(0, 0, 0, 0.06));
+}
+.jyd-visit-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.jyd-visit-main > div { display: flex; flex-direction: column; min-width: 0; }
+.jyd-visit-main strong { font-size: 14px; color: var(--g-text); }
+.jyd-visit-main small { font-size: 12px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jyd-ic, .jyd-empty-ic {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--jcx-r-ctl);
+  color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 14%, transparent);
+}
+.jyd-empty-ic { width: 52px; height: 52px; border-radius: var(--jcx-r-panel); }
+.jyd-visit-act { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.jyd-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  background: color-mix(in srgb, var(--g-text) 8%, transparent);
+}
+.jyd-tag.is-on { background: color-mix(in srgb, var(--g-brand) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-brand) 45%, transparent); }
+.jyd-tag.is-warn { color: var(--g-text-muted); box-shadow: inset 0 0 0 1px var(--g-border); background: transparent; }
+
+.jyd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.jyd-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--jcx-r-panel);
+  border: 1px solid var(--g-border);
+  background: var(--sk-raise-bg, var(--g-white));
+  min-width: 0;
+}
+.jyd-tile span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--g-text-muted); }
+.jyd-tile strong { font-size: 19px; font-weight: 800; color: var(--g-text); }
+.jyd-tile small { font-size: 11.5px; color: var(--g-text-muted); }
+.jyd-tile.is-key { border-color: var(--g-brand); box-shadow: inset 0 0 0 1px var(--g-brand); }
+.jyd-tile.is-key span svg { color: var(--g-brand); }
+
+.jyd-washes { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.jyd-washes-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--g-text); }
+.jyd-washes-head span { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--g-text) 9%, transparent); }
+.jyd-washes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.jyd-washes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--jcx-r-ctl);
+  border: 1px solid var(--g-border);
+}
+.jyd-washes li > span { display: flex; flex-direction: column; min-width: 0; }
+.jyd-washes li strong { font-size: 13px; color: var(--g-text); }
+.jyd-washes li small { font-size: 11.5px; color: var(--g-text-muted); }
+.jyd-washes li em { font-style: normal; font-weight: 800; font-size: 13px; color: var(--g-text); }
+.jyd-washes li.jyd-more { justify-content: center; font-size: 12px; color: var(--g-text-muted); border-style: dashed; }
+.jyd-muted { margin: 0; font-size: 12.5px; color: var(--g-text-muted); }
+
+.jyd-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; color: var(--g-text-muted); }
+.jyd-empty strong { font-size: 15px; color: var(--g-text); }
+.jyd-empty span { max-width: 380px; font-size: 13px; line-height: 1.5; }
+
+.jyd-book { display: grid; gap: 12px; }
+.jyd-book-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+.jyd-book .g-label { display: inline-flex; align-items: center; gap: 5px; }
+.jyd-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; max-height: 180px; overflow: auto; }
+.jyd-slots button {
+  height: 36px;
+  border-radius: var(--jcx-r-ctl);
+  border: 1px solid var(--g-border);
+  background: var(--g-white, transparent);
+  color: var(--g-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.jyd-slots button.is-on { border-color: var(--g-brand); background: color-mix(in srgb, var(--g-brand) 16%, transparent); box-shadow: inset 0 0 0 1px var(--g-brand); }
+.jyd-err { margin: 0; padding: 9px 12px; border-radius: var(--jcx-r-ctl); font-size: 13px; color: var(--st-red, #b02840); background: color-mix(in srgb, var(--st-red, #b02840) 10%, transparent); }
+
+@media (max-width: 760px) {
+  .jyd-grid { grid-template-columns: minmax(0, 1fr); }
+  .jyd-grid .jyd-tile:not(.is-key) { display: none; }
+  .jyd-book-row { grid-template-columns: minmax(0, 1fr); }
+}

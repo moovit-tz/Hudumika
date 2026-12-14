@@ -4,7 +4,6 @@ import {
   ShoppingBag,
   Shield,
   Banknote,
-  Plane,
   ArrowUpRight,
   ExternalLink,
   Layers,
@@ -21,6 +20,7 @@ import { getSettings } from "@/lib/data/settings"
 import { listTeam } from "@/lib/data/team"
 import { getOverview } from "@/lib/data/overview"
 import { listBranches } from "@/lib/data/branches"
+import { fetchLiveAddons, fetchLivePlans, fetchEnabledIndustries } from "@/lib/data/billing"
 import { ManagedInHudumika, hudumikaWebUrl } from "@/components/ui/managed-in-hudumika"
 import { buildPageMetadata } from "@/lib/seo"
 import {
@@ -42,10 +42,9 @@ const MODULE_ICONS: Record<BillingModuleSpec["key"], typeof Wrench> = {
   marketplace: ShoppingBag,
   insurance: Shield,
   finance: Banknote,
-  anga: Plane,
 }
 
-function pct(used: number, max: number | undefined): number {
+function pct(used: number, max: number | undefined | null): number {
   if (!max || max >= 999999) return used > 0 ? 18 : 6
   return Math.max(4, Math.min(100, Math.round((used / max) * 100)))
 }
@@ -54,23 +53,32 @@ function pct(used: number, max: number | undefined): number {
 export default async function BillingPage() {
   await requirePermission("view:billing")
 
-  const [workspaceRes, settingsRes, teamRes, overviewRes, branchesRes] = await Promise.allSettled([
-    getWorkspace(),
+  const workspace = await getWorkspace().catch(() => ({ company: null, user: null }))
+  const currency = currencyFor(workspace.company?.country)
+
+  const [settingsRes, teamRes, overviewRes, branchesRes, livePlansRes, addonsRes, industriesRes] = await Promise.allSettled([
     getSettings(),
     listTeam(),
     getOverview(14),
     listBranches(),
+    fetchLivePlans(currency),
+    fetchLiveAddons(),
+    fetchEnabledIndustries(),
   ])
 
-  const { company } = workspaceRes.status === "fulfilled" ? workspaceRes.value : { company: null }
+  const company = workspace.company
   const settings = settingsRes.status === "fulfilled" ? settingsRes.value : null
   const members = teamRes.status === "fulfilled" ? teamRes.value : []
   const overview = overviewRes.status === "fulfilled" ? overviewRes.value : null
   const branches = branchesRes.status === "fulfilled" ? branchesRes.value : []
+  const allPlans = livePlansRes.status === "fulfilled" ? livePlansRes.value.allPlans : undefined
+  const addons = addonsRes.status === "fulfilled" ? addonsRes.value : []
+  const activeAddons = addons.filter(a => a.purchased)
+  const enabledIndustries = industriesRes.status === "fulfilled" ? industriesRes.value : []
 
-  const currency = currencyFor(company?.country)
-  const planSpec = resolvePlanSpec(company?.plan)
-  const planTitle = formatPlanName(company?.plan)
+  const planSpec = resolvePlanSpec(company?.plan, allPlans)
+  const planTitle = formatPlanName(company?.plan, planSpec)
+  const rateCurrency = planSpec?.currency ?? currency
   const portalBase = hudumikaWebUrl()
   const billingHref = portalBase ? `${portalBase}/workspace/billing` : ""
 
@@ -79,7 +87,6 @@ export default async function BillingPage() {
     marketplace: Boolean(settings?.modules?.marketplace),
     insurance: Boolean(settings?.modules?.insurance),
     finance: Boolean(settings?.modules?.finance),
-    anga: Boolean(settings?.modules?.anga),
   }
 
   const activeModuleCount = BILLING_MODULES.filter(m => enabledMap[m.key]).length
@@ -107,7 +114,7 @@ export default async function BillingPage() {
                   Hudumika Unified Plan
                 </span>
                 <span className="bl-chr-country-plate">
-                  {company?.country ? `${company.country.toUpperCase()} · ${currency}` : currency}
+                  {company?.country ? `${company.country.toUpperCase()} · ${rateCurrency}` : rateCurrency}
                 </span>
               </div>
               <h2 className="bl-chr-hero-title">
@@ -128,7 +135,11 @@ export default async function BillingPage() {
                 <Building2 size={12} />
               </div>
               <div className="bl-chr-mini-spec-v">
-                {planSpec ? `${currency} ${planSpec.price.toLocaleString("en-US")}` : "Hudumika"}
+                {planSpec
+                  ? planSpec.price === 0
+                    ? "Free"
+                    : `${rateCurrency} ${planSpec.price.toLocaleString("en-US")}`
+                  : "Hudumika"}
               </div>
             </div>
 
@@ -155,15 +166,14 @@ export default async function BillingPage() {
 
             <div className="bl-chr-mini-spec">
               <div className="bl-chr-mini-spec-head">
-                <span>Vehicles</span>
+                <span>Assets &amp; Fleet</span>
                 <Car size={12} />
               </div>
               <div className="bl-chr-mini-spec-v">
                 {totalVehicles.toLocaleString("en-US")}
-                {planSpec && planSpec.maxVehicles < 999999 ? ` / ${planSpec.maxVehicles}` : ""}
               </div>
               <div className="bl-chr-meter-well" aria-hidden="true">
-                <div className="bl-chr-meter-bar" style={{ width: `${pct(totalVehicles, planSpec?.maxVehicles)}%` }} />
+                <div className="bl-chr-meter-bar" style={{ width: `${pct(branchCount, planSpec?.maxLocations)}%` }} />
               </div>
             </div>
           </div>
@@ -204,7 +214,7 @@ export default async function BillingPage() {
 
       {/* ── Row 2: Compact Tablet-Fit 2-Column Bento ─────────────────────────── */}
       <section className="bl-chr-bento" aria-label="Workspace modules and billing controls">
-        {/* Left: Compact Isometric Module Matrix */}
+        {/* Left: Compact 2x2 Isometric Module Matrix */}
         <div className="bl-chr-panel">
           <div className="bl-chr-panel-head">
             <h2 className="bl-chr-panel-title">Enabled Modules &amp; Scope</h2>
@@ -221,7 +231,7 @@ export default async function BillingPage() {
                 <Link
                   key={mod.key}
                   href={active ? mod.href : "/dashboard/billing/plans"}
-                  className={`bl-chr-mod-tile${active ? "" : " is-off"}${mod.addOnOnly ? " bl-chr-mod-tile-wide" : ""}`}
+                  className={`bl-chr-mod-tile${active ? "" : " is-off"}`}
                 >
                   <div className="bl-chr-mod-head">
                     <div className="bl-chr-mod-badge-wrap">
@@ -232,7 +242,7 @@ export default async function BillingPage() {
                     </div>
                     <span className={`bl-chr-status-pill${active ? " is-active" : " is-locked"}`}>
                       {active ? <CheckCircle2 size={11} /> : <Lock size={11} />}
-                      {active ? "Active" : mod.addOnOnly ? "Add-on" : "Upgrade"}
+                      {active ? "Active" : "Upgrade"}
                     </span>
                   </div>
                   <p className="bl-chr-mod-scope">{mod.desc}</p>
@@ -253,14 +263,14 @@ export default async function BillingPage() {
             className="bl-chr-hudumika-card"
             actionClassName="bl-chr-btn-primary"
           >
-            Upgrades, add-ons (such as ANGA aviation parts), tax receipts and payment methods are handled in Hudumika billing.
+            Upgrades, platform add-ons{activeAddons.length > 0 ? ` (${activeAddons.length} active)` : ""}, tax receipts and payment methods are handled in Hudumika billing.
           </ManagedInHudumika>
 
           <div className="bl-chr-panel">
             <div className="bl-chr-panel-head">
               <h2 className="bl-chr-panel-title">Workspace Billing Profile</h2>
               <span style={{ fontSize: 11.5, color: "var(--chr-muted)" }}>
-                {branchCount} branch{branchCount === 1 ? "" : "es"}
+                {branchCount}{planSpec?.maxLocations ? ` / ${planSpec.maxLocations}` : ""} branch{branchCount === 1 ? "" : "es"}
               </span>
             </div>
 
@@ -270,9 +280,11 @@ export default async function BillingPage() {
                 <span className="bl-chr-spec-v" title={company?.name ?? ""}>{company?.name ?? "—"}</span>
               </div>
               <div className="bl-chr-spec-cell">
-                <span className="bl-chr-spec-k">Slug &amp; Region</span>
+                <span className="bl-chr-spec-k">Industries</span>
                 <span className="bl-chr-spec-v">
-                  {company?.slug ? `${company.slug} · ${currency}` : currency}
+                  {enabledIndustries.length > 0
+                    ? `${enabledIndustries.length} enabled (${enabledIndustries[0]?.display_name ?? ""})`
+                    : "Multi-Industry"}
                 </span>
               </div>
               <div className="bl-chr-spec-cell">
@@ -282,8 +294,9 @@ export default async function BillingPage() {
                 </span>
               </div>
               <div className="bl-chr-spec-cell">
-                <span className="bl-chr-spec-k">Doc Prefixes</span>
+                <span className="bl-chr-spec-k">Cloud &amp; Prefixes</span>
                 <span className="bl-chr-spec-v">
+                  {planSpec?.storageLabel ? `${planSpec.storageLabel} · ` : ""}
                   {settings?.prefs ? `${settings.prefs.jobCardPrefix} · ${settings.prefs.invoicePrefix}` : "JC · INV"}
                 </span>
               </div>
@@ -293,8 +306,8 @@ export default async function BillingPage() {
               <Link href="/dashboard/team" className="bl-chr-btn-chrome" style={{ minHeight: 32, fontSize: 12 }}>
                 Team ({activeMembers})
               </Link>
-              <Link href="/dashboard/settings/locations" className="bl-chr-btn-chrome" style={{ minHeight: 32, fontSize: 12 }}>
-                Branches ({branchCount})
+              <Link href="/dashboard/industries" className="bl-chr-btn-chrome" style={{ minHeight: 32, fontSize: 12 }}>
+                Industries ({enabledIndustries.length || 1})
               </Link>
             </div>
           </div>

@@ -32,7 +32,7 @@
   --g-shadow-glass: 0 6px 20px -10px rgba(119, 94, 45, 0.20), inset 0 1px 0 #ffffff;
 
   /* Veylix pastel row & badge accents */
-  --row-mint: #e2f4e9a6;
+  --row-mint: #eeece9a6; /* neutral stone: no green in Gulax */
   --row-blue: #e6eff8a6;
   --row-lilac: #f1e9f5a6;
   --row-peach: #fbede0b3;
@@ -68,7 +68,7 @@
   --g-overview-glass: linear-gradient(130deg, rgba(28, 31, 27, 0.86), rgba(36, 34, 28, 0.76));
   --g-overview-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --g-shadow-glass: 0 8px 24px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --row-mint: rgba(31, 184, 166, 0.12);
+  --row-mint: rgba(255, 255, 255, 0.05); /* neutral: no green in Gulax */
   --row-blue: rgba(96, 165, 250, 0.12);
   --row-lilac: rgba(192, 132, 252, 0.12);
   --row-peach: rgba(251, 146, 60, 0.12);

@@ -315,7 +315,7 @@
 .gmsc-vehicle-item.is-selected {
   background: var(--gmsc-card);
   border-color: var(--gmsc-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gmsc-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px var(--gmsc-accent);
 }
 
 .gmsc-vi-top {
@@ -455,7 +455,7 @@
   min-height: 120px;
   max-height: 220px;
   border-radius: 16px;
-  background: radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--gmsc-accent) 8%, var(--gmsc-well)), var(--gmsc-well) 72%);
+  background: var(--gmsc-well);
   border: 1px solid var(--g-border);
   display: grid;
   place-items: center;
@@ -680,7 +680,7 @@
 }
 
 .gmsc-week-bar.is-peak {
-  background: linear-gradient(180deg, var(--gmsc-accent), color-mix(in srgb, var(--gmsc-accent) 75%, #000));
+  background: var(--gmsc-accent);
 }
 
 .gmsc-week-lbl {
@@ -852,4 +852,19 @@ html[data-theme="dark"] .gmsc-alert-badge.is-hot { color: #f87171; }
   .gmsc-spec-strip {
     grid-template-columns: 1fr;
   }
+}
+
+/* Flat primary actions on the cockpit: the skins' keycap gradient and coloured glow are replaced
+   with the solid brand colour and a neutral edge, so the buttons still follow each theme's accent. */
+html .gmsc-shell :is(.g-btn-primary, .gmsc-mode-btn.is-active):not(#\#) {
+  background: var(--gmsc-accent) !important;
+  background-image: none !important;
+  border: 1px solid color-mix(in srgb, var(--gmsc-accent) 80%, #000) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14) !important;
+}
+html .gmsc-shell :is(.g-btn-primary, .gmsc-mode-btn.is-active):not(#\#):hover {
+  background: color-mix(in srgb, var(--gmsc-accent) 90%, #000) !important;
+}
+html .gmsc-shell :is(.g-btn-primary, .gmsc-mode-btn.is-active):not(#\#):active:not(:disabled) {
+  box-shadow: none !important;
 }

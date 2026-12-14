@@ -1,4 +1,5 @@
 import { listHireContracts, listHireRates, HIRE_STATUS } from "@/lib/data/hire"
+import { listCustomers } from "@/lib/data/customers"
 import { getCurrency } from "@/lib/get-currency"
 import { buildPageMetadata } from "@/lib/seo"
 import HireClient from "./_hire-client"
@@ -11,13 +12,15 @@ export const metadata = buildPageMetadata({
   index: false,
 })
 
-export default async function HirePage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status } = await searchParams
+export default async function HirePage({ searchParams }: { searchParams: Promise<{ status?: string; new?: string; asset?: string }> }) {
+  const { status, new: openNew, asset } = await searchParams
   const valid = status && HIRE_STATUS[status] ? status : undefined
-  const [contracts, rates, currency] = await Promise.all([
+  const [contracts, rates, currency, customers] = await Promise.all([
     listHireContracts().catch(() => []),
     listHireRates().catch(() => []),
     getCurrency().catch(() => "TZS"),
+    listCustomers().then(l => l.map(c => ({ id: c.id, name: c.name }))).catch(() => []),
   ])
-  return <HireClient contracts={contracts} rates={rates} currency={currency} initialStatus={valid} />
+  return <HireClient contracts={contracts} rates={rates} currency={currency} initialStatus={valid} customers={customers}
+    openNew={openNew === "1" ? { asset: asset && /^[0-9a-f-]{36}$/i.test(asset) ? asset : undefined } : undefined} />
 }

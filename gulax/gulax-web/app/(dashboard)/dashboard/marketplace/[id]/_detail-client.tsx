@@ -3,12 +3,12 @@
 import { useState } from "react"
 import Link from "next/link"
 import {
-  ShoppingCart, Minus, Plus, ChevronLeft, Shield,
-  Tag, Package, CheckCircle, Star, Truck, Lock,
-  Smartphone, Building2, Car,
+  ShoppingCart, Minus, Plus, Shield, Tag, Package, CheckCircle, Star,
+  Truck, Lock, Smartphone, Building2, Car, ChevronLeft, ChevronRight,
 } from "lucide-react"
 import { useCart } from "@/lib/cart-context"
 import { CartDrawer } from "../_cart-drawer"
+import "./detail.css"
 
 type Meta = {
   warranty?: string
@@ -47,12 +47,27 @@ export type RelatedProduct = {
 }
 
 const PAYMENT_ICONS = [
-  { icon: <Smartphone size={13} />, label: "M-Pesa" },
-  { icon: <Smartphone size={13} />, label: "Tigo" },
-  { icon: <Smartphone size={13} />, label: "Airtel" },
-  { icon: <Building2 size={13} />,  label: "Bank" },
-  { icon: <Car size={13} />,        label: "COD" },
+  { icon: <Smartphone size={12} aria-hidden="true" />, label: "M-Pesa" },
+  { icon: <Smartphone size={12} aria-hidden="true" />, label: "Tigo" },
+  { icon: <Smartphone size={12} aria-hidden="true" />, label: "Airtel" },
+  { icon: <Building2 size={12} aria-hidden="true" />,  label: "Bank" },
+  { icon: <Car size={12} aria-hidden="true" />,        label: "COD" },
 ]
+
+const PRODUCT_KIND: Record<string, string> = {
+  part: "Spare part",
+  service: "Service",
+  rental_equipment: "Equipment hire",
+  equipment: "Equipment",
+}
+
+const RELATED_PER_PAGE = 5
+
+function openCartDrawer() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("gulax:open-cart"))
+  }
+}
 
 export function DetailClient({
   product: p,
@@ -65,16 +80,19 @@ export function DetailClient({
   currency: string
   buyerName: string
 }) {
-  const { add, cart } = useCart()
-  const [qty, setQty]         = useState(1)
+  const { add, cart, count, total } = useCart()
+  const [qty, setQty] = useState(1)
   const [mainImg, setMainImg] = useState(p.thumbnail ?? (p.images[0] ?? null))
-  const [tab, setTab]         = useState<"desc" | "specs" | "warranty">("desc")
+  const [imgFailed, setImgFailed] = useState(false)
+  const [tab, setTab] = useState<"desc" | "specs" | "warranty">("desc")
+  const [relPage, setRelPage] = useState(0)
 
-  const inCart  = cart.find(c => c.id === p.id)
+  const inCart = cart.find(c => c.id === p.id)
   const soldOut = p.stock !== null && p.stock === 0
-  const isLow   = !soldOut && p.stock !== null && p.stock <= p.minStock
+  const isLow = !soldOut && p.stock !== null && p.stock <= p.minStock
   const discount = p.comparePrice && p.comparePrice > p.price
-    ? Math.round(100 - (p.price / p.comparePrice) * 100) : null
+    ? Math.round(100 - (p.price / p.comparePrice) * 100)
+    : null
   const savings = p.comparePrice && p.comparePrice > p.price ? p.comparePrice - p.price : 0
 
   const fmt = (n: number) => new Intl.NumberFormat("en-TZ", {
@@ -96,281 +114,257 @@ export function DetailClient({
     .filter(Boolean)
     .filter((v, i, a) => a.indexOf(v) === i) as string[]
 
-  const hasSpecs = p.meta.specifications && Object.keys(p.meta.specifications).length > 0
+  const hasSpecs = Boolean(p.meta.specifications && Object.keys(p.meta.specifications).length > 0) || Boolean(p.weight)
+  const hasWarranty = Boolean(p.meta.warranty || p.meta.warrantyType || p.meta.returnDays)
+  const typeLabel = PRODUCT_KIND[p.productType] ?? "Marketplace item"
+
+  const relPages = Math.max(1, Math.ceil(related.length / RELATED_PER_PAGE))
+  const safeRelPage = Math.min(relPage, relPages - 1)
+  const visibleRelated = related.slice(safeRelPage * RELATED_PER_PAGE, (safeRelPage + 1) * RELATED_PER_PAGE)
 
   return (
-    <div className="mkt2-detail-root">
-
-      {/* ── Breadcrumb ─────────────────────────────────────── */}
-      <nav className="mkt2-breadcrumb" aria-label="Breadcrumb">
-        <Link href="/dashboard/marketplace" className="mkt2-bc-link">
-          <ChevronLeft size={13} /> Marketplace
-        </Link>
-        {p.category && <><span className="mkt2-bc-sep">/</span><span className="mkt2-bc-cat">{p.category}</span></>}
-        <span className="mkt2-bc-sep">/</span>
-        <span className="mkt2-bc-cur">{p.name.length > 48 ? p.name.slice(0, 48) + "…" : p.name}</span>
-      </nav>
-
-      {/* ── Main product grid ─────────────────────────────── */}
-      <div className="mkt2-detail-grid">
-
-        {/* Left: images */}
-        <div className="mkt2-detail-imgs">
-          <div className="mkt2-detail-main-img">
-            {mainImg
-              ? <img src={mainImg} alt={p.name} className="mkt2-main-photo"
-                  onError={e => { (e.target as HTMLImageElement).src = "" }} />
-              : <div className="mkt2-main-placeholder"><Package size={80} /></div>
-            }
-            {discount && <span className="mkt2-detail-discount-badge">−{discount}%</span>}
-            {soldOut && (
-              <div className="mkt2-detail-soldout-overlay">Out of Stock</div>
-            )}
-          </div>
-
-          {allImages.length > 1 && (
-            <div className="mkt2-detail-thumbs">
-              {allImages.map((img, i) => (
-                <button key={i} type="button"
-                  className={`mkt2-thumb-btn ${mainImg === img ? "active" : ""}`}
-                  onClick={() => setMainImg(img)}
-                  title={`View image ${i + 1}`}
-                  aria-label={`View image ${i + 1}`}>
-                  <img src={img} alt="" onError={e => { (e.target as HTMLImageElement).style.display = "none" }} />
-                </button>
-              ))}
-            </div>
-          )}
-
-        </div>
-
-        {/* Right: info (sticky) */}
-        <div className="mkt2-detail-info">
-
-          {/* Category / brand / featured chips */}
-          <div className="mkt2-detail-meta-row">
-            {p.category && <span className="mkt2-detail-cat">{p.category}</span>}
-            {p.brand    && <span className="mkt2-detail-brand">{p.brand}</span>}
-            {p.isFeatured && <span className="mkt2-detail-featured"><Star size={10} fill="currentColor" /> Featured</span>}
-          </div>
-
-          {/* Product name */}
-          <h2 className="mkt2-detail-name">{p.name}</h2>
-
-          {/* SKU */}
-          {p.sku && (
-            <div className="mkt2-detail-sku">
-              <Tag size={11} /> SKU: <strong>{p.sku}</strong>
-            </div>
-          )}
-
-          {/* Price block */}
-          <div className="mkt2-detail-price-wrap">
-            <div className="mkt2-detail-price-block">
-              <span className="mkt2-detail-price">{fmt(p.price)}</span>
-              {p.comparePrice && p.comparePrice > p.price && (
-                <span className="mkt2-detail-old-price">{fmt(p.comparePrice)}</span>
+    <section className="g-card mktd" aria-label={p.name}>
+      {/* Left: Compact Hero (Image + Identity + Buy Box) + Details Tabs */}
+      <div className="mktd-left">
+        <div className="mktd-hero">
+          <div className="mktd-media-col">
+            <div className={`mktd-media-frame${mainImg && !imgFailed ? " has-img" : ""}`}>
+              {mainImg && !imgFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mainImg} alt={p.name} onError={() => setImgFailed(true)} />
+              ) : (
+                <div className="mktd-placeholder">
+                  <Package size={40} aria-hidden="true" />
+                  <span>{typeLabel}</span>
+                </div>
               )}
-              {discount && <span className="mkt2-detail-discount-pill">Save {discount}%</span>}
+              {discount && <span className="mktd-disc-badge">−{discount}%</span>}
+              {soldOut && <div className="mktd-sold-overlay">Out of Stock</div>}
             </div>
-            {savings > 0 && (
-              <div className="mkt2-detail-savings">
-                You save {fmt(savings)} on this item
+
+            {allImages.length > 1 && (
+              <div className="mktd-thumbs">
+                {allImages.slice(0, 4).map((img, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`mktd-thumb-btn${mainImg === img ? " is-on" : ""}`}
+                    onClick={() => { setMainImg(img); setImgFailed(false) }}
+                    aria-label={`View image ${i + 1}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img} alt="" />
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
-          {/* Short description */}
-          {p.shortDesc && <p className="mkt2-detail-short-desc">{p.shortDesc}</p>}
-
-          {/* Stock status */}
-          <div className="mkt2-detail-stock">
-            {soldOut
-              ? <span className="mkt2-detail-stock-out">Out of Stock</span>
-              : isLow
-              ? <span className="mkt2-detail-stock-low">Only {p.stock} {p.unit}s left — order soon</span>
-              : <span className="mkt2-detail-stock-ok"><CheckCircle size={13} /> In Stock{p.stock !== null ? ` · ${p.stock} ${p.unit}s available` : ""}</span>
-            }
-          </div>
-
-          {/* Unit / weight / condition row */}
-          <div className="mkt2-detail-unit-row">
-            <span>Unit: <strong>{p.unit}</strong></span>
-            {p.weight && <span>Weight: <strong>{p.weight} kg</strong></span>}
-            {p.meta.condition && <span>Condition: <strong className="mkt2-condition">{p.meta.condition}</strong></span>}
-          </div>
-
-          {/* Tags */}
-          {p.tags.length > 0 && (
-            <div className="mkt2-detail-tags">
-              {p.tags.map(t => <span key={t} className="mkt2-detail-tag">{t}</span>)}
+          <div className="mktd-buy">
+            <div className="mktd-chips">
+              {p.brand && <span className="mktd-chip is-brand">{p.brand}</span>}
+              {p.category && <span className="mktd-chip">{p.category}</span>}
+              {p.isFeatured && <span className="mktd-chip is-feat"><Star size={10} fill="currentColor" aria-hidden="true" /> Featured</span>}
+              {soldOut ? (
+                <span className="mktd-chip is-out">Out of Stock</span>
+              ) : isLow ? (
+                <span className="mktd-chip is-low">Only {p.stock} {p.unit} left</span>
+              ) : (
+                <span className="mktd-chip is-ok">
+                  <CheckCircle size={11} aria-hidden="true" />
+                  In Stock{p.stock !== null ? ` · ${p.stock} ${p.unit}` : ""}
+                </span>
+              )}
             </div>
-          )}
 
-          {/* Warranty highlight */}
-          {p.meta.warranty && p.meta.warranty !== "N/A" && (
-            <div className="mkt2-warranty-banner">
-              <Shield size={18} className="mkt2-warranty-icon" />
-              <div>
-                <div className="mkt2-warranty-title">{p.meta.warranty} Warranty</div>
-                {p.meta.warrantyType && <div className="mkt2-warranty-sub">{p.meta.warrantyType}</div>}
-              </div>
+            <h2 className="mktd-title">{p.name}</h2>
+
+            <div className="mktd-meta-line">
+              {p.sku && <span><Tag size={11} aria-hidden="true" /> SKU: <strong>{p.sku}</strong></span>}
+              <span>Unit: <strong>{p.unit}</strong></span>
+              {p.supplierName && <span>Sold by <strong>{p.supplierName}</strong></span>}
+              {p.meta.condition && <span>Condition: <strong style={{ textTransform: "capitalize" }}>{p.meta.condition}</strong></span>}
             </div>
-          )}
 
-          {/* Qty + Add to Cart */}
-          {!soldOut && (
-            <div className="mkt2-detail-actions">
-              <div className="mkt2-detail-qty">
-                <button type="button" title="Decrease quantity" aria-label="Decrease quantity"
-                  onClick={() => setQty(q => Math.max(1, q - 1))}><Minus size={14} /></button>
-                <span className="mkt2-detail-qty-num">{qty}</span>
-                <button type="button" title="Increase quantity" aria-label="Increase quantity"
-                  onClick={() => setQty(q => q + 1)}><Plus size={14} /></button>
-              </div>
-              <button type="button"
-                className={`mkt2-detail-add-btn ${inCart ? "mkt2-detail-add-btn-added" : ""}`}
-                onClick={addToCart}>
-                <ShoppingCart size={16} />
-                {inCart
-                  ? `In Cart (${inCart.qty}) — Add More`
-                  : `Add ${qty > 1 ? qty + " × " : ""}to Cart`}
+            <div className="mktd-price-box">
+              <span className="mktd-price">{fmt(p.price)}</span>
+              {p.comparePrice && p.comparePrice > p.price && (
+                <span className="mktd-old-price">{fmt(p.comparePrice)}</span>
+              )}
+              {savings > 0 && (
+                <span className="mktd-savings">Save {fmt(savings)}</span>
+              )}
+            </div>
+
+            <div className="mktd-actions">
+              {!soldOut && (
+                <div className="mktd-qty">
+                  <button type="button" aria-label="Decrease quantity" onClick={() => setQty(q => Math.max(1, q - 1))} disabled={qty <= 1}>
+                    <Minus size={14} />
+                  </button>
+                  <span>{qty}</span>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    onClick={() => setQty(q => (p.stock !== null ? Math.min(p.stock, q + 1) : q + 1))}
+                    disabled={p.stock !== null && qty >= p.stock}
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              )}
+
+              <button type="button" className="g-btn g-btn-primary mktd-add-btn" onClick={addToCart} disabled={soldOut}>
+                <ShoppingCart size={15} />
+                {soldOut ? "Out of Stock" : inCart ? `In Cart (${inCart.qty}) — Add More` : `Add ${qty > 1 ? `${qty} × ` : ""}to Cart`}
+              </button>
+
+              <button type="button" className="g-btn g-btn-outline" style={{ height: 40, minHeight: 40 }} onClick={openCartDrawer}>
+                <ShoppingCart size={14} />
+                Cart{count > 0 ? ` (${count} · ${fmt(total)})` : ""}
               </button>
             </div>
-          )}
 
-          {/* Accepted payments row */}
-          <div className="mkt2-accepted-pay">
-            <span className="mkt2-accepted-label">
-              <Lock size={10} /> Accepted payments:
-            </span>
-            <div className="mkt2-pay-icons">
+            <div className="mktd-pay-row">
+              <span><Lock size={11} aria-hidden="true" /> Accepted:</span>
               {PAYMENT_ICONS.map(pi => (
-                <span key={pi.label} className="mkt2-pay-icon-chip" title={pi.label}>
-                  {pi.icon} {pi.label}
-                </span>
+                <span key={pi.label} className="mktd-pay-pill">{pi.icon} {pi.label}</span>
               ))}
             </div>
           </div>
-
-          {/* Supplier card */}
-          {p.supplierName && (
-            <div className="mkt2-supplier-card">
-              <Package size={14} className="mkt2-supplier-icon" />
-              <div>
-                <div className="mkt2-supplier-label">Sold by</div>
-                <div className="mkt2-supplier-name">{p.supplierName}</div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Tabs ─────────────────────────────────────────────── */}
-      <div className="mkt2-tabs">
-        <div className="mkt2-tab-bar">
-          <button type="button" className={`mkt2-tab-btn ${tab === "desc" ? "active" : ""}`}
-            onClick={() => setTab("desc")}>Description</button>
-          {hasSpecs && (
-            <button type="button" className={`mkt2-tab-btn ${tab === "specs" ? "active" : ""}`}
-              onClick={() => setTab("specs")}>Specifications</button>
-          )}
-          {p.meta.warranty && (
-            <button type="button" className={`mkt2-tab-btn ${tab === "warranty" ? "active" : ""}`}
-              onClick={() => setTab("warranty")}>Warranty & Returns</button>
-          )}
         </div>
 
-        <div className="mkt2-tab-body">
-          {tab === "desc" && (
-            <div className="mkt2-tab-content mkt2-desc-content">
-              {p.description
-                ? <p>{p.description}</p>
-                : p.shortDesc
-                ? <p>{p.shortDesc}</p>
-                : <p className="mkt2-no-content">No description available for this product.</p>
-              }
-            </div>
-          )}
-          {tab === "specs" && hasSpecs && (
-            <div className="mkt2-tab-content">
-              <table className="mkt2-specs-table">
-                <tbody>
-                  {Object.entries(p.meta.specifications!).map(([k, v]) => (
-                    <tr key={k}>
-                      <td className="mkt2-spec-key">{k.replace(/([A-Z])/g, " $1").replace(/^./, s => s.toUpperCase())}</td>
-                      <td className="mkt2-spec-val">{String(v)}</td>
-                    </tr>
-                  ))}
-                  {p.weight && <tr><td className="mkt2-spec-key">Weight</td><td className="mkt2-spec-val">{p.weight} kg</td></tr>}
-                  {p.sku    && <tr><td className="mkt2-spec-key">SKU</td><td className="mkt2-spec-val">{p.sku}</td></tr>}
-                  {p.brand  && <tr><td className="mkt2-spec-key">Brand</td><td className="mkt2-spec-val">{p.brand}</td></tr>}
-                  <tr><td className="mkt2-spec-key">Unit</td><td className="mkt2-spec-val">{p.unit}</td></tr>
-                </tbody>
-              </table>
-            </div>
-          )}
-          {tab === "warranty" && p.meta.warranty && (
-            <div className="mkt2-tab-content">
-              <div className="mkt2-warranty-block">
-                <div className="mkt2-wb-row">
-                  <Shield size={16} />
-                  <div><strong>Warranty Period</strong><p>{p.meta.warranty}</p></div>
-                </div>
-                {p.meta.warrantyType && (
-                  <div className="mkt2-wb-row">
-                    <CheckCircle size={16} />
-                    <div><strong>Warranty Type</strong><p>{p.meta.warrantyType}</p></div>
+        {/* Description / Specs / Warranty Panel in Visible Viewport */}
+        <div className="mktd-details-panel">
+          <div className="mktd-tabbar" role="tablist" aria-label="Product details">
+            <button type="button" role="tab" aria-selected={tab === "desc"} className={tab === "desc" ? "is-on" : ""} onClick={() => setTab("desc")}>
+              Description
+            </button>
+            {hasSpecs && (
+              <button type="button" role="tab" aria-selected={tab === "specs"} className={tab === "specs" ? "is-on" : ""} onClick={() => setTab("specs")}>
+                Specifications
+              </button>
+            )}
+            {hasWarranty && (
+              <button type="button" role="tab" aria-selected={tab === "warranty"} className={tab === "warranty" ? "is-on" : ""} onClick={() => setTab("warranty")}>
+                Warranty &amp; Returns
+              </button>
+            )}
+          </div>
+
+          <div className="mktd-tab-body" role="tabpanel">
+            {tab === "desc" && (
+              <>
+                <p>{p.description || p.shortDesc || "No additional description recorded for this item."}</p>
+                {p.tags.length > 0 && (
+                  <div className="mktd-chips" style={{ marginTop: 10 }}>
+                    {p.tags.map(t => <span key={t} className="mktd-chip">#{t}</span>)}
                   </div>
                 )}
-                {p.meta.condition && (
-                  <div className="mkt2-wb-row">
-                    <Package size={16} />
-                    <div><strong>Condition</strong><p className="mkt2-condition">{p.meta.condition}</p></div>
+              </>
+            )}
+
+            {tab === "specs" && hasSpecs && (
+              <dl className="mktd-specs-grid" style={{ margin: 0 }}>
+                {Object.entries(p.meta.specifications ?? {}).map(([k, v]) => (
+                  <div key={k} className="mktd-spec-cell">
+                    <dt>{k.replace(/([A-Z])/g, " $1").trim()}</dt>
+                    <dd>{String(v)}</dd>
+                  </div>
+                ))}
+                {p.weight && <div className="mktd-spec-cell"><dt>Weight</dt><dd>{p.weight} kg</dd></div>}
+                {p.sku && <div className="mktd-spec-cell"><dt>SKU</dt><dd>{p.sku}</dd></div>}
+                {p.brand && <div className="mktd-spec-cell"><dt>Brand</dt><dd>{p.brand}</dd></div>}
+                <div className="mktd-spec-cell"><dt>Unit</dt><dd>{p.unit}</dd></div>
+              </dl>
+            )}
+
+            {tab === "warranty" && hasWarranty && (
+              <div className="mktd-warr-grid">
+                {p.meta.warranty && (
+                  <div className="mktd-warr-item">
+                    <Shield size={16} aria-hidden="true" />
+                    <div><strong>Warranty</strong><div>{p.meta.warranty}{p.meta.warrantyType ? ` · ${p.meta.warrantyType}` : ""}</div></div>
                   </div>
                 )}
                 {p.meta.returnDays && (
-                  <div className="mkt2-wb-row">
-                    <Truck size={16} />
-                    <div>
-                      <strong>Returns</strong>
-                      <p>{p.meta.returnDays}-day return window. Item must be in original packaging and unused.</p>
-                    </div>
+                  <div className="mktd-warr-item">
+                    <Truck size={16} aria-hidden="true" />
+                    <div><strong>Returns</strong><div>{p.meta.returnDays}-day return window in original packaging</div></div>
                   </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
-      {/* ── Related products ─────────────────────────────────── */}
-      {related.length > 0 && (
-        <div className="mkt2-related">
-          <h2 className="mkt2-related-title">Related Parts</h2>
-          <div className="mkt2-related-grid">
-            {related.map(r => (
-              <Link key={r.id} href={`/dashboard/marketplace/${r.id}`} className="mkt2-related-card">
-                <div className="mkt2-related-img">
-                  {r.thumbnail
-                    ? <img src={r.thumbnail} alt={r.name}
-                        onError={e => { (e.target as HTMLImageElement).style.display = "none" }} />
-                    : <Package size={28} />
-                  }
+      {/* Right Column: Related Parts Always Visible Above the Fold */}
+      <aside className="mktd-right" aria-label="Related parts">
+        <div className="mktd-rel-head">
+          <h2>Related Parts</h2>
+          <span className="mktd-chip">{related.length}</span>
+        </div>
+
+        {related.length === 0 ? (
+          <div className="mktd-rel-empty">
+            <Package size={26} aria-hidden="true" />
+            <span>No other parts in this category yet.</span>
+            <Link href="/dashboard/marketplace" className="g-btn g-btn-outline g-btn-sm">Browse all parts</Link>
+          </div>
+        ) : (
+          <div className="mktd-rel-list">
+            {visibleRelated.map(r => (
+              <Link key={r.id} href={`/dashboard/marketplace/${r.id}`} className="mktd-rel-card">
+                <div className={`mktd-rel-thumb${r.thumbnail ? " has-img" : ""}`}>
+                  {r.thumbnail ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.thumbnail} alt={r.name} />
+                  ) : (
+                    <Package size={18} aria-hidden="true" />
+                  )}
                 </div>
-                <div className="mkt2-related-info">
-                  {r.brand && <div className="mkt2-related-brand">{r.brand}</div>}
-                  <div className="mkt2-related-name">{r.name}</div>
-                  <div className="mkt2-related-price">{fmt(r.price)}</div>
+                <div className="mktd-rel-info">
+                  {r.brand && <div className="mktd-rel-brand">{r.brand}</div>}
+                  <div className="mktd-rel-name">{r.name}</div>
                 </div>
+                <span className="mktd-rel-price">{fmt(r.price)}</span>
               </Link>
             ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Floating cart */}
-      <CartDrawer currency={currency} buyerName={buyerName} />
-    </div>
+        <div className="mktd-rel-foot">
+          <Link href="/dashboard/marketplace" className="g-btn g-btn-ghost g-btn-sm" style={{ paddingInline: 8 }}>
+            All Marketplace
+          </Link>
+          {relPages > 1 && (
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <button
+                type="button"
+                className="g-btn g-btn-outline g-btn-sm"
+                aria-label="Previous related parts"
+                disabled={safeRelPage === 0}
+                onClick={() => setRelPage(x => Math.max(0, x - 1))}
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span style={{ fontWeight: 700 }}>{safeRelPage + 1}/{relPages}</span>
+              <button
+                type="button"
+                className="g-btn g-btn-outline g-btn-sm"
+                aria-label="Next related parts"
+                disabled={safeRelPage >= relPages - 1}
+                onClick={() => setRelPage(x => Math.min(relPages - 1, x + 1))}
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      <CartDrawer currency={currency} buyerName={buyerName} hideFab />
+    </section>
   )
 }

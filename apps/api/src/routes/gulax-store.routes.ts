@@ -14,6 +14,21 @@ import { getNextCustomerDocNumber, getNextDocNumber } from '../lib/doc-numbering
 import { GLService } from '../services/gl.service.js';
 import { invoiceJournalLines } from './invoices.routes.js';
 import {
+  listTenantPaymentOptions,
+  createGatewayCheckoutLink,
+  hudumikaAppBaseUrl,
+  GatewayCheckoutError,
+  GATEWAY_NAMES,
+  CHECKOUT_SUPPORTED,
+} from '../services/invoice-payment-link.service.js';
+import {
+  reconcileInvoiceHuduPay,
+  startInvoiceHuduPay,
+  HuduPayInvoiceError,
+} from '../services/hudupay-invoice.service.js';
+import { getActiveGateway, getGatewayConfig } from '../lib/payment-gateway.js';
+import { hudupayMode } from '../lib/hudupay.js';
+import {
   commitUnitInTrx,
   transitionUnitByReferenceInTrx,
   UnitCommitmentError,
@@ -46,6 +61,61 @@ const cashiers = requireRole('SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 
 type Trx = Transaction<Database>;
 
 /** The location counter sales and receipts use when none is chosen: the workspace's first pickable one. */
+/**
+ * Stock for an order whose payment isn't verified yet is reserved, not issued (migration 1016).
+ * Picks the earliest-expiring batch that still has enough *unreserved* stock (never expired, never on hold).
+ */
+async function reserveForOrder(trx: Trx, tenantId: string, p: { itemId: string; locationId: string; quantity: number; orderId: string; actorId: string; name: string }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const row = await sql<{ batch_no: string }>`
+    select s.batch_no from inventory_stock_levels s
+    where s.tenant_id = ${tenantId}::uuid and s.item_id = ${p.itemId}::uuid and s.location_id = ${p.locationId}::uuid
+      and (s.expiry_date is null or s.expiry_date >= ${today}::date)
+      and not exists (select 1 from inventory_batch_holds h where h.tenant_id = s.tenant_id and h.item_id = s.item_id and h.batch_no = s.batch_no and h.status = 'active')
+      and s.qty_on_hand - coalesce((select sum(a.quantity - a.dispatched_quantity) from finance_stock_allocations a
+            where a.tenant_id = s.tenant_id and a.item_id = s.item_id and a.location_id = s.location_id and a.batch = s.batch_no and not a.released), 0) >= ${p.quantity}
+    order by s.expiry_date asc nulls last, s.batch_no asc limit 1`.execute(trx);
+  const batch = row.rows[0]?.batch_no;
+  if (batch === undefined) throw new HttpError(409, `Not enough ${p.name} free to hold for this order (some may be held for other orders, expired or on hold)`);
+  const a = await trx.insertInto('finance_stock_allocations').values({
+    tenant_id: tenantId, work_id: null, store_order_id: p.orderId, item_id: p.itemId, location_id: p.locationId, batch, quantity: p.quantity, created_by: p.actorId,
+  } as any).returning('id').executeTakeFirstOrThrow();
+  return a.id;
+}
+
+/** Takes an order's reserved (or not yet issued) stock off the shelf: on verified payment, or on delivery. Idempotent per line. */
+async function issueOrderStock(trx: Trx, tenantId: string, order: { id: string; order_number: string }, actorId: string) {
+  const lines = await trx.selectFrom('gulax_store_order_items').selectAll().where('tenant_id', '=', tenantId).where('order_id', '=', order.id)
+    .where('product_id', 'is not', null).where('inventory_item_id', 'is not', null).where('issue_movement_id', 'is', null).execute();
+  for (const it of lines) {
+    const item = await trx.selectFrom('inventory_items').select(['id', 'base_uom']).where('tenant_id', '=', tenantId).where('id', '=', it.inventory_item_id!).executeTakeFirstOrThrow();
+    let locationId: string; let batchNo: string | null = null;
+    const held = it.reservation_id
+      ? await trx.selectFrom('finance_stock_allocations').selectAll().where('tenant_id', '=', tenantId).where('id', '=', it.reservation_id).forUpdate().executeTakeFirst()
+      : undefined;
+    if (held && !held.released) {
+      // Release first: the issue below must not be blocked by this order's own hold.
+      await trx.updateTable('finance_stock_allocations').set({ released: true }).where('tenant_id', '=', tenantId).where('id', '=', held.id).execute();
+      locationId = held.location_id; batchNo = held.batch;
+    } else {
+      locationId = await defaultLocation(trx, tenantId);
+      batchNo = await InventoryService.pickIssueBatch(trx, tenantId, item.id, locationId, Number(it.quantity));
+      if (batchNo === null) throw new HttpError(409, `${it.name} is no longer in stock to release for ${order.order_number}`);
+    }
+    const m = await InventoryService.recordMovement(trx, tenantId, {
+      actorId, movementType: 'issue', itemId: item.id, fromLocationId: locationId,
+      enteredQty: Number(it.quantity), enteredUom: item.base_uom, reference: `Store order ${order.order_number}`, batchNo,
+    });
+    await trx.updateTable('gulax_store_order_items').set({ issue_movement_id: String(m.id) as any }).where('tenant_id', '=', tenantId).where('id', '=', it.id).execute();
+  }
+}
+
+/** Gives an order's held stock back to the shelf (payment rejected, or the order cancelled). */
+async function releaseOrderReservations(trx: Trx, tenantId: string, orderId: string) {
+  await trx.updateTable('finance_stock_allocations').set({ released: true })
+    .where('tenant_id', '=', tenantId).where('store_order_id', '=', orderId).where('released', '=', false).execute();
+}
+
 async function defaultLocation(trx: Trx, tenantId: string): Promise<string> {
   const existing = await trx.selectFrom('inventory_locations as l')
     .innerJoin('inventory_warehouses as w', 'w.id', 'l.warehouse_id')
@@ -89,30 +159,44 @@ function storeProducts(trx: Trx, tenantId: string, channel: string = STORE_CHANN
       .select(sql<string>`coalesce(sum(oi.quantity), 0)`.as('n')).as('total_sold'))
     .select(eb => eb.selectFrom('inventory_stock_levels as sl').whereRef('sl.item_id', '=', 'ii.id').where('sl.tenant_id', '=', tenantId)
       .select(sql<string>`coalesce(sum(sl.qty_on_hand), 0)`.as('q')).as('stock_on_hand'))
+    // Units held for unpaid store orders and work orders: still on the shelf, not free to sell.
+    .select(eb => eb.selectFrom('finance_stock_allocations as fa').whereRef('fa.item_id', '=', 'ii.id').where('fa.tenant_id', '=', tenantId).where('fa.released', '=', false)
+      .select(sql<string>`coalesce(sum(fa.quantity - fa.dispatched_quantity), 0)`.as('h')).as('stock_held'))
     .where('p.tenant_id', '=', tenantId)
     .where(inChannel(channel));
 }
 
-const productBody = z.object({
+const productFields = z.object({
   name: z.string().trim().min(1).max(300),
   code: z.string().trim().max(64).optional(),
   description: z.string().max(10000).nullable().optional(),
   category: z.string().trim().max(200).nullable().optional(),
   brand: z.string().trim().max(200).nullable().optional(),
-  sale_price: z.number().finite().min(0).max(1e12).default(0),
+  sale_price: z.number().finite().min(0).max(1e12),
   trade_price: z.number().finite().min(0).max(1e12).nullable().optional(),
   compare_at_price: z.number().finite().min(0).max(1e12).nullable().optional(),
-  purchase_price: z.number().finite().min(0).max(1e12).default(0),
-  unit: z.string().trim().max(30).default('each'),
-  type: z.enum(['product', 'service']).default('product'),
-  track_inventory: z.boolean().default(true),
-  low_stock_threshold: z.number().int().min(0).max(1e9).default(0),
-  // https links, or the app's own uploads (/uploads/…).
-  image_urls: z.array(z.string().max(2000).refine(v => /^https:\/\//.test(v) || /^\/[A-Za-z0-9._\-/]+$/.test(v), 'Image must be an https link or an uploaded file')).max(20).default([]),
-  status: z.enum(['active', 'draft', 'archived']).default('draft'),
+  purchase_price: z.number().finite().min(0).max(1e12),
+  unit: z.string().trim().max(30),
+  type: z.enum(['product', 'service']),
+  track_inventory: z.boolean(),
+  low_stock_threshold: z.number().int().min(0).max(1e9),
+  // https links, or the app's own uploads (/uploads/… or /images/…).
+  image_urls: z.array(z.string().max(2000).refine(v => /^https:\/\//.test(v) || /^\/[A-Za-z0-9._\-/]+$/.test(v), 'Image must be an https link or an uploaded file')).max(20),
+  status: z.enum(['active', 'draft', 'archived']),
   weight_kg: z.number().finite().min(0).max(1e6).nullable().optional(),
   industry_attributes: z.record(z.string(), z.string().max(500)).optional(),
   url_handle: z.string().trim().max(200).nullable().optional(),
+});
+
+const productBody = productFields.extend({
+  sale_price: productFields.shape.sale_price.default(0),
+  purchase_price: productFields.shape.purchase_price.default(0),
+  unit: productFields.shape.unit.default('each'),
+  type: productFields.shape.type.default('product'),
+  track_inventory: productFields.shape.track_inventory.default(true),
+  low_stock_threshold: productFields.shape.low_stock_threshold.default(0),
+  image_urls: productFields.shape.image_urls.default([]),
+  status: productFields.shape.status.default('draft'),
 });
 
 export async function gulaxStoreRoutes(server: FastifyInstance) {
@@ -330,7 +414,7 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
 
   server.patch('/products/:id', { preHandler: managers }, async (request) => {
     const { id } = z.object({ id: productId }).parse(request.params);
-    const body = productBody.partial().extend({
+    const body = productFields.partial().extend({
       // Put a product on (or take it off) the other channel too: e.g. sell a workshop part in the store.
       also_in: z.array(z.enum([STORE_CHANNEL, PARTS_CHANNEL])).min(1).max(2).optional(),
     }).parse(request.body);
@@ -406,14 +490,18 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
   // ── Orders ─────────────────────────────────────────────────────────────
 
   async function orderTotals(trx: Trx, tenantId: string, invoiceIds: string[]) {
-    if (invoiceIds.length === 0) return new Map<string, { net: number; tax: number; total: number; received: number; invoice_status: string; invoice_number: string; currency: string }>();
+    if (invoiceIds.length === 0) return new Map<string, { net: number; tax: number; total: number; received: number; balance: number; invoice_status: string; invoice_number: string; currency: string }>();
     const invs = await trx.selectFrom('sales_invoices').select(['id', 'currency', 'exchange_rate', 'received', 'status', 'invoice_number'])
       .where('tenant_id', '=', tenantId).where('id', 'in', invoiceIds).execute();
     const lines = await trx.selectFrom('sales_invoice_lines').select(['invoice_id', 'qty', 'rate', 'tax_pct', 'currency']).where('invoice_id', 'in', invoiceIds).execute();
     return new Map(invs.map(i => {
       const ls = lines.filter(l => l.invoice_id === i.id);
       const fx = Number(i.exchange_rate) || 1;
-      return [i.id, { ...invoiceNetAndTax(ls, i.currency, fx), total: invoiceGrandTotal(ls, i.currency, fx), received: Number(i.received), invoice_status: i.status, invoice_number: i.invoice_number, currency: i.currency }];
+      const nt = invoiceNetAndTax(ls, i.currency, fx);
+      const total = invoiceGrandTotal(ls, i.currency, fx);
+      const received = Number(i.received);
+      const balance = Math.max(0, Math.round((total - received) * 100) / 100);
+      return [i.id, { ...nt, total, received, balance, invoice_status: i.status, invoice_number: i.invoice_number, currency: i.currency }];
     }));
   }
 
@@ -582,7 +670,11 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
 
       const [{ last }] = await trx.selectFrom('gulax_store_orders').where('tenant_id', '=', tenantId).where('order_number', '~', '^ORD-[0-9]+$')
         .select(sql<number>`coalesce(max(substring(order_number from 5)::int), 0)`.as('last')).execute();
-      const hasUnverifiedRef = Boolean(body.submitted_payment_ref?.trim()) || ['mpesa', 'tigopesa', 'airtel', 'bank'].includes(String(body.payment_method ?? '').toLowerCase());
+      const payMethodNorm = String(body.payment_method ?? '').toLowerCase();
+      const hasUnverifiedRef =
+        Boolean(body.submitted_payment_ref?.trim()) ||
+        ['mpesa', 'tigopesa', 'airtel', 'bank', 'hudupay', 'petti', 'payment_link', 'stripe', 'flutterwave', 'paystack', 'selcom', 'azampay', 'vodacom', 'halotel', 'card'].includes(payMethodNorm) ||
+        payMethodNorm.startsWith('gateway:');
       const initialStatus = hasUnverifiedRef ? 'pending' : 'confirmed';
       const verificationStatus: 'unverified' | 'not_required' = hasUnverifiedRef ? 'unverified' : 'not_required';
       const order = await trx.insertInto('gulax_store_orders').values({
@@ -628,7 +720,13 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
         }).returning('id').executeTakeFirstOrThrow();
         lineRows.push({ qty: i.quantity, rate, tax_pct: taxPct, currency });
         let itemId: string | null = null; let movementId: string | null = null;
-        if (p.track_inventory && p.type === 'product') {
+        let reservationId: string | null = null;
+        if (p.track_inventory && p.type === 'product' && hasUnverifiedRef) {
+          // Payment not verified yet: hold the stock; it leaves the shelf when the payment is verified.
+          const item = await inventoryItemFor(trx, tenantId, p);
+          itemId = item.id;
+          reservationId = await reserveForOrder(trx, tenantId, { itemId: item.id, locationId, quantity: i.quantity, orderId: order.id, actorId: request.user.sub, name: p.name });
+        } else if (p.track_inventory && p.type === 'product') {
           const item = await inventoryItemFor(trx, tenantId, p);
           itemId = item.id;
           // Earliest-expiring eligible batch; never an expired one or one on hold (a recall).
@@ -658,7 +756,7 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
         }
         await trx.insertInto('gulax_store_order_items').values({
           tenant_id: tenantId, order_id: order.id, product_id: p.id, service_catalog_id: null, inventory_item_id: itemId, name: p.name,
-          quantity: i.quantity, unit_price: rate, invoice_line_id: line.id, issue_movement_id: movementId,
+          quantity: i.quantity, unit_price: rate, invoice_line_id: line.id, issue_movement_id: movementId, reservation_id: reservationId,
         }).execute();
       }
 
@@ -680,6 +778,7 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
         total: grandTotal,
         submitted_payment_ref: order.submitted_payment_ref ?? null,
         payment_verification_status: order.payment_verification_status ?? verificationStatus,
+        payment_link: `${hudumikaAppBaseUrl()}/pay/invoice/${inv.id}`,
       };
     });
   });
@@ -727,9 +826,12 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
           });
           await trx.updateTable('gulax_store_order_items').set({ return_movement_id: String(m.id) as any }).where('tenant_id', '=', tenantId).where('id', '=', it.id).execute();
         }
+        await releaseOrderReservations(trx, tenantId, id);
         await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: body.reason || `Cancelled ${order.order_number}` });
       }
       if (body.status === 'delivered') {
+        // Anything still only held (payment not verified) leaves the shelf now that it has been handed over.
+        await issueOrderStock(trx, tenantId, order, request.user.sub);
         await transitionUnitByReferenceInTrx(trx, tenantId, id, 'sold', { notes: `Delivered ${order.order_number}` });
       }
       return trx.updateTable('gulax_store_orders').set({
@@ -833,6 +935,8 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
           .where('id', '=', id)
           .returningAll()
           .executeTakeFirstOrThrow();
+        // The held stock goes back on the shelf for other customers.
+        await releaseOrderReservations(trx, tenantId, id);
         return { order: updated, payment: null };
       }
 
@@ -879,6 +983,8 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
       }
 
       const verifiedRef = body.verified_ref || order.submitted_payment_ref;
+      // Payment is real now: the held stock leaves the shelf (re-picked if a rejection had released it).
+      await issueOrderStock(trx, tenantId, order, request.user.sub);
       const updated = await trx.updateTable('gulax_store_orders')
         .set({
           payment_verification_status: 'verified',
@@ -1059,6 +1165,284 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
       .select(['i.id', 'w.industry', 'o.id as order_id']).where('i.tenant_id', '=', tenantId).where('i.id', '=', id).executeTakeFirst());
     if (!inv || (inv.industry !== 'automotive' && !inv.order_id)) throw new HttpError(404, 'Gulax invoice not found');
     return takePayment(tenantId, request.user as any, id, body);
+  });
+
+  /** Available payment channels for marketplace & counter checkout (HuduPay / Petti + configured Hudumika gateways). */
+  server.get('/payment-options', { preHandler: cashiers }, async (request) => {
+    return listTenantPaymentOptions(request.user.tenant_id);
+  });
+
+  /**
+   * Generate a live payment link (and/or initiate a HuduPay mobile-money prompt)
+   * for a Gulax store order using Hudumika's configured payment systems.
+   */
+  server.post('/orders/:id/payment-link', { preHandler: cashiers }, async (request, reply) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const body = z.object({
+      channel: z.enum(['hudupay', 'gateway', 'invoice_link']).default('hudupay'),
+      gateway_id: z.string().trim().max(50).optional(),
+      phone: z.string().trim().max(30).optional(),
+      customer_email: z.string().email().max(200).optional(),
+      customer_name: z.string().trim().max(200).optional(),
+    }).parse(request.body ?? {});
+    const tenantId = request.user.tenant_id;
+
+    const baseInfo = await withTenant(tenantId, async (trx) => {
+      const order = await trx.selectFrom('gulax_store_orders')
+        .selectAll()
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .executeTakeFirst();
+      if (!order) throw new HttpError(404, 'Order not found');
+      if (order.status === 'cancelled') throw new HttpError(409, 'Cancelled orders cannot accept payments');
+
+      const totals = await orderTotals(trx, tenantId, [order.invoice_id]);
+      const inv = await trx.selectFrom('sales_invoices')
+        .select(['id', 'invoice_number', 'currency', 'status', 'received'])
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', order.invoice_id)
+        .executeTakeFirstOrThrow();
+      const t = totals.get(order.invoice_id) ?? { total: 0, received: Number(inv.received || 0), balance: 0 };
+      if (t.balance <= 0) throw new HttpError(409, 'This order is already paid in full');
+      return { order, inv, total: t.total, received: t.received, balance: t.balance };
+    });
+
+    const { order, inv, total, balance } = baseInfo;
+    const invoicePaymentLink = `${hudumikaAppBaseUrl()}/pay/invoice/${inv.id}`;
+
+    if (body.channel === 'hudupay') {
+      const phone = (body.phone ?? order.customer_phone ?? '').trim();
+      const mode = hudupayMode();
+      let hudupayRequest: any = await withTenant(tenantId, (trx) =>
+        trx.selectFrom('gulax_hudupay_requests' as any)
+          .select(['id', 'reference', 'amount', 'currency', 'msisdn', 'status', 'failure_message', 'simulated', 'requested_at'] as any)
+          .where('tenant_id', '=', tenantId)
+          .where('invoice_id', '=', inv.id)
+          .where('status', '=', 'PENDING')
+          .orderBy('requested_at', 'desc')
+          .executeTakeFirst(),
+      ).catch(() => null);
+      let warning: string | null = null;
+
+      if (!hudupayRequest && phone && mode !== 'off') {
+        try {
+          const started = await startInvoiceHuduPay(tenantId, {
+            invoiceId: inv.id,
+            phone,
+            actorId: request.user.sub,
+          });
+          hudupayRequest = started.request;
+        } catch (err) {
+          if (err instanceof HuduPayInvoiceError) {
+            warning = err.message;
+          } else {
+            throw err;
+          }
+        }
+      } else if (!phone && !hudupayRequest) {
+        warning = 'Share this payment link or add a Tanzanian mobile number to push the HuduPay prompt directly.';
+      } else if (mode === 'off') {
+        warning = 'HuduPay push is currently off on this server; customers can still view their invoice link.';
+      }
+
+      if (hudupayRequest) {
+        hudupayRequest = { ...hudupayRequest, amount: Number(hudupayRequest.amount) };
+      }
+
+      const link = `${invoicePaymentLink}?method=hudupay&order=${encodeURIComponent(order.order_number)}`;
+      return {
+        channel: 'hudupay',
+        mode,
+        payment_link: link,
+        invoice_payment_link: invoicePaymentLink,
+        checkout_url: null,
+        amount: balance,
+        total,
+        currency: inv.currency,
+        invoice_id: inv.id,
+        invoice_number: inv.invoice_number,
+        order_number: order.order_number,
+        hudupay_request: hudupayRequest ?? null,
+        warning,
+      };
+    }
+
+    if (body.channel === 'gateway') {
+      const gw = body.gateway_id
+        ? await getGatewayConfig(tenantId, body.gateway_id)
+        : await getActiveGateway(tenantId);
+      if (!gw || !gw.config || !gw.enabled) {
+        throw new HttpError(422, body.gateway_id
+          ? `Payment gateway "${GATEWAY_NAMES[body.gateway_id] || body.gateway_id}" is not enabled in Hudumika Settings.`
+          : 'No active payment gateway configured in Hudumika Settings.');
+      }
+
+      if (CHECKOUT_SUPPORTED.has(gw.id)) {
+        const email = body.customer_email || order.customer_email || request.user.email || 'billing@hudumika.com';
+        const customerName = body.customer_name || order.customer_name || undefined;
+        try {
+          const session = await withTenant(tenantId, (trx) =>
+            createGatewayCheckoutLink(trx, {
+              tenantId,
+              invoiceId: inv.id,
+              gatewayId: gw.id,
+              customerEmail: email,
+              customerName,
+              actorId: request.user.sub,
+              actorName: request.user.name || request.user.email,
+              redirectUrl: `${invoicePaymentLink}?status=complete`,
+            }),
+          );
+          return {
+            channel: 'gateway',
+            gateway: session.gateway,
+            gateway_name: session.gateway_name,
+            sandbox: session.sandbox,
+            online_checkout: true,
+            payment_link: session.checkout_url,
+            checkout_url: session.checkout_url,
+            invoice_payment_link: invoicePaymentLink,
+            tx_ref: session.tx_ref,
+            amount: session.amount,
+            total,
+            currency: session.currency,
+            invoice_id: inv.id,
+            invoice_number: inv.invoice_number,
+            order_number: order.order_number,
+          };
+        } catch (err) {
+          if (err instanceof GatewayCheckoutError) {
+            return reply.status(err.statusCode).send({ error: err.message });
+          }
+          throw err;
+        }
+      }
+
+      const gatewayName = GATEWAY_NAMES[gw.id] || gw.id;
+      const fallbackLink = `${invoicePaymentLink}?gateway=${encodeURIComponent(gw.id)}&order=${encodeURIComponent(order.order_number)}`;
+      return {
+        channel: 'gateway',
+        gateway: gw.id,
+        gateway_name: gatewayName,
+        sandbox: gw.sandbox,
+        online_checkout: false,
+        payment_link: fallbackLink,
+        checkout_url: null,
+        invoice_payment_link: invoicePaymentLink,
+        amount: balance,
+        total,
+        currency: inv.currency,
+        invoice_id: inv.id,
+        invoice_number: inv.invoice_number,
+        order_number: order.order_number,
+      };
+    }
+
+    return {
+      channel: 'invoice_link',
+      payment_link: invoicePaymentLink,
+      invoice_payment_link: invoicePaymentLink,
+      checkout_url: null,
+      amount: balance,
+      total,
+      currency: inv.currency,
+      invoice_id: inv.id,
+      invoice_number: inv.invoice_number,
+      order_number: order.order_number,
+    };
+  });
+
+  /**
+   * Reconcile pending HuduPay / gateway checkouts for a store order, settle its
+   * reserved stock automatically if the FinOps invoice is now paid, and return live state.
+   */
+  server.get('/orders/:id/payment-status', { preHandler: cashiers }, async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = request.user.tenant_id;
+
+    const initial = await withTenant(tenantId, (trx) =>
+      trx.selectFrom('gulax_store_orders')
+        .select(['id', 'invoice_id'])
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    );
+    if (!initial) throw new HttpError(404, 'Order not found');
+
+    await reconcileInvoiceHuduPay(tenantId, initial.invoice_id);
+
+    return withTenant(tenantId, async (trx) => {
+      let order = await trx.selectFrom('gulax_store_orders')
+        .selectAll()
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+
+      const inv = await trx.selectFrom('sales_invoices')
+        .select(['id', 'invoice_number', 'currency', 'status', 'received'])
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', order.invoice_id)
+        .executeTakeFirstOrThrow();
+      const totals = (await orderTotals(trx, tenantId, [order.invoice_id])).get(order.invoice_id)
+        ?? { total: 0, received: Number(inv.received || 0), balance: 0 };
+
+      if (totals.total > 0 && totals.balance <= 0 && order.status !== 'cancelled' && order.payment_verification_status === 'unverified') {
+        await issueOrderStock(trx, tenantId, order, request.user.sub);
+        order = await trx.updateTable('gulax_store_orders')
+          .set({
+            payment_verification_status: 'verified',
+            payment_verified_at: new Date(),
+            payment_verified_by: request.user.sub,
+            status: order.status === 'pending' ? 'confirmed' : order.status,
+            updated_at: new Date(),
+          })
+          .where('tenant_id', '=', tenantId)
+          .where('id', '=', id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      }
+
+      const [hpRequests, checkoutSessions] = await Promise.all([
+        trx.selectFrom('gulax_hudupay_requests' as any)
+          .select(['id', 'reference', 'amount', 'currency', 'msisdn', 'status', 'failure_message', 'simulated', 'payment_id', 'requested_at', 'settled_at'] as any)
+          .where('tenant_id', '=', tenantId)
+          .where('invoice_id', '=', order.invoice_id)
+          .orderBy('requested_at', 'desc')
+          .limit(10)
+          .execute()
+          .catch(() => []),
+        trx.selectFrom('gateway_checkout_sessions')
+          .select(['id', 'gateway', 'tx_ref', 'amount', 'currency', 'status', 'created_at', 'settled_at'])
+          .where('tenant_id', '=', tenantId)
+          .where('invoice_id', '=', order.invoice_id)
+          .orderBy('created_at', 'desc')
+          .limit(10)
+          .execute()
+          .catch(() => []),
+      ]);
+
+      return {
+        order_id: order.id,
+        order_number: order.order_number,
+        status: order.status,
+        payment_verification_status: order.payment_verification_status,
+        invoice_id: inv.id,
+        invoice_number: inv.invoice_number,
+        invoice_status: inv.status,
+        currency: inv.currency,
+        total: totals.total,
+        received: totals.received,
+        balance: totals.balance,
+        paid: totals.total > 0 && totals.balance <= 0,
+        payment_link: `${hudumikaAppBaseUrl()}/pay/invoice/${inv.id}`,
+        hudupay: {
+          mode: hudupayMode(),
+          requests: (hpRequests as any[]).map((r) => ({ ...r, amount: Number(r.amount) })),
+        },
+        checkout_sessions: (checkoutSessions as any[]).map((s) => ({ ...s, amount: Number(s.amount) })),
+      };
+    });
   });
 
   /** What the till needs before a sale: the sales tax every order line gets, so the screen shows the same total the invoice will. */

@@ -2,17 +2,19 @@
 
 /**
  * Store categories (/dashboard/store/categories) as one card filling the screen, no scrolling.
- * Left: categories (search, paged to fit) and where the products sit.
- * Right: the chosen category — figures, then its products as photo tiles paged to fit; spare
- * space carries a shelf illustration. A product opens in a quick-view popup (move it to another
- * category there); creating, editing and deleting a category are popups too.
+ * Left: "All categories" then the categories themselves (search, paged to fit — 30 or 300 just
+ * page). Right: either the overview (every category ranked with its share of the catalogue,
+ * paged to fit) or the chosen category — description, a summary line, figures, then its products
+ * as info cards (photo, name, description, part number, price, free/held stock) paged to fit.
+ * A product opens in a quick-view popup (move it to another category there); creating, editing
+ * and deleting a category are popups too.
  */
 
 import { useState, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link"
 import { createPortal } from "react-dom"
 import { Header } from "@/components/layout/header"
-import { AlertTriangle, ArrowUpRight, Boxes, ChevronLeft, ChevronRight, Edit, Package, Plus, Search, ShoppingCart, Trash2, Wallet, X } from "lucide-react"
+import { AlertTriangle, ArrowUpRight, Boxes, LayoutGrid, ChevronLeft, ChevronRight, Edit, Package, Plus, Search, ShoppingCart, Trash2, Wallet, X } from "lucide-react"
 import { Glyph } from "@/components/ui/glyph"
 import { useCurrency } from "@/lib/currency-context"
 import "./categories.css"
@@ -23,21 +25,34 @@ type Category = {
 }
 type Product = {
   id: string; name: string; sku: string | null; brand: string | null; price: number; cost: number | null
-  stock: number | null; minStock: number; status: string; categoryId: string | null; categoryName: string | null
+  stock: number | null; onHand?: number | null; held?: number; minStock: number; status: string; categoryId: string | null; categoryName: string | null
   totalSold: number; trackInventory: boolean; currency: string; thumbnail?: string | null
+  description?: string | null; shortDesc?: string | null
 }
 type StockFilter = "all" | "low" | "out"
+type OvSort = "items" | "value" | "alerts"
+type CatFigures = { c: Category; items: number; units: number; value: number; low: number; out: number }
 
 type FormState = { name: string; description: string; icon: string; color: string }
 const DEFAULT_FORM: FormState = { name: "", description: "", icon: "Package", color: "#64748b" }
 const DIR_ROW = 60
-const TILE_MIN_W = 200
-const TILE_H = 214
+const TILE_MIN_W = 320
+const TILE_H = 128
 const GAP = 12
+const OV_ROW = 56
+const OV_HEAD = 34
 
 const fmtMoney = (amount: number, currency: string) => `${currency} ${Math.round(amount).toLocaleString("en-GB")}`
 const isLow = (p: Product) => p.trackInventory && p.stock !== null && p.stock > 0 && p.stock <= p.minStock
 const isOut = (p: Product) => p.trackInventory && p.stock !== null && p.stock <= 0
+const plainText = (v?: string | null) => (v ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+const descOf = (p: Product) => plainText(p.shortDesc) || plainText(p.description)
+function stockLabel(p: Product) {
+  if (!p.trackInventory || p.stock === null) return "Stock not tracked"
+  const held = p.held ?? 0
+  if (p.stock <= 0) return held > 0 ? `None free · ${held} held` : "Out of stock"
+  return held > 0 ? `${p.stock} free · ${held} held` : `${p.stock} in stock`
+}
 
 function useBox() {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
@@ -139,6 +154,9 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [overview, setOverview] = useState(true)
+  const [ovSort, setOvSort] = useState<OvSort>("items")
+  const [ovPage, setOvPage] = useState(0)
   const [catSearch, setCatSearch] = useState("")
   const [prodSearch, setProdSearch] = useState("")
   const [stockFilter, setStockFilter] = useState<StockFilter>("all")
@@ -151,6 +169,7 @@ export default function CategoriesPage() {
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null)
   const dir = useBox()
   const grid = useBox()
+  const ov = useBox()
 
   const load = useCallback(async () => {
     const [catData, prodData] = await Promise.all([
@@ -198,8 +217,35 @@ export default function CategoriesPage() {
   const catPages = Math.max(1, Math.ceil(filteredCats.length / catPer))
   const cpg = Math.min(catPage, catPages - 1)
   const pagedCats = filteredCats.slice(cpg * catPer, cpg * catPer + catPer)
-  const chart = useMemo(() => [...categories].map(c => ({ c, n: productsByCategory.get(c.id)?.length ?? 0 })).sort((a, b) => b.n - a.n).slice(0, 5), [categories, productsByCategory])
-  const chartMax = Math.max(1, ...chart.map(x => x.n))
+
+  // ── Right (overview): every category with its figures, ranked, paged to fit ──
+  const figures = useMemo<CatFigures[]>(() => categories.map(c => {
+    const list = productsByCategory.get(c.id) ?? []
+    const tracked = list.filter(p => p.trackInventory && p.stock !== null)
+    return {
+      c, items: list.length,
+      units: tracked.reduce((s, p) => s + Math.max(0, p.stock ?? 0), 0),
+      value: tracked.reduce((s, p) => s + p.price * Math.max(0, p.stock ?? 0), 0),
+      low: list.filter(isLow).length, out: list.filter(isOut).length,
+    }
+  }), [categories, productsByCategory])
+  const ovRows = useMemo(() => {
+    const q = catSearch.trim().toLowerCase()
+    const rows = q ? figures.filter(f => [f.c.name, f.c.slug, f.c.description].some(v => (v ?? "").toLowerCase().includes(q))) : figures
+    const key = (f: CatFigures) => ovSort === "value" ? f.value : ovSort === "alerts" ? f.out * 1000 + f.low : f.items
+    return [...rows].sort((a, b) => key(b) - key(a) || a.c.name.localeCompare(b.c.name))
+  }, [figures, catSearch, ovSort])
+  const ovMax = Math.max(1, ...figures.map(f => ovSort === "value" ? f.value : ovSort === "alerts" ? f.out + f.low : f.items))
+  const ovPer = Math.max(1, Math.floor((ov.h - OV_HEAD) / OV_ROW))
+  const ovPages = Math.max(1, Math.ceil(ovRows.length / ovPer))
+  const opg = Math.min(ovPage, ovPages - 1)
+  const ovPaged = ovRows.slice(opg * ovPer, opg * ovPer + ovPer)
+  const totals = useMemo(() => ({
+    value: figures.reduce((s, f) => s + f.value, 0),
+    alerts: figures.reduce((s, f) => s + f.low + f.out, 0),
+    empty: figures.filter(f => f.items === 0).length,
+    cur: products[0]?.currency || currency || "TZS",
+  }), [figures, products, currency])
 
   // ── Right: the selected category ──
   const selected = categories.find(c => c.id === selectedId) ?? categories[0] ?? null
@@ -216,8 +262,8 @@ export default function CategoriesPage() {
   const prodPages = Math.max(1, Math.ceil(shown.length / per))
   const ppg = Math.min(prodPage, prodPages - 1)
   const pageProducts = shown.slice(ppg * per, ppg * per + per)
-  const usedRows = Math.ceil(pageProducts.length / cols)
-  const artRows = grid.w > 0 ? rows - usedRows : 0
+  // One "add item" card in the next free slot of the last page, never a big filler block.
+  const addSlot = shown.length > 0 && ppg === prodPages - 1 && pageProducts.length < per && !prodSearch && stockFilter === "all"
 
   const m = useMemo(() => {
     const tracked = inCategory.filter(p => p.trackInventory && p.stock !== null)
@@ -231,11 +277,24 @@ export default function CategoriesPage() {
       value: tracked.reduce((s, p) => s + p.price * (p.stock ?? 0), 0),
       sold: inCategory.reduce((s, p) => s + (p.totalSold ?? 0), 0),
       avg: inCategory.length ? inCategory.reduce((s, p) => s + p.price, 0) / inCategory.length : 0,
+      held: tracked.reduce((s, p) => s + (p.held ?? 0), 0),
+      brands: new Set(inCategory.map(p => (p.brand ?? "").trim().toLowerCase()).filter(Boolean)).size,
+      minPrice: inCategory.length ? Math.min(...inCategory.map(p => p.price)) : 0,
+      maxPrice: inCategory.length ? Math.max(...inCategory.map(p => p.price)) : 0,
       cur,
     }
   }, [inCategory, currency])
+  const rank = selected ? [...figures].sort((a, b) => b.items - a.items).findIndex(f => f.c.id === selected.id) + 1 : 0
+  const share = products.length ? Math.round((m.total / products.length) * 100) : 0
+  const summary = selected ? [
+    `${m.total} item${m.total === 1 ? "" : "s"}`,
+    m.total ? `${share}% of the store, #${rank} of ${categories.length}` : null,
+    m.brands ? `${m.brands} brand${m.brands === 1 ? "" : "s"}` : null,
+    m.total ? (m.minPrice === m.maxPrice ? fmtMoney(m.minPrice, m.cur) : `${fmtMoney(m.minPrice, m.cur)} – ${fmtMoney(m.maxPrice, m.cur)}`) : null,
+    m.held ? `${m.held} unit${m.held === 1 ? "" : "s"} held for orders` : null,
+  ].filter(Boolean).join(" · ") : ""
 
-  function pick(id: string) { setSelectedId(id); setProdPage(0); setProdSearch(""); setStockFilter("all") }
+  function pick(id: string) { setSelectedId(id); setOverview(false); setProdPage(0); setProdSearch(""); setStockFilter("all") }
 
   async function create(data: FormState) {
     const res = await fetch("/api/ec/categories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
@@ -256,7 +315,7 @@ export default function CategoriesPage() {
     const res = await fetch(`/api/ec/categories/${c.id}`, { method: "DELETE" })
     setConfirmDel(null)
     if (!res.ok) { const d = await res.json().catch(() => ({})); setToast({ text: d.error ?? "Could not delete", err: true }); return }
-    if (selectedId === c.id) setSelectedId(null)
+    if (selectedId === c.id) { setSelectedId(null); setOverview(true) }
     setToast({ text: `${c.name} deleted. Its products are now uncategorised.` })
     await load()
   }
@@ -285,18 +344,22 @@ export default function CategoriesPage() {
             </div>
           ) : (
             <>
-              {/* ── Left: categories ── */}
+              {/* ── Left: categories (only the list, so nothing can squeeze or overlap it) ── */}
               <aside className="cgx-dir" aria-label="Categories">
                 <div className="cgx-dir-head">
                   <label className="cgx-search">
                     <Search size={15} aria-hidden="true" />
-                    <input value={catSearch} onChange={e => { setCatSearch(e.target.value); setCatPage(0) }} placeholder={`Search ${categories.length} categories`} aria-label="Search categories" />
-                    {catSearch && <button type="button" onClick={() => { setCatSearch(""); setCatPage(0) }} aria-label="Clear search"><X size={13} /></button>}
+                    <input value={catSearch} onChange={e => { setCatSearch(e.target.value); setCatPage(0); setOvPage(0) }} placeholder={`Search ${categories.length} categories`} aria-label="Search categories" />
+                    {catSearch && <button type="button" onClick={() => { setCatSearch(""); setCatPage(0); setOvPage(0) }} aria-label="Clear search"><X size={13} /></button>}
                   </label>
+                  <button type="button" className={`cgx-dir-item is-all${overview ? " is-on" : ""}`} aria-pressed={overview} onClick={() => setOverview(true)}>
+                    <span className="cgx-tile-ic"><LayoutGrid size={16} /></span>
+                    <span className="cgx-two"><strong>All categories</strong><small>{categories.length} categories · {products.length} items</small></span>
+                  </button>
                 </div>
                 <div ref={dir.ref} className="cgx-dir-list" role="listbox" aria-label="Categories">
                   {pagedCats.length === 0 ? <div className="cgx-dir-none">No category matches.</div> : pagedCats.map(c => {
-                    const on = selected?.id === c.id
+                    const on = !overview && selected?.id === c.id
                     return (
                       <button key={c.id} type="button" role="option" aria-selected={on} className={`cgx-dir-item${on ? " is-on" : ""}`} onClick={() => pick(c.id)}>
                         <span className="cgx-tile-ic"><Glyph name={c.icon} size={16} /></span>
@@ -310,27 +373,89 @@ export default function CategoriesPage() {
                   <span>{filteredCats.length === 0 ? "0" : `${cpg * catPer + 1}–${Math.min(filteredCats.length, cpg * catPer + catPer)} of ${filteredCats.length}`}</span>
                   {catPages > 1 && (
                     <div className="cgx-pager">
+                      <span>{cpg + 1} / {catPages}</span>
                       <button type="button" onClick={() => setCatPage(cpg - 1)} disabled={cpg === 0} aria-label="Previous categories"><ChevronLeft size={15} /></button>
                       <button type="button" onClick={() => setCatPage(cpg + 1)} disabled={cpg >= catPages - 1} aria-label="Next categories"><ChevronRight size={15} /></button>
                     </div>
                   )}
                 </div>
-                <div className="cgx-mix" aria-label="Where your products sit">
-                  <div className="cgx-mix-title">Where your products sit</div>
-                  {chart.map(({ c, n }) => (
-                    <button key={c.id} type="button" className="cgx-mix-row" onClick={() => pick(c.id)} title={`${c.name}: ${n}`}>
-                      <Glyph name={c.icon} size={13} />
-                      <span className="cgx-mix-name">{c.name}</span>
-                      <span className="cgx-mix-bar"><i style={{ width: `${Math.max(4, (n / chartMax) * 100)}%` }} /></span>
-                      <span className="cgx-mix-n">{n}</span>
-                    </button>
-                  ))}
-                  {uncategorised > 0 && <div className="cgx-mix-note">{uncategorised} product{uncategorised === 1 ? " has" : "s have"} no category</div>}
-                </div>
               </aside>
 
-              {/* ── Right: the selected category ── */}
-              {selected && (
+              {/* ── Right: overview of every category ── */}
+              {overview || !selected ? (
+                <div className="cgx-pane">
+                  <div className="cgx-head">
+                    <span className="cgx-tile-ic is-lg"><LayoutGrid size={24} /></span>
+                    <div className="cgx-head-title">
+                      <div className="cgx-head-row"><h2>All categories</h2></div>
+                      <p className="cgx-desc">Where your products sit. Pick a category to see its items, or rank them by items, stock value or stock alerts.</p>
+                    </div>
+                  </div>
+                  <div className="cgx-stats">
+                    <div className="cgx-stat"><span className="cgx-stat-ic"><LayoutGrid size={16} /></span><span><strong>{categories.length}</strong><small>{totals.empty ? `${totals.empty} empty` : "All in use"}</small></span></div>
+                    <div className="cgx-stat"><span className="cgx-stat-ic"><Package size={16} /></span><span><strong>{products.length}</strong><small>{uncategorised > 0 ? `${uncategorised} without a category` : "All categorised"}</small></span></div>
+                    <div className="cgx-stat"><span className="cgx-stat-ic"><Wallet size={16} /></span><span><strong>{fmtMoney(totals.value, totals.cur)}</strong><small>Stock value</small></span></div>
+                    <button type="button" className={`cgx-stat${totals.alerts ? " is-warn" : ""}`} onClick={() => { setOvSort("alerts"); setOvPage(0) }} disabled={!totals.alerts}>
+                      <span className="cgx-stat-ic"><Boxes size={16} /></span><span><strong>{totals.alerts}</strong><small>{totals.alerts ? "Low or out of stock" : "Stock healthy"}</small></span>
+                    </button>
+                  </div>
+                  <div className="cgx-toolbar">
+                    <div className="cgx-seg" role="radiogroup" aria-label="Rank by">
+                      {([["items", "Items"], ["value", "Stock value"], ["alerts", "Alerts"]] as const).map(([v, l]) => (
+                        <button key={v} type="button" role="radio" aria-checked={ovSort === v} className={ovSort === v ? "is-on" : ""} onClick={() => { setOvSort(v); setOvPage(0) }}>{l}</button>
+                      ))}
+                    </div>
+                    {catSearch && <span className="cgx-hint">Matching “{catSearch}”</span>}
+                  </div>
+                  <div ref={ov.ref} className="cgx-grid-area">
+                    {ov.h > 0 && (
+                      <div className="cgx-ov" role="table" aria-label="Categories ranked">
+                        <div className="cgx-ov-row is-head" role="row">
+                          <span role="columnheader">Category</span>
+                          <span role="columnheader" className="cgx-ov-share">Share</span>
+                          <span role="columnheader" className="is-num">Items</span>
+                          <span role="columnheader" className="is-num cgx-ov-units">Units</span>
+                          <span role="columnheader" className="is-num">Value</span>
+                          <span role="columnheader" className="is-num">Alerts</span>
+                        </div>
+                        {ovPaged.length === 0 ? <div className="cgx-dir-none">No category matches.</div> : ovPaged.map(f => {
+                          const metric = ovSort === "value" ? f.value : ovSort === "alerts" ? f.low + f.out : f.items
+                          return (
+                            <button key={f.c.id} type="button" role="row" className="cgx-ov-row" onClick={() => pick(f.c.id)} aria-label={`Open ${f.c.name}`}>
+                              <span role="cell" className="cgx-ov-name">
+                                <span className="cgx-tile-ic"><Glyph name={f.c.icon} size={15} /></span>
+                                <span className="cgx-two"><strong>{f.c.name}</strong><small>{f.c.description || `/${f.c.slug}`}</small></span>
+                              </span>
+                              <span role="cell" className="cgx-ov-share"><span className="cgx-mix-bar"><i style={{ width: `${metric ? Math.max(3, (metric / ovMax) * 100) : 0}%` }} /></span></span>
+                              <span role="cell" className="is-num"><b>{f.items}</b></span>
+                              <span role="cell" className="is-num cgx-ov-units">{f.units.toLocaleString("en-GB")}</span>
+                              <span role="cell" className="is-num">{fmtMoney(f.value, totals.cur)}</span>
+                              <span role="cell" className={`is-num${f.out ? " is-warn" : ""}`}>{f.low + f.out ? `${f.out ? `${f.out} out` : ""}${f.out && f.low ? " · " : ""}${f.low ? `${f.low} low` : ""}` : "—"}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                    {toast && (
+                      <div className={`cgx-toast${toast.err ? " is-err" : ""}`} role="status">
+                        <span>{toast.text}</span>
+                        <button type="button" onClick={() => setToast(null)} aria-label="Dismiss"><X size={13} /></button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="cgx-pager-row is-foot">
+                    <span>{ovRows.length === 0 ? "0 categories" : `${opg * ovPer + 1}–${Math.min(ovRows.length, opg * ovPer + ovPer)} of ${ovRows.length} categories`}</span>
+                    {ovPages > 1 && (
+                      <div className="cgx-pager">
+                        <button type="button" onClick={() => setOvPage(opg - 1)} disabled={opg === 0} aria-label="Previous categories"><ChevronLeft size={15} /></button>
+                        <span>{opg + 1} / {ovPages}</span>
+                        <button type="button" onClick={() => setOvPage(opg + 1)} disabled={opg >= ovPages - 1} aria-label="Next categories"><ChevronRight size={15} /></button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                /* ── Right: the selected category ── */
                 <div className="cgx-pane">
                   <div className="cgx-head">
                     <span className="cgx-tile-ic is-lg">
@@ -343,12 +468,16 @@ export default function CategoriesPage() {
                       <div className="cgx-head-row">
                         <h2>{selected.name}</h2>
                         <span className="g-badge g-badge-gray">{selected.isActive !== false ? "Active" : "Hidden"}</span>
+                        <span className="cgx-slug">/{selected.slug}</span>
                       </div>
-                      <p>/{selected.slug}{selected.description ? ` · ${selected.description}` : ""}</p>
+                      {selected.description
+                        ? <p className="cgx-desc" title={selected.description}>{selected.description}</p>
+                        : <button type="button" className="cgx-desc is-missing" onClick={() => setForm(selected)}>No description yet. Add one so the counter and shop know what belongs here.</button>}
+                      <p className="cgx-summary">{summary}</p>
                     </div>
                     <div className="cgx-head-acts">
-                      <Link href={`/dashboard/store/products/new?category=${selected.id}`} className="g-btn g-btn-primary g-btn-sm"><Plus size={14} /> Add item</Link>
-                      <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setForm(selected)}><Edit size={14} /> Edit</button>
+                      <Link href={`/dashboard/store/products/new?category=${selected.id}`} className="g-btn g-btn-primary g-btn-sm"><Plus size={14} /> <span className="cgx-lbl">Add item</span></Link>
+                      <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setForm(selected)} aria-label={`Edit ${selected.name}`}><Edit size={14} /> <span className="cgx-lbl">Edit</span></button>
                       <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setConfirmDel(selected)} aria-label={`Delete ${selected.name}`}><Trash2 size={15} /></button>
                     </div>
                   </div>
@@ -379,50 +508,59 @@ export default function CategoriesPage() {
                   </div>
 
                   <div ref={grid.ref} className="cgx-grid-area">
-                    {grid.w > 0 && (
+                    {grid.w > 0 && (shown.length === 0 ? (
+                      <div className="cgx-fill">
+                        <ShelfArt icon={selected.icon} />
+                        <div className="cgx-fill-text">
+                          <strong>{inCategory.length === 0 ? `Nothing in ${selected.name} yet` : "Nothing matches"}</strong>
+                          <span>{inCategory.length === 0
+                            ? "Add the parts and items you sell here, or move products in from another category."
+                            : "Try another search or stock filter."}</span>
+                          {inCategory.length === 0 ? (
+                            <Link href={`/dashboard/store/products/new?category=${selected.id}`} className="g-btn g-btn-primary g-btn-sm"><Plus size={14} /> Add item</Link>
+                          ) : (
+                            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => { setProdSearch(""); setStockFilter("all") }}>Clear filters</button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
                       <div className="cgx-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: `${TILE_H}px` }}>
                         {pageProducts.map(p => {
                           const low = isLow(p), out = isOut(p)
+                          const desc = descOf(p)
                           return (
-                            <button key={p.id} type="button" className="cgx-tile" onClick={() => setQuick(p)} aria-label={`Quick view ${p.name}`}>
-                              <span className="cgx-tile-img">
+                            <button key={p.id} type="button" className="cgx-pc" onClick={() => setQuick(p)} aria-label={`Quick view ${p.name}`}>
+                              <span className="cgx-pc-img">
                                 {p.thumbnail
                                   // eslint-disable-next-line @next/next/no-img-element
                                   ? <img src={p.thumbnail} alt="" loading="lazy" />
-                                  : <Glyph name={selected.icon} size={30} />}
-                                {(low || out) && <span className={`cgx-flag${out ? " is-out" : ""}`}>{out ? "Out of stock" : "Low stock"}</span>}
+                                  : <Glyph name={selected.icon} size={26} />}
                               </span>
-                              <span className="cgx-tile-body">
-                                <strong>{p.name}</strong>
-                                <small>{[p.sku, p.brand].filter(Boolean).join(" · ") || "No part number"}</small>
-                                <span className="cgx-tile-foot">
-                                  <b>{fmtMoney(p.price, p.currency || m.cur)}</b>
-                                  <em>{p.trackInventory && p.stock !== null ? `${p.stock} in stock` : "Not tracked"}</em>
+                              <span className="cgx-pc-body">
+                                <strong className="cgx-pc-name" title={p.name}>{p.name}</strong>
+                                <small className="cgx-pc-meta">{[p.sku, p.brand].filter(Boolean).join(" · ") || "No part number"}</small>
+                                <span className={`cgx-pc-desc${desc ? "" : " is-missing"}`}>{desc || "No description yet"}</span>
+                                <span className="cgx-pc-foot">
+                                  <span className={`cgx-pill${out ? " is-out" : low ? " is-low" : ""}`}>{low && !out ? `Low · ${stockLabel(p)}` : stockLabel(p)}</span>
+                                  {p.totalSold > 0 && <span className="cgx-pc-sold">{p.totalSold.toLocaleString("en-GB")} sold</span>}
+                                  {p.status !== "active" && <span className="cgx-pc-sold">{p.status === "draft" ? "Draft" : p.status === "inactive" || p.status === "archived" ? "Hidden" : p.status}</span>}
+                                  <b className="cgx-pc-price">{fmtMoney(p.price, p.currency || m.cur)}</b>
                                 </span>
                               </span>
                             </button>
                           )
                         })}
-                        {artRows > 0 && (
-                          <div className="cgx-fill" style={{ gridColumn: "1 / -1", gridRow: `span ${artRows}` }}>
-                            <ShelfArt icon={selected.icon} />
-                            <div className="cgx-fill-text">
-                              <strong>{shown.length === 0
-                                ? (inCategory.length === 0 ? `Nothing in ${selected.name} yet` : "Nothing matches")
-                                : `Room for more in ${selected.name}`}</strong>
-                              <span>{inCategory.length === 0
-                                ? "Add the parts and items you sell here, or move products in from another category."
-                                : shown.length === 0 ? "Try another search or stock filter." : "Add items so customers and the counter find them here."}</span>
-                              {inCategory.length === 0 || shown.length > 0 ? (
-                                <Link href={`/dashboard/store/products/new?category=${selected.id}`} className="g-btn g-btn-primary g-btn-sm"><Plus size={14} /> Add item</Link>
-                              ) : (
-                                <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => { setProdSearch(""); setStockFilter("all") }}>Clear filters</button>
-                              )}
-                            </div>
-                          </div>
+                        {addSlot && (
+                          <Link href={`/dashboard/store/products/new?category=${selected.id}`} className="cgx-pc is-add">
+                            <span className="cgx-pc-img"><Plus size={22} /></span>
+                            <span className="cgx-pc-body">
+                              <strong>Add an item</strong>
+                              <span className="cgx-pc-desc">New part or product in {selected.name}</span>
+                            </span>
+                          </Link>
                         )}
                       </div>
-                    )}
+                    ))}
                     {toast && (
                       <div className={`cgx-toast${toast.err ? " is-err" : ""}`} role="status">
                         <span>{toast.text}</span>
@@ -479,7 +617,8 @@ function QuickView({ p, icon, categories, fallbackCurrency, onMove, onClose }: {
   const [busy, setBusy] = useState(false)
   const cur = p.currency || fallbackCurrency
   const margin = p.cost != null && p.price > 0 ? Math.round(((p.price - p.cost) / p.price) * 100) : null
-  const stock = p.trackInventory && p.stock !== null ? `${p.stock} in stock · reorder at ${p.minStock}` : "Stock not tracked"
+  const stock = p.trackInventory && p.stock !== null ? `${stockLabel(p)} · reorder at ${p.minStock}` : "Stock not tracked"
+  const desc = descOf(p)
   return (
     <Modal title={p.name} onClose={onClose} wide
       footer={<>
@@ -493,6 +632,7 @@ function QuickView({ p, icon, categories, fallbackCurrency, onMove, onClose }: {
             : <Glyph name={icon} size={44} />}
         </span>
         <div className="cgx-quick-info">
+          {desc && <p className="cgx-quick-desc">{desc}</p>}
           <dl className="cgx-facts">
             <div><dt>Price</dt><dd>{fmtMoney(p.price, cur)}</dd></div>
             <div><dt>Cost</dt><dd>{p.cost != null ? fmtMoney(p.cost, cur) : "—"}{margin != null ? <small> · {margin}% margin</small> : null}</dd></div>

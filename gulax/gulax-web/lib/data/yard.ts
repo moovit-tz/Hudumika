@@ -7,8 +7,17 @@ export type Space = {
   visit_id: string | null; occupant: string | null; visit_number: string | null; reserved_for: string | null; next_reservation_at: string | null
 }
 export type BoardVisit = {
-  id: string; visit_number: string; registration: string; status: string; next_action: string | null; arrived_at: string; keys_holder: string | null
-  job_card_id: string | null; space_code: string | null; space_type: string | null; customer_name: string | null; hours_on_site: number; open_holds: number
+  id: string; visit_number: string; branch_id?: string; branch_name?: string | null
+  customer_id?: string | null; vehicle_id?: string | null
+  registration: string; size_class?: string | null
+  driver_name?: string | null; driver_phone?: string | null
+  vehicle_make?: string | null; vehicle_model?: string | null; vehicle_year?: number | null; vehicle_color?: string | null
+  customer_name: string | null; customer_phone?: string | null; customer_email?: string | null
+  job_card_id: string | null; job_reference?: string | null
+  space_code: string | null; space_type: string | null; space_zone?: string | null
+  status: string; next_action: string | null; arrived_at: string; keys_holder: string | null
+  hours_on_site: number; open_holds: number
+  hourly_rate?: number; currency?: string; parking_due?: number; washes_due?: number; job_due?: number; billable_total?: number
 }
 export type Board = {
   occupancy: { space_type: string; total: number; occupied: number; blocked: number; reserved: number }[]

@@ -1,0 +1,135 @@
+/* ==========================================================================
+   Service record (/dashboard/assets/[id]) as one card filling the screen:
+   head · figures · tabs · tab body. Lists (costs, components, fuel, history,
+   load tests) page to fit. Theme tokens only (--g-*, skin --sk-* with flat
+   fallbacks) for Classic / Atmosphere, light / dark. psp- prefix.
+   ========================================================================== */
+
+.g-layout:has(.psp) { height: 100dvh; min-height: 0 !important; }
+html .g-main.psp-main:not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+html .g-card.psp:not(#\#) { flex: 1 1 auto; min-height: 0; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Head ────────────────────────────────────────────────────────────────── */
+.psp-head { flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--g-border); }
+.psp-back { flex-shrink: 0; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: var(--g-text-muted); background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.psp-back:hover { color: var(--g-text); }
+.psp-back:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.psp-head-ic { flex-shrink: 0; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; color: var(--g-text); background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent)); }
+.psp-head-title { flex: 1; min-width: 0; }
+.psp-head-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.psp-head h2 { margin: 0; font-size: 19px; font-weight: 800; color: var(--g-text); }
+.psp-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psp-head-acts { flex-shrink: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── Figures ─────────────────────────────────────────────────────────────── */
+.psp-stats { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 12px 16px 0; }
+.psp-stat { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 12px; color: var(--g-text); background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.psp-stat > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.psp-stat strong { font-size: 17px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psp-stat small { font-size: 11.5px; font-weight: 600; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psp-stat-ic { flex-shrink: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: var(--g-text-muted); background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent)); }
+.psp-stat.is-warn .psp-stat-ic { color: var(--g-brand); }
+.psp-note { flex-shrink: 0; margin: 10px 16px 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: var(--g-text); background: color-mix(in srgb, var(--g-brand) 12%, transparent); }
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.psp-tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 10px 16px 0; border-bottom: 1px solid var(--g-border); overflow-x: auto; }
+.psp-tabs > button { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--g-text-muted); cursor: pointer; white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; }
+.psp-tabs > button.is-on { color: var(--g-text); box-shadow: inset 0 -2px 0 var(--g-brand); }
+.psp-count { min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 999px; font-size: 11px; background: color-mix(in srgb, var(--g-text) 8%, transparent); }
+.psp-body { flex: 1 1 auto; min-height: 0; padding: 14px 16px; overflow: hidden; display: flex; flex-direction: column; }
+
+/* Panel layouts inside a tab: they share the height; a column scrolls only if its panel is taller. */
+.psp-grid { flex: 1; min-height: 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.psp-grid.has-side { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+.psp-grid.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.psp-grid.is-single { max-width: 820px; }
+.psp-col { min-width: 0; min-height: 0; overflow: auto; display: grid; gap: 14px; align-content: start; }
+html .psp-col > .g-card:not(#\#) { margin: 0 !important; }
+
+.psp-split { flex: 1; min-height: 0; display: grid; gap: 14px; grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.6fr); }
+.psp-split.is-wide-left { grid-template-columns: minmax(0, 1.8fr) minmax(280px, 0.9fr); }
+.psp-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; overflow: hidden; background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.psp-panel.is-flush { padding: 12px 14px 0; }
+.psp-panel.is-full { flex: 1; }
+.psp-panel h3 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; color: var(--g-text); }
+.psp-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.psp-lede { margin: 0; font-size: 12.5px; color: var(--g-text-muted); }
+.psp-foot { margin: 0; font-size: 12px; color: var(--g-text-muted); }
+.psp-muted { color: var(--g-text-muted); font-size: 12.5px; }
+.psp-kv { display: grid; overflow: auto; min-height: 0; }
+.psp-kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--g-border); font-size: 13px; }
+.psp-kv > div:last-child { border-bottom: 0; }
+.psp-kv > div > span:first-child { color: var(--g-text-muted); }
+.psp-kv > div > span:last-child { font-weight: 700; color: var(--g-text); font-variant-numeric: tabular-nums; }
+.psp-list { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 6px; }
+.psp-asof { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--g-text-muted); }
+.psp-asof .g-input { width: 160px; height: 34px; }
+
+/* Paged tables */
+.psp-paged { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.psp-paged-area { flex: 1; min-height: 0; overflow: hidden; }
+.psp-empty { height: 100%; display: grid; place-items: center; text-align: center; font-size: 13px; color: var(--g-text-muted); padding: 12px; }
+html .psp-table:not(#\#) { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+html .psp-table thead th:not(#\#) { height: 38px; padding: 4px 10px !important; text-align: left; font-size: 11.5px; color: var(--g-text-muted); border-bottom: 1px solid color-mix(in srgb, var(--g-text) 10%, transparent); background: transparent !important; }
+html .psp-table tbody tr:not(#\#) { height: 52px; background: transparent !important; }
+html .psp-table tbody tr:hover:not(#\#) td { background: color-mix(in srgb, var(--g-text) 4%, transparent) !important; }
+html .psp-table td:not(#\#) { padding: 5px 10px !important; vertical-align: middle; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 7%, transparent); background: transparent !important; color: var(--g-text); }
+html .psp-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
+html .psp-table tr.is-void:not(#\#) { opacity: 0.55; }
+.psp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.psp-table .psp-act { width: 120px; text-align: right; }
+.psp-table td small { font-size: 11.5px; color: var(--g-text-muted); }
+.psp-sub { display: block; }
+.psp-clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psp-pager-row { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; border-top: 1px solid var(--g-border); font-size: 12.5px; color: var(--g-text-muted); }
+.psp-pager { display: inline-flex; align-items: center; gap: 8px; }
+.psp-pager span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.psp-pager button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 9px; cursor: pointer; color: var(--g-text); background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, inset 0 0 0 1px var(--g-border)); }
+.psp-pager button:disabled { opacity: 0.4; cursor: default; }
+
+/* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .psp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .psp-grid.has-side, .psp-grid.is-even, .psp-split, .psp-split.is-wide-left { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+}
+@media (max-width: 640px) {
+  .psp-head { flex-wrap: wrap; }
+  .psp-head-ic { display: none; }
+  .psp-head-acts { width: 100%; }
+  .psp-stats { gap: 6px; padding: 10px 12px 0; }
+  .psp-stat { padding: 8px; gap: 0; }
+  .psp-stat-ic { display: none; }
+  .psp-body { padding: 10px 12px; }
+}
+
+/* ── One card: sections inside a tab are flat, separated by rules, not boxed ── */
+html .psp-body .g-card:not(#\#),
+html .psp-body .psp-panel:not(#\#) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  margin: 0 !important;
+}
+html .psp-body .g-card:not(#\#) { padding: 0 0 14px !important; }
+html .psp-body .psp-panel:not(#\#) { padding: 0 !important; }
+/* stacked sections in one column: a rule between them */
+html .psp-col > .g-card + .g-card:not(#\#),
+html .psp-col > * + *:not(#\#) { border-top: 1px solid var(--g-border) !important; padding-top: 14px !important; }
+/* side-by-side columns and panels: a rule between them */
+.psp-grid, .psp-split { gap: 0; }
+.psp-grid > * + *, .psp-split > * + * { border-left: 1px solid var(--g-border); padding-left: 18px; }
+.psp-grid > *:not(:last-child), .psp-split > *:not(:last-child) { padding-right: 18px; }
+/* the figures sit flat on the card too */
+.psp-stats { gap: 0; padding: 0; border-bottom: 1px solid var(--g-border); }
+.psp-stat { border-radius: 0; background: transparent; box-shadow: none; padding: 12px 16px; }
+.psp-stat + .psp-stat { border-left: 1px solid var(--g-border); }
+.psp-tabs { padding-top: 6px; }
+@media (max-width: 1100px) {
+  .psp-grid > * + *, .psp-split > * + * { border-left: 0; padding-left: 0; border-top: 1px solid var(--g-border); padding-top: 14px; }
+  .psp-grid > *:not(:last-child), .psp-split > *:not(:last-child) { padding-right: 0; }
+  .psp-stat:nth-child(3) { border-left: 0; }
+  .psp-stat:nth-child(n + 3) { border-top: 1px solid var(--g-border); }
+}

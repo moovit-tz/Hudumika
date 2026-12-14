@@ -4,7 +4,7 @@ import { withTenant } from '../db/client.js';
 import { sql } from 'kysely';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { InventoryService } from '../services/inventory.service.js';
-import { prepareIndustryBilling, attachIndustryInvoice } from '../services/finance-industry-work.service.js';
+import { prepareIndustryBilling, attachIndustryInvoice, assertInvoicedForDelivery } from '../services/finance-industry-work.service.js';
 import { getNextDocNumber, getNextCustomerDocNumber } from '../lib/doc-numbering.js';
 import { GLService } from '../services/gl.service.js';
 import { NotificationService } from '../services/notification.service.js';
@@ -13,6 +13,8 @@ import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.
 import { invoiceJournalLines } from './invoices.routes.js';
 import { moneyAccount } from '../services/industry-domains.service.js';
 import { lineMetaSchema, applyLineMeta } from '../lib/gulax-job-line-meta.js';
+import { yardLinesForVisit, markYardBilled } from '../services/gulax-yard-billing.service.js';
+import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 
 const WARRANTY_STATUSES = ['submitted', 'under_review', 'approved', 'partially_approved', 'rejected', 'settled', 'withdrawn'] as const;
 const JOB_CARD_STATUSES = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check', 'ready', 'delivered', 'cancelled'] as const;
@@ -594,7 +596,7 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
     const body = schema.parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
       const current = await trx.selectFrom('finance_job_cards').select(['status', 'work_id'])
-        .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
+        .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id).forUpdate().executeTakeFirst();
       if (!current) throw { statusCode: 404, message: 'Job card not found' };
       if (!JOB_CARD_TRANSITIONS[current.status]?.includes(body.status)) {
         throw Object.assign(new Error(`Cannot transition from ${current.status} to ${body.status}`), { statusCode: 422 });
@@ -604,6 +606,7 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
           .where('tenant_id', '=', request.user.tenant_id).where('work_id', '=', current.work_id).where('invoice_id', 'is not', null).executeTakeFirst();
         if (billed) throw Object.assign(new Error('Part of this job is already invoiced; credit the invoice instead of cancelling.'), { statusCode: 409 });
       }
+      if (body.status === 'delivered') await assertInvoicedForDelivery(trx, request.user.tenant_id, current.work_id);
       const updates: Record<string, unknown> = { status: body.status, updated_at: new Date() };
       if (body.status === 'ready') updates.completed_at = new Date();
       if (body.status === 'delivered') updates.delivered_at = new Date();
@@ -638,7 +641,9 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
     // The Gulax workshop flow is "add labour and parts, then invoice": with
     // approve_open_lines the billing user approves the card's open lines as
     // part of invoicing, recorded as their approval (approved_by/approved_at).
-    const opts = z.object({ approve_open_lines: z.boolean().default(false) }).parse(request.body ?? {});
+    // include_yard: a yard visit linked to this job card adds its parking so far and completed washes,
+    // and is marked billed on this invoice (so the yard never bills it again).
+    const opts = z.object({ approve_open_lines: z.boolean().default(false), include_yard: z.boolean().default(true) }).parse(request.body ?? {});
     return withTenant(request.user.tenant_id, async trx => {
       // Row lock: two "Create invoice" clicks (or a client retry after a
       // timeout) are serialised here, and the second finds no unbilled lines
@@ -655,7 +660,29 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
           .where('approved', '=', false).where('invoice_id', 'is', null).execute();
       }
 
-      const billing = await prepareIndustryBilling(trx, request.user.tenant_id, jobCard.work_id);
+      // The yard visit is read first, so a job whose only charges are parking and washes can still be invoiced.
+      const work = await trx.selectFrom('finance_industry_work').select(['currency'])
+        .where('tenant_id', '=', request.user.tenant_id).where('id', '=', jobCard.work_id).executeTakeFirst();
+      const workCurrency = work?.currency ?? 'TZS';
+
+      // The linked yard visit (same currency only), locked so the yard's own settle can't bill it at the same time.
+      let yard: { visitId: string; washIds: string[]; items: { name: string; unit: string; rate: number; qty: number; line_group: string; currency: string }[] } | null = null;
+      if (opts.include_yard) {
+        const v = (await sql<any>`select * from gulax_visits where tenant_id = ${request.user.tenant_id} and job_card_id = ${id}
+          and invoice_id is null and status <> 'cancelled' order by created_at desc limit 1 for update`.execute(trx)).rows[0];
+        if (v) {
+          const own = await yardLinesForVisit(trx, request.user.tenant_id, v);
+          const cur = own.tariff?.currency ?? workCurrency;
+          if (own.lines.length && cur === workCurrency) {
+            yard = { visitId: v.id, washIds: own.washIds, items: own.lines.map(l => ({ name: l.name, unit: l.unit ?? 'item', rate: l.rate, qty: l.qty, line_group: l.line_group ?? v.visit_number, currency: workCurrency })) };
+          }
+        }
+      }
+      const billing = await prepareIndustryBilling(trx, request.user.tenant_id, jobCard.work_id, { allowEmpty: true });
+      if (!billing.items.length && !yard) {
+        throw Object.assign(new Error('Nothing to invoice: this job card has no labour or parts lines left to bill.'), { statusCode: 409 });
+      }
+      const items = [...billing.items, ...(yard?.items ?? [])];
 
       const invoiceNumber = (await getNextCustomerDocNumber(trx, request.user.tenant_id, billing.customer.id))
         || await getNextDocNumber(trx, request.user.tenant_id, 'invoice');
@@ -674,7 +701,7 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       // still gets 0% (and no treatment), exactly as before.
       const taxCode = await defaultTaxCode(trx, request.user.tenant_id, 'SALES');
       const taxPct = taxCode ? Number(taxCode.rate) : 0;
-      const lineRows = billing.items.map((item, idx) => ({
+      const lineRows = items.map((item, idx) => ({
         invoice_id: inv.id, name: item.name.slice(0, 300), unit: item.unit, rate: item.rate,
         qty: item.qty, tax_pct: taxPct, tax_code_id: taxCode?.id ?? null,
         line_group: item.line_group, currency: item.currency, sort_order: idx,
@@ -694,9 +721,15 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       }
 
       await attachIndustryInvoice(trx, request.user.tenant_id, jobCard.work_id, billing.lines.map(line => line.id), inv.id);
+      if (yard) {
+        // Wash deposits already taken count as payments on this invoice (once each), as the yard's own settle does.
+        for (const d of await markYardBilled(trx, request.user.tenant_id, yard.visitId, yard.washIds, inv.id)) {
+          await recordInvoicePayment(trx, request.user.tenant_id, inv.id, { amount: d.amount, method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${d.id}`, requestKey: `wash-deposit-${d.id}`, actorId: request.user.sub, actorName: 'Gulax' } as any);
+        }
+      }
 
       reply.status(201);
-      return { invoice: inv, job_card_id: id };
+      return { invoice: inv, job_card_id: id, yard_lines: yard?.items.length ?? 0 };
     });
   });
 

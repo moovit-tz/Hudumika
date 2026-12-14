@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
-import { computeParkingCharge, type Tariff } from '../lib/gulax-parking-fee.js';
 import { issueGulaxInvoice, type GulaxInvoiceLine } from '../lib/gulax-invoice.js';
 import { prepareIndustryBilling, attachIndustryInvoice } from '../services/finance-industry-work.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
+import { visitParkingCharge, yardLinesForVisit, markYardBilled } from '../services/gulax-yard-billing.service.js';
+import * as NotesService from '../services/notes.service.js';
 
 /**
  * Gulax yard, parking, wash and visits (migration 951), /v1/gulax/yard.
@@ -52,6 +53,25 @@ async function tenantTz(trx: any, tenantId: string): Promise<string> {
 }
 const currencyFor = (country: string | null) => ({ TZ: 'TZS', KE: 'KES', UG: 'UGX', RW: 'RWF', BI: 'BIF', ZM: 'ZMW', MW: 'MWK', CD: 'CDF' } as Record<string, string>)[(country ?? '').toUpperCase()] ?? 'TZS';
 
+function inferVehicleSizeClass(make?: string | null, model?: string | null, engineSize?: string | null): 'small' | 'medium' | 'large' | 'heavy' {
+  const text = `${make ?? ''} ${model ?? ''} ${engineSize ?? ''}`.toLowerCase();
+  if (/(actros|hino|fuso|canter|scania|tipper|trailer|semi|bus|coaster|heavy|truck|500 series)/.test(text)) return 'heavy';
+  if (/(land cruiser|patrol|hilux|fortuner|prado|ranger|defender|discovery|suv|4x4|pickup|van|hiace|sprinter|hardtop|touareg|cayenne|\bx5\b|\bx7\b|\bq7\b)/.test(text)) return 'large';
+  if (/(moto|bike|scooter|boda|bajaj|tvs|boxer|vespa|quad)/.test(text)) return 'small';
+  return 'medium';
+}
+
+async function appendVehicleYardNote(trx: any, tenantId: string, vehicleId: string | null | undefined, entry: string | null | undefined) {
+  const clean = entry?.trim();
+  if (!vehicleId || !clean) return;
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const line = `[Yard ${stamp}] ${clean}`;
+  await sql`update finance_vehicle_records
+    set notes = case when notes is null or btrim(notes) = '' then ${line} else notes || E'\n' || ${line} end,
+        updated_at = now()
+    where tenant_id = ${tenantId} and id = ${vehicleId}`.execute(trx);
+}
+
 export async function gulaxYardRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
   server.addHook('preHandler', requireEntitlement('gulax'));
@@ -81,6 +101,15 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
     if (!r.rows[0]) throw new HttpError(404, 'Visit not found');
     return r.rows[0];
   }
+  /** A job card a yard visit may link to: this tenant's, and still open (not cancelled or delivered). */
+  async function openJobCard(trx: any, tenantId: string, id: string) {
+    const r = await sql<any>`select j.id, j.vehicle_id, j.status, w.customer_id, w.reference from finance_job_cards j join finance_industry_work w on w.id = j.work_id
+      where j.tenant_id = ${tenantId} and j.id = ${id}`.execute(trx);
+    const j = r.rows[0];
+    if (!j) throw new HttpError(404, 'Job card not found');
+    if (['cancelled', 'delivered'].includes(j.status)) throw new HttpError(409, `Job card ${j.reference} is ${j.status}; link an open one`);
+    return j as { id: string; vehicle_id: string | null; status: string; customer_id: string | null; reference: string };
+  }
   async function tariffFor(trx: any, tenantId: string, branchId: string, at: Date) {
     const r = await sql<any>`select * from gulax_parking_tariffs where tenant_id = ${tenantId} and branch_id = ${branchId}
       and effective_from <= ${at.toISOString().slice(0, 10)}::date and (effective_to is null or effective_to >= ${at.toISOString().slice(0, 10)}::date)
@@ -88,30 +117,8 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
     return r.rows[0] ?? null;
   }
 
-  /** The visit's stay as intervals per space, from its movement log. */
-  async function intervals(trx: any, tenantId: string, v: any, now: Date) {
-    const mv = await sql<any>`select m.moved_at, m.to_space_id, s.space_type from gulax_visit_movements m left join gulax_yard_spaces s on s.id = m.to_space_id
-      where m.tenant_id = ${tenantId} and m.visit_id = ${v.id} order by m.moved_at, m.id`.execute(trx);
-    const out: { start: Date; end: Date | null; spaceType: string | null }[] = [];
-    mv.rows.forEach((m: any, i: number) => {
-      if (!m.to_space_id) return;
-      const next = mv.rows[i + 1];
-      out.push({ start: new Date(m.moved_at), end: next ? new Date(next.moved_at) : v.collected_at ? new Date(v.collected_at) : now, spaceType: m.space_type });
-    });
-    return out;
-  }
-
-  async function chargeFor(trx: any, tenantId: string, v: any, now = new Date()) {
-    const t = v.tariff_id ? (await sql<any>`select * from gulax_parking_tariffs where tenant_id = ${tenantId} and id = ${v.tariff_id}`.execute(trx)).rows[0] : null;
-    if (!t) return { tariff: null, charge: null };
-    const tariff: Tariff = {
-      grace_minutes: Number(t.grace_minutes), hourly_rate: Number(t.hourly_rate), daily_cap: t.daily_cap == null ? null : Number(t.daily_cap),
-      overnight_fee: Number(t.overnight_fee), overnight_cutoff: String(t.overnight_cutoff).slice(0, 5), lost_ticket_fee: Number(t.lost_ticket_fee),
-      charge_during_service: !!t.charge_during_service, currency: t.currency,
-    };
-    const charge = computeParkingCharge({ intervals: await intervals(trx, tenantId, v, now), tariff, now, tz: await tenantTz(trx, tenantId), waived: v.parking_waived, lostTicket: v.lost_ticket });
-    return { tariff: t, charge };
-  }
+  /** Parking priced by the shared yard billing service (also used by the job card's invoice). */
+  const chargeFor = (trx: any, tenantId: string, v: any, now = new Date()) => visitParkingCharge(trx, tenantId, v, now);
 
   async function moveInto(trx: any, tenantId: string, request: FastifyRequest, v: any, toSpaceId: string | null, notes?: string | null) {
     let s: any = null;
@@ -254,19 +261,54 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
           count(*) filter (where v.id is null and exists (select 1 from gulax_space_reservations r where r.tenant_id = s.tenant_id and r.space_id = s.id and r.status = 'active' and r.period @> now()))::int as reserved
         from gulax_yard_spaces s left join gulax_visits v on v.tenant_id = s.tenant_id and v.current_space_id = s.id and v.status in ('on_site', 'ready_collection')
         where s.tenant_id = ${tenantId} and s.branch_id = ${q.branch_id} group by 1 order by 1`.execute(trx);
-      const onSite = await sql<any>`select v.id, v.visit_number, v.registration, v.status, v.next_action, v.arrived_at, v.keys_holder, v.job_card_id, s.code as space_code, s.space_type,
-          c.name as customer_name, extract(epoch from (now() - v.arrived_at))/3600 as hours_on_site,
-          (select count(*)::int from gulax_visit_holds h where h.tenant_id = v.tenant_id and h.visit_id = v.id and h.cleared_at is null) as open_holds
-        from gulax_visits v left join gulax_yard_spaces s on s.id = v.current_space_id left join customers c on c.id = v.customer_id and c.tenant_id = v.tenant_id
+      const brInfo = await branch(trx, tenantId, q.branch_id);
+      const onSite = await sql<any>`select v.id, v.visit_number, v.branch_id, v.customer_id, v.vehicle_id, v.registration, v.size_class,
+          v.driver_name, v.driver_phone, v.status, v.next_action, v.arrived_at, v.collected_at, v.tariff_id, v.parking_waived,
+          v.lost_ticket, v.invoice_id, v.keys_holder, v.job_card_id,
+          s.code as space_code, s.space_type, s.zone as space_zone,
+          veh.make as vehicle_make, veh.model as vehicle_model, veh.year as vehicle_year, veh.color as vehicle_color,
+          c.name as customer_name, c.phone as customer_phone, c.email as customer_email,
+          w.reference as job_reference,
+          extract(epoch from (now() - v.arrived_at))/3600 as hours_on_site,
+          (select count(*)::int from gulax_visit_holds h where h.tenant_id = v.tenant_id and h.visit_id = v.id and h.cleared_at is null) as open_holds,
+          (select coalesce(sum(wb.price) filter (where wb.status in ('booked', 'in_progress', 'completed') and wb.invoice_id is null
+            and not exists (select 1 from gulax_wash_redemptions rr where rr.booking_id = wb.id)), 0)::numeric
+           from gulax_wash_bookings wb where wb.tenant_id = v.tenant_id and wb.visit_id = v.id) as washes_due,
+          (select coalesce(sum(wl.quantity * wl.rate), 0)::numeric
+           from finance_industry_work_lines wl join finance_job_cards jc on jc.work_id = wl.work_id
+           where jc.tenant_id = v.tenant_id and jc.id = v.job_card_id and wl.billable and wl.invoice_id is null) as job_due
+        from gulax_visits v
+        left join gulax_yard_spaces s on s.id = v.current_space_id
+        left join finance_vehicle_records veh on veh.id = v.vehicle_id and veh.tenant_id = v.tenant_id
+        left join customers c on c.id = v.customer_id and c.tenant_id = v.tenant_id
+        left join finance_job_cards jc2 on jc2.id = v.job_card_id and jc2.tenant_id = v.tenant_id
+        left join finance_industry_work w on w.id = jc2.work_id and w.tenant_id = v.tenant_id
         where v.tenant_id = ${tenantId} and v.branch_id = ${q.branch_id} and v.status in ('on_site', 'ready_collection') order by v.arrived_at`.execute(trx);
       const arrivals = await sql<any>`select v.id, v.visit_number, v.registration, v.expected_at, v.arrival_type, c.name as customer_name
         from gulax_visits v left join customers c on c.id = v.customer_id and c.tenant_id = v.tenant_id
         where v.tenant_id = ${tenantId} and v.branch_id = ${q.branch_id} and v.status = 'expected'
           and (v.expected_at is null or (v.expected_at at time zone ${tz})::date <= (now() at time zone ${tz})::date) order by v.expected_at nulls last`.execute(trx);
-      const washes = await sql<any>`select b.id, b.registration, lower(b.slot) as starts, upper(b.slot) as ends, b.status, w.name as service, s.code as lane
+      const washes = await sql<any>`select b.id, b.registration, lower(b.slot) as starts, upper(b.slot) as ends, b.status, b.price, b.currency, b.customer_name, b.visit_id, w.name as service, s.code as lane
         from gulax_wash_bookings b join gulax_wash_services w on w.id = b.service_id join gulax_yard_spaces s on s.id = b.lane_space_id
         where b.tenant_id = ${tenantId} and b.branch_id = ${q.branch_id} and (lower(b.slot) at time zone ${tz})::date = (now() at time zone ${tz})::date and b.status <> 'cancelled' order by lower(b.slot)`.execute(trx);
-      const rows = onSite.rows.map((r: any) => ({ ...r, hours_on_site: Math.round(Number(r.hours_on_site) * 10) / 10 }));
+      const rows = await Promise.all(onSite.rows.map(async (r: any) => {
+        const { tariff, charge } = await chargeFor(trx, tenantId, r);
+        const billed = !!r.invoice_id;
+        const parkingDue = billed ? 0 : Math.max(0, Number(charge?.total ?? 0));
+        const washesDue = billed ? 0 : Math.max(0, Number(r.washes_due ?? 0));
+        const jobDue = billed ? 0 : Math.max(0, Number(r.job_due ?? 0));
+        return {
+          ...r,
+          branch_name: brInfo.name,
+          hours_on_site: Math.round(Number(r.hours_on_site) * 10) / 10,
+          hourly_rate: Number(tariff?.hourly_rate ?? 0),
+          currency: tariff?.currency ?? currencyFor(brInfo.country),
+          parking_due: parkingDue,
+          washes_due: washesDue,
+          job_due: jobDue,
+          billable_total: parkingDue + washesDue + jobDue,
+        };
+      }));
       return {
         occupancy: occupancy.rows, on_site: rows, arrivals: arrivals.rows, washes_today: washes.rows,
         overstays: rows.filter((r: any) => r.status === 'on_site' && r.hours_on_site >= q.overstay_hours),
@@ -417,13 +459,43 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const b = z.object({ to_space_id: uuid, notes: z.string().max(500).optional() }).parse(request.body);
     const tenantId = T(request);
-    return withTenant(tenantId, async trx => {
+    const res = await withTenant(tenantId, async trx => {
       const v = await visit(trx, tenantId, id, true);
       if (!['on_site', 'ready_collection'].includes(v.status)) throw new HttpError(409, 'Only a vehicle on site can be moved');
-      if (v.current_space_id === b.to_space_id) return { visit: v, unchanged: true };
+      if (v.current_space_id === b.to_space_id) return { visit: v, unchanged: true, sync: null };
       await moveInto(trx, tenantId, request, v, b.to_space_id, b.notes);
-      return { visit: await visit(trx, tenantId, id) };
+      const sp = await space(trx, tenantId, b.to_space_id);
+      const br = await branch(trx, tenantId, v.branch_id);
+      const updated = await visit(trx, tenantId, id);
+      if (b.notes?.trim()) {
+        await appendVehicleYardNote(trx, tenantId, updated.vehicle_id, `Moved to ${sp.code} (${br.name}): ${b.notes.trim()}`);
+      }
+      return {
+        visit: updated,
+        unchanged: false,
+        sync: updated.customer_id && b.notes?.trim()
+          ? {
+              customerId: updated.customer_id,
+              title: `Yard Move · ${updated.registration} (${sp.code})`,
+              content: `Vehicle ${updated.registration} moved to ${sp.code} (${sp.zone}, ${br.name}).\n${b.notes.trim()}`,
+            }
+          : null,
+      };
     });
+    if (res.sync) {
+      try {
+        await NotesService.createNote(tenantId, request.user.sub, {
+          title: res.sync.title,
+          content: res.sync.content,
+          subjectType: 'customer',
+          subjectId: res.sync.customerId,
+          visibility: 'team',
+        });
+      } catch (err) {
+        server.log.warn({ err }, 'yard move customer note sync failed');
+      }
+    }
+    return { visit: res.visit, ...(res.unchanged ? { unchanged: true } : {}) };
   });
 
   server.post('/visits/:id/keys', async (request, reply) => {
@@ -497,14 +569,9 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
       if (v.invoice_id) return { invoice_id: v.invoice_id, replayed: true };
       if (!['on_site', 'ready_collection'].includes(v.status)) throw new HttpError(409, `A ${v.status.replace('_', ' ')} visit can't be billed`);
       if (b.lost_ticket) { await sql`update gulax_visits set lost_ticket = true where tenant_id = ${tenantId} and id = ${id}`.execute(trx); v.lost_ticket = true; }
-      const lines: GulaxInvoiceLine[] = [];
-      const { tariff, charge } = await chargeFor(trx, tenantId, v);
-      if (charge && charge.total > 0) lines.push({ name: `Parking ${v.registration} (${v.visit_number}): ${charge.lines.join('; ')}`.slice(0, 300), qty: 1, rate: charge.total, unit: 'visit', line_group: v.visit_number });
-      // Completed washes not covered by a package and not billed on their own.
-      const washes = await sql<any>`select b.id, b.price, w.name from gulax_wash_bookings b join gulax_wash_services w on w.id = b.service_id
-        where b.tenant_id = ${tenantId} and b.visit_id = ${id} and b.status = 'completed' and b.invoice_id is null
-          and not exists (select 1 from gulax_wash_redemptions r where r.booking_id = b.id) for update of b`.execute(trx);
-      for (const w of washes.rows) lines.push({ name: `${w.name} (${v.registration})`, qty: 1, rate: Number(w.price), unit: 'wash', line_group: v.visit_number });
+      const own = await yardLinesForVisit(trx, tenantId, v);
+      const lines: GulaxInvoiceLine[] = [...own.lines];
+      const { tariff, charge } = own;
       // The job card's approved, unbilled lines join this invoice and are marked invoiced.
       let workId: string | null = null, jobLineIds: string[] = [];
       if (v.job_card_id) {
@@ -532,12 +599,9 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
         customerId: v.customer_id, currency, workId, lines, notes: `Visit ${v.visit_number} · ${v.registration}`, description: `Gulax visit ${v.visit_number}`,
       });
       if (workId) await attachIndustryInvoice(trx, tenantId, workId, jobLineIds, invoice.id);
-      if (washes.rows.length) await sql`update gulax_wash_bookings set invoice_id = ${invoice.id} where tenant_id = ${tenantId} and id = any(${washes.rows.map((w: any) => w.id)})`.execute(trx);
-      await sql`update gulax_visits set invoice_id = ${invoice.id}, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       // Wash deposits already taken count as payments on this invoice (once each).
-      const deposits = await sql<any>`select id, deposit_amount from gulax_wash_bookings where tenant_id = ${tenantId} and visit_id = ${id} and deposit_amount > 0 and invoice_id = ${invoice.id}`.execute(trx);
-      for (const d of deposits.rows) {
-        await recordInvoicePayment(trx, tenantId, invoice.id, { amount: Number(d.deposit_amount), method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${d.id}`, requestKey: `wash-deposit-${d.id}`, actorId: request.user.sub, actorName: 'Gulax' } as any);
+      for (const d of await markYardBilled(trx, tenantId, id, own.washIds, invoice.id)) {
+        await recordInvoicePayment(trx, tenantId, invoice.id, { amount: d.amount, method: 'deposit', paymentDate: new Date().toISOString().slice(0, 10), note: `Wash deposit ${d.id}`, requestKey: `wash-deposit-${d.id}`, actorId: request.user.sub, actorName: 'Gulax' } as any);
       }
       return { invoice_id: invoice.id, invoice_number: invoice.invoice_number, total: grand, lines: lines.length, parking: charge, replayed: false };
     });
@@ -584,7 +648,9 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
       vehicle_id: uuid.optional(),
       customer_id: uuid.optional(),
       visit_id: uuid.optional(),
-      size_class: z.enum(['small', 'medium', 'large', 'heavy']).default('medium'),
+      /** The vehicle's job card: the visit's parking and washes then bill with the job. */
+      job_card_id: uuid.optional(),
+      size_class: z.enum(['small', 'medium', 'large', 'heavy']).optional(),
       mode: z.enum(['now', 'reserve']).default('now'),
       from: z.string().datetime({ offset: true }).optional(),
       to: z.string().datetime({ offset: true }).optional(),
@@ -595,48 +661,110 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
     }).parse(request.body);
     const tenantId = T(request);
     const reg = b.registration.toUpperCase();
-    return withTenant(tenantId, async trx => {
-      await branch(trx, tenantId, b.branch_id);
+    const out = await withTenant(tenantId, async trx => {
+      const br = await branch(trx, tenantId, b.branch_id);
       const sp = await space(trx, tenantId, b.space_id);
       if (sp.branch_id !== b.branch_id) throw new HttpError(400, 'Space belongs to another branch');
       if (!sp.active || sp.blocked_reason) throw new HttpError(409, `Space ${sp.code} is blocked${sp.blocked_reason ? `: ${sp.blocked_reason}` : ''}`);
+      const job = b.job_card_id ? await openJobCard(trx, tenantId, b.job_card_id) : null;
+
+      // Resolve vehicle & validate tenant ownership for explicitly passed foreign IDs
+      let veh: any = null;
+      const targetVehId = b.vehicle_id ?? job?.vehicle_id ?? null;
+      if (b.vehicle_id) {
+        veh = (await sql<any>`select id, customer_id, registration, make, model, year, color, engine_size
+          from finance_vehicle_records where tenant_id = ${tenantId} and id = ${b.vehicle_id} limit 1`.execute(trx)).rows[0] ?? null;
+        if (!veh) throw new HttpError(404, 'Vehicle not found');
+      } else if (targetVehId) {
+        veh = (await sql<any>`select id, customer_id, registration, make, model, year, color, engine_size
+          from finance_vehicle_records where tenant_id = ${tenantId} and id = ${targetVehId} limit 1`.execute(trx)).rows[0] ?? null;
+      }
+      if (!veh) {
+        veh = (await sql<any>`select id, customer_id, registration, make, model, year, color, engine_size
+          from finance_vehicle_records where tenant_id = ${tenantId}
+          and upper(regexp_replace(registration, '[[:space:]]', '', 'g')) = upper(regexp_replace(${reg}, '[[:space:]]', '', 'g')) limit 1`.execute(trx)).rows[0] ?? null;
+      }
+
+      if (b.customer_id) {
+        const chk = await sql`select 1 from customers where tenant_id = ${tenantId} and id = ${b.customer_id}`.execute(trx);
+        if (!chk.rows.length) throw new HttpError(404, 'Customer not found');
+      }
+      const customerId: string | null = b.customer_id ?? veh?.customer_id ?? job?.customer_id ?? null;
+      const vehicleId: string | null = veh?.id ?? b.vehicle_id ?? job?.vehicle_id ?? null;
+      const cust = customerId
+        ? (await sql<any>`select id, name, phone, email from customers where tenant_id = ${tenantId} and id = ${customerId} limit 1`.execute(trx)).rows[0] ?? null
+        : null;
+
+      const resolvedSizeClass = b.size_class ?? (veh ? inferVehicleSizeClass(veh.make, veh.model, veh.engine_size) : 'medium');
+      const resolvedDriverName = b.driver_name?.trim() || cust?.name || null;
+      const resolvedDriverPhone = b.driver_phone?.trim() || cust?.phone || null;
 
       let v: any = null;
       if (b.visit_id) {
         v = await visit(trx, tenantId, b.visit_id, true);
       } else {
         const existing = await sql<any>`select * from gulax_visits where tenant_id = ${tenantId} and branch_id = ${b.branch_id}
-          and upper(regexp_replace(registration, '\s', '', 'g')) = upper(regexp_replace(${reg}, '\s', '', 'g'))
+          and upper(regexp_replace(registration, '[[:space:]]', '', 'g')) = upper(regexp_replace(${reg}, '[[:space:]]', '', 'g'))
           and status in ('expected', 'on_site', 'ready_collection') limit 1 for update`.execute(trx);
         v = existing.rows[0] ?? null;
       }
+      if (v && job) {
+        if (v.job_card_id && v.job_card_id !== job.id) throw new HttpError(409, 'This visit is already linked to another job card');
+        if (!v.job_card_id) { await sql`update gulax_visits set job_card_id = ${job.id}, updated_at = now() where tenant_id = ${tenantId} and id = ${v.id}`.execute(trx); v = { ...v, job_card_id: job.id }; }
+      }
+
+      // Auto-sync missing owner, vehicle, and explicit size_class on an existing visit
+      if (v) {
+        await sql`update gulax_visits set
+            customer_id = coalesce(customer_id, ${customerId}),
+            vehicle_id = coalesce(vehicle_id, ${vehicleId}),
+            driver_name = coalesce(nullif(btrim(driver_name), ''), ${resolvedDriverName}),
+            driver_phone = coalesce(nullif(btrim(driver_phone), ''), ${resolvedDriverPhone}),
+            size_class = ${b.size_class ?? v.size_class ?? resolvedSizeClass},
+            updated_at = now()
+          where tenant_id = ${tenantId} and id = ${v.id}`.execute(trx);
+        v = await visit(trx, tenantId, v.id);
+      }
+
+      const customNote = b.notes?.trim() || null;
+      const buildNotePayload = (visRow: any, reservation?: any) => {
+        const parts: string[] = [
+          `${b.mode === 'reserve' ? 'Reserved bay' : 'Assigned bay'}: ${sp.code} (${sp.zone}, ${br.name})`,
+          `Vehicle: ${[veh?.make, veh?.model, veh?.year, veh?.color].filter(Boolean).join(' ') || reg} · Type: ${visRow.size_class}`,
+        ];
+        if (cust?.name) parts.push(`Owner: ${cust.name}${cust.phone ? ` (${cust.phone})` : ''}`);
+        if (job?.reference) parts.push(`Job Card: ${job.reference}`);
+        if (customNote) parts.push(`Note: ${customNote}`);
+        return {
+          title: `Yard ${visRow.visit_number} · ${reg} (${sp.code})`,
+          content: parts.join('\n'),
+          vehicleEntry: `${b.mode === 'reserve' ? 'Reserved' : 'Assigned'} ${sp.code} (${br.name})${job?.reference ? ` · ${job.reference}` : ''}${customNote ? ` — ${customNote}` : ''}`,
+          reservation: reservation ?? null,
+        };
+      };
 
       if (b.mode === 'reserve') {
         if (!b.from || !b.to || new Date(b.to) <= new Date(b.from)) {
           throw new HttpError(400, 'Choose an arrival and exit time where exit is after arrival');
         }
         if (!v) {
-          let customerId = b.customer_id ?? null;
-          let vehicleId = b.vehicle_id ?? null;
-          if (!vehicleId) {
-            const veh = await sql<any>`select id, customer_id from finance_vehicle_records where tenant_id = ${tenantId}
-              and upper(regexp_replace(registration, '\s', '', 'g')) = upper(regexp_replace(${reg}, '\s', '', 'g')) limit 1`.execute(trx);
-            if (veh.rows[0]) { vehicleId = veh.rows[0].id; customerId = customerId ?? veh.rows[0].customer_id; }
-          }
           const number = await nextVisitNumber(trx, tenantId);
           const ins = await sql<any>`insert into gulax_visits (tenant_id, visit_number, branch_id, customer_id, vehicle_id, registration, size_class, driver_name, driver_phone, arrival_type,
-              status, expected_at, next_action, request_key, created_by)
-            values (${tenantId}, ${number}, ${b.branch_id}, ${customerId}, ${vehicleId}, ${reg}, ${b.size_class}, ${b.driver_name ?? null}, ${b.driver_phone ?? null}, 'booking',
-              'expected', ${b.from}::timestamptz, ${`Reserved ${sp.code}`}, ${b.request_key ?? null}, ${request.user.sub}) returning *`.execute(trx);
+              status, expected_at, next_action, job_card_id, request_key, created_by)
+            values (${tenantId}, ${number}, ${b.branch_id}, ${customerId}, ${vehicleId}, ${reg}, ${resolvedSizeClass}, ${resolvedDriverName}, ${resolvedDriverPhone}, 'booking',
+              'expected', ${b.from}::timestamptz, ${`Reserved ${sp.code}`}, ${job?.id ?? null}, ${b.request_key ?? null}, ${request.user.sub}) returning *`.execute(trx);
           v = ins.rows[0];
         }
         const res = await sql<any>`insert into gulax_space_reservations (tenant_id, space_id, visit_id, registration, period, created_by)
           values (${tenantId}, ${b.space_id}, ${v.id}, ${reg}, tstzrange(${b.from}::timestamptz, ${b.to}::timestamptz, '[)'), ${request.user.sub}) returning *`.execute(trx);
-        reply.status(201);
-        return { visit: await visit(trx, tenantId, v.id), reservation: res.rows[0] };
+        const visOut = await visit(trx, tenantId, v.id);
+        const meta = buildNotePayload(visOut, res.rows[0]);
+        await appendVehicleYardNote(trx, tenantId, vehicleId, meta.vehicleEntry);
+        return { status: 201 as const, visit: visOut, reservation: res.rows[0], cust, veh, sp, br, job, meta };
       }
 
       // Immediate placement into b.space_id
+      let created = false;
       if (v) {
         if (v.status === 'expected') {
           const tariff = v.tariff_id ? null : await tariffFor(trx, tenantId, v.branch_id, new Date());
@@ -644,27 +772,224 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
             where tenant_id = ${tenantId} and id = ${v.id}`.execute(trx);
           v = { ...v, status: 'on_site' };
         }
-        await moveInto(trx, tenantId, request, v, b.space_id, b.notes ?? 'Assigned via yard map');
-        return { visit: await visit(trx, tenantId, v.id) };
+        await moveInto(trx, tenantId, request, v, b.space_id, customNote ?? 'Assigned via yard map');
+      } else {
+        created = true;
+        const tariff = await tariffFor(trx, tenantId, b.branch_id, new Date());
+        const number = await nextVisitNumber(trx, tenantId);
+        const ins = await sql<any>`insert into gulax_visits (tenant_id, visit_number, branch_id, customer_id, vehicle_id, registration, size_class, driver_name, driver_phone, arrival_type,
+            status, arrived_at, tariff_id, handover_acknowledged, job_card_id, request_key, created_by)
+          values (${tenantId}, ${number}, ${b.branch_id}, ${customerId}, ${vehicleId}, ${reg}, ${resolvedSizeClass}, ${resolvedDriverName}, ${resolvedDriverPhone}, 'walk_in',
+            'on_site', now(), ${tariff?.id ?? null}, true, ${job?.id ?? null}, ${b.request_key ?? null}, ${request.user.sub}) returning *`.execute(trx);
+        v = ins.rows[0];
+        await moveInto(trx, tenantId, request, v, b.space_id, customNote ?? 'Assigned via yard map');
       }
 
-      let customerId = b.customer_id ?? null;
-      let vehicleId = b.vehicle_id ?? null;
-      if (!vehicleId) {
-        const veh = await sql<any>`select id, customer_id from finance_vehicle_records where tenant_id = ${tenantId}
-          and upper(regexp_replace(registration, '\s', '', 'g')) = upper(regexp_replace(${reg}, '\s', '', 'g')) limit 1`.execute(trx);
-        if (veh.rows[0]) { vehicleId = veh.rows[0].id; customerId = customerId ?? veh.rows[0].customer_id; }
+      const visOut = await visit(trx, tenantId, v.id);
+      const { tariff, charge } = await chargeFor(trx, tenantId, visOut);
+      const washSum = (await sql<{ due: string }>`select coalesce(sum(wb.price) filter (where wb.status in ('booked', 'in_progress', 'completed') and wb.invoice_id is null
+          and not exists (select 1 from gulax_wash_redemptions rr where rr.booking_id = wb.id)), 0)::numeric as due
+        from gulax_wash_bookings wb where wb.tenant_id = ${tenantId} and wb.visit_id = ${visOut.id}`.execute(trx)).rows[0]?.due ?? '0';
+      const jobSum = visOut.job_card_id
+        ? (await sql<{ due: string }>`select coalesce(sum(wl.quantity * wl.rate), 0)::numeric as due
+            from finance_industry_work_lines wl join finance_job_cards jc on jc.work_id = wl.work_id
+            where jc.tenant_id = ${tenantId} and jc.id = ${visOut.job_card_id} and wl.billable and wl.invoice_id is null`.execute(trx)).rows[0]?.due ?? '0'
+        : '0';
+      const meta = buildNotePayload(visOut);
+      await appendVehicleYardNote(trx, tenantId, vehicleId, meta.vehicleEntry);
+      const parkingDue = visOut.invoice_id ? 0 : Math.max(0, Number(charge?.total ?? 0));
+      const washesDue = visOut.invoice_id ? 0 : Math.max(0, Number(washSum));
+      const jobDue = visOut.invoice_id ? 0 : Math.max(0, Number(jobSum));
+      return {
+        status: (created ? 201 : 200) as 201 | 200,
+        visit: visOut,
+        reservation: null,
+        cust,
+        veh,
+        sp,
+        br,
+        job,
+        billable: {
+          parking_due: parkingDue,
+          washes_due: washesDue,
+          job_due: jobDue,
+          total: parkingDue + washesDue + jobDue,
+          currency: tariff?.currency ?? currencyFor(br.country),
+        },
+        meta,
+      };
+    });
+
+    let syncedNoteId: string | null = null;
+    if (out.cust?.id) {
+      try {
+        const note = await NotesService.createNote(tenantId, request.user.sub, {
+          title: out.meta.title,
+          content: out.meta.content,
+          subjectType: 'customer',
+          subjectId: out.cust.id,
+          visibility: 'team',
+        });
+        syncedNoteId = note.id;
+      } catch (err) {
+        server.log.warn({ err }, 'yard assign customer note sync failed');
       }
-      const tariff = await tariffFor(trx, tenantId, b.branch_id, new Date());
-      const number = await nextVisitNumber(trx, tenantId);
-      const ins = await sql<any>`insert into gulax_visits (tenant_id, visit_number, branch_id, customer_id, vehicle_id, registration, size_class, driver_name, driver_phone, arrival_type,
-          status, arrived_at, tariff_id, handover_acknowledged, request_key, created_by)
-        values (${tenantId}, ${number}, ${b.branch_id}, ${customerId}, ${vehicleId}, ${reg}, ${b.size_class}, ${b.driver_name ?? null}, ${b.driver_phone ?? null}, 'walk_in',
-          'on_site', now(), ${tariff?.id ?? null}, true, ${b.request_key ?? null}, ${request.user.sub}) returning *`.execute(trx);
-      v = ins.rows[0];
-      await moveInto(trx, tenantId, request, v, b.space_id, b.notes ?? 'Assigned via yard map');
-      reply.status(201);
-      return { visit: await visit(trx, tenantId, v.id) };
+    }
+
+    reply.status(out.status);
+    return {
+      visit: out.visit,
+      ...(out.reservation ? { reservation: out.reservation } : {}),
+      synced: {
+        customer: out.cust,
+        vehicle: out.veh ? { ...out.veh, size_class: out.visit.size_class } : null,
+        location: { branch_id: out.br.id, branch_name: out.br.name, space_id: out.sp.id, space_code: out.sp.code, space_zone: out.sp.zone },
+        job_card: out.job ? { id: out.job.id, reference: out.job.reference } : null,
+        billable: (out as any).billable ?? null,
+        synced_note_id: syncedNoteId,
+      },
+    };
+  });
+
+  // ── Job card ↔ yard ──────────────────────────────────────────────────
+  /** The vehicle's open job cards, customer, and active visit so the assign form auto-confirms everything linked. */
+  server.get('/vehicle-context', async (request) => {
+    const q = z.object({ vehicle_id: uuid.optional(), registration: z.string().trim().min(2).max(30).optional(), job_card_id: uuid.optional() }).parse(request.query);
+    const tenantId = T(request);
+    if (!q.vehicle_id && !q.registration && !q.job_card_id) return { vehicle: null, customer: null, active_visit: null, open_job_cards: [] };
+    return withTenant(tenantId, async trx => {
+      let lookupVehId = q.vehicle_id ?? null;
+      let lookupCustomerId: string | null = null;
+      if (q.job_card_id) {
+        const jRow = (await sql<any>`select j.id, j.vehicle_id, w.customer_id from finance_job_cards j join finance_industry_work w on w.id = j.work_id
+          where j.tenant_id = ${tenantId} and j.id = ${q.job_card_id} limit 1`.execute(trx)).rows[0] ?? null;
+        if (jRow) {
+          lookupVehId = lookupVehId ?? jRow.vehicle_id;
+          lookupCustomerId = jRow.customer_id ?? null;
+        }
+      }
+      const veh = (lookupVehId || q.registration)
+        ? (await sql<any>`select id, registration, customer_id, make, model, year, color, fuel_type, engine_size, mileage, notes
+            from finance_vehicle_records where tenant_id = ${tenantId}
+            and ${lookupVehId ? sql`id = ${lookupVehId}` : sql`upper(regexp_replace(registration, '[[:space:]]', '', 'g')) = upper(regexp_replace(${q.registration ?? ''}, '[[:space:]]', '', 'g'))`} limit 1`.execute(trx)).rows[0] ?? null
+        : null;
+      if (!veh && !lookupCustomerId) return { vehicle: null, customer: null, active_visit: null, open_job_cards: [] };
+      const customerId = veh?.customer_id ?? lookupCustomerId ?? null;
+      const customer = customerId
+        ? (await sql<any>`select id, name, phone, email from customers where tenant_id = ${tenantId} and id = ${customerId} limit 1`.execute(trx)).rows[0] ?? null
+        : null;
+      const jobs = veh
+        ? (await sql<any>`select j.id, j.status, j.received_at, j.reported_fault, w.reference,
+              (select coalesce(sum(wl.quantity * wl.rate), 0)::numeric from finance_industry_work_lines wl
+                where wl.tenant_id = j.tenant_id and wl.work_id = j.work_id and wl.billable and wl.invoice_id is null) as billable_total
+            from finance_job_cards j join finance_industry_work w on w.id = j.work_id
+            where j.tenant_id = ${tenantId} and j.vehicle_id = ${veh.id} and j.status not in ('cancelled', 'delivered')
+            order by j.received_at desc limit 5`.execute(trx)).rows
+        : [];
+      const activeVis = await sql<any>`select v.id, v.visit_number, v.branch_id, v.current_space_id, v.status, v.size_class, v.arrived_at, v.job_card_id, v.parking_waived, v.invoice_id, v.tariff_id, v.lost_ticket,
+          s.code as space_code, s.zone as space_zone, l.name as branch_name, l.country as branch_country,
+          (select coalesce(sum(wb.price) filter (where wb.status in ('booked', 'in_progress', 'completed') and wb.invoice_id is null
+            and not exists (select 1 from gulax_wash_redemptions rr where rr.booking_id = wb.id)), 0)::numeric
+           from gulax_wash_bookings wb where wb.tenant_id = v.tenant_id and wb.visit_id = v.id) as washes_due,
+          (select coalesce(sum(wl.quantity * wl.rate), 0)::numeric
+           from finance_industry_work_lines wl join finance_job_cards jc on jc.work_id = wl.work_id
+           where jc.tenant_id = v.tenant_id and jc.id = v.job_card_id and wl.billable and wl.invoice_id is null) as job_due
+        from gulax_visits v left join gulax_yard_spaces s on s.id = v.current_space_id left join locations l on l.id = v.branch_id
+        where v.tenant_id = ${tenantId} and v.status in ('expected', 'on_site', 'ready_collection')
+          and (${veh?.id ? sql`v.vehicle_id = ${veh.id} or ` : sql``}upper(regexp_replace(v.registration, '[[:space:]]', '', 'g')) = upper(regexp_replace(${veh?.registration ?? q.registration ?? ''}, '[[:space:]]', '', 'g')))
+        order by v.created_at desc limit 1`.execute(trx);
+      let activeVisitOut: any = null;
+      if (activeVis.rows[0]) {
+        const av = activeVis.rows[0];
+        const { tariff, charge } = await chargeFor(trx, tenantId, av);
+        const parkingDue = av.invoice_id ? 0 : Math.max(0, Number(charge?.total ?? 0));
+        const washesDue = av.invoice_id ? 0 : Math.max(0, Number(av.washes_due ?? 0));
+        const jobDue = av.invoice_id ? 0 : Math.max(0, Number(av.job_due ?? 0));
+        activeVisitOut = {
+          ...av,
+          parking_due: parkingDue,
+          washes_due: washesDue,
+          job_due: jobDue,
+          billable_total: parkingDue + washesDue + jobDue,
+          currency: tariff?.currency ?? currencyFor(av.branch_country),
+        };
+      }
+      return {
+        vehicle: veh ? { ...veh, size_class: inferVehicleSizeClass(veh.make, veh.model, veh.engine_size) } : null,
+        customer,
+        active_visit: activeVisitOut,
+        open_job_cards: jobs.map((j: any) => ({ ...j, billable_total: Number(j.billable_total ?? 0) })),
+      };
+    });
+  });
+
+  /**
+   * The yard visit for a job card: the one linked to it, else an open visit of the same vehicle (offered to link).
+   * With what it would add to the job's invoice now: parking so far and completed, unbilled washes.
+   */
+  server.get('/job-cards/:id/visit', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const job = (await sql<any>`select j.id, j.vehicle_id, v.registration from finance_job_cards j left join finance_vehicle_records v on v.id = j.vehicle_id
+        where j.tenant_id = ${tenantId} and j.id = ${id}`.execute(trx)).rows[0];
+      if (!job) throw new HttpError(404, 'Job card not found');
+      let v = (await sql<any>`select * from gulax_visits where tenant_id = ${tenantId} and job_card_id = ${id}
+        order by (status in ('expected', 'on_site', 'ready_collection')) desc, created_at desc limit 1`.execute(trx)).rows[0] ?? null;
+      let linked = !!v;
+      if (!v && (job.vehicle_id || job.registration)) {
+        v = (await sql<any>`select * from gulax_visits where tenant_id = ${tenantId} and job_card_id is null and status in ('expected', 'on_site', 'ready_collection')
+          and (${job.vehicle_id ? sql`vehicle_id = ${job.vehicle_id} or ` : sql``}upper(regexp_replace(registration, '[[:space:]]', '', 'g')) = upper(regexp_replace(${job.registration ?? ''}, '[[:space:]]', '', 'g')))
+          order by created_at desc limit 1`.execute(trx)).rows[0] ?? null;
+        linked = false;
+      }
+      if (!v) return { visit: null, linked: false };
+      const place = (await sql<any>`select s.code as space_code, s.space_type, l.name as branch_name from gulax_visits g
+        left join gulax_yard_spaces s on s.id = g.current_space_id left join locations l on l.id = g.branch_id
+        where g.tenant_id = ${tenantId} and g.id = ${v.id}`.execute(trx)).rows[0] ?? {};
+      const washes = await sql<any>`select b.id, w.name as service, b.status, b.price, b.currency, b.invoice_id, lower(b.slot) as starts, upper(b.slot) as ends,
+          exists (select 1 from gulax_wash_redemptions r where r.booking_id = b.id) as prepaid
+        from gulax_wash_bookings b join gulax_wash_services w on w.id = b.service_id
+        where b.tenant_id = ${tenantId} and b.visit_id = ${v.id} order by lower(b.slot)`.execute(trx);
+      const { tariff, charge } = await chargeFor(trx, tenantId, v);
+      const billed = !!v.invoice_id;
+      const washDue = washes.rows.filter((w: any) => w.status === 'completed' && !w.invoice_id && !w.prepaid).reduce((t: number, w: any) => t + Number(w.price), 0);
+      return {
+        linked,
+        visit: {
+          id: v.id, visit_number: v.visit_number, registration: v.registration, status: v.status, branch_id: v.branch_id, branch_name: place.branch_name ?? null,
+          space_code: place.space_code ?? null, space_type: place.space_type ?? null, arrived_at: v.arrived_at, collected_at: v.collected_at,
+          invoice_id: v.invoice_id, parking_waived: v.parking_waived, customer_id: v.customer_id,
+        },
+        tariff: tariff ? { name: tariff.name, hourly_rate: Number(tariff.hourly_rate), currency: tariff.currency } : null,
+        parking: charge, washes: washes.rows,
+        due_now: billed ? 0 : (charge && charge.total > 0 ? charge.total : 0) + washDue,
+        currency: tariff?.currency ?? washes.rows[0]?.currency ?? null,
+      };
+    });
+  });
+
+  /** Link (or unlink with null) a visit to a job card. A billed visit stays as it was. */
+  server.post('/visits/:id/link-job-card', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const b = z.object({ job_card_id: uuid.nullable() }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const v = await visit(trx, tenantId, id, true);
+      if (v.invoice_id) throw new HttpError(409, 'This visit is already billed');
+      if (['collected', 'cancelled'].includes(v.status)) throw new HttpError(409, `A ${v.status} visit is kept as it was`);
+      if (b.job_card_id) {
+        const job = await openJobCard(trx, tenantId, b.job_card_id);
+        if (v.job_card_id && v.job_card_id !== job.id) throw new HttpError(409, 'This visit is already linked to another job card');
+        const other = (await sql<any>`select visit_number from gulax_visits where tenant_id = ${tenantId} and job_card_id = ${job.id} and id <> ${id}
+          and status in ('expected', 'on_site', 'ready_collection')`.execute(trx)).rows[0];
+        if (other) throw new HttpError(409, `Job card ${job.reference} is already linked to visit ${other.visit_number}`);
+        await sql`update gulax_visits set job_card_id = ${job.id}, customer_id = coalesce(customer_id, ${job.customer_id}), vehicle_id = coalesce(vehicle_id, ${job.vehicle_id}), updated_at = now()
+          where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      } else {
+        await sql`update gulax_visits set job_card_id = null, updated_at = now() where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      }
+      return { visit: await visit(trx, tenantId, id) };
     });
   });
 

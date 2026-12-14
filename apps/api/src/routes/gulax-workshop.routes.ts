@@ -8,6 +8,8 @@ import { defaultTaxCode } from '../services/tax-code.service.js';
 import { checkLocationLimit } from '../lib/plan-limits.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
 import { lineMetaSchema, applyLineMeta } from '../lib/gulax-job-line-meta.js';
+import { renderInvoicePdf } from '../services/invoice-pdf.service.js';
+import { getInvoiceHuduPayState, startInvoiceHuduPay, HuduPayInvoiceError } from '../services/hudupay-invoice.service.js';
 import {
   commitUnitInTrx,
   transitionUnitByReferenceInTrx,
@@ -75,12 +77,12 @@ const jobCardDetailsSchema = z.object({
 });
 const JSON_FIELDS = ['checkin_items', 'scratch_map', 'inspection'] as const;
 
-function toLine(row: { id: string; kind: string; description: string; quantity: unknown; rate: unknown; cost_rate: unknown; approved: boolean; invoice_id: string | null; created_at: Date }) {
+function toLine(row: { id: string; kind: string; description: string; quantity: unknown; rate: unknown; cost_rate: unknown; approved: boolean; billable?: boolean; invoice_id: string | null; created_at: Date }) {
   const quantity = Number(row.quantity); const unitPrice = Number(row.rate);
   return {
     id: row.id, type: KIND_TO_TYPE[row.kind] ?? 'other', description: row.description,
     quantity, unit_price: unitPrice, cost_price: Number(row.cost_rate), total: quantity * unitPrice,
-    approved: row.approved, invoice_id: row.invoice_id, created_at: row.created_at,
+    approved: row.approved, billable: row.billable !== false, invoice_id: row.invoice_id, created_at: row.created_at,
   };
 }
 
@@ -228,15 +230,33 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
 
   // ── Team (the workspace's Hudumika people; roles are set in Hudumika) ──
   server.get('/team', async (request) => {
+    const q = z.object({
+      limit: z.coerce.number().int().min(1).max(10000).default(10000),
+      offset: z.coerce.number().int().min(0).default(0),
+      q: z.string().trim().max(120).optional(),
+    }).parse(request.query ?? {});
     const tenantId = request.user.tenant_id;
-    return withTenant(tenantId, async trx => ({
-      members: await trx.selectFrom('users as u')
-        .select(['u.id', 'u.name', 'u.email', 'u.role', 'u.avatar_url', 'u.active', 'u.created_at'])
-        .select(eb => eb.selectFrom('finance_job_cards as j').whereRef('j.technician_id', '=', 'u.id').where('j.tenant_id', '=', tenantId)
-          .where('j.status', 'in', ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check'])
-          .select(sql<number>`count(*)::int`.as('n')).as('open_jobs'))
-        .where('u.tenant_id', '=', tenantId).orderBy('u.active', 'desc').orderBy('u.name').limit(1000).execute(),
-    }));
+    const like = q.q ? `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%` : null;
+    return withTenant(tenantId, async trx => {
+      const members = (await sql<any>`
+        select u.id, u.name, u.email, u.role, u.avatar_url, u.active, u.created_at,
+               coalesce(oj.open_jobs, 0)::int as open_jobs
+        from users u
+        left join (
+          select technician_id, count(*)::int as open_jobs
+          from finance_job_cards
+          where tenant_id = ${tenantId}
+            and technician_id is not null
+            and status in ('received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check')
+          group by technician_id
+        ) oj on oj.technician_id = u.id
+        where u.tenant_id = ${tenantId}
+          and (${like}::text is null or u.name ilike ${like} or u.email ilike ${like} or u.role::text ilike ${like})
+        order by u.active desc, u.name asc nulls last, u.created_at asc
+        limit ${q.limit} offset ${q.offset}
+      `.execute(trx)).rows;
+      return { members };
+    });
   });
 
   // ── Analytics (last N months; revenue = money received on workshop invoices) ──
@@ -546,6 +566,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   server.get('/vehicles/:id', async (request) => {
     const { id } = idParams.parse(request.params);
     const tenantId = request.user.tenant_id;
+    const userId = request.user.sub;
     return withTenant(tenantId, async trx => {
       const vehicle = await trx.selectFrom('finance_vehicle_records').selectAll()
         .where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
@@ -558,7 +579,61 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         .select(['j.id', 'w.reference as number', 'j.status', 'j.priority', 'j.reported_fault', 'j.mileage_in', 'j.received_at', 'j.completed_at', 'j.delivered_at', 'w.invoice_id'])
         .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('j.vehicle_id', '=', id)
         .orderBy('j.received_at', 'desc').execute();
-      return { vehicle, customer: customer ?? null, jobCards };
+
+      const visitsRes = await sql<any>`select v.id, v.visit_number, v.branch_id, l.name as branch_name, v.current_space_id,
+          s.code as space_code, s.zone as space_zone, s.space_type, v.status, v.size_class, v.next_action,
+          v.arrived_at, v.collected_at, v.expected_at, v.job_card_id, w.reference as job_reference,
+          v.driver_name, v.driver_phone, v.invoice_id, v.parking_waived,
+          coalesce((select sum(wb.price) filter (where wb.status <> 'cancelled') from gulax_wash_bookings wb
+            where wb.tenant_id = v.tenant_id and wb.visit_id = v.id), 0)::numeric as washes_total
+        from gulax_visits v
+        left join locations l on l.id = v.branch_id
+        left join gulax_yard_spaces s on s.id = v.current_space_id
+        left join finance_job_cards jc on jc.id = v.job_card_id and jc.tenant_id = v.tenant_id
+        left join finance_industry_work w on w.id = jc.work_id and w.tenant_id = v.tenant_id
+        where v.tenant_id = ${tenantId}
+          and (v.vehicle_id = ${id} or upper(regexp_replace(v.registration, '[[:space:]]', '', 'g')) = upper(regexp_replace(${vehicle.registration ?? ''}, '[[:space:]]', '', 'g')))
+        order by coalesce(v.arrived_at, v.expected_at, v.created_at) desc limit 15`.execute(trx);
+
+      const visitIds = visitsRes.rows.map((r: any) => r.id);
+      const movementsByVisit = new Map<string, any[]>();
+      if (visitIds.length) {
+        const mvRes = await sql<any>`select m.id, m.visit_id, m.moved_at, m.notes,
+            f.code as from_code, t.code as to_code, t.zone as to_zone, u.name as moved_by_name
+          from gulax_visit_movements m
+          left join gulax_yard_spaces f on f.id = m.from_space_id
+          left join gulax_yard_spaces t on t.id = m.to_space_id
+          left join users u on u.id = m.moved_by and u.tenant_id = m.tenant_id
+          where m.tenant_id = ${tenantId} and m.visit_id = any(${visitIds}::uuid[])
+          order by m.moved_at desc, m.id desc`.execute(trx);
+        for (const m of mvRes.rows) {
+          const arr = movementsByVisit.get(m.visit_id) ?? [];
+          arr.push(m);
+          movementsByVisit.set(m.visit_id, arr);
+        }
+      }
+
+      const yardVisits = visitsRes.rows.map((v: any) => ({
+        ...v,
+        washes_total: Number(v.washes_total ?? 0),
+        movements: movementsByVisit.get(v.id) ?? [],
+      }));
+
+      const syncedNotes = vehicle.customer_id
+        ? (await sql<any>`select n.id, n.title, n.content, n.visibility, n.subject_type, n.subject_id, n.created_at, n.updated_at,
+            u.name as author_name
+          from notes n
+          left join users u on u.id = n.created_by and u.tenant_id = n.tenant_id
+          where n.tenant_id = ${tenantId}
+            and n.is_trashed = false
+            and n.subject_type = 'customer'
+            and n.subject_id = ${vehicle.customer_id}
+            and (n.visibility = 'team' or n.created_by = ${userId}
+              or exists (select 1 from note_shares ns where ns.note_id = n.id and ns.tenant_id = n.tenant_id and ns.user_id = ${userId}))
+          order by n.updated_at desc limit 25`.execute(trx)).rows
+        : [];
+
+      return { vehicle, customer: customer ?? null, jobCards, yardVisits, syncedNotes };
     });
   });
 
@@ -1013,17 +1088,20 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
 
   function workshopInvoices(trx: any, tenantId: string) {
     return trx.selectFrom('sales_invoices as i')
-      .innerJoin('finance_industry_work as w', (join: any) => join.onRef('w.id', '=', 'i.industry_work_id').on('w.tenant_id', '=', tenantId))
+      .leftJoin('finance_industry_work as w', (join: any) => join.onRef('w.id', '=', 'i.industry_work_id').on('w.tenant_id', '=', tenantId))
+      // Equipment hire settles into a sales invoice too, with no work order behind it.
+      .leftJoin('gulax_hire_contracts as hc', (join: any) => join.onRef('hc.invoice_id', '=', 'i.id').on('hc.tenant_id', '=', tenantId))
       .leftJoin('finance_job_cards as j', (join: any) => join.onRef('j.work_id', '=', 'w.id').on('j.tenant_id', '=', tenantId))
       .leftJoin('finance_vehicle_records as v', (join: any) => join.onRef('v.id', '=', 'j.vehicle_id').on('v.tenant_id', '=', tenantId))
       .leftJoin('customers as c', (join: any) => join.onRef('c.id', '=', 'i.customer_id').on('c.tenant_id', '=', tenantId))
       .select([
         'i.id', 'i.invoice_number', 'i.status', 'i.currency', 'i.exchange_rate', 'i.received', 'i.bill_date', 'i.due_date',
         'i.notes', 'i.created_at', 'i.customer_id', 'i.tra_status', 'i.tra_rctvnum', 'i.tra_qr_url',
-        'w.reference as work_reference', 'j.id as job_card_id', 'v.id as vehicle_id', 'v.registration', 'v.make', 'v.model',
+        sql<string | null>`coalesce(w.reference, hc.contract_number)`.as('work_reference'), 'hc.id as hire_contract_id', 'j.id as job_card_id', 'v.id as vehicle_id', 'v.registration', 'v.make', 'v.model',
         'c.name as customer_name', 'c.email as customer_email', 'c.phone as customer_phone',
       ])
-      .where('i.tenant_id', '=', tenantId).where('w.industry', '=', 'automotive');
+      .where('i.tenant_id', '=', tenantId)
+      .where((eb: any) => eb.or([eb('w.industry', '=', 'automotive'), eb('hc.id', 'is not', null)]));
   }
 
   server.get('/invoices', async (request) => {
@@ -1052,6 +1130,45 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
       const totals = (await invoiceTotals(trx, tenantId, [invoice])).get(id);
       return { invoice: { ...invoice, ...totals }, lines };
     });
+  });
+
+  /** The workshop invoice as a PDF (the same FinOps renderer the customer pay page uses). */
+  server.get('/invoices/:id/pdf', async (request, reply) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    const inv: any = await withTenant(tenantId, (trx: any) => workshopInvoices(trx, tenantId).where('i.id', '=', id).executeTakeFirst());
+    if (!inv) throw new HttpError(404, 'Invoice not found');
+    const pdf = await renderInvoicePdf(tenantId, id);
+    const name = String(inv.invoice_number).replace(/[^\w.-]+/g, '-');
+    return reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `attachment; filename="${name}.pdf"`).header('Cache-Control', 'no-store').send(pdf);
+  });
+
+  // ── HuduPay: send the balance to the customer's phone ────────────────
+
+  const HUDUPAY_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER', 'FINANCE', 'SALES'] as const;
+
+  server.get('/invoices/:id/hudupay', async (request) => {
+    const { id } = idParams.parse(request.params);
+    const tenantId = request.user.tenant_id;
+    const inv = await withTenant(tenantId, trx => workshopInvoices(trx, tenantId).where('i.id', '=', id).executeTakeFirst());
+    if (!inv) throw new HttpError(404, 'Invoice not found');
+    const state = await getInvoiceHuduPayState(tenantId, id);
+    return { ...state, customer_phone: (inv as any).customer_phone ?? state.customer_phone };
+  });
+
+  server.post('/invoices/:id/hudupay', { preHandler: requireRole(...HUDUPAY_ROLES) }, async (request, reply) => {
+    const { id } = idParams.parse(request.params);
+    const b = z.object({ phone: z.string().trim().min(9).max(20), amount: z.coerce.number().positive().optional() }).parse(request.body ?? {});
+    const tenantId = request.user.tenant_id;
+    const inv = await withTenant(tenantId, trx => workshopInvoices(trx, tenantId).where('i.id', '=', id).executeTakeFirst());
+    if (!inv) throw new HttpError(404, 'Invoice not found');
+    try {
+      const out = await startInvoiceHuduPay(tenantId, { invoiceId: id, phone: b.phone, amount: b.amount, actorId: request.user.sub });
+      return reply.status(201).send(out);
+    } catch (e) {
+      if (e instanceof HuduPayInvoiceError) return reply.status(e.statusCode).send({ error: e.message });
+      throw e;
+    }
   });
 
   // ── People ─────────────────────────────────────────────────────────────

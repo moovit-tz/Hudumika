@@ -1,20 +1,25 @@
 "use client"
 
-import { useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { ArrowLeft, Send } from "lucide-react"
+import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
+import { Send, X } from "lucide-react"
 
-type Option = { id: string; label: string; customer_id: string; owner: string }
+export type ReminderAsset = { id: string; label: string; customer_id: string; owner: string }
 
-export function NewReminderForm({ assets }: { assets: Option[] }) {
-  const router = useRouter()
+/** Popup on the Reminders card: one reminder to one asset's owner. */
+export function NewReminderDialog({ assets, onClose, onSent }: { assets: ReminderAsset[]; onClose: () => void; onSent: (state: string) => void }) {
   const [assetId, setAssetId] = useState("")
   const [reason, setReason] = useState("")
-  const [channel, setChannel] = useState("in_app")
+  const [channel, setChannel] = useState("sms")
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
   const asset = assets.find(a => a.id === assetId)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose])
 
   async function send(e: React.FormEvent) {
     e.preventDefault()
@@ -27,29 +32,38 @@ export function NewReminderForm({ assets }: { assets: Option[] }) {
     const d = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) return setErr(d.error ?? d.details?.[0]?.message ?? "Couldn't send the reminder")
-    router.push("/dashboard/reminders"); router.refresh()
+    onSent(d.reminder?.delivery_state ?? d.delivery_state ?? "")
   }
 
-  return (
-    <form onSubmit={send} className="g-card" style={{ maxWidth: 720, display: "grid", gap: 14 }}>
-      <Link href="/dashboard/reminders" className="g-btn g-btn-ghost g-btn-sm" style={{ justifySelf: "start" }}><ArrowLeft size={15} /> Reminders</Link>
-      {err && <div className="g-alert" role="alert" style={{ background: "var(--st-red-bg)", color: "var(--st-red)" }}>{err}</div>}
-      {assets.length === 0 && <p className="g-td-muted">No active asset has an owner on file, so there is nobody to remind. Set an owner on the equipment's service record first.</p>}
-      <div className="g-form-group"><label className="g-label" htmlFor="rm-a">Asset</label>
-        <select id="rm-a" className="g-select" required value={assetId} onChange={e => setAssetId(e.target.value)}>
-          <option value="">Choose…</option>{assets.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
-        </select>
-        {asset && <span className="g-td-muted" style={{ fontSize: 12 }}>Goes to {asset.owner || "the owner"}</span>}
-      </div>
-      <div className="g-form-group"><label className="g-label" htmlFor="rm-c">Channel</label>
-        <select id="rm-c" className="g-select" value={channel} onChange={e => setChannel(e.target.value)}>
-          <option value="in_app">In the app</option><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option>
-        </select>
-      </div>
-      <div className="g-form-group"><label className="g-label" htmlFor="rm-r">Message</label>
-        <textarea id="rm-r" className="g-input" rows={4} required minLength={3} maxLength={400} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Your 10,000 km service is due" />
-      </div>
-      <button type="submit" className="g-btn g-btn-primary" disabled={busy || !asset || reason.trim().length < 3} style={{ justifySelf: "start" }}><Send size={15} /> {busy ? "Sending…" : "Send reminder"}</button>
-    </form>
-  )
+  return createPortal(
+    <div className="g-modal-backdrop" style={{ zIndex: 1000 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <form onSubmit={send} className="g-modal rmx-modal" role="dialog" aria-modal="true" aria-labelledby="rm-new-title">
+        <div className="g-modal-header">
+          <div className="g-modal-title" id="rm-new-title"><Send size={16} /> Send a reminder</div>
+          <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={onClose} aria-label="Close"><X size={15} /></button>
+        </div>
+        <div className="g-modal-body" style={{ display: "grid", gap: 14 }}>
+          {err && <div className="g-alert" role="alert" style={{ background: "var(--st-red-bg)", color: "var(--st-red)" }}>{err}</div>}
+          {assets.length === 0 && <p className="g-td-muted" style={{ margin: 0 }}>No active asset has an owner on file, so there is nobody to remind. Set an owner on the equipment first.</p>}
+          <div className="g-form-group"><label className="g-label" htmlFor="rm-a">Asset</label>
+            <select id="rm-a" className="g-select" required value={assetId} onChange={e => setAssetId(e.target.value)}>
+              <option value="">Choose…</option>{assets.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+            {asset && <span className="g-td-muted" style={{ fontSize: 12 }}>Goes to {asset.owner || "the owner"}</span>}
+          </div>
+          <div className="g-form-group"><label className="g-label" htmlFor="rm-c">Channel</label>
+            <select id="rm-c" className="g-select" value={channel} onChange={e => setChannel(e.target.value)}>
+              <option value="sms">SMS</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="in_app">In the app</option>
+            </select>
+          </div>
+          <div className="g-form-group"><label className="g-label" htmlFor="rm-r">Message</label>
+            <textarea id="rm-r" className="g-input" rows={4} required minLength={3} maxLength={400} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Your 10,000 km service is due" />
+          </div>
+        </div>
+        <div className="g-modal-footer">
+          <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={onClose}>Cancel</button>
+          <button type="submit" className="g-btn g-btn-primary g-btn-sm" disabled={busy || !asset || reason.trim().length < 3}><Send size={14} /> {busy ? "Sending…" : "Send reminder"}</button>
+        </div>
+      </form>
+    </div>, document.body)
 }

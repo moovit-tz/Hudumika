@@ -4,7 +4,7 @@ export type IsoSlabInput = {
   key: string
   label: string
   active: boolean
-  tone: "brand" | "emerald" | "indigo" | "amber" | "sky"
+  tone: "brand" | "emerald" | "indigo" | "amber"
 }
 
 const TONE_GLOW: Record<IsoSlabInput["tone"], string> = {
@@ -12,7 +12,6 @@ const TONE_GLOW: Record<IsoSlabInput["tone"], string> = {
   emerald: "#3f434b",
   indigo: "#818cf8",
   amber: "#f59e0b",
-  sky: "#38bdf8",
 }
 
 /**
@@ -22,8 +21,8 @@ const TONE_GLOW: Record<IsoSlabInput["tone"], string> = {
 export function ChromiumIsometricStack({ slabs }: { slabs: IsoSlabInput[] }) {
   // Draw from bottom plate to top crown so painter's algorithm overlaps crisply.
   const ordered = [...slabs]
-  const stepY = 26
-  const baseCenterY = 178
+  const stepY = 28
+  const baseCenterY = 166
 
   return (
     <div className="bl-chr-iso-svg-wrap">

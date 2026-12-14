@@ -9,11 +9,12 @@ import {
   Plus, ArrowRight, TrendingUp,
 } from "lucide-react"
 import { Glyph } from "@/components/ui/glyph"
+import "./store-overview.css"
 
 type Stats = {
   totalOrders: number; totalRevenue: number
   monthOrders: number; monthRevenue: number
-  totalProducts: number; pendingOrders: number
+  totalProducts: number; pendingOrders: number; received?: number
   recentOrders: { id: string; orderNumber: string; customerName: string; total: number; status: string; createdAt: string }[]
 }
 
@@ -66,7 +67,8 @@ export default function StoreDashboard() {
 
         {/* Stats */}
         <div className="ec-stats-grid">
-          <div className="ec-stat-card">
+          <Link href="/dashboard/store/orders" className="ec-stat-card ec-stat-link" aria-label={`Total orders: ${stats?.totalOrders ?? 0}. Open all orders`}>
+            <ArrowRight size={15} className="ec-stat-go" aria-hidden="true" />
             <div className="ec-stat-icon-wrap ec-stat-icon-blue"><ShoppingCart size={22} /></div>
             <div className="ec-stat-val">{loading ? "—" : stats?.totalOrders ?? 0}</div>
             <div className="ec-stat-label">Total Orders</div>
@@ -75,8 +77,13 @@ export default function StoreDashboard() {
                 <TrendingUp size={10} /> {stats.monthOrders} this month
               </div>
             )}
-          </div>
-          <div className="ec-stat-card">
+          </Link>
+          {(() => {
+            // Revenue opens the orders still owing money when there are any; otherwise every order.
+            const owing = !!stats && (stats.received ?? stats.totalRevenue) < stats.totalRevenue
+            return (
+          <Link href={owing ? "/dashboard/store/orders?filter=unpaid" : "/dashboard/store/orders"} className="ec-stat-card ec-stat-link" aria-label={`Total revenue: ${format(stats?.totalRevenue ?? 0)}. ${owing ? "Open orders with money to collect" : "Open all orders"}`}>
+            <ArrowRight size={15} className="ec-stat-go" aria-hidden="true" />
             <div className="ec-stat-icon-wrap ec-stat-icon-green"><DollarSign size={22} /></div>
             <div className="ec-stat-val">{loading ? "—" : format(stats?.totalRevenue ?? 0)}</div>
             <div className="ec-stat-label">Total Revenue</div>
@@ -85,21 +92,25 @@ export default function StoreDashboard() {
                 <TrendingUp size={10} /> {format(stats.monthRevenue)} this month
               </div>
             )}
-          </div>
-          <div className="ec-stat-card">
+          </Link>
+            )
+          })()}
+          <Link href="/dashboard/store/products" className="ec-stat-card ec-stat-link" aria-label={`Products listed: ${stats?.totalProducts ?? 0}. Open products`}>
+            <ArrowRight size={15} className="ec-stat-go" aria-hidden="true" />
             <div className="ec-stat-icon-wrap ec-stat-icon-amber"><Package size={22} /></div>
             <div className="ec-stat-val">{loading ? "—" : stats?.totalProducts ?? 0}</div>
             <div className="ec-stat-label">Products Listed</div>
             <div className="ec-stat-badge ec-badge-neu">active &amp; draft</div>
-          </div>
-          <div className="ec-stat-card">
+          </Link>
+          <Link href="/dashboard/store/orders?filter=active" className="ec-stat-card ec-stat-link" aria-label={`Pending orders: ${stats?.pendingOrders ?? 0}. Open the orders in the queue`}>
+            <ArrowRight size={15} className="ec-stat-go" aria-hidden="true" />
             <div className="ec-stat-icon-wrap ec-stat-icon-red"><Clock size={22} /></div>
             <div className="ec-stat-val">{loading ? "—" : stats?.pendingOrders ?? 0}</div>
             <div className="ec-stat-label">Pending Orders</div>
             {!loading && (stats?.pendingOrders ?? 0) > 0 && (
               <div className="ec-stat-badge ec-badge-down">needs attention</div>
             )}
-          </div>
+          </Link>
         </div>
 
         {/* Quick actions + recent orders */}

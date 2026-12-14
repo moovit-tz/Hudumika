@@ -1,0 +1,69 @@
+/* ==========================================================================
+   Settings ▸ CCTV Cameras: tabs (Cameras · Wall layout) filling the section,
+   the camera list paged to fit (no scrolling) with a location filter, and the
+   add / edit form as a popup. Theme tokens only. cmx- prefix.
+   ========================================================================== */
+
+.cmx { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.cmx-head { flex-shrink: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--g-border); }
+.cmx-head .st-sec-desc { margin-top: 4px; }
+.cmx-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 6%, transparent)); box-shadow: var(--sk-well, none); }
+.cmx-tabs > button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--g-text-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.cmx-tabs > button.is-on { color: var(--g-text); background: var(--sk-key-bg, var(--g-white)); box-shadow: var(--sk-key, 0 1px 3px rgba(0, 0, 0, 0.12)), inset 0 -2px 0 var(--g-brand); }
+.cmx-tabs > button:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 1px; }
+.cmx-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.cmx-body > .cctv-wall-settings { overflow: hidden; }
+.cctv-wall-desc { margin-bottom: 14px; }
+
+.cmx-cams { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.cmx-toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.cmx-toolbar > .g-btn { margin-left: auto; }
+.cmx-field {
+  display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 10px; min-width: 0; color: var(--g-text-muted);
+  background: var(--sk-well-bg, transparent); box-shadow: var(--sk-well, inset 0 0 0 1px var(--g-border));
+}
+.cmx-field.is-grow { flex: 1 1 180px; max-width: 320px; }
+.cmx-field:focus-within { box-shadow: var(--sk-well, none), 0 0 0 2px var(--g-brand); }
+html .cmx-field :is(input, select):not(#\#) { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0 !important; color: var(--g-text); font: inherit; font-size: 13.5px; }
+.cmx-field select { max-width: 240px; cursor: pointer; }
+.cmx-field button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.cmx-msg { flex-shrink: 0; margin-bottom: 10px; }
+
+.cmx-list { flex: 1 1 auto; min-height: 66px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+.cmx-row {
+  flex: 0 0 60px; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-radius: 12px; min-width: 0;
+  background: var(--sk-raise-bg, var(--g-white)); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
+}
+.cmx-main { flex: 1; min-width: 0; }
+.cmx-name { font-size: 14px; font-weight: 700; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmx-meta { display: flex; align-items: center; gap: 0; min-width: 0; font-size: 12px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; }
+.cmx-meta > span { overflow: hidden; text-overflow: ellipsis; }
+.cmx-meta > span + span::before { content: "·"; margin: 0 6px; }
+.cmx-loc { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-weight: 700; color: var(--g-text); }
+.cmx-loc.is-none { font-weight: 600; font-style: italic; color: var(--g-text-muted); }
+.cmx-acts { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+.cmx-state { font-size: 12px; font-weight: 700; color: var(--g-text-muted); margin-right: 4px; }
+.cmx-state.is-live { color: var(--g-text); }
+
+.cmx-pager-row { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--g-border); font-size: 12.5px; color: var(--g-text-muted); }
+.cmx-pager { display: inline-flex; align-items: center; gap: 8px; }
+.cmx-pager span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cmx-pager button {
+  width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 9px; cursor: pointer; color: var(--g-text);
+  background: var(--sk-key-bg, transparent); box-shadow: var(--sk-key, inset 0 0 0 1px var(--g-border));
+}
+.cmx-pager button:disabled { opacity: 0.4; cursor: default; }
+
+html .g-modal.cmx-modal:not(#\#) { width: min(620px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+html .cmx-modal .g-modal-footer:not(#\#) { display: flex; justify-content: flex-end; gap: 8px; }
+.cmx-modal-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 18px; display: grid; gap: 12px; }
+.cmx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cmx-grid .g-form-group { margin: 0; }
+.cmx-full { grid-column: 1 / -1; }
+
+@media (max-width: 760px) {
+  .cmx-toolbar > .g-btn { margin-left: 0; }
+  .cmx-field.is-grow { max-width: none; }
+  .cmx-state, .cmx-meta > span:last-child { display: none; }
+  .cmx-grid { grid-template-columns: minmax(0, 1fr); }
+}

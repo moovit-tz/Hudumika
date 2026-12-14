@@ -15,17 +15,17 @@ type ApiPart = {
 export type Part = {
   id: string; name: string; sku: string | null; brand: string | null; category: string | null; description: string | null
   unit: string; quantity: number; minStock: number; buyPrice: number; sellPrice: number; status: string
-  trackInventory: boolean; inStore: boolean; updatedAt: string
+  trackInventory: boolean; inStore: boolean; imageUrls: string[]; updatedAt: string
 }
 const P = "/v1/gulax/store/products"
 const Q = { channel: "gulax_parts" }
 
-const channelsOf = (v: unknown): string[] => (Array.isArray(v) ? v as string[] : typeof v === "string" ? (() => { try { return JSON.parse(v) } catch { return [] } })() : [])
+const parseJsonList = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === "string" ? (() => { try { return JSON.parse(v) as string[] } catch { return [] } })() : [])
 const toPart = (p: ApiPart): Part => ({
   id: p.id, name: p.name, sku: p.code || null, brand: p.brand, category: p.category, description: p.description, unit: p.unit,
   quantity: Number(p.stock_on_hand ?? 0), minStock: p.low_stock_threshold ?? 0,
   buyPrice: Number(p.purchase_price), sellPrice: Number(p.sale_price), status: p.status, trackInventory: p.track_inventory,
-  inStore: channelsOf(p.channels).includes("gulax_store"), updatedAt: p.updated_at,
+  inStore: parseJsonList(p.channels).includes("gulax_store"), imageUrls: parseJsonList(p.image_urls), updatedAt: p.updated_at,
 })
 
 export async function listParts(opts: { search?: string; lowStock?: boolean; limit?: number } = {}) {

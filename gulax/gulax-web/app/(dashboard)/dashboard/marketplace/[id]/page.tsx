@@ -1,3 +1,5 @@
+import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
 import { notFound } from "next/navigation"
 import { auth } from "@/lib/auth"
 import { Header } from "@/components/layout/header"
@@ -49,8 +51,16 @@ export default async function MarketplaceProductPage({ params }: { params: Promi
 
   return (
     <>
-      <Header title={row.name} />
-      <main className="g-main">
+      <Header
+        title={row.name}
+        badge={row.categoryName ?? undefined}
+        actions={
+          <Link href="/dashboard/marketplace" className="g-btn g-btn-outline">
+            <ArrowLeft size={14} /> Marketplace
+          </Link>
+        }
+      />
+      <main className="g-main mktd-main">
         <DetailClient
           product={product}
           related={related}

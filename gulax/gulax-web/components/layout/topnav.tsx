@@ -17,7 +17,7 @@ import {
   CreditCard, Settings, ShoppingBag, ShoppingCart, Tag, FileText, BookOpen,
   Shield, Banknote, AlertTriangle, Calculator, Plane, Truck, AlertOctagon,
   Boxes, MapPin, PackageCheck, ChevronLeft, ChevronDown, Menu, X,
-  User, Lock, Building2, LogOut, ShieldCheck, KeyRound, ArrowLeftRight, Wrench, RefreshCw,
+  User, Lock, Building2, LogOut, ShieldCheck, KeyRound, ArrowLeftRight, Wrench,
   Maximize, Minimize, Moon, Sun, Bell, Check, CheckCheck, Palette, CalendarCheck,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
@@ -114,27 +114,6 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
     ].filter(s => s.items.length > 0)
   }
 
-  if (workspace === "anga") {
-    return [
-      { title: "AOG & Quoting", items: filterItems([
-        { href: "/dashboard/anga/aog",    label: "AOG Desk", Icon: AlertOctagon,  exact: false, permission: "view:anga" },
-        { href: "/dashboard/anga/rfqs",   label: "RFQs",     Icon: ClipboardList, exact: false, permission: "view:anga" },
-        { href: "/dashboard/anga/quotes", label: "Quotes",   Icon: FileText,      exact: false, permission: "view:anga" },
-      ], role) },
-      { title: "Catalogue & Stock", items: filterItems([
-        { href: "/dashboard/anga",                    label: "Catalogue", Icon: Plane,        exact: true,  permission: "view:anga" },
-        { href: "/dashboard/anga/receiving",          label: "Receiving", Icon: PackageCheck, exact: false, permission: "view:anga" },
-        { href: "/dashboard/anga/inventory",          label: "Inventory", Icon: Boxes,        exact: false, permission: "view:anga" },
-        { href: "/dashboard/anga/inventory/locations", label: "Locations", Icon: MapPin,       exact: false, permission: "view:anga" },
-      ], role) },
-      { title: "Parties", items: filterItems([
-        { href: "/dashboard/anga/customers", label: "Customers", Icon: UserCircle, exact: false, permission: "view:anga" },
-        { href: "/dashboard/anga/suppliers", label: "Suppliers", Icon: Truck,      exact: false, permission: "view:anga" },
-        { href: "/dashboard/anga/component-jobs", label: "Component jobs", Icon: Wrench, exact: false, permission: "view:anga" },
-      ], role) },
-    ].filter(s => s.items.length > 0)
-  }
-
   if (role === "customer") return [{ title: "nav.assetCare", items: [
     { href: "/dashboard/customer-portal", label: "Service Cards", Icon: FileText, exact: false },
   ] }]
@@ -150,7 +129,6 @@ function buildSections(modules: Modules, role: string, workspace: Workspace): Na
         { href: "/dashboard/bookings", label: "nav.bookings", Icon: CalendarCheck, exact: false, permission: "view:dashboard" },
         { href: "/dashboard/services", label: "nav.services", Icon: Tag, exact: false, permission: "view:dashboard" },
         { href: "/dashboard/yard", label: "Yard & Wash", Icon: MapPin, exact: false, permission: "view:dashboard" },
-        { href: "/dashboard/field-sync", label: "Offline sync", Icon: RefreshCw, exact: false, permission: "view:jobcards" },
       ], role) },
       { title: "nav.assetCare", items: filterItems([
         { href: "/dashboard/customers", label: "Customers", Icon: UserCircle, exact: false, permission: "view:customers" },

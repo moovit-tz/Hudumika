@@ -122,7 +122,7 @@ export async function remindersRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async (trx) => {
       if (kind === 'staff') {
         const reminders = await sql<any>`
-          SELECT r.*, a.name AS asset_name, a.permanent_code, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
+          SELECT r.*, a.name AS asset_name, a.permanent_code, a.industry_key, a.asset_class, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
           FROM gulax_service_reminders r
           JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
           JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
@@ -150,7 +150,7 @@ export async function remindersRoutes(server: FastifyInstance) {
 
       if (kind === 'customer') {
         const reminders = await sql<any>`
-          SELECT r.*, a.name AS asset_name, a.permanent_code, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
+          SELECT r.*, a.name AS asset_name, a.permanent_code, a.industry_key, a.asset_class, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
           FROM gulax_service_reminders r
           JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
           JOIN customers c ON c.id = r.customer_id AND c.tenant_id = r.tenant_id
@@ -741,7 +741,11 @@ export async function remindersRoutes(server: FastifyInstance) {
           tenant_id, reminder_id, channel, recipient, subject, body, action_links
         ) VALUES (
           ${tenantId}::uuid, ${rem.id}::uuid, ${body.channel},
-          ${cRes.rows[0].email || cRes.rows[0].phone || cRes.rows[0].name},
+          ${body.channel === 'email'
+            ? (cRes.rows[0].email || cRes.rows[0].name)
+            : body.channel === 'in_app'
+              ? cRes.rows[0].name
+              : (cRes.rows[0].phone || cRes.rows[0].name)},
           ${subject},
           ${bodyText},
           ${JSON.stringify({ book: actionLink })}::jsonb

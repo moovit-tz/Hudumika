@@ -12,7 +12,7 @@ type ApiProduct = {
   sale_price: number | string; compare_at_price: number | string | null; purchase_price: number | string; unit: string
   track_inventory: boolean; low_stock_threshold: number; image_urls: unknown; status: string; weight_kg: number | string | null
   industry_attributes: Record<string, string> | null; url_handle: string | null; created_at: string; updated_at: string
-  inventory_item_id: string | null; stock_on_hand: string | number | null; total_sold: string | number | null; currency: string
+  inventory_item_id: string | null; stock_on_hand: string | number | null; stock_held?: string | number | null; total_sold: string | number | null; currency: string
 }
 type ApiCategory = { id: string; name: string; slug: string | null; description: string | null; parent_id: string | null; sort_order: number; status: string; image_url: string | null; product_count?: number }
 
@@ -25,7 +25,8 @@ const parseJson = <T,>(v: unknown, fallback: T): T => {
 export type StoreProduct = {
   id: string; name: string; slug: string; sku: string | null; brand: string | null; description: string | null; shortDesc: string | null
   type: string; productType: string; price: number; comparePrice: number | null; cost: number | null
-  stock: number | null; minStock: number; unit: string; weight: number | null
+  /** Free to sell: on hand less units held for unpaid orders. */
+  stock: number | null; onHand: number | null; held: number; minStock: number; unit: string; weight: number | null
   images: string; thumbnail: string | null; status: string; isFeatured: boolean; tags: string; meta: string
   categoryId: string | null; categoryName: string | null; totalSold: number; trackInventory: boolean; currency: string
   createdAt: string; updatedAt: string
@@ -39,7 +40,8 @@ function toProduct(p: ApiProduct, categories: ApiCategory[]): StoreProduct {
     id: p.id, name: p.name, slug: p.url_handle ?? p.id, sku: p.code || null, brand: p.brand, description: p.description,
     shortDesc: attrs.shortDesc ?? null, type: p.type, productType: attrs.productType ?? "spare_part",
     price: Number(p.sale_price), comparePrice: num(p.compare_at_price), cost: num(p.purchase_price),
-    stock: p.track_inventory ? Number(p.stock_on_hand ?? 0) : null, minStock: p.low_stock_threshold ?? 0, unit: p.unit,
+    stock: p.track_inventory ? Number(p.stock_on_hand ?? 0) - Number(p.stock_held ?? 0) : null,
+    onHand: p.track_inventory ? Number(p.stock_on_hand ?? 0) : null, held: p.track_inventory ? Number(p.stock_held ?? 0) : 0, minStock: p.low_stock_threshold ?? 0, unit: p.unit,
     weight: num(p.weight_kg), images: JSON.stringify(images), thumbnail: images[0] ?? null, status: p.status,
     isFeatured: attrs.featured === "true", tags: attrs.tags ?? "[]", meta: attrs.meta ?? "{}",
     categoryId: cat?.id ?? null, categoryName: p.category, totalSold: Number(p.total_sold ?? 0), trackInventory: p.track_inventory,
@@ -156,7 +158,7 @@ export async function updateProduct(id: string, b: Record<string, unknown>) {
   if (Object.keys(body).length) await hudumika.patch(`/v1/gulax/store/products/${encodeURIComponent(id)}`, body)
   if (b.stock !== undefined && b.stock !== null && b.stock !== "") {
     const current = await getProduct(id)
-    const delta = Number(b.stock) - Number(current?.stock ?? 0)
+    const delta = Number(b.stock) - Number(current?.onHand ?? 0) // a count is of the shelf, held units included
     if (current?.trackInventory && Math.abs(delta) > 1e-9) {
       await hudumika.post(`/v1/gulax/store/products/${encodeURIComponent(id)}/stock`, { kind: "adjust", quantity: delta, reason: "Stock count corrected in the Gulax store" })
     }
@@ -377,3 +379,126 @@ export async function getStats() {
 
 /** The sales tax the store puts on every order line (the tenant's default SALES tax code), so the till shows the invoice's own total. */
 export const getPosConfig = () => hudumika.get<{ tax: { name: string; rate: number } | null }>("/v1/gulax/store/pos-config")
+
+export interface StorePaymentGatewayOption {
+  id: string
+  name: string
+  category: "card" | "mobile" | "bank"
+  sandbox: boolean
+  is_active: boolean
+  hosted_checkout: boolean
+}
+
+export interface StorePaymentOptions {
+  hudupay: {
+    available: boolean
+    mode: "live" | "simulated" | "off"
+    label: string
+    currency: string
+    petti_wallet_count: number
+  }
+  active_gateway: {
+    id: string
+    name: string
+    sandbox: boolean
+    hosted_checkout: boolean
+  } | null
+  gateways: StorePaymentGatewayOption[]
+  payment_link_base: string
+}
+
+export interface OrderPaymentLinkResult {
+  channel: "hudupay" | "gateway" | "invoice_link"
+  mode?: "live" | "simulated" | "off"
+  gateway?: string
+  gateway_name?: string
+  sandbox?: boolean
+  online_checkout?: boolean
+  payment_link: string
+  invoice_payment_link: string
+  checkout_url: string | null
+  tx_ref?: string
+  amount: number
+  total: number
+  currency: string
+  invoice_id: string
+  invoice_number: string
+  order_number: string
+  hudupay_request?: {
+    id: string
+    reference: string
+    amount: number
+    currency: string
+    msisdn: string
+    status: "PENDING" | "SUCCESS" | "FAILED"
+    failure_message: string | null
+    simulated: boolean
+  } | null
+  warning?: string | null
+}
+
+export interface OrderPaymentStatusResult {
+  order_id: string
+  order_number: string
+  status: string
+  payment_verification_status: string
+  invoice_id: string
+  invoice_number: string
+  invoice_status: string
+  currency: string
+  total: number
+  received: number
+  balance: number
+  paid: boolean
+  payment_link: string
+  hudupay: {
+    mode: "live" | "simulated" | "off"
+    requests: Array<{
+      id: string
+      reference: string
+      amount: number
+      currency: string
+      msisdn: string
+      status: "PENDING" | "SUCCESS" | "FAILED"
+      failure_message: string | null
+      simulated: boolean
+    }>
+  }
+  checkout_sessions: Array<{
+    id: string
+    gateway: string
+    tx_ref: string
+    amount: number
+    currency: string
+    status: "pending" | "settled" | "failed"
+  }>
+}
+
+export const getPaymentOptions = () =>
+  hudumika.get<StorePaymentOptions>("/v1/gulax/store/payment-options")
+
+export const createOrderPaymentLink = (
+  orderId: string,
+  b: {
+    channel: "hudupay" | "gateway" | "invoice_link"
+    gatewayId?: string
+    phone?: string
+    customerEmail?: string
+    customerName?: string
+  },
+) =>
+  hudumika.post<OrderPaymentLinkResult>(
+    `/v1/gulax/store/orders/${encodeURIComponent(orderId)}/payment-link`,
+    {
+      channel: b.channel,
+      ...(b.gatewayId ? { gateway_id: b.gatewayId } : {}),
+      ...(b.phone ? { phone: b.phone } : {}),
+      ...(b.customerEmail ? { customer_email: b.customerEmail } : {}),
+      ...(b.customerName ? { customer_name: b.customerName } : {}),
+    },
+  )
+
+export const getOrderPaymentStatus = (orderId: string) =>
+  hudumika.get<OrderPaymentStatusResult>(
+    `/v1/gulax/store/orders/${encodeURIComponent(orderId)}/payment-status`,
+  )

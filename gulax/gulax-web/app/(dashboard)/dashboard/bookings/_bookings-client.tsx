@@ -16,8 +16,9 @@ import { NumberInput } from "@/components/ui/number-input"
 import { formatCurrency } from "@/lib/utils"
 import {
   AlertTriangle, Bell, CalendarClock, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, History,
-  Phone, Plus, Search, Sun, UserCheck, UserX, X,
+  ClipboardList, Phone, Play, Plus, Search, Sun, UserCheck, UserX, X,
 } from "lucide-react"
+import { IssueServiceCard } from "@/components/service-card/service-card"
 import "./bookings.css"
 
 interface AssistedContext {
@@ -66,7 +67,9 @@ interface BookingRow {
   currency: string
   customer_instructions?: string | null
   staff_only_notes?: string | null
-  requested_tasks?: Array<{ title: string; service_item_id?: string | null }>
+  requested_tasks?: Array<{ title: string; service_item_id?: string }>
+  asset_meter?: number | string | null
+  asset_meter_unit?: string | null
   reserved_parts?: Array<{ name: string; quantity: number }>
   reserved_rentals?: Array<{ name: string; daily_rate: number }>
   notification_log?: Array<{ recipient_kind: string; channel: string; delivery_state: string; recipient_label: string }>
@@ -366,6 +369,7 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
   const [providerId, setProviderId] = useState(b.assigned_provider_id ?? "")
   const [at, setAt] = useState(() => toLocalInput(b.preferred_date))
   const [reason, setReason] = useState("")
+  const [issuing, setIssuing] = useState(false)
 
   useEffect(() => {
     if (view !== "history" || audit) return
@@ -437,6 +441,21 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
           <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={busy} onClick={() => act("decline_estimate", { reason: "Customer declined" }, `${b.booking_number}: customer declined the estimate.`)}>Customer declined</button>
           <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={busy} onClick={() => act("approve_estimate", {}, `${b.booking_number}: estimate approved.`)}><Check size={14} /> Customer approved</button>
         </>
+      )}
+      {["assigned", "rescheduled"].includes(b.status) && b.assigned_provider_id && (
+        <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={busy} onClick={() => act("accept", {}, `${b.booking_number}: accepted for ${b.assigned_provider_name ?? "the technician"}.`)}><Check size={14} /> Accept job</button>
+      )}
+      {["accepted", "in_inspection", "approved"].includes(b.status) && (
+        <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={busy} onClick={() => act("start_work", {}, `${b.booking_number}: work started.`)}><Play size={14} /> Start work</button>
+      )}
+      {b.status === "in_progress" && (
+        <>
+          <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={busy} onClick={() => act("partial_complete", {}, `${b.booking_number}: signed off as partly done.`)}>Partly done</button>
+          <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={busy} onClick={() => act("complete", {}, `${b.booking_number}: work signed off.`)}><CheckCircle2 size={14} /> Sign off</button>
+        </>
+      )}
+      {["completed", "partially_completed"].includes(b.status) && (
+        <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={() => { setErr(""); setIssuing(true) }}><ClipboardList size={14} /> Issue service card</button>
       )}
       {RESCHEDULABLE.includes(b.status) && <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => { setPanel("reschedule"); setReason(""); setView("details") }}><Clock size={14} /> Reschedule</button>}
       {ASSIGNABLE.includes(b.status) && (
@@ -551,6 +570,10 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
         </div>
       )}
       {err && <div className="bkx-alert" role="alert">{err}</div>}
+      {issuing && (
+        <IssueServiceCard b={b} onClose={() => setIssuing(false)}
+          onIssued={async (no) => { setIssuing(false); await notify(`Service card ${no} issued. The customer sees it in their portal.`); onClose() }} />
+      )}
     </Modal>
   )
 }

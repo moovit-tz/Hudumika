@@ -1,11 +1,37 @@
+export type ApiPackage = {
+  id: string
+  code: string
+  name: string
+  monthly_price: number
+  annual_price: number
+  max_users: number
+  included_seats?: number | null
+  max_locations?: number | null
+  price_flat_monthly?: number | null
+  price_flat_annual?: number | null
+  price_per_seat?: number | null
+  storage_limit_bytes?: number | null
+  monthly_ai_credits?: number | null
+  currency?: string
+  features?: unknown[] | null
+  color?: string | null
+  popular?: boolean
+  is_active?: boolean
+  sort_order?: number
+}
+
 export type BillingPlanSpec = {
   id: string
   slug: string
   name: string
+  currency: string
   price: number
   annualPrice: number
+  pricePerSeat: number | null
   maxUsers: number
-  maxVehicles: number
+  maxLocations: number | null
+  storageLabel: string | null
+  aiCredits: number
   features: string[]
   includeMarketplace: boolean
   includeInsurance: boolean
@@ -16,29 +42,28 @@ export type BillingPlanSpec = {
 }
 
 export type BillingModuleSpec = {
-  key: "gms" | "marketplace" | "insurance" | "finance" | "anga"
+  key: "gms" | "marketplace" | "insurance" | "finance"
   label: string
   shortLabel: string
   desc: string
   href: string
-  tone: "brand" | "emerald" | "indigo" | "amber" | "sky"
-  addOnOnly?: boolean
+  tone: "brand" | "emerald" | "indigo" | "amber"
 }
 
 export const BILLING_MODULES: BillingModuleSpec[] = [
   {
     key: "gms",
-    label: "Garage Management",
+    label: "Garage & Service Ops",
     shortLabel: "GMS Core",
-    desc: "Job cards, service bays, vehicles, customers & invoicing",
+    desc: "Job cards, bookings, yard & wash bays, digital service cards & invoicing",
     href: "/dashboard/jobcards",
     tone: "brand",
   },
   {
     key: "marketplace",
-    label: "Spares Marketplace",
+    label: "Parts, Hire & Store",
     shortLabel: "Spares",
-    desc: "Storefront listings, online orders, POS & supplier catalog",
+    desc: "Unified multi-industry catalog, POS, equipment hire & supplier orders",
     href: "/dashboard/marketplace",
     tone: "emerald",
   },
@@ -46,123 +71,171 @@ export const BILLING_MODULES: BillingModuleSpec[] = [
     key: "insurance",
     label: "Cover Insurance",
     shortLabel: "Cover",
-    desc: "Policies, claims workflow, custody & TIRA certificates",
+    desc: "Policies, claims workflow, garage custody & TIRA certificates",
     href: "/dashboard/insurance",
     tone: "indigo",
   },
   {
     key: "finance",
-    label: "Asset Financing",
+    label: "Capital Financing",
     shortLabel: "Capital",
-    desc: "Workshop equipment, repair & inventory financing ledger",
-    href: "/dashboard/finance",
+    desc: "Equipment, repair, merchant inventory & supplier invoice finance",
+    href: "/dashboard/store/finance",
     tone: "amber",
-  },
-  {
-    key: "anga",
-    label: "Aviation MRO (ANGA)",
-    shortLabel: "ANGA",
-    desc: "Serialized airframe parts, trace certificates & AOG dispatch",
-    href: "/dashboard/parts",
-    tone: "sky",
-    addOnOnly: true,
   },
 ]
 
+function formatStorage(bytes?: number | null): string | null {
+  if (!bytes || bytes <= 0) return null
+  const gb = Math.round(bytes / (1024 * 1024 * 1024))
+  return gb >= 1 ? `${gb} GB Cloud` : `${Math.round(bytes / (1024 * 1024))} MB Cloud`
+}
+
+function tierFlags(code: string) {
+  const c = code.toLowerCase()
+  if (c === "workspace-free") {
+    return { includeMarketplace: false, includeInsurance: false, includeFinance: false }
+  }
+  if (c.startsWith("starter")) {
+    return { includeMarketplace: true, includeInsurance: false, includeFinance: false }
+  }
+  if (c.startsWith("business") || c.startsWith("growth")) {
+    return { includeMarketplace: true, includeInsurance: true, includeFinance: false }
+  }
+  return { includeMarketplace: true, includeInsurance: true, includeFinance: true }
+}
+
+const PLAN_TAGLINES: Record<string, string> = {
+  "workspace-free": "Single-seat starter workspace to explore core intake & job cards",
+  "starter-tzs": "Essential workshop, POS, CRM & local mobile money payments",
+  "business-tzs": "Growing multi-bay teams with inventory, warehouse, HR & CRM",
+  "scale-tzs": "Multi-branch operations, analytics, consolidation & priority SLA",
+  starter: "Global multi-module plan per seat with 10 GB storage",
+  growth: "Growing teams with up to 300 seats, alerts & 50 GB storage",
+  enterprise: "Unlimited items, storage, custom integrations & dedicated SLA",
+}
+
+export function normalizeApiPackage(pkg: ApiPackage): BillingPlanSpec {
+  const code = (pkg.code || "").toLowerCase()
+  const seats = pkg.included_seats ?? (pkg.max_users > 0 ? pkg.max_users : 999999)
+  const monthly = pkg.price_flat_monthly ?? pkg.monthly_price ?? 0
+  const annualTotal = pkg.price_flat_annual ?? pkg.annual_price ?? monthly * 10
+  const annualMonthlyEq = pkg.price_flat_annual ? Math.round(pkg.price_flat_annual / 12) : annualTotal > monthly * 2 ? Math.round(annualTotal / 12) : annualTotal
+  const flags = tierFlags(code)
+  const features = Array.isArray(pkg.features)
+    ? pkg.features.map(f => (typeof f === "string" ? f : (f as { label?: string; name?: string })?.label ?? (f as { name?: string })?.name ?? "")).filter(Boolean)
+    : []
+
+  return {
+    id: pkg.id,
+    slug: code,
+    name: pkg.name,
+    currency: (pkg.currency ?? "TZS").toUpperCase(),
+    price: Number(monthly),
+    annualPrice: Number(annualMonthlyEq),
+    pricePerSeat: pkg.price_per_seat != null ? Number(pkg.price_per_seat) : null,
+    maxUsers: Number(seats),
+    maxLocations: pkg.max_locations != null && pkg.max_locations > 0 ? Number(pkg.max_locations) : null,
+    storageLabel: formatStorage(pkg.storage_limit_bytes),
+    aiCredits: Number(pkg.monthly_ai_credits ?? 0),
+    features: features.length > 0 ? features : ["Hudumika Workspace SSO", "All active industry packs"],
+    ...flags,
+    accent: pkg.color || "#ff9900",
+    badge: pkg.popular ? "Most Popular" : undefined,
+    tagline: PLAN_TAGLINES[code] ?? "Unified Hudumika + Gulax multi-industry subscription",
+  }
+}
+
+/** Synced fallback matching live Hudumika packages table when API fetch isn't available. */
 export const BILLING_PLANS: BillingPlanSpec[] = [
   {
-    id: "plan_starter",
-    slug: "starter",
-    name: "Starter",
-    price: 29000,
-    annualPrice: 23200,
-    maxUsers: 3,
-    maxVehicles: 50,
-    features: [
-      "Job Cards & Invoices",
-      "Parts Inventory",
-      "Vehicle History",
-      "3 team members",
-      "50 vehicles",
-      "Email support",
-    ],
+    id: "pkg-workspace-free",
+    slug: "workspace-free",
+    name: "Hudumika Workspace",
+    currency: "TZS",
+    price: 0,
+    annualPrice: 0,
+    pricePerSeat: null,
+    maxUsers: 1,
+    maxLocations: 1,
+    storageLabel: null,
+    aiCredits: 0,
+    features: ["1 team seat", "1 branch location", "Core job cards & intake"],
     includeMarketplace: false,
     includeInsurance: false,
     includeFinance: false,
     accent: "#64748b",
-    tagline: "Single-bay workshops digitizing intake & job cards",
+    tagline: PLAN_TAGLINES["workspace-free"],
   },
   {
-    id: "plan_growth",
-    slug: "growth",
-    name: "Growth",
-    price: 59000,
-    annualPrice: 47200,
-    maxUsers: 10,
-    maxVehicles: 200,
-    features: [
-      "Everything in Starter",
-      "Spares Marketplace",
-      "Supplier listings",
-      "10 team members",
-      "200 vehicles",
-      "AI Diagnostics",
-      "Priority support",
-    ],
+    id: "pkg-starter-tzs",
+    slug: "starter-tzs",
+    name: "Starter",
+    currency: "TZS",
+    price: 29900,
+    annualPrice: Math.round(299000 / 12),
+    pricePerSeat: null,
+    maxUsers: 2,
+    maxLocations: 1,
+    storageLabel: "10 GB Cloud",
+    aiCredits: 0,
+    features: ["Basic finance & POS", "Invoices, quotations & CRM", "10 GB Cloud storage", "M-Pesa, Airtel Money, Mixx"],
     includeMarketplace: true,
     includeInsurance: false,
     includeFinance: false,
-    accent: "#3f434b",
-    tagline: "Multi-bay garages selling parts & tracking fleets",
+    accent: "#e8461a",
+    tagline: PLAN_TAGLINES["starter-tzs"],
   },
   {
-    id: "plan_professional",
-    slug: "professional",
-    name: "Professional",
-    price: 99000,
-    annualPrice: 79200,
-    maxUsers: 25,
-    maxVehicles: 999999,
-    features: [
-      "Everything in Growth",
-      "Insurance Services",
-      "TIRA integration",
-      "Claims management",
-      "25 team members",
-      "Unlimited vehicles",
-      "Custom reports",
-    ],
+    id: "pkg-business-tzs",
+    slug: "business-tzs",
+    name: "Business",
+    currency: "TZS",
+    price: 79000,
+    annualPrice: Math.round(790000 / 12),
+    pricePerSeat: null,
+    maxUsers: 8,
+    maxLocations: 3,
+    storageLabel: "50 GB Cloud",
+    aiCredits: 0,
+    features: ["Advanced finance, POS & stock", "CRM, Projects & NexusHR", "50 GB Cloud storage", "Priority support"],
     includeMarketplace: true,
     includeInsurance: true,
     includeFinance: false,
     accent: "#ff9900",
     badge: "Most Popular",
-    tagline: "Full service centers with insurance & unlimited assets",
+    tagline: PLAN_TAGLINES["business-tzs"],
   },
   {
-    id: "plan_enterprise",
-    slug: "enterprise",
-    name: "Enterprise",
-    price: 179000,
-    annualPrice: 143200,
-    maxUsers: 999999,
-    maxVehicles: 999999,
-    features: [
-      "Everything in Professional",
-      "Asset Financing",
-      "Loan applications & approvals",
-      "Repayment scheduling",
-      "Unlimited users",
-      "Multi-location",
-      "Dedicated account manager",
-    ],
+    id: "pkg-scale-tzs",
+    slug: "scale-tzs",
+    name: "Scale",
+    currency: "TZS",
+    price: 199000,
+    annualPrice: Math.round(1990000 / 12),
+    pricePerSeat: null,
+    maxUsers: 25,
+    maxLocations: 10,
+    storageLabel: "250 GB Cloud",
+    aiCredits: 0,
+    features: ["Multiple business lines", "Multi-entity consolidation", "250 GB Cloud storage", "Dedicated priority contact"],
     includeMarketplace: true,
     includeInsurance: true,
     includeFinance: true,
     accent: "#6366f1",
-    tagline: "Multi-branch operations, Capital finance & ANGA add-ons",
+    tagline: PLAN_TAGLINES["scale-tzs"],
   },
 ]
+
+export function selectCurrencyPlans(plans: BillingPlanSpec[], currency: string): BillingPlanSpec[] {
+  const cur = (currency || "TZS").toUpperCase()
+  const sameCurrency = plans.filter(p => p.currency === cur)
+  if (sameCurrency.length >= 2) return sameCurrency
+  const usdPlans = plans.filter(p => p.currency === "USD")
+  if (cur === "USD" && usdPlans.length > 0) return usdPlans
+  const tzsPlans = plans.filter(p => p.currency === "TZS")
+  return tzsPlans.length > 0 ? tzsPlans : plans
+}
 
 export function planHasModule(plan: BillingPlanSpec, key: BillingModuleSpec["key"]): boolean {
   if (key === "gms") return true
@@ -181,19 +254,24 @@ export function normalizePlanSlug(raw: string | null | undefined): string {
     .replace(/^-|-$/g, "")
 }
 
-export function resolvePlanSpec(raw: string | null | undefined): BillingPlanSpec | null {
+export function resolvePlanSpec(raw: string | null | undefined, plans: BillingPlanSpec[] = BILLING_PLANS): BillingPlanSpec | null {
   const norm = normalizePlanSlug(raw)
   if (!norm) return null
   return (
-    BILLING_PLANS.find(p => p.slug === norm || norm.includes(p.slug) || p.name.toLowerCase() === norm) ?? null
+    plans.find(p => p.slug === norm)
+    ?? plans.find(p => p.slug.replace(/-tzs$/, "") === norm.replace(/-tzs$/, ""))
+    ?? plans.find(p => norm.includes(p.slug) || p.name.toLowerCase() === norm)
+    ?? null
   )
 }
 
-export function formatPlanName(raw: string | null | undefined): string {
+export function formatPlanName(raw: string | null | undefined, liveSpec?: BillingPlanSpec | null): string {
+  if (liveSpec?.name) return liveSpec.name
   if (!raw?.trim()) return "Workspace Plan"
   return raw
     .trim()
     .replace(/^plan[_-]/i, "")
+    .replace(/-tzs$/i, "")
     .replace(/[-_]+/g, " ")
     .replace(/\b\w/g, c => c.toUpperCase())
 }

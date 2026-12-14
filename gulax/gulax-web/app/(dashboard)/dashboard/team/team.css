@@ -352,6 +352,17 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .tm-chr-shell {
 }
 
 /* Pagination Bar */
+.tm-chr-mini-sel:not(#\#) {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 30px 0 11px !important;
+  border-radius: 11px !important;
+  font-size: 12px !important;
+  line-height: 34px !important;
+  width: auto !important;
+  min-width: 112px;
+}
+
 .tm-chr-pag {
   display: flex;
   align-items: center;
@@ -365,6 +376,37 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .tm-chr-shell {
   box-shadow: var(--tm-shadow-sm);
   font-size: 12px;
   color: var(--tm-muted);
+}
+
+.tm-chr-pag-info,
+.tm-chr-pag-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tm-chr-page-size,
+.tm-chr-jump input {
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--tm-border-strong);
+  background: var(--tm-bg-recess);
+  color: var(--tm-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 8px;
+}
+
+.tm-chr-jump input {
+  width: 92px;
+}
+
+.tm-chr-ellipsis {
+  padding: 0 4px;
+  font-weight: 700;
+  color: var(--tm-muted);
+  user-select: none;
 }
 
 .tm-chr-pag-btns {

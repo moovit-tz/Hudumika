@@ -2,13 +2,14 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Car, ClipboardList, Gauge, Pencil, Plus, Calendar, Phone, Mail, Wrench, CalendarClock } from "lucide-react"
+import { Car, ClipboardList, Gauge, Pencil, Plus, Calendar, Phone, Mail, Wrench, CalendarClock, MapPin, StickyNote } from "lucide-react"
 import { ProfileHero, ProfileTabbedCard, ProfileSection, ProfileField } from "@/components/ui/entity-profile"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { CAR_LOGO_MAP } from "@/lib/car-images"
 import { formatDate } from "@/lib/utils"
 import { DueNextPanel, ServiceCardsPanel } from "@/components/equipment/service-panels"
 import type { ScheduleItem, ServiceCard } from "@/lib/data/equipment-service"
+import type { YardVisitSummary, SyncedCustomerNote } from "@/lib/data/vehicles"
 
 /** The vehicle's service record in Fleet & Equipment: undefined = couldn't be checked, null = none started yet. */
 type ServiceRecordInfo = { assetId: string; industryKey: string; schedule: ScheduleItem[] | null; cards: ServiceCard[] | null } | null | undefined
@@ -32,12 +33,16 @@ export function VehicleProfile({
   vehicle: v,
   customer: c,
   jobs,
+  yardVisits = [],
+  syncedNotes = [],
   serviceRecord,
   canManage = false,
 }: {
   vehicle: VehicleInfo
   customer: OwnerInfo
   jobs: VehicleJob[]
+  yardVisits?: YardVisitSummary[]
+  syncedNotes?: SyncedCustomerNote[]
   serviceRecord?: ServiceRecordInfo
   canManage?: boolean
 }) {
@@ -96,7 +101,7 @@ export function VehicleProfile({
         onChange={setTab}
         tabs={[
           { id: "overview", label: "Overview & Specs", icon: <Car size={14} /> },
-          { id: "history", label: "Service History", count: jobs.length, icon: <ClipboardList size={14} /> },
+          { id: "history", label: "Service & Yard History", count: jobs.length + yardVisits.length, icon: <ClipboardList size={14} /> },
           { id: "plan", label: "Service Plan & Cards", ...(attention ? { count: attention } : {}), icon: <CalendarClock size={14} /> },
         ]}
       >
@@ -152,36 +157,98 @@ export function VehicleProfile({
         )}
 
       {tab === "history" && (
-        <ProfileSection flat title="Full Service History" icon={<ClipboardList size={15} />} padded={false}>
-          {jobs.length === 0 ? (
-            <div className="g-prof-empty">No service history yet.</div>
-          ) : (
-            <div className="g-prof-table-wrap">
-              <table className="g-prof-table">
-                <thead>
-                  <tr>
-                    <th>Job #</th>
-                    <th>Description</th>
-                    <th>Status</th>
-                    <th>Mileage In</th>
-                    <th>Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.map(job => (
-                    <tr key={job.id}>
-                      <td><Link href={`/dashboard/jobcards/${job.id}`} className="g-link">{job.number}</Link></td>
-                      <td style={{ maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.description ?? "—"}</td>
-                      <td><span className={`g-badge ${statusBadge[job.status] ?? "g-badge-gray"}`}>{job.stage.replaceAll("_", " ")}</span></td>
-                      <td>{job.mileageIn ? `${job.mileageIn.toLocaleString()} km` : "—"}</td>
-                      <td className="g-td-sm">{formatDate(new Date(job.checkinAt))}</td>
+        <div style={{ display: "grid", gap: 16 }}>
+          <ProfileSection flat title="Workshop Service History" icon={<ClipboardList size={15} />} padded={false}>
+            {jobs.length === 0 ? (
+              <div className="g-prof-empty">No service history yet.</div>
+            ) : (
+              <div className="g-prof-table-wrap">
+                <table className="g-prof-table">
+                  <thead>
+                    <tr>
+                      <th>Job #</th>
+                      <th>Description</th>
+                      <th>Status</th>
+                      <th>Mileage In</th>
+                      <th>Date</th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {jobs.map(job => (
+                      <tr key={job.id}>
+                        <td><Link href={`/dashboard/jobcards/${job.id}`} className="g-link">{job.number}</Link></td>
+                        <td style={{ maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.description ?? "—"}</td>
+                        <td><span className={`g-badge ${statusBadge[job.status] ?? "g-badge-gray"}`}>{job.stage.replaceAll("_", " ")}</span></td>
+                        <td>{job.mileageIn ? `${job.mileageIn.toLocaleString()} km` : "—"}</td>
+                        <td className="g-td-sm">{formatDate(new Date(job.checkinAt))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ProfileSection>
+
+          <div className="g-prof-grid-2">
+            <ProfileSection flat title="Yard Visits & Movements" icon={<MapPin size={15} />} padded={false}>
+              {yardVisits.length === 0 ? (
+                <div className="g-prof-empty">No yard placements or washes recorded yet.</div>
+              ) : (
+                <div style={{ display: "grid", gap: 10, padding: 14 }}>
+                  {yardVisits.map(yv => (
+                    <div key={yv.id} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--g-border)", background: "var(--g-field-bg, var(--g-hover))" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <Link href={`/dashboard/yard/visits/${yv.id}`} className="g-link" style={{ fontWeight: 700, fontSize: 13 }}>
+                          {yv.visitNumber} · {[yv.branchName, yv.spaceCode ? `${yv.spaceCode}${yv.spaceZone ? ` (${yv.spaceZone})` : ""}` : null].filter(Boolean).join(" · ") || "Yard"}
+                        </Link>
+                        <span className="g-badge g-badge-blue" style={{ textTransform: "capitalize" }}>{yv.status.replaceAll("_", " ")}</span>
+                      </div>
+                      <div className="g-td-sm" style={{ marginTop: 4 }}>
+                        {yv.arrivedAt ? `Arrived ${formatDate(new Date(yv.arrivedAt))}` : yv.expectedAt ? `Expected ${formatDate(new Date(yv.expectedAt))}` : ""}
+                        {yv.sizeClass ? ` · Type: ${yv.sizeClass}` : ""}
+                        {yv.jobReference ? <> · Job <Link href={`/dashboard/jobcards/${yv.jobCardId}`} className="g-link">{yv.jobReference}</Link></> : null}
+                      </div>
+                      {yv.movements.length > 0 && (
+                        <ul style={{ margin: "6px 0 0", paddingLeft: 16, display: "grid", gap: 3, fontSize: 12, color: "var(--g-text-muted)" }}>
+                          {yv.movements.slice(0, 4).map(m => (
+                            <li key={m.id}>
+                              <strong style={{ color: "var(--g-text)" }}>{m.fromCode ? `${m.fromCode} → ${m.toCode ?? "Off site"}` : `Placed ${m.toCode ?? ""}`}</strong>
+                              {m.notes ? ` · ${m.notes}` : ""}
+                              {m.movedByName ? ` (${m.movedByName})` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </ProfileSection>
+                </div>
+              )}
+            </ProfileSection>
+
+            <ProfileSection flat title="Hudumika Customer Notes" icon={<StickyNote size={15} />} padded={false}>
+              {syncedNotes.length === 0 ? (
+                <div className="g-prof-empty">No synced Hudumika customer or yard notes yet.</div>
+              ) : (
+                <div style={{ display: "grid", gap: 10, padding: 14 }}>
+                  {syncedNotes.map(n => (
+                    <div key={n.id} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--g-border)", background: "var(--g-field-bg, var(--g-hover))" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <strong style={{ fontSize: 13, color: "var(--g-text)" }}>{n.title || "Customer Note"}</strong>
+                        <span className="g-td-sm">{formatDate(new Date(n.updatedAt))}</span>
+                      </div>
+                      {n.content && (
+                        <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--g-text-muted)", whiteSpace: "pre-line", lineHeight: 1.4 }}>{n.content}</p>
+                      )}
+                      {n.authorName && (
+                        <div className="g-td-sm" style={{ marginTop: 4 }}>By {n.authorName} · {n.visibility}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ProfileSection>
+          </div>
+        </div>
       )}
       {tab === "plan" && (
         serviceRecord === undefined ? (

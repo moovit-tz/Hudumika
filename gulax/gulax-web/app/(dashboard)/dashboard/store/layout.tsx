@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { getSettings } from "@/lib/data/settings"
 import { Header } from "@/components/layout/header"
 import { Glyph } from "@/components/ui/glyph"
+import { CartProvider } from "@/lib/cart-context"
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -29,5 +30,6 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     )
   }
 
-  return <>{children}</>
+  // Product pages add to the same cart the Marketplace uses (it lives in localStorage, so both stay in step).
+  return <CartProvider>{children}</CartProvider>
 }

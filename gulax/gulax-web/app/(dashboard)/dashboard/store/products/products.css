@@ -131,7 +131,7 @@ html .spl-table td:not(#\#) { height: 56px; padding-top: 6px !important; padding
 .spl-star { flex-shrink: 0; color: var(--g-brand); fill: currentColor; }
 
 .spl-was { display: block; font-size: 11.5px; color: var(--g-text-muted); text-decoration: line-through; }
-.spl-sold { display: block; font-size: 11.5px; color: var(--g-text-muted); }
+.spl-sold, .spl-held { display: block; font-size: 11.5px; color: var(--g-text-muted); }
 .spl-stock { font-size: 12.5px; color: var(--g-text-muted); }
 .spl-stock.is-ok { color: var(--g-text); font-weight: 650; }
 

@@ -18,6 +18,7 @@ import { ROLE_LABELS, can, type Permission } from "@/lib/permissions"
 import type { Member } from "@/lib/data/team"
 
 type FilterKey = "all" | "active" | "management" | "technicians" | "inactive"
+type SortKey = "default" | "name" | "jobs" | "newest"
 
 const ROLE_BADGE: Record<string, string> = {
   owner: "g-badge-purple",
@@ -25,7 +26,6 @@ const ROLE_BADGE: Record<string, string> = {
   mechanic: "g-badge-green",
   receptionist: "g-badge-yellow",
   independent_fundi: "g-badge-green",
-  aviation_quality: "g-badge-blue",
 }
 
 const CAPABILITY_CHECKS: {
@@ -33,15 +33,28 @@ const CAPABILITY_CHECKS: {
   view: Permission
   manage?: Permission
 }[] = [
-  { label: "Job Cards",     view: "view:jobcards",    manage: "manage:jobcards" },
-  { label: "Vehicles",      view: "view:vehicles",    manage: "manage:vehicles" },
-  { label: "Parts & Stock", view: "view:parts",       manage: "manage:parts" },
-  { label: "Marketplace",   view: "view:marketplace", manage: "manage:marketplace" },
-  { label: "Cover",         view: "view:insurance",   manage: "manage:insurance" },
-  { label: "Capital",       view: "view:finance",     manage: "manage:finance" },
-  { label: "ANGA Aviation", view: "view:anga",        manage: "manage:anga" },
-  { label: "Billing",       view: "view:billing",     manage: "manage:billing" },
+  { label: "Job Cards",      view: "view:jobcards",    manage: "manage:jobcards" },
+  { label: "Vehicles",       view: "view:vehicles",    manage: "manage:vehicles" },
+  { label: "Parts & Stock",  view: "view:parts",       manage: "manage:parts" },
+  { label: "Marketplace",    view: "view:marketplace", manage: "manage:marketplace" },
+  { label: "Cover",          view: "view:insurance",   manage: "manage:insurance" },
+  { label: "Capital",        view: "view:finance",     manage: "manage:finance" },
+  { label: "Operations",     view: "view:settings",    manage: "manage:settings" },
+  { label: "Billing",        view: "view:billing",     manage: "manage:billing" },
 ]
+
+/** Build compact windowed pagination numbers (never renders 60+ horizontal pills at 400+ users). */
+function buildPageWindow(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const items: Array<number | "ellipsis"> = [1]
+  const start = Math.max(2, current - 1)
+  const end = Math.min(total - 1, current + 1)
+  if (start > 2) items.push("ellipsis")
+  for (let p = start; p <= end; p++) items.push(p)
+  if (end < total - 1) items.push("ellipsis")
+  items.push(total)
+  return items
+}
 
 function initialsFor(name: string | null) {
   if (!name?.trim()) return "?"
@@ -70,8 +83,12 @@ export function TeamClient({
   hudumikaTeamUrl: string
 }) {
   const [filter, setFilter] = useState<FilterKey>("all")
+  const [roleFilter, setRoleFilter] = useState<string>("all")
+  const [sortBy, setSortBy] = useState<SortKey>("default")
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<number>(() => (members.length > 100 ? 12 : 6))
+  const [jumpInput, setJumpInput] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(() => {
     const firstActive = members.find(m => m.active)
     return firstActive?.id ?? members[0]?.id ?? null
@@ -89,23 +106,40 @@ export function TeamClient({
   const activeCount = useMemo(() => members.filter(m => m.active).length, [members])
   const inactiveCount = useMemo(() => members.filter(m => !m.active).length, [members])
 
+  const availableRoles = useMemo(() => {
+    const set = new Set<string>()
+    for (const m of members) if (m.role) set.add(m.role)
+    return [...set].sort()
+  }, [members])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return members.filter(m => {
+    const rows = members.filter(m => {
       if (filter === "active" && !m.active) return false
       if (filter === "inactive" && m.active) return false
       if (filter === "management" && !["owner", "admin", "super_admin"].includes(m.role ?? "")) return false
-      if (filter === "technicians" && !["mechanic", "independent_fundi", "aviation_quality"].includes(m.role ?? "")) return false
+      if (filter === "technicians" && !["mechanic", "independent_fundi"].includes(m.role ?? "")) return false
+      if (roleFilter !== "all" && m.role !== roleFilter) return false
       if (!q) return true
       const hay = `${m.name ?? ""} ${m.email ?? ""} ${m.role ?? ""} ${m.hudumikaRole}`.toLowerCase()
       return hay.includes(q)
     })
-  }, [members, filter, query])
+    if (sortBy === "name") {
+      return [...rows].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
+    }
+    if (sortBy === "jobs") {
+      return [...rows].sort((a, b) => (b.openJobs ?? 0) - (a.openJobs ?? 0) || (a.name ?? "").localeCompare(b.name ?? ""))
+    }
+    if (sortBy === "newest") {
+      return [...rows].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    }
+    return rows
+  }, [members, filter, roleFilter, sortBy, query])
 
-  const pageSize = 6
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const safePage = Math.min(page, totalPages)
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pageWindow = useMemo(() => buildPageWindow(safePage, totalPages), [safePage, totalPages])
 
   const selected = useMemo(
     () => filtered.find(m => m.id === selectedId) ?? pageItems[0] ?? filtered[0] ?? null,
@@ -159,6 +193,30 @@ export function TeamClient({
           </div>
 
           <div className="tm-chr-controls">
+            {availableRoles.length > 1 && (
+              <select
+                className="g-select tm-chr-mini-sel"
+                aria-label="Filter by Gulax role"
+                value={roleFilter}
+                onChange={e => { setRoleFilter(e.target.value); setPage(1) }}
+              >
+                <option value="all">All roles</option>
+                {availableRoles.map(r => (
+                  <option key={r} value={r}>{ROLE_LABELS[r] ?? r}</option>
+                ))}
+              </select>
+            )}
+            <select
+              className="g-select tm-chr-mini-sel"
+              aria-label="Sort team members"
+              value={sortBy}
+              onChange={e => { setSortBy(e.target.value as SortKey); setPage(1) }}
+            >
+              <option value="default">Sort: Active first</option>
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="jobs">Sort: Open jobs</option>
+              <option value="newest">Sort: Newest joined</option>
+            </select>
             <label className="tm-chr-search" aria-label="Filter team members">
               <Search size={14} aria-hidden="true" />
               <input
@@ -234,39 +292,82 @@ export function TeamClient({
               </div>
 
               <div className="tm-chr-pag">
-                <span>
-                  Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length}
-                </span>
-                <div className="tm-chr-pag-btns">
-                  <button
-                    type="button"
-                    className="tm-chr-pag-btn"
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    disabled={safePage <= 1}
-                    aria-label="Previous page"
+                <div className="tm-chr-pag-info">
+                  <span>
+                    Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length.toLocaleString("en-US")}
+                  </span>
+                  <select
+                    className="tm-chr-page-size"
+                    aria-label="Members per page"
+                    value={pageSize}
+                    onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}
                   >
-                    <ChevronLeft size={14} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(n => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`tm-chr-pag-btn${safePage === n ? " is-active" : ""}`}
-                      onClick={() => setPage(n)}
-                      aria-label={`Page ${n}`}
+                    {[6, 12, 24, 48].map(n => (
+                      <option key={n} value={n}>{n} / page</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="tm-chr-pag-tools">
+                  {totalPages > 7 && (
+                    <form
+                      className="tm-chr-jump"
+                      onSubmit={e => {
+                        e.preventDefault()
+                        const n = Number(jumpInput)
+                        if (Number.isFinite(n) && n >= 1) {
+                          setPage(Math.min(totalPages, Math.max(1, Math.floor(n))))
+                          setJumpInput("")
+                        }
+                      }}
                     >
-                      {n}
+                      <input
+                        type="number"
+                        min={1}
+                        max={totalPages}
+                        value={jumpInput}
+                        onChange={e => setJumpInput(e.target.value)}
+                        placeholder={`Go (1-${totalPages})`}
+                        aria-label="Jump to page number"
+                      />
+                    </form>
+                  )}
+                  <div className="tm-chr-pag-btns">
+                    <button
+                      type="button"
+                      className="tm-chr-pag-btn"
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={safePage <= 1}
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft size={14} />
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="tm-chr-pag-btn"
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                    disabled={safePage >= totalPages}
-                    aria-label="Next page"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
+                    {pageWindow.map((item, idx) =>
+                      item === "ellipsis" ? (
+                        <span key={`e-${idx}`} className="tm-chr-ellipsis" aria-hidden="true">…</span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          className={`tm-chr-pag-btn${safePage === item ? " is-active" : ""}`}
+                          onClick={() => setPage(item)}
+                          aria-label={`Page ${item}`}
+                          aria-current={safePage === item ? "page" : undefined}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      className="tm-chr-pag-btn"
+                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      disabled={safePage >= totalPages}
+                      aria-label="Next page"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

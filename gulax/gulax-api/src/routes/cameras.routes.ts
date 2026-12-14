@@ -18,6 +18,17 @@ const DEFAULT_CAMERAS = [
  * Genuine operational logs are stored with explicit `source`; any migrated ambiguous entries
  * are preserved with `is_ambiguous = true` and `source = 'migrated_ambiguous'`.
  */
+/** A camera can sit at one of the workspace's locations (Hudumika `locations`); null = not placed. */
+async function assertLocation(trx: any, tenantId: string, locationId: string | null | undefined) {
+  if (!locationId) return
+  const row = (await sql<any>`
+    SELECT 1 FROM locations WHERE tenant_id = ${tenantId}::uuid AND id = ${locationId}::uuid
+  `.execute(trx)).rows[0]
+  if (!row) throw Object.assign(new Error('That location is not in this workspace'), { statusCode: 400 })
+}
+
+const MAX_CAMERAS = 200
+
 export async function camerasRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
 
@@ -74,12 +85,14 @@ export async function camerasRoutes(server: FastifyInstance) {
       mode: z.enum(['standby', 'mjpeg', 'hls', 'rtsp_bridge', 'webcam']).optional(),
       stream_url: z.string().trim().max(500).nullable().optional(),
       auto_log_motion: z.boolean().optional(),
+      location_id: uuid.nullable().optional(),
     }).parse(request.body);
 
     const tenantId = request.gulaxUser.tenant_id;
     const updated = await withTenant(tenantId, async (trx) => {
       const cur = (await sql<any>`SELECT * FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid`.execute(trx)).rows[0];
       if (!cur) return null;
+      await assertLocation(trx, tenantId, body.location_id);
       const res = await sql<any>`
         UPDATE gulax_cameras SET
           name = ${body.name ?? cur.name},
@@ -87,6 +100,7 @@ export async function camerasRoutes(server: FastifyInstance) {
           mode = ${body.mode ?? cur.mode},
           stream_url = ${body.stream_url !== undefined ? body.stream_url : cur.stream_url},
           auto_log_motion = ${body.auto_log_motion ?? cur.auto_log_motion},
+          location_id = ${body.location_id !== undefined ? body.location_id : cur.location_id}::uuid,
           updated_at = now()
         WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid
         RETURNING *
@@ -108,6 +122,7 @@ export async function camerasRoutes(server: FastifyInstance) {
       mode: z.enum(['standby', 'mjpeg', 'hls', 'rtsp_bridge', 'webcam']).default('standby'),
       stream_url: z.string().trim().max(500).nullable().optional(),
       auto_log_motion: z.boolean().default(false),
+      location_id: uuid.nullable().optional(),
     }).parse(request.body);
 
     const tenantId = request.gulaxUser.tenant_id;
@@ -116,7 +131,8 @@ export async function camerasRoutes(server: FastifyInstance) {
       const active = (await sql<any>`
         SELECT count(*)::int AS n FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid AND is_active = true
       `.execute(trx)).rows[0].n;
-      if (active >= 12) throw Object.assign(new Error('A workspace can have up to 12 cameras'), { statusCode: 409 });
+      if (active >= MAX_CAMERAS) throw Object.assign(new Error(`A workspace can have up to ${MAX_CAMERAS} cameras`), { statusCode: 409 });
+      await assertLocation(trx, tenantId, body.location_id);
       const next = (await sql<any>`
         SELECT COALESCE(MAX(NULLIF(regexp_replace(camera_code, '[^0-9]', '', 'g'), '')::int), 0) + 1 AS n
         FROM gulax_cameras WHERE tenant_id = ${tenantId}::uuid
@@ -125,10 +141,10 @@ export async function camerasRoutes(server: FastifyInstance) {
       const url = body.mode === 'standby' || body.mode === 'webcam' ? null : (body.stream_url ?? null);
       const res = await sql<any>`
         INSERT INTO gulax_cameras (
-          tenant_id, camera_code, name, zone_label, mode, stream_url, auto_log_motion, created_by
+          tenant_id, camera_code, name, zone_label, mode, stream_url, auto_log_motion, location_id, created_by
         ) VALUES (
           ${tenantId}::uuid, ${code}, ${body.name}, ${body.zone_label}, ${body.mode}, ${url},
-          ${body.auto_log_motion}, ${actorId}::uuid
+          ${body.auto_log_motion}, ${body.location_id ?? null}::uuid, ${actorId}::uuid
         )
         RETURNING *
       `.execute(trx);

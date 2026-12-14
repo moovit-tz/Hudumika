@@ -8,6 +8,7 @@ import { moneyAccount } from '../services/industry-domains.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 import { issueGulaxInvoice } from '../lib/gulax-invoice.js';
 import { priceHire, HirePricingError, type HireTerms } from '../lib/gulax-hire-pricing.js';
+import { notifyHire } from '../lib/gulax-hire-notify.js';
 import {
   commitUnitInTrx,
   findUnitIdForAsset,
@@ -138,7 +139,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
     return withTenant(tenantId, async trx => ({
       contracts: (await sql<any>`select c.id, c.contract_number, c.status, c.basis, c.rate::float8 as rate, c.currency, c.agreed_start, c.agreed_end, c.out_at, c.returned_at,
           c.deposit_required::float8 as deposit_required, c.deposit_held::float8 as deposit_held, c.charge_total::float8 as charge_total, c.invoice_id,
-          a.id as asset_id, a.name as asset_name, a.permanent_code, cu.name as customer_name,
+          a.id as asset_id, a.name as asset_name, a.permanent_code, a.industry_key, a.asset_class, cu.id as customer_id, cu.name as customer_name, cu.phone as customer_phone, cu.email as customer_email,
           (c.status = 'out' and c.agreed_end < now()) as overdue
         from gulax_hire_contracts c join gulax_assets a on a.id = c.asset_id and a.tenant_id = c.tenant_id
         join customers cu on cu.id = c.customer_id and cu.tenant_id = c.tenant_id
@@ -213,6 +214,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
       }
 
       await event(trx, tenantId, c.id, request.user.sub, 'reserved', { agreed_start: start, agreed_end: end, basis: rate.basis, rate: Number(rate.rate) });
+      await notifyHire(trx, tenantId, c.id, 'reserved');
       return { id: c.id, replayed: false };
     });
     reply.status(out.replayed ? 200 : 201);
@@ -264,6 +266,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
       await trx.updateTable('gulax_hire_contracts').set({ agreed_end: end, booked: sql`tstzrange(agreed_start, ${end.toISOString()}::timestamptz, '[)')` as any, updated_at: new Date() })
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await event(trx, tenantId, id, request.user.sub, 'extended', { from: c.agreed_end, to: end, reason: b.reason });
+      await notifyHire(trx, tenantId, id, 'extended', { reason: b.reason });
       return { agreed_end: end };
     });
   });
@@ -290,6 +293,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
       const held = r2(Number(c.deposit_held) + b.amount);
       await trx.updateTable('gulax_hire_contracts').set({ deposit_held: held, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await event(trx, tenantId, id, request.user.sub, 'deposit_received', { into, reference: b.reference ?? null }, b.amount, journal, b.request_key);
+      await notifyHire(trx, tenantId, id, 'deposit', { amount: b.amount });
       return { deposit_held: held, replayed: false };
     });
     reply.status(out.replayed ? 200 : 201);
@@ -317,6 +321,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await transitionUnitByReferenceInTrx(trx, tenantId, id, 'rented', { notes: `Hire out ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'out', { out_at: outAt, out_meter: b.out_meter ?? null, without_deposit_reason: b.without_deposit_reason ?? null });
+      await notifyHire(trx, tenantId, id, 'out');
       return { status: 'out', out_at: outAt };
     });
   });
@@ -339,6 +344,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
         return_condition: b.condition ?? null, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: b.condition ?? `Returned ${c.contract_number}` });
       await event(trx, tenantId, id, request.user.sub, 'returned', { returned_at: at, return_meter: b.return_meter ?? null, condition: b.condition ?? null });
+      await notifyHire(trx, tenantId, id, 'returned');
       const fresh = await trx.selectFrom('gulax_hire_contracts').selectAll().where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirstOrThrow();
       const q = await quote(trx, tenantId, fresh);
       return { status: 'returned', charges: q };
@@ -416,6 +422,8 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
         deposit_applied: r2(Number(c.deposit_applied) + apply), deposit_refunded: r2(Number(c.deposit_refunded) + refund),
         settled_at: new Date(), settled_by: request.user.sub, updated_at: new Date() }).where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       const after = await trx.selectFrom('sales_invoices').select(['invoice_number', 'status', 'received']).where('tenant_id', '=', tenantId).where('id', '=', inv.invoice.id).executeTakeFirstOrThrow();
+      await notifyHire(trx, tenantId, id, 'settled', { invoiceNumber: after.invoice_number, invoiceTotal: inv.grand, depositApplied: apply, depositRefunded: refund,
+        balanceDue: r2(inv.grand - Number(after.received)) });
       return { invoice_id: inv.invoice.id, invoice_number: after.invoice_number, invoice_total: inv.grand, deposit_applied: apply, deposit_refunded: refund,
         balance_due: r2(inv.grand - Number(after.received)), invoice_status: after.status };
     });
@@ -447,7 +455,51 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
         .where('tenant_id', '=', tenantId).where('id', '=', id).execute();
       await transitionUnitByReferenceInTrx(trx, tenantId, id, 'available', { notes: b.reason });
       await event(trx, tenantId, id, request.user.sub, 'cancelled', { reason: b.reason });
+      await notifyHire(trx, tenantId, id, 'cancelled', { reason: b.reason, depositRefunded: held });
       return { status: 'cancelled', deposit_refunded: held };
+    });
+  });
+
+  // ── Customer messages ───────────────────────────────────────────────────────
+  /** Every SMS / email sent for one contract (the hire page's Messages). */
+  server.get('/contracts/:id/messages', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => ({
+      messages: (await sql<any>`select id, channel, recipient, subject, body, action_links->>'notice' as notice, captured_at
+        from gulax_local_comms_capture where tenant_id = ${tenantId} and action_links->>'contract_id' = ${id}
+        order by captured_at desc limit 100`.execute(trx)).rows,
+    }));
+  });
+
+  /** Remind the customer that a unit is due back (or overdue). At most one of each kind a day. */
+  server.post('/contracts/:id/remind', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const c = await lockContract(trx, tenantId, id);
+      if (c.status !== 'out') throw new HttpError(409, 'Only a unit that is out can be reminded about its return');
+      const kind = new Date(c.agreed_end) < new Date() ? 'overdue' : 'due_soon';
+      const r = await notifyHire(trx, tenantId, id, kind, { dedupeKey: `hire:${id}:${kind}:${new Date().toISOString().slice(0, 10)}` });
+      return { kind, ...r };
+    });
+  });
+
+  /** Remind every customer whose unit is due back within the next day or is overdue. */
+  server.post('/reminders/run', async (request) => {
+    const b = z.object({ within_hours: z.number().int().min(1).max(168).default(24) }).parse(request.body ?? {});
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const due = (await sql<any>`select id, agreed_end from gulax_hire_contracts where tenant_id = ${tenantId} and status = 'out'
+        and agreed_end < now() + make_interval(hours => ${b.within_hours}) order by agreed_end`.execute(trx)).rows;
+      const today = new Date().toISOString().slice(0, 10);
+      let reminded = 0, deduplicated = 0, nobodyToTell = 0;
+      for (const c of due) {
+        const kind = new Date(c.agreed_end) < new Date() ? 'overdue' : 'due_soon';
+        const r = await notifyHire(trx, tenantId, c.id, kind, { dedupeKey: `hire:${c.id}:${kind}:${today}` });
+        if (r.deduplicated) deduplicated++; else if (r.sent.length) reminded++; else nobodyToTell++;
+      }
+      return { checked: due.length, reminded, deduplicated, no_contact: nobodyToTell };
     });
   });
 }

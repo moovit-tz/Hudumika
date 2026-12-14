@@ -72,18 +72,12 @@ function VehicleSideVector({ tint, large }: { tint: string; large?: boolean }) {
       aria-hidden="true"
       style={{ maxWidth: "100%", height: "auto" }}
     >
-      <defs>
-        <linearGradient id={`carBody-${tint.replace("#", "")}-${large ? "lg" : "sm"}`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={tint} stopOpacity="0.92" />
-          <stop offset="100%" stopColor={tint} stopOpacity="0.62" />
-        </linearGradient>
-      </defs>
       {/* Ground shadow */}
       <ellipse cx="170" cy="108" rx="134" ry="8" fill="currentColor" opacity="0.1" />
       {/* Chassis silhouette */}
       <path
         d="M36 86 C32 86 28 82 28 77 L30 64 C32 58 40 53 56 50 L102 31 C116 25 138 22 168 22 L220 22 C245 22 268 35 286 49 L307 53 C315 55 318 62 318 71 L317 79 C316 84 311 86 304 86 L284 86 A26 26 0 0 0 232 86 L108 86 A26 26 0 0 0 56 86 Z"
-        fill={`url(#carBody-${tint.replace("#", "")}-${large ? "lg" : "sm"})`}
+        fill={tint}
       />
       {/* Cabin glass */}
       <path

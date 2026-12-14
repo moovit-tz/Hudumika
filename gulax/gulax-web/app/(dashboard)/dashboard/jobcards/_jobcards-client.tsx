@@ -514,7 +514,7 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                         )}
                       </td>
                       <td style={{ textAlign: "right" }}>
-                        <JobCardActions jobId={job.id} jobNumber={job.number} />
+                        <JobCardActions jobId={job.id} jobNumber={job.number} status={job.status} onCancelled={id => handleStatusChange(id, "cancelled")} />
                       </td>
                     </tr>
                   )

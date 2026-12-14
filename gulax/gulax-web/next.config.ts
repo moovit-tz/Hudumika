@@ -1,8 +1,12 @@
 import type { NextConfig } from "next"
+import path from "node:path"
 
 const nextConfig: NextConfig = {
   // A self-contained server for the deploy image (deploy/contabo/Dockerfile, target gulax).
   output: "standalone",
+  // gulax-web has its own lockfile and node_modules; without this Turbopack guesses the monorepo root
+  // (two lockfiles) and treats the whole repo as its project.
+  turbopack: { root: path.resolve(__dirname) },
   // Tenant logos come from Hudumika as API-relative paths (/v1/public/tenant-logo/…); proxy them so they load on Gulax's own origin.
   async rewrites() {
     const api = (process.env.HUDUMIKA_API_URL ?? "http://127.0.0.1:3001").replace(/\/+$/, "")
