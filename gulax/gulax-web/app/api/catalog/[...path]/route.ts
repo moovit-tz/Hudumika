@@ -18,3 +18,12 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return Response.json(await hudumika.post(target((await params).path), body), { status: 201 })
   } catch (e) { return errorResponse(e) }
 }
+export async function PATCH(req: NextRequest, { params }: Ctx) {
+  try {
+    const body = await req.json().catch(() => ({}))
+    return Response.json(await hudumika.patch(target((await params).path), body))
+  } catch (e) { return errorResponse(e) }
+}
+export async function DELETE(_req: NextRequest, { params }: Ctx) {
+  try { return Response.json(await hudumika.delete(target((await params).path))) } catch (e) { return errorResponse(e) }
+}

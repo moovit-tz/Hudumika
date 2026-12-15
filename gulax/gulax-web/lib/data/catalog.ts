@@ -14,14 +14,14 @@ export type CatalogPart = {
   id: string; sku: string; oem_pn: string; name: string; brand: string | null; category: string; list_price: string | number; currency: string
   provenance_tier: string; provenance_issuer?: string | null; superseded_by_id: string | null; product_id: string | null; source_name: string | null
   aftermarket_refs?: string[]; unit?: string; pack_size?: number; serial_controlled?: boolean; lot_controlled?: boolean; source_license?: string | null
-  source_url?: string | null; revision?: number; effective_date?: string | null; fits_models?: number; thumbnail?: string | null
+  source_url?: string | null; revision?: number; effective_date?: string | null; asset_class?: string; fits_models?: number; thumbnail?: string | null
 }
 export type FitmentRow = CatalogPart & { fitment_id: string; fits: boolean; engine_code: string | null; year_from: number | null; year_to: number | null; serial_from: string | null; serial_to: string | null; evidence_note: string | null; evidence_source: string | null }
 
 const C = "/v1/gulax/catalog"
-export const searchModels = (q: Record<string, string | number | undefined>) => hudumika.get<{ models: CatalogModel[] }>(`${C}/models`, q).then(r => r.models)
+export const searchModels = (q: Record<string, string | number | undefined>) => hudumika.get<{ models: CatalogModel[]; total: number }>(`${C}/models`, q)
 export const getModel = (id: string) => hudumika.get<{ model: CatalogModel; images: MediaItem[]; compatible: FitmentRow[]; incompatible: FitmentRow[] }>(`${C}/models/${id}`)
-export const searchParts = (q: Record<string, string | number | undefined>) => hudumika.get<{ parts: CatalogPart[]; exact: boolean }>(`${C}/parts`, q)
+export const searchParts = (q: Record<string, string | number | undefined>) => hudumika.get<{ parts: CatalogPart[]; total: number; exact: boolean }>(`${C}/parts`, q)
 export const getPart = (id: string) => hudumika.get<{
   part: CatalogPart; images: MediaItem[]; superseded_by: { id: string; oem_pn: string; name: string } | null; supersedes: { id: string; oem_pn: string; name: string }[]
   fitment: { fits: boolean; engine_code: string | null; year_from: number | null; year_to: number | null; serial_from: string | null; serial_to: string | null; evidence_note: string | null; evidence_source: string | null; model_id: string; make: string; model: string; generation: string | null; market: string }[]

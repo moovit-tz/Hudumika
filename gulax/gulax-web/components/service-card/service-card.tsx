@@ -30,6 +30,7 @@ export interface ServiceCardData {
   card_number: string
   asset_id: string
   customer_id?: string | null
+  owner_name?: string | null
   provider_name: string
   service_date: string
   meter_reading: number | string | null
@@ -46,10 +47,32 @@ export interface ServiceCardData {
 }
 export interface ServiceCardAsset {
   name: string
+  owner_name?: string | null
+  owner_phone?: string | null
   permanent_code?: string | null
   registration_or_hull?: string | null
+  serial_or_vin?: string | null
   current_meter?: number | string | null
   meter_type?: string | null
+}
+
+/* Inline SVGs for View / Download icons (avoids Turbopack lucide HMR chunk issues) */
+function IconEye({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+function IconDownload({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" x2="12" y1="15" y2="3" />
+    </svg>
+  )
 }
 
 /** The rows of the paper tag, in its order. */
@@ -84,19 +107,458 @@ export function cardNextDue(c: ServiceCardData): { meter: number | null; unit: s
   return { meter, unit: typeof first.meter_unit === "string" ? first.meter_unit : c.meter_unit, at }
 }
 
+/* ── Print & PNG Download helpers ────────────────────────────────────────── */
+
+function escHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}
+
+function resolveOwnerName(card: ServiceCardData, asset?: ServiceCardAsset | null): string {
+  const fromCard = card.owner_name?.trim()
+  if (fromCard) return fromCard
+  const fromAsset = asset?.owner_name?.trim()
+  if (fromAsset) return fromAsset
+  return asset?.name ?? "Vehicle Owner"
+}
+
+export function printServiceCard(card: ServiceCardData, asset?: ServiceCardAsset | null) {
+  const unit = unitShort(card.meter_unit)
+  const at = num(card.meter_reading)
+  const next = cardNextDue(card)
+  const checklist = cardChecklist(card)
+  const done = (card.components_serviced ?? []).filter(x => x?.status === "completed").map(x => x.name ?? "")
+  const parts = (card.parts_fitted ?? []).filter(p => p?.name)
+  const deferred = (card.deferred_work ?? []).filter(d => d?.title || d?.reason)
+  const techRaw = (card.template_snapshot as { technician_name?: unknown } | null)?.technician_name
+  const tech = typeof techRaw === "string" && techRaw.trim() ? techRaw : (card.signed_off_name ?? "Technician")
+  const ownerName = resolveOwnerName(card, asset)
+  const vehicleLine = [asset?.name ?? "Vehicle", asset?.registration_or_hull, asset?.permanent_code, asset?.serial_or_vin].filter(Boolean).join(" · ")
+
+  const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Service Card ${escHtml(card.card_number)}</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; background: #fff; }
+  .card { border: 1px solid #d1d5db; border-top: 5px solid #f97316; border-radius: 14px; overflow: hidden; max-width: 960px; margin: 0 auto; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px dashed #d1d5db; }
+  .top h1 { margin: 0; font-size: 20px; font-weight: 800; }
+  .top .sub { font-size: 13px; color: #4b5563; margin-top: 3px; }
+  .top .meta { text-align: right; }
+  .top .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #15803d; background: #dcfce7; margin-bottom: 4px; }
+  .top code { display: block; font-size: 14px; font-weight: 800; }
+  .body { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 16px; padding: 16px 20px; }
+  .km { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .km-box { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; background: #f9fafb; }
+  .km-box.next { border-color: #fdba74; background: #fff7ed; }
+  .lbl { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6b7280; }
+  .km-box strong { display: block; font-size: 22px; font-weight: 800; margin: 2px 0; }
+  .checks { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }
+  .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
+  .check-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 12px; }
+  .tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+  .tag.changed { color: #c2410c; background: #ffedd5; }
+  .tag.checked { color: #4b5563; background: #f3f4f6; }
+  .box { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #f9fafb; }
+  .box p { margin: 5px 0 0; font-size: 12.5px; line-height: 1.45; }
+  .parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .part { font-size: 11.5px; padding: 3px 8px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; }
+  .foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px dashed #d1d5db; font-size: 12px; color: #4b5563; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div>
+        <div class="lbl">Vehicle Owner</div>
+        <h1>${escHtml(ownerName)}</h1>
+        <div class="sub">${escHtml(vehicleLine)}</div>
+      </div>
+      <div class="meta">
+        <span class="pill">Signed Digital Service Card</span>
+        <code>${escHtml(card.card_number)}</code>
+      </div>
+    </div>
+    <div class="body">
+      <div>
+        <div class="km">
+          <div class="km-box">
+            <div class="lbl">Serviced At</div>
+            <strong>${escHtml(fmtNum(at))} ${escHtml(unit)}</strong>
+            <div class="sub">${escHtml(fmtDay(card.service_date))}</div>
+          </div>
+          <div class="km-box next">
+            <div class="lbl">Next Service Due</div>
+            <strong>${next?.meter != null ? `${escHtml(fmtNum(next.meter))} ${escHtml(unitShort(next.unit))}` : (next?.at ? escHtml(fmtDay(next.at)) : "Not set")}</strong>
+            <div class="sub">${next?.at ? `or ${escHtml(fmtDay(next.at))}` : ""}</div>
+          </div>
+        </div>
+        ${checklist.length > 0 ? `
+        <div class="checks">
+          <div class="lbl">Multi-Point Checklist (${checklist.filter(r => r.result === "changed").length} changed · ${checklist.filter(r => r.result === "checked").length} checked)</div>
+          <div class="check-grid">
+            ${checklist.map(r => `<div class="check-row"><span>${escHtml(r.item)}</span><span class="tag ${r.result}">${r.result === "changed" ? "Changed" : "Checked"}</span></div>`).join("")}
+          </div>
+        </div>` : ""}
+      </div>
+      <div>
+        ${done.length > 0 ? `<div class="box"><div class="lbl">Work Completed</div><p>${escHtml(done.join(" · "))}</p></div>` : ""}
+        ${parts.length > 0 ? `<div class="box"><div class="lbl">Parts &amp; Fluids Fitted</div><div class="parts">${parts.map(p => `<span class="part"><strong>${escHtml(p.name ?? "")}</strong>${p.part_number ? ` · ${escHtml(p.part_number)}` : ""}${Number(p.quantity) > 1 ? ` ×${Number(p.quantity)}` : ""}</span>`).join("")}</div></div>` : ""}
+        ${card.findings ? `<div class="box"><div class="lbl">Technician Notes &amp; Findings</div><p>${escHtml(card.findings)}</p></div>` : ""}
+        ${deferred.length > 0 ? `<div class="box"><div class="lbl">Follow-Up Recommended</div><p>${escHtml(deferred.map(d => `${d.title ?? ""}${d.reason ? ` (${d.reason})` : ""}`).join(" · "))}</p></div>` : ""}
+      </div>
+    </div>
+    <div class="foot">
+      <div>Workshop: <strong>${escHtml(card.provider_name)}</strong> · Serviced by <strong>${escHtml(tech)}</strong></div>
+      <div>Signed off ${escHtml(fmtDay(card.signed_off_at ?? card.service_date))}</div>
+    </div>
+  </div>
+  <script>window.onload = function(){ window.focus(); window.print(); };</script>
+</body>
+</html>`
+
+  const w = window.open("", "_blank", "width=1024,height=720")
+  if (!w) {
+    window.print()
+    return
+  }
+  w.document.open()
+  w.document.write(html)
+  w.document.close()
+}
+
+export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCardAsset | null) {
+  const W = 1200
+  const H = 740
+  const scale = 2
+  const canvas = document.createElement("canvas")
+  canvas.width = W * scale
+  canvas.height = H * scale
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return
+  ctx.scale(scale, scale)
+
+  const unit = unitShort(card.meter_unit)
+  const at = num(card.meter_reading)
+  const next = cardNextDue(card)
+  const checklist = cardChecklist(card)
+  const done = (card.components_serviced ?? []).filter(x => x?.status === "completed").map(x => x.name ?? "")
+  const parts = (card.parts_fitted ?? []).filter(p => p?.name)
+  const techRaw = (card.template_snapshot as { technician_name?: unknown } | null)?.technician_name
+  const tech = typeof techRaw === "string" && techRaw.trim() ? techRaw : (card.signed_off_name ?? "Technician")
+  const ownerName = resolveOwnerName(card, asset)
+  const vehicleLine = [asset?.name ?? "Vehicle", asset?.registration_or_hull, asset?.permanent_code].filter(Boolean).join(" · ")
+
+  const rr = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.arcTo(x + w, y, x + w, y + h, r)
+    ctx.arcTo(x + w, y + h, x, y + h, r)
+    ctx.arcTo(x, y + h, x, y, r)
+    ctx.arcTo(x, y, x + w, y, r)
+    ctx.closePath()
+  }
+
+  const wrapText = (text: string, x: number, y: number, maxW: number, lh: number, maxLines = 4) => {
+    const words = text.split(/\s+/)
+    let line = ""
+    let cy = y
+    let count = 0
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word
+      if (ctx.measureText(test).width > maxW && line) {
+        count++
+        if (count >= maxLines) { ctx.fillText(`${line}…`, x, cy); return cy + lh }
+        ctx.fillText(line, x, cy)
+        line = word
+        cy += lh
+      } else {
+        line = test
+      }
+    }
+    if (line) ctx.fillText(line, x, cy)
+    return cy + lh
+  }
+
+  // Background
+  ctx.fillStyle = "#f3f4f6"
+  ctx.fillRect(0, 0, W, H)
+
+  // Card frame
+  rr(24, 24, W - 48, H - 48, 18)
+  ctx.fillStyle = "#ffffff"
+  ctx.fill()
+  ctx.strokeStyle = "#d1d5db"
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  // Brand top stripe
+  ctx.save()
+  rr(24, 24, W - 48, H - 48, 18)
+  ctx.clip()
+  ctx.fillStyle = "#f97316"
+  ctx.fillRect(24, 24, W - 48, 7)
+  ctx.restore()
+
+  // Header
+  ctx.fillStyle = "#6b7280"
+  ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+  ctx.fillText("VEHICLE OWNER", 54, 62)
+
+  ctx.fillStyle = "#111827"
+  ctx.font = "800 24px system-ui, -apple-system, sans-serif"
+  ctx.fillText(ownerName.slice(0, 48), 54, 90)
+
+  ctx.fillStyle = "#4b5563"
+  ctx.font = "500 14px system-ui, -apple-system, sans-serif"
+  ctx.fillText(vehicleLine.slice(0, 76), 54, 113)
+
+  // Right header: Signed badge + Card No
+  rr(W - 310, 56, 92, 26, 13)
+  ctx.fillStyle = "#dcfce7"
+  ctx.fill()
+  ctx.fillStyle = "#15803d"
+  ctx.font = "700 12px system-ui, -apple-system, sans-serif"
+  ctx.fillText("✓ Signed", W - 294, 73)
+
+  ctx.fillStyle = "#6b7280"
+  ctx.font = "600 11px system-ui, -apple-system, sans-serif"
+  ctx.textAlign = "right"
+  ctx.fillText("CARD NO.", W - 54, 66)
+  ctx.fillStyle = "#111827"
+  ctx.font = "800 16px ui-monospace, SFMono-Regular, monospace"
+  ctx.fillText(card.card_number, W - 54, 88)
+  ctx.textAlign = "left"
+
+  // Dashed divider
+  ctx.setLineDash([5, 4])
+  ctx.strokeStyle = "#d1d5db"
+  ctx.beginPath()
+  ctx.moveTo(44, 132)
+  ctx.lineTo(W - 44, 132)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // Left column: KM boxes + Checklist
+  const leftX = 54
+  const leftW = 640
+  const kmW = (leftW - 14) / 2
+
+  // Serviced at box
+  rr(leftX, 152, kmW, 96, 12)
+  ctx.fillStyle = "#f9fafb"
+  ctx.fill()
+  ctx.strokeStyle = "#e5e7eb"
+  ctx.stroke()
+  ctx.fillStyle = "#6b7280"
+  ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+  ctx.fillText("SERVICED AT", leftX + 16, 176)
+  ctx.fillStyle = "#111827"
+  ctx.font = "800 28px system-ui, -apple-system, sans-serif"
+  ctx.fillText(`${fmtNum(at)} ${unit}`, leftX + 16, 212)
+  ctx.fillStyle = "#6b7280"
+  ctx.font = "500 13px system-ui, -apple-system, sans-serif"
+  ctx.fillText(fmtDay(card.service_date), leftX + 16, 234)
+
+  // Next service box
+  const nxX = leftX + kmW + 14
+  rr(nxX, 152, kmW, 96, 12)
+  ctx.fillStyle = "#fff7ed"
+  ctx.fill()
+  ctx.strokeStyle = "#fdba74"
+  ctx.stroke()
+  ctx.fillStyle = "#ea580c"
+  ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+  ctx.fillText("NEXT SERVICE DUE", nxX + 16, 176)
+  ctx.fillStyle = "#111827"
+  ctx.font = "800 28px system-ui, -apple-system, sans-serif"
+  ctx.fillText(next?.meter != null ? `${fmtNum(next.meter)} ${unitShort(next.unit)}` : (next?.at ? fmtDay(next.at) : "Not set"), nxX + 16, 212)
+  ctx.fillStyle = "#6b7280"
+  ctx.font = "500 13px system-ui, -apple-system, sans-serif"
+  ctx.fillText(next?.at ? `or ${fmtDay(next.at)}` : "", nxX + 16, 234)
+
+  // Multi-point checklist box
+  rr(leftX, 264, leftW, 376, 12)
+  ctx.fillStyle = "#f9fafb"
+  ctx.fill()
+  ctx.strokeStyle = "#e5e7eb"
+  ctx.stroke()
+  ctx.fillStyle = "#6b7280"
+  ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+  ctx.fillText("MULTI-POINT CHECKLIST", leftX + 16, 288)
+
+  const colW = (leftW - 44) / 2
+  checklist.slice(0, 12).forEach((r, idx) => {
+    const col = idx % 2
+    const row = Math.floor(idx / 2)
+    const cx = leftX + 16 + col * (colW + 12)
+    const cy = 304 + row * 52
+    rr(cx, cy, colW, 42, 8)
+    ctx.fillStyle = "#ffffff"
+    ctx.fill()
+    ctx.strokeStyle = "#e5e7eb"
+    ctx.stroke()
+
+    ctx.fillStyle = "#111827"
+    ctx.font = "600 13px system-ui, -apple-system, sans-serif"
+    ctx.fillText(r.item.slice(0, 22), cx + 12, cy + 25)
+
+    const isCh = r.result === "changed"
+    const tagW = isCh ? 76 : 74
+    rr(cx + colW - tagW - 8, cy + 9, tagW, 24, 12)
+    ctx.fillStyle = isCh ? "#ffedd5" : "#f3f4f6"
+    ctx.fill()
+    ctx.fillStyle = isCh ? "#c2410c" : "#4b5563"
+    ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+    ctx.fillText(isCh ? "✓ Changed" : "✓ Checked", cx + colW - tagW + 2, cy + 25)
+  })
+
+  // Right column: Work completed, Parts, Findings
+  const rightX = leftX + leftW + 18
+  const rightW = W - rightX - 54
+  let ry = 152
+
+  if (done.length > 0) {
+    rr(rightX, ry, rightW, 118, 12)
+    ctx.fillStyle = "#f9fafb"
+    ctx.fill()
+    ctx.strokeStyle = "#e5e7eb"
+    ctx.stroke()
+    ctx.fillStyle = "#6b7280"
+    ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+    ctx.fillText("WORK COMPLETED", rightX + 16, ry + 24)
+    ctx.fillStyle = "#111827"
+    ctx.font = "500 13px system-ui, -apple-system, sans-serif"
+    wrapText(done.join(" · "), rightX + 16, ry + 48, rightW - 32, 20, 3)
+    ry += 132
+  }
+
+  if (parts.length > 0) {
+    rr(rightX, ry, rightW, 184, 12)
+    ctx.fillStyle = "#f9fafb"
+    ctx.fill()
+    ctx.strokeStyle = "#e5e7eb"
+    ctx.stroke()
+    ctx.fillStyle = "#6b7280"
+    ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+    ctx.fillText("PARTS & FLUIDS FITTED", rightX + 16, ry + 24)
+    ctx.fillStyle = "#111827"
+    ctx.font = "600 12.5px system-ui, -apple-system, sans-serif"
+    parts.slice(0, 5).forEach((p, idx) => {
+      const label = `${p.name ?? ""}${p.part_number ? ` · ${p.part_number}` : ""}${Number(p.quantity) > 1 ? ` ×${Number(p.quantity)}` : ""}`
+      ctx.fillText(`• ${label.slice(0, 52)}`, rightX + 16, ry + 50 + idx * 25)
+    })
+    ry += 198
+  }
+
+  if (card.findings) {
+    const remH = Math.max(110, 640 - ry)
+    rr(rightX, ry, rightW, remH, 12)
+    ctx.fillStyle = "#f9fafb"
+    ctx.fill()
+    ctx.strokeStyle = "#e5e7eb"
+    ctx.stroke()
+    ctx.fillStyle = "#6b7280"
+    ctx.font = "700 11px system-ui, -apple-system, sans-serif"
+    ctx.fillText("TECHNICIAN NOTES & FINDINGS", rightX + 16, ry + 24)
+    ctx.fillStyle = "#111827"
+    ctx.font = "500 13px system-ui, -apple-system, sans-serif"
+    wrapText(card.findings, rightX + 16, ry + 48, rightW - 32, 20, 4)
+  }
+
+  // Footer
+  ctx.setLineDash([5, 4])
+  ctx.strokeStyle = "#d1d5db"
+  ctx.beginPath()
+  ctx.moveTo(44, H - 76)
+  ctx.lineTo(W - 44, H - 76)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  ctx.fillStyle = "#4b5563"
+  ctx.font = "600 13px system-ui, -apple-system, sans-serif"
+  ctx.fillText(`Workshop: ${card.provider_name}  ·  Serviced by ${tech}`, 54, H - 46)
+  ctx.textAlign = "right"
+  ctx.fillText(`Signed off ${fmtDay(card.signed_off_at ?? card.service_date)}`, W - 54, H - 46)
+  ctx.textAlign = "left"
+
+  const safePlate = (asset?.registration_or_hull ?? "").replace(/[^A-Z0-9]+/gi, "")
+  const filename = `Service-Card-${card.card_number}${safePlate ? `-${safePlate}` : ""}.png`
+  const url = canvas.toDataURL("image/png")
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+/* ── Full-screen Card Viewer Modal ───────────────────────────────────────── */
+
+export function ServiceCardViewerModal({
+  card,
+  asset,
+  onClose,
+}: {
+  card: ServiceCardData
+  asset?: ServiceCardAsset | null
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose])
+
+  return createPortal(
+    <div className="g-modal-backdrop" style={{ zIndex: 1150 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="g-modal svc-viewer-modal" role="dialog" aria-modal="true" aria-label={`View service card ${card.card_number}`}>
+        <div className="g-modal-header">
+          <div className="g-modal-title">
+            <ShieldCheck size={16} /> Digital Service Card · <code>{card.card_number}</code>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => downloadServiceCardPng(card, asset)}>
+              <IconDownload size={13} /> Download PNG
+            </button>
+            <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={() => printServiceCard(card, asset)}>
+              <Printer size={13} /> Print card
+            </button>
+            <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={onClose} aria-label="Close"><X size={15} /></button>
+          </div>
+        </div>
+        <div className="g-modal-body svc-viewer-body">
+          <ServiceCardSheet card={card} asset={asset} hideActions />
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /* ── The card itself ─────────────────────────────────────────────────────── */
 
 export function ServiceCardSheet({
   card,
   asset,
   onPrint,
+  onDownload,
+  onView,
   onBookNext,
+  hideActions = false,
 }: {
   card: ServiceCardData
   asset?: ServiceCardAsset | null
   onPrint?: () => void
+  onDownload?: () => void
+  onView?: () => void
   onBookNext?: () => void
+  hideActions?: boolean
 }) {
+  const [viewerOpen, setViewerOpen] = useState(false)
   const unit = unitShort(card.meter_unit)
   const at = num(card.meter_reading)
   const next = cardNextDue(card)
@@ -113,13 +575,28 @@ export function ServiceCardSheet({
   const techRaw = (card.template_snapshot as { technician_name?: unknown } | null)?.technician_name
   const tech = typeof techRaw === "string" && techRaw.trim() ? techRaw : null
   const hasSummary = done.length > 0 || notDone.length > 0 || parts.length > 0 || !!card.findings || deferred.length > 0 || amendments.length > 0
+  const ownerName = resolveOwnerName(card, asset)
+
+  const handleView = () => {
+    if (onView) onView()
+    else setViewerOpen(true)
+  }
+  const handleDownload = () => {
+    if (onDownload) onDownload()
+    else downloadServiceCardPng(card, asset)
+  }
+  const handlePrint = () => {
+    if (onPrint) onPrint()
+    else printServiceCard(card, asset)
+  }
 
   return (
+    <>
     <article className="svc-sheet" aria-label={`Service card ${card.card_number}`}>
       <header className="svc-top">
         <span className="svc-top-ic" aria-hidden="true"><Wrench size={18} /></span>
         <div className="svc-top-who">
-          <strong>{card.provider_name}</strong>
+          <strong>{ownerName}</strong>
           <small>
             {asset?.name ?? "Vehicle"}
             {asset?.registration_or_hull ? ` · ${asset.registration_or_hull}` : ""}
@@ -226,24 +703,34 @@ export function ServiceCardSheet({
 
       <footer className="svc-foot">
         <span>
-          <ShieldCheck size={14} aria-hidden="true" /> Serviced by <strong>{tech ?? card.signed_off_name ?? card.provider_name}</strong>
-          {card.signed_off_name && tech && card.signed_off_name !== tech ? <> · signed off by {card.signed_off_name}</> : null}
+          <ShieldCheck size={14} aria-hidden="true" /> Serviced by <strong>{tech ?? card.signed_off_name ?? "Technician"}</strong>
+          {card.provider_name ? <> at <strong>{card.provider_name}</strong></> : null}
           {card.signed_off_at ? ` · ${fmtDay(card.signed_off_at)}` : ""}
         </span>
-        <div className="svc-foot-acts svc-noprint">
-          {onBookNext && (
-            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={onBookNext}>
-              <CalendarCheck size={13} /> Book next service
+        {!hideActions && (
+          <div className="svc-foot-acts svc-noprint">
+            {onBookNext && (
+              <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={onBookNext}>
+                <CalendarCheck size={13} /> Book next
+              </button>
+            )}
+            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={handleView}>
+              <IconEye size={13} /> View card
             </button>
-          )}
-          {onPrint && (
-            <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={onPrint}>
-              <Printer size={13} /> Print card
+            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={handleDownload}>
+              <IconDownload size={13} /> Download
             </button>
-          )}
-        </div>
+            <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={handlePrint}>
+              <Printer size={13} /> Print
+            </button>
+          </div>
+        )}
       </footer>
     </article>
+    {viewerOpen && (
+      <ServiceCardViewerModal card={card} asset={asset} onClose={() => setViewerOpen(false)} />
+    )}
+    </>
   )
 }
 

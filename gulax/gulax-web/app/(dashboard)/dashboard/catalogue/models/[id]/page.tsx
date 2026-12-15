@@ -5,7 +5,7 @@ import { Header } from "@/components/layout/header"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { formatCurrency } from "@/lib/utils"
 import { getModel } from "@/lib/data/catalog"
-import { TIER_BADGE } from "../../_shared"
+import { tierOf } from "../../_shared"
 import { CommonsButton } from "./commons-button"
 import { buildPageMetadata } from "@/lib/seo"
 
@@ -74,7 +74,7 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
                       <td className="g-mono">{p.oem_pn}</td>
                       <td className="g-td-sm">{[p.year_from && `${p.year_from}–${p.year_to ?? ""}`, p.engine_code, p.serial_from && `S/N ${p.serial_from}–${p.serial_to ?? ""}`].filter(Boolean).join(" · ") || "All of this model"}</td>
                       <td className="g-td-sm">{p.evidence_note}</td>
-                      <td><span className={`g-badge ${TIER_BADGE[p.provenance_tier]?.cls ?? "g-badge-gray"}`}>{TIER_BADGE[p.provenance_tier]?.label ?? p.provenance_tier}</span></td>
+                      <td><span className={`g-badge ${tierOf(p).cls}`} title={tierOf(p).help}>{tierOf(p).label}</span></td>
                       <td>{formatCurrency(Number(p.list_price), p.currency)}</td>
                     </tr>))}</tbody>
                 </table></div>

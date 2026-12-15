@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 import { withTenant } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import {
-  csvToRecords, normaliseRow, findDuplicateKeys, contentHash, MAX_ROWS, ASSET_CLASSES,
+  csvToRecords, normaliseRow, findDuplicateKeys, contentHash, MAX_ROWS, ASSET_CLASSES, PROVENANCE_TIERS,
   type ImportKind, type ModelRow, type PartRow, type FitmentRow, type RowResult,
 } from '../lib/gulax-catalog-import.js';
 
@@ -362,7 +362,8 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
     const tenantId = T(request);
     const like = q.q ? `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%` : null;
     return withTenant(tenantId, async trx => {
-      const rows = await sql<any>`select m.id, m.asset_class, m.make, m.model, m.generation, m.market, m.prod_year_from, m.prod_year_to, m.trim, m.engine_code, m.source_name,
+      const rows = await sql<any>`select m.id, m.asset_class, m.make, m.model, m.generation, m.market, m.prod_year_from, m.prod_year_to, m.trim, m.engine_code, m.transmission, m.drivetrain, m.body_type, m.source_name,
+          count(*) over()::int as total,
           (select count(*)::int from gulax_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id) as image_count,
           (select count(*)::int from gulax_part_fitment f where f.tenant_id = m.tenant_id and f.model_catalog_id = m.id and f.fits) as fitting_parts,
           (select url from gulax_media_assets a where a.tenant_id = m.tenant_id and a.entity_type = 'model' and a.entity_id = m.id order by a.created_at limit 1) as thumbnail
@@ -372,7 +373,7 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
           and (${q.market ?? null}::text is null or m.market ilike ${q.market ?? ''})
           and (${q.year ?? null}::int is null or (coalesce(m.prod_year_from, 0) <= ${q.year ?? 0} and coalesce(m.prod_year_to, 9999) >= ${q.year ?? 0}))
         order by m.make, m.model, m.prod_year_from nulls last limit ${q.limit} offset ${q.offset}`.execute(trx);
-      return { models: rows.rows };
+      return { models: rows.rows.map(({ total: _t, ...r }: any) => r), total: rows.rows[0]?.total ?? 0 };
     });
   });
 
@@ -395,23 +396,28 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
   /** Search or scan: part number, SKU, aftermarket cross-reference or name. */
   server.get('/parts', async (request) => {
     const q = z.object({ q: z.string().trim().max(120).optional(), scan: z.string().trim().max(120).optional(), category: z.string().max(120).optional(),
+      asset_class: z.enum(ASSET_CLASSES).optional(), stocked: z.enum(['1']).optional(),
       limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0) }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       if (q.scan) {
-        const exact = await sql<any>`select p.* from gulax_parts_catalog p where p.tenant_id = ${tenantId}
+        const exact = await sql<any>`select p.*, (select count(*)::int from gulax_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id and f.fits) as fits_models
+          from gulax_parts_catalog p where p.tenant_id = ${tenantId}
           and (lower(p.oem_pn) = lower(${q.scan}) or lower(p.sku) = lower(${q.scan}) or p.aftermarket_refs @> ${JSON.stringify([q.scan])}::jsonb) limit 20`.execute(trx);
-        return { parts: exact.rows, exact: true };
+        return { parts: exact.rows, total: exact.rows.length, exact: true };
       }
       const like = q.q ? `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%` : null;
       const rows = await sql<any>`select p.id, p.sku, p.oem_pn, p.name, p.brand, p.category, p.list_price, p.currency, p.provenance_tier, p.superseded_by_id, p.product_id, p.source_name,
+          p.provenance_issuer, p.asset_class, p.unit, p.pack_size, p.aftermarket_refs, p.serial_controlled, p.lot_controlled, count(*) over()::int as total,
           (select count(*)::int from gulax_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id and f.fits) as fits_models,
           (select url from gulax_media_assets a where a.tenant_id = p.tenant_id and a.entity_type = 'part' and a.entity_id = p.id order by a.created_at limit 1) as thumbnail
         from gulax_parts_catalog p where p.tenant_id = ${tenantId}
           and (${like}::text is null or p.oem_pn ilike ${like} or p.sku ilike ${like} or p.name ilike ${like} or p.aftermarket_refs::text ilike ${like})
           and (${q.category ?? null}::text is null or p.category = ${q.category ?? null})
+          and (${q.asset_class ?? null}::text is null or p.asset_class = ${q.asset_class ?? null})
+          and (${q.stocked ?? null}::text is null or p.product_id is not null)
         order by p.name limit ${q.limit} offset ${q.offset}`.execute(trx);
-      return { parts: rows.rows, exact: false };
+      return { parts: rows.rows.map(({ total: _t, ...r }: any) => r), total: rows.rows[0]?.total ?? 0, exact: false };
     });
   });
 
@@ -455,6 +461,123 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
       }
       const r = await sql`update gulax_parts_catalog set product_id = ${product_id}, updated_at = now() where tenant_id = ${tenantId} and id = ${id} returning id`.execute(trx);
       if (!r.rows.length) throw new HttpError(404, 'Part not found');
+      return { ok: true };
+    });
+  });
+
+  // ── Records kept by hand ─────────────────────────────────────────────
+  // Same checks as an import row. An edit keeps the record's source and import
+  // hash, so rerunning an unchanged file leaves the edit alone.
+  const LABELS: [RegExp, string][] = [[/\bprod_year_from\b/g, 'First year'], [/\bprod_year_to\b/g, 'Last year'], [/\boem_pn \(part number\)/g, 'Part number'],
+    [/\blist_price\b/g, 'List price'], [/\bpack_size\b/g, 'Pack size'], [/\basset_class\b/g, 'Class'],
+    [/^verified_genuine can only be set.*$/, 'A part can only become "Verified genuine" through a recorded verification']];
+  const checked = <V>(kind: 'models' | 'parts', input: Record<string, unknown>): V => {
+    const r = normaliseRow(kind, { ...input, aftermarket_refs: Array.isArray(input.aftermarket_refs) ? input.aftermarket_refs.join(';') : input.aftermarket_refs }, 0);
+    if (r.ok) return r.value as V;
+    const text = r.errors.map(e => LABELS.reduce((t, [re, l]) => t.replace(re, l), e)).map(e => e[0].toUpperCase() + e.slice(1)).join('. ');
+    throw new HttpError(400, text);
+  };
+  const unique = async <R>(what: string, run: () => Promise<R>): Promise<R> => {
+    try { return await run(); } catch (e: any) { if (e?.code === '23505') throw new HttpError(409, what); throw e; }
+  };
+  const text = (max: number) => z.string().trim().max(max).nullish();
+  const modelBody = z.object({
+    asset_class: z.enum(ASSET_CLASSES), make: z.string().trim().max(120), model: z.string().trim().max(160), generation: text(120), market: z.string().trim().max(120),
+    prod_year_from: z.number().int().nullish(), prod_year_to: z.number().int().nullish(), trim: text(120), engine_code: text(120), transmission: text(120), drivetrain: text(120), body_type: text(120),
+  });
+  const partBody = z.object({
+    oem_pn: z.string().trim().max(120), sku: text(120), name: z.string().trim().max(240), brand: text(120), asset_class: z.enum(ASSET_CLASSES), category: text(120),
+    unit: text(20), pack_size: z.number().int().nullish(), list_price: z.number().nullish(), currency: text(3), aftermarket_refs: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+    serial_controlled: z.boolean().default(false), lot_controlled: z.boolean().default(false), provenance_tier: z.enum(PROVENANCE_TIERS).default('unverified'), provenance_issuer: text(200),
+  });
+  const modelCols = (v: ModelRow) => ({ asset_class: v.asset_class, make: v.make, model: v.model, generation: v.generation, market: v.market, prod_year_from: v.prod_year_from, prod_year_to: v.prod_year_to,
+    trim: v.trim, engine_code: v.engine_code, transmission: v.transmission, drivetrain: v.drivetrain, body_type: v.body_type });
+  const partCols = (v: PartRow) => ({ oem_pn: v.oem_pn, sku: v.sku, name: v.name, brand: v.brand, asset_class: v.asset_class, category: v.category, unit: v.unit, pack_size: v.pack_size, list_price: v.list_price,
+    currency: v.currency, aftermarket_refs: JSON.stringify(v.aftermarket_refs), serial_controlled: v.serial_controlled, lot_controlled: v.lot_controlled });
+  const BY_HAND = { source_name: 'Added by hand', source_license: 'Entered by this workspace' };
+  const MODEL_EXISTS = 'This model, generation, market and engine is already in the catalogue';
+  const PART_EXISTS = 'A part with this SKU is already in the catalogue';
+
+  server.post('/models', async (request, reply) => {
+    const v = checked<ModelRow>('models', modelBody.parse(request.body));
+    const tenantId = T(request);
+    const row = await unique(MODEL_EXISTS, () => withTenant(tenantId, trx => trx.insertInto('gulax_model_catalog' as any)
+      .values({ tenant_id: tenantId, ...modelCols(v), ...BY_HAND, source_territory: v.market } as any).returning('id' as any).executeTakeFirstOrThrow()));
+    return reply.status(201).send(row);
+  });
+
+  server.patch('/models/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const v = checked<ModelRow>('models', modelBody.parse(request.body));
+    const tenantId = T(request);
+    const row = await unique(MODEL_EXISTS, () => withTenant(tenantId, trx => trx.updateTable('gulax_model_catalog' as any)
+      .set({ ...modelCols(v), revision: sql`revision + 1`, updated_at: new Date() } as any).where('tenant_id' as any, '=', tenantId).where('id' as any, '=', id).returning('id' as any).executeTakeFirst()));
+    if (!row) throw new HttpError(404, 'Model not found');
+    return row;
+  });
+
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  /** Refuse while something real points at the record; its own fitment and photo links go with it. */
+  server.delete('/models/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const m = await sql`select 1 from gulax_model_catalog where tenant_id = ${tenantId} and id = ${id} for update`.execute(trx);
+      if (!m.rows.length) throw new HttpError(404, 'Model not found');
+      const u = (await sql<{ assets: number; diagrams: number }>`select
+        (select count(*)::int from gulax_assets where tenant_id = ${tenantId} and model_catalog_id = ${id}) as assets,
+        (select count(*)::int from gulax_diagrams where tenant_id = ${tenantId} and model_catalog_id = ${id}) as diagrams`.execute(trx)).rows[0];
+      const used = [u.assets && plural(u.assets, 'asset'), u.diagrams && plural(u.diagrams, 'parts diagram')].filter(Boolean);
+      if (used.length) throw new HttpError(409, `This model is used by ${used.join(' and ')}, so it can't be deleted`);
+      await sql`delete from gulax_media_assets where tenant_id = ${tenantId} and entity_type = 'model' and entity_id = ${id}`.execute(trx);
+      await sql`delete from gulax_model_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+      return { ok: true };
+    });
+  });
+
+  server.post('/parts', async (request, reply) => {
+    const v = checked<PartRow>('parts', partBody.parse(request.body));
+    const tenantId = T(request);
+    const row = await unique(PART_EXISTS, () => withTenant(tenantId, trx => trx.insertInto('gulax_parts_catalog' as any)
+      .values({ tenant_id: tenantId, ...partCols(v), ...BY_HAND, provenance_tier: v.provenance_tier, provenance_issuer: v.provenance_issuer, provenance_method: 'entered by hand' } as any)
+      .returning('id' as any).executeTakeFirstOrThrow()));
+    return reply.status(201).send(row);
+  });
+
+  server.patch('/parts/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const body = partBody.parse(request.body);
+    const tenantId = T(request);
+    return unique(PART_EXISTS, () => withTenant(tenantId, async trx => {
+      const cur = (await sql<any>`select provenance_tier from gulax_parts_catalog where tenant_id = ${tenantId} and id = ${id} for update`.execute(trx)).rows[0];
+      if (!cur) throw new HttpError(404, 'Part not found');
+      // Nobody can type a part into "verified genuine", or name a verifier on one that already is: leave that record as it stands.
+      const keep = body.provenance_tier === 'verified_genuine' && cur.provenance_tier === 'verified_genuine';
+      const v = checked<PartRow>('parts', keep ? { ...body, provenance_tier: 'unverified' } : body);
+      return trx.updateTable('gulax_parts_catalog' as any)
+        .set({ ...partCols(v), ...(keep ? {} : { provenance_tier: v.provenance_tier, provenance_issuer: v.provenance_issuer }), revision: sql`revision + 1`, updated_at: new Date() } as any)
+        .where('tenant_id' as any, '=', tenantId).where('id' as any, '=', id).returning('id' as any).executeTakeFirstOrThrow();
+    }));
+  });
+
+  server.delete('/parts/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const p = await sql`select 1 from gulax_parts_catalog where tenant_id = ${tenantId} and id = ${id} for update`.execute(trx);
+      if (!p.rows.length) throw new HttpError(404, 'Part not found');
+      const u = (await sql<Record<'lots' | 'fitted' | 'diagrams' | 'recalls' | 'replaces', number>>`select
+        (select count(*)::int from gulax_stock_lots where tenant_id = ${tenantId} and part_id = ${id}) as lots,
+        (select count(*)::int from gulax_asset_components where tenant_id = ${tenantId} and part_id = ${id}) as fitted,
+        (select count(*)::int from gulax_diagram_hotspots h where h.tenant_id = ${tenantId} and (h.part_id = ${id}
+          or exists (select 1 from gulax_diagram_hotspot_parts hp where hp.tenant_id = h.tenant_id and hp.hotspot_id = h.id and hp.part_id = ${id}))) as diagrams,
+        (select count(*)::int from gulax_recall_campaigns where tenant_id = ${tenantId} and part_id = ${id}) as recalls,
+        (select count(*)::int from gulax_parts_catalog where tenant_id = ${tenantId} and superseded_by_id = ${id}) as replaces`.execute(trx)).rows[0];
+      const used = [u.lots && plural(u.lots, 'stock lot'), u.fitted && plural(u.fitted, 'fitted component'), u.diagrams && plural(u.diagrams, 'diagram marker'),
+        u.recalls && plural(u.recalls, 'recall'), u.replaces && plural(u.replaces, 'older part it replaces', 'older parts it replaces')].filter(Boolean);
+      if (used.length) throw new HttpError(409, `This part is used by ${used.join(', ')}, so it can't be deleted`);
+      await sql`delete from gulax_media_assets where tenant_id = ${tenantId} and entity_type = 'part' and entity_id = ${id}`.execute(trx);
+      await sql`delete from gulax_parts_catalog where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
       return { ok: true };
     });
   });

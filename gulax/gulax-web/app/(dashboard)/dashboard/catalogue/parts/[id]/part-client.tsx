@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, FileText, ImageOff, MapPin, Package, X } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { formatCurrency } from "@/lib/utils"
-import { TIER_BADGE } from "../../_shared"
+import { tierOf } from "../../_shared"
 import "./part.css"
 
 type Part = {
@@ -33,7 +33,6 @@ type Tab = "fitment" | "stock" | "provenance" | "photos"
 
 const ROW_H = 60
 const HEAD_H = 40
-const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, " ") : s)
 
 function useFitRows() {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
@@ -51,7 +50,7 @@ function useFitRows() {
 export default function PartClient({ d }: { d: Data }) {
   const router = useRouter()
   const p = d.part
-  const tier = TIER_BADGE[p.provenance_tier] ?? { label: cap(p.provenance_tier), cls: "g-badge-gray", help: "" }
+  const tier = tierOf(p)
   const onHand = d.stock.reduce((s, x) => s + x.on_hand, 0)
   const [tab, setTab] = useState<Tab>("fitment")
   const [page, setPage] = useState(0)

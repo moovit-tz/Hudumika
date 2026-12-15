@@ -118,7 +118,22 @@
 }
 .svc-foot > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .svc-foot strong { color: var(--g-text); }
-.svc-foot-acts { display: inline-flex; align-items: center; gap: 8px; }
+.svc-foot-acts { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ── Full-screen Card Viewer Modal ──────────────────────────────────────── */
+html .g-modal.svc-viewer-modal:not(#\#) {
+  width: min(1020px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+}
+.svc-viewer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
 
 /* ── Issue popup ─────────────────────────────────────────────────────────── */
 html .g-modal.svc-modal:not(#\#) { width: min(760px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }

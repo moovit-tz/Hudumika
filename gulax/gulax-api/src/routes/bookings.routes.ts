@@ -1374,15 +1374,191 @@ export async function bookingsRoutes(server: FastifyInstance) {
     return reply.status(201).send({ amendment });
   });
 
+  // Compute lifetime service continuity & redacted ownership-era markers for one asset.
+  // Operates over lightweight columns only so 500–3,000+ cards evaluate in a few milliseconds.
+  async function computeAssetContinuity(trx: any, tenantId: string, targetAssetId: string, cutoffAt?: string | null) {
+    const [cardRes, transferRes, planRes] = await Promise.all([
+      cutoffAt
+        ? sql<{
+            id: string; card_number: string; service_date: string;
+            meter_reading: string | number | null; meter_unit: string | null; provider_name: string;
+          }>`
+            SELECT id, card_number, service_date, meter_reading, meter_unit, provider_name
+            FROM gulax_digital_service_cards
+            WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${targetAssetId}::uuid
+              AND service_date <= ${cutoffAt}::timestamptz
+            ORDER BY service_date ASC, created_at ASC
+          `.execute(trx)
+        : sql<{
+            id: string; card_number: string; service_date: string;
+            meter_reading: string | number | null; meter_unit: string | null; provider_name: string;
+          }>`
+            SELECT id, card_number, service_date, meter_reading, meter_unit, provider_name
+            FROM gulax_digital_service_cards
+            WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${targetAssetId}::uuid
+            ORDER BY service_date ASC, created_at ASC
+          `.execute(trx),
+      sql<{ id: string; completed_at: string }>`
+        SELECT id, completed_at
+        FROM gulax_asset_transfers
+        WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${targetAssetId}::uuid AND status = 'accepted'
+          AND completed_at IS NOT NULL
+        ORDER BY completed_at ASC
+      `.execute(trx),
+      sql<{ interval_meter: string | number | null; meter_unit: string | null }>`
+        SELECT MIN(interval_meter) AS interval_meter, MAX(meter_unit) AS meter_unit
+        FROM gulax_asset_service_items
+        WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${targetAssetId}::uuid
+          AND interval_meter IS NOT NULL AND interval_meter > 0
+      `.execute(trx),
+    ]);
+
+    const rows = cardRes.rows;
+    const transfers = transferRes.rows;
+    const configuredInterval = planRes.rows[0]?.interval_meter != null ? Number(planRes.rows[0].interval_meter) : null;
+    const unit = rows.find((r) => r.meter_unit)?.meter_unit ?? planRes.rows[0]?.meter_unit ?? 'km';
+
+    const positiveDeltas: number[] = [];
+    let rollbackCount = 0;
+    let prevMeter: number | null = null;
+    let firstMeter: number | null = null;
+    let latestMeter: number | null = null;
+
+    const annotated = rows.map((r, idx) => {
+      const m = r.meter_reading != null && r.meter_reading !== '' ? Number(r.meter_reading) : null;
+      let delta: number | null = null;
+      let isRollback = false;
+      if (m !== null && Number.isFinite(m)) {
+        if (firstMeter === null) firstMeter = m;
+        latestMeter = m;
+        if (prevMeter !== null) {
+          delta = m - prevMeter;
+          if (delta < 0) {
+            rollbackCount++;
+            isRollback = true;
+          } else if (delta > 0) {
+            positiveDeltas.push(delta);
+          }
+        }
+        prevMeter = m;
+      }
+      const era = 1 + transfers.filter((t) => new Date(t.completed_at).getTime() <= new Date(r.service_date).getTime()).length;
+      return { ...r, meter_num: m, delta, is_rollback: isRollback, era, seq: idx + 1 };
+    });
+
+    // Infer expected interval from service plan, or median of positive deltas
+    let expectedInterval = configuredInterval;
+    if (!expectedInterval && positiveDeltas.length > 0) {
+      const sorted = [...positiveDeltas].sort((a, b) => a - b);
+      expectedInterval = sorted[Math.floor(sorted.length / 2)];
+    }
+
+    const toleranceMax = expectedInterval ? expectedInterval * 1.15 : null;
+    let onTimeCount = 0;
+    let lateCount = 0;
+    for (const d of positiveDeltas) {
+      if (toleranceMax === null || d <= toleranceMax) onTimeCount++;
+      else lateCount++;
+    }
+    const totalIntervals = positiveDeltas.length + rollbackCount;
+    const avgInterval = positiveDeltas.length > 0
+      ? Math.round(positiveDeltas.reduce((acc, n) => acc + n, 0) / positiveDeltas.length)
+      : null;
+    const minInterval = positiveDeltas.length > 0 ? Math.min(...positiveDeltas) : null;
+    const maxInterval = positiveDeltas.length > 0 ? Math.max(...positiveDeltas) : null;
+    const compliancePct = totalIntervals > 0 ? Math.round((onTimeCount / totalIntervals) * 100) : (rows.length > 0 ? 100 : null);
+
+    const ownershipTransfers = transfers.map((t, i) => {
+      const tMs = new Date(t.completed_at).getTime();
+      const before = annotated.filter((r) => new Date(r.service_date).getTime() <= tMs);
+      const lastBefore = before[before.length - 1];
+      return {
+        id: t.id,
+        completed_at: t.completed_at,
+        era_after: i + 2,
+        cards_before: before.length,
+        meter_at_transfer: lastBefore?.meter_num ?? null,
+      };
+    });
+
+    // Build a compact booklet summary (up to 60 milestones: always include first, last, anomalies, transfer boundaries, and evenly-spaced points)
+    const MAX_MILESTONES = 60;
+    let milestones = annotated;
+    if (annotated.length > MAX_MILESTONES) {
+      const keep = new Set<number>([0, annotated.length - 1]);
+      annotated.forEach((r, idx) => {
+        if (r.is_rollback || (toleranceMax !== null && r.delta !== null && r.delta > toleranceMax)) keep.add(idx);
+        if (idx > 0 && r.era !== annotated[idx - 1].era) { keep.add(idx - 1); keep.add(idx); }
+      });
+      const step = Math.max(1, Math.floor(annotated.length / (MAX_MILESTONES - Math.min(keep.size, 20))));
+      for (let i = 0; i < annotated.length && keep.size < MAX_MILESTONES; i += step) keep.add(i);
+      milestones = [...keep].sort((a, b) => a - b).slice(0, MAX_MILESTONES).map((i) => annotated[i]);
+    }
+
+    return {
+      asset_id: targetAssetId,
+      total_cards: rows.length,
+      first_service_date: rows[0]?.service_date ?? null,
+      latest_service_date: rows[rows.length - 1]?.service_date ?? null,
+      first_meter: firstMeter,
+      latest_meter: latestMeter,
+      meter_unit: unit,
+      distance_covered: firstMeter !== null && latestMeter !== null ? Math.max(0, latestMeter - firstMeter) : null,
+      expected_interval: expectedInterval,
+      interval_source: configuredInterval ? 'service_plan' : (expectedInterval ? 'observed_median' : null),
+      avg_interval: avgInterval,
+      min_interval: minInterval,
+      max_interval: maxInterval,
+      total_intervals: totalIntervals,
+      on_time_intervals: onTimeCount,
+      late_intervals: lateCount,
+      rollback_count: rollbackCount,
+      compliance_pct: compliancePct,
+      ownership_count: 1 + transfers.length,
+      ownership_transfers: ownershipTransfers,
+      milestones: milestones.map((m) => ({
+        id: m.id,
+        seq: m.seq,
+        card_number: m.card_number,
+        service_date: m.service_date,
+        meter_reading: m.meter_num,
+        meter_unit: m.meter_unit ?? unit,
+        delta: m.delta,
+        on_time: m.delta === null ? true : (!m.is_rollback && (toleranceMax === null || m.delta <= toleranceMax)),
+        is_rollback: m.is_rollback,
+        era: m.era,
+        provider_name: m.provider_name,
+      })),
+    };
+  }
+
   // Customer & Fleet Rep Portal Overview (strictly scoped by authorized relationship; no internal notes/costs)
+  // Supports server-side pagination, search, km range filters, lifetime continuity metrics,
+  // and strict ownership-transfer privacy isolation (bookings/reminders never leak across owners).
   server.get('/customer-portal', async (request) => {
     const tenantId = request.gulaxUser.tenant_id;
     const userId = request.gulaxUser.sub;
     const role = String(request.gulaxUser.role).toUpperCase();
-    const q = z.object({ customer_id: uuid.optional() }).parse(request.query);
+    const q = z.object({
+      customer_id: uuid.optional(),
+      asset_id: uuid.optional(),
+      search: z.string().trim().max(120).optional(),
+      asset_search: z.string().trim().max(120).optional(),
+      min_km: z.coerce.number().min(0).optional(),
+      max_km: z.coerce.number().min(0).optional(),
+      page: z.coerce.number().int().min(1).default(1),
+      page_size: z.coerce.number().int().min(1).max(100).default(20),
+      include_prior_owned: z.enum(['true', 'false']).optional(),
+    }).parse(request.query);
 
     return withTenant(tenantId, async (trx) => {
       let assetIds: string[] = [];
+      let customerIds: string[] = [];
+      let totalAssets = 0;
+      const priorCutoffByAsset = new Map<string, string>();
+      const priorAssetIds: string[] = [];
+
+      const assetSearchLike = q.asset_search ? `%${q.asset_search}%` : null;
 
       if (role === 'FLEET_REP') {
         const fa = await sql<{ asset_id: string }>`
@@ -1391,6 +1567,328 @@ export async function bookingsRoutes(server: FastifyInstance) {
             AND status = 'active' AND (expires_at IS NULL OR expires_at > now())
         `.execute(trx);
         assetIds = fa.rows.map((r) => r.asset_id);
+        totalAssets = assetIds.length;
+      } else if (role === 'CUSTOMER') {
+        const prof = await sql<{ customer_id: string }>`
+          SELECT customer_id FROM gulax_profiles
+          WHERE tenant_id = ${tenantId}::uuid AND user_id = ${userId}::uuid
+            AND profile_type = 'customer' AND status = 'active' AND customer_id IS NOT NULL
+        `.execute(trx);
+        customerIds = prof.rows.map((r) => r.customer_id);
+        if (customerIds.length) {
+          const as = await sql<{ id: string }>`
+            SELECT id FROM gulax_assets
+            WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ANY(${customerIds}::uuid[])
+          `.execute(trx);
+          assetIds = as.rows.map((r) => r.id);
+          totalAssets = assetIds.length;
+
+          // Identify previously owned vehicles (read-only archive of cards before transfer)
+          const priorTr = await sql<{ asset_id: string; completed_at: string }>`
+            SELECT asset_id, MAX(completed_at)::text AS completed_at
+            FROM gulax_asset_transfers
+            WHERE tenant_id = ${tenantId}::uuid
+              AND from_customer_id = ANY(${customerIds}::uuid[])
+              AND status = 'accepted'
+              AND completed_at IS NOT NULL
+            GROUP BY asset_id
+          `.execute(trx);
+          for (const row of priorTr.rows) {
+            if (!assetIds.includes(row.asset_id)) {
+              priorAssetIds.push(row.asset_id);
+              priorCutoffByAsset.set(row.asset_id, row.completed_at);
+            }
+          }
+        }
+      } else if (isManager(request.gulaxUser) && q.customer_id) {
+        customerIds = [q.customer_id];
+        const as = await sql<{ id: string }>`
+          SELECT id FROM gulax_assets
+          WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ${q.customer_id}::uuid
+        `.execute(trx);
+        assetIds = as.rows.map((r) => r.id);
+        totalAssets = assetIds.length;
+      } else {
+        // Staff preview of tenant assets (raised cap + searchable so 3,000+ card fleets remain reachable)
+        const cntRes = await sql<{ cnt: string }>`
+          SELECT COUNT(*)::text AS cnt FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid
+        `.execute(trx);
+        totalAssets = Number(cntRes.rows[0]?.cnt ?? 0);
+        const as = assetSearchLike
+          ? await sql<{ id: string }>`
+              SELECT id FROM gulax_assets
+              WHERE tenant_id = ${tenantId}::uuid
+                AND (name ILIKE ${assetSearchLike} OR COALESCE(registration_or_hull, '') ILIKE ${assetSearchLike} OR permanent_code ILIKE ${assetSearchLike})
+              ORDER BY created_at DESC LIMIT 250
+            `.execute(trx)
+          : await sql<{ id: string }>`
+              SELECT id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 250
+            `.execute(trx);
+        assetIds = as.rows.map((r) => r.id);
+        if (q.asset_id && !assetIds.includes(q.asset_id)) {
+          const single = await sql<{ id: string }>`
+            SELECT id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${q.asset_id}::uuid LIMIT 1
+          `.execute(trx);
+          if (single.rows[0]) assetIds = [single.rows[0].id, ...assetIds];
+        }
+      }
+
+      const includePrior = q.include_prior_owned === 'true' && priorAssetIds.length > 0;
+      const allAuthorizedAssetIds = includePrior ? [...assetIds, ...priorAssetIds] : assetIds;
+
+      if (!allAuthorizedAssetIds.length) {
+        return {
+          assets: [],
+          prior_owned_count: priorAssetIds.length,
+          total_assets: totalAssets,
+          service_cards: [],
+          cards_pagination: { page: q.page, page_size: q.page_size, total: 0, total_pages: 1 },
+          continuity: null,
+          ownership_transfers: [],
+          due_items: [],
+          reminders: [],
+          bookings: [],
+        };
+      }
+
+      // Narrow target asset filter if requested (must still be inside authorized set)
+      const scopedAssetIds = q.asset_id
+        ? allAuthorizedAssetIds.filter((id) => id === q.asset_id)
+        : allAuthorizedAssetIds;
+      const scopedCurrentAssetIds = q.asset_id
+        ? assetIds.filter((id) => id === q.asset_id)
+        : assetIds;
+
+      const assetsRes = await sql<any>`
+        SELECT a.id, a.permanent_code, a.owner_customer_id, a.name, a.asset_class, a.industry_key, a.registration_or_hull,
+               a.serial_or_vin, a.make, a.model, a.model_year, a.meter_type, a.current_meter, a.last_meter_at, a.status,
+               cust.name AS owner_name, cust.phone AS owner_phone
+        FROM gulax_assets a
+        LEFT JOIN customers cust ON cust.id = a.owner_customer_id AND cust.tenant_id = a.tenant_id
+        WHERE a.tenant_id = ${tenantId}::uuid AND a.id = ANY(${allAuthorizedAssetIds}::uuid[])
+        ORDER BY a.name ASC
+      `.execute(trx);
+
+      const assets = assetsRes.rows.map((a: any) => {
+        const isPrior = priorCutoffByAsset.has(a.id);
+        return {
+          ...a,
+          owner_name: isPrior ? 'Transferred (new owner redacted)' : (a.owner_name ?? null),
+          owner_phone: isPrior ? null : (a.owner_phone ?? null),
+          ownership_status: isPrior ? 'prior_owner' : 'current_owner',
+          transferred_at: priorCutoffByAsset.get(a.id) ?? null,
+        };
+      });
+      const ownerByAsset = new Map<string, string | null>(assets.map((a: any) => [a.id, a.owner_customer_id ?? null]));
+      const ownerNameByAsset = new Map<string, string | null>(assets.map((a: any) => [a.id, a.owner_name ?? null]));
+
+      // Build server-side WHERE conditions for service cards
+      const searchLike = q.search ? `%${q.search}%` : null;
+      const offset = (q.page - 1) * q.page_size;
+
+      // For prior-owned assets (when customer views archive), restrict to cards from their ownership era
+      const priorAllowedAssetIds = scopedAssetIds.filter((id) => priorCutoffByAsset.has(id));
+      const currentAllowedAssetIds = scopedAssetIds.filter((id) => !priorCutoffByAsset.has(id));
+
+      const cardScopeCond = priorAllowedAssetIds.length > 0 && customerIds.length > 0
+        ? sql`(
+            c.asset_id = ANY(${currentAllowedAssetIds}::uuid[])
+            OR (
+              c.asset_id = ANY(${priorAllowedAssetIds}::uuid[])
+              AND (
+                c.customer_id = ANY(${customerIds}::uuid[])
+                OR EXISTS (
+                  SELECT 1 FROM gulax_asset_transfers tr
+                  WHERE tr.tenant_id = c.tenant_id AND tr.asset_id = c.asset_id
+                    AND tr.from_customer_id = ANY(${customerIds}::uuid[])
+                    AND tr.status = 'accepted' AND tr.completed_at IS NOT NULL
+                    AND c.service_date <= tr.completed_at
+                )
+              )
+            )
+          )`
+        : sql`c.asset_id = ANY(${scopedAssetIds}::uuid[])`;
+
+      const searchCond = searchLike
+        ? sql`AND (
+            c.card_number ILIKE ${searchLike}
+            OR c.provider_name ILIKE ${searchLike}
+            OR COALESCE(c.findings, '') ILIKE ${searchLike}
+            OR COALESCE(c.signed_off_name, '') ILIKE ${searchLike}
+            OR a.name ILIKE ${searchLike}
+            OR COALESCE(a.registration_or_hull, '') ILIKE ${searchLike}
+            OR a.permanent_code ILIKE ${searchLike}
+            OR COALESCE(cust.name, '') ILIKE ${searchLike}
+          )`
+        : sql``;
+      const minKmCond = q.min_km !== undefined ? sql`AND c.meter_reading >= ${q.min_km}` : sql``;
+      const maxKmCond = q.max_km !== undefined ? sql`AND c.meter_reading <= ${q.max_km}` : sql``;
+
+      const countRes = scopedAssetIds.length
+        ? await sql<{ cnt: string }>`
+            SELECT COUNT(*)::text AS cnt
+            FROM gulax_digital_service_cards c
+            JOIN gulax_assets a ON a.id = c.asset_id AND a.tenant_id = c.tenant_id
+            LEFT JOIN customers cust ON cust.id = a.owner_customer_id AND cust.tenant_id = a.tenant_id
+            WHERE c.tenant_id = ${tenantId}::uuid
+              AND ${cardScopeCond}
+              ${searchCond}
+              ${minKmCond}
+              ${maxKmCond}
+          `.execute(trx)
+        : { rows: [{ cnt: '0' }] };
+
+      const totalCards = Number(countRes.rows[0]?.cnt ?? 0);
+      const totalPages = Math.max(1, Math.ceil(totalCards / q.page_size));
+
+      const cardsRes = scopedAssetIds.length
+        ? await sql<any>`
+            SELECT c.*,
+              cust_card.name AS card_customer_name,
+              COALESCE((
+                SELECT json_agg(am ORDER BY am.created_at)
+                FROM gulax_service_card_amendments am
+                WHERE am.card_id = c.id AND am.tenant_id = c.tenant_id
+              ), '[]'::json) AS amendments
+            FROM gulax_digital_service_cards c
+            JOIN gulax_assets a ON a.id = c.asset_id AND a.tenant_id = c.tenant_id
+            LEFT JOIN customers cust ON cust.id = a.owner_customer_id AND cust.tenant_id = a.tenant_id
+            LEFT JOIN customers cust_card ON cust_card.id = c.customer_id AND cust_card.tenant_id = c.tenant_id
+            WHERE c.tenant_id = ${tenantId}::uuid
+              AND ${cardScopeCond}
+              ${searchCond}
+              ${minKmCond}
+              ${maxKmCond}
+            ORDER BY c.service_date DESC, c.created_at DESC
+            LIMIT ${q.page_size} OFFSET ${offset}
+          `.execute(trx)
+        : { rows: [] };
+
+      // Redact prior-owner customer_id & name on inherited cards so new owners never see prior owner PII
+      const serviceCards = cardsRes.rows.map((c: any) => {
+        const curOwner = ownerByAsset.get(c.asset_id) ?? null;
+        const isPriorOwnerRecord = Boolean(curOwner && c.customer_id && c.customer_id !== curOwner);
+        const ownerName = isPriorOwnerRecord
+          ? (role === 'CUSTOMER' || role === 'FLEET_REP' ? 'Prior owner (redacted)' : (c.card_customer_name ?? 'Prior owner'))
+          : (ownerNameByAsset.get(c.asset_id) ?? c.card_customer_name ?? null);
+        const { card_customer_name: _ignored, ...rest } = c;
+        if (isPriorOwnerRecord && (role === 'CUSTOMER' || role === 'FLEET_REP')) {
+          return { ...rest, customer_id: null, owner_name: ownerName, prior_owner_record: true };
+        }
+        return { ...rest, owner_name: ownerName, prior_owner_record: isPriorOwnerRecord };
+      });
+
+      // Fetch redacted ownership transfer dates for scoped assets (for timeline dividers)
+      const transfersRes = scopedAssetIds.length
+        ? await sql<{ id: string; asset_id: string; completed_at: string }>`
+            SELECT id, asset_id, completed_at
+            FROM gulax_asset_transfers
+            WHERE tenant_id = ${tenantId}::uuid
+              AND asset_id = ANY(${scopedAssetIds}::uuid[])
+              AND status = 'accepted'
+              AND completed_at IS NOT NULL
+            ORDER BY completed_at ASC
+          `.execute(trx)
+        : { rows: [] };
+
+      // Compute lifetime continuity when a single asset is focused (or when only 1 asset exists)
+      const continuityAssetId = q.asset_id && scopedAssetIds.includes(q.asset_id)
+        ? q.asset_id
+        : (assets.length === 1 ? assets[0].id : null);
+      const continuity = continuityAssetId
+        ? await computeAssetContinuity(trx, tenantId, continuityAssetId, priorCutoffByAsset.get(continuityAssetId) ?? null)
+        : null;
+
+      // Due items, reminders, and bookings ONLY for currently owned assets — NEVER leak across ownership transfer
+      const dueItems = scopedCurrentAssetIds.length
+        ? await sql<any>`
+            SELECT * FROM gulax_asset_service_items
+            WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${scopedCurrentAssetIds}::uuid[])
+            ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST
+          `.execute(trx)
+        : { rows: [] };
+
+      const reminders = scopedCurrentAssetIds.length
+        ? (role === 'CUSTOMER' && customerIds.length > 0
+            ? await sql<any>`
+                SELECT * FROM gulax_service_reminders
+                WHERE tenant_id = ${tenantId}::uuid
+                  AND asset_id = ANY(${scopedCurrentAssetIds}::uuid[])
+                  AND customer_id = ANY(${customerIds}::uuid[])
+                  AND delivery_state <> 'cancelled'
+                ORDER BY created_at DESC
+                LIMIT 50
+              `.execute(trx)
+            : await sql<any>`
+                SELECT r.* FROM gulax_service_reminders r
+                JOIN gulax_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+                WHERE r.tenant_id = ${tenantId}::uuid
+                  AND r.asset_id = ANY(${scopedCurrentAssetIds}::uuid[])
+                  AND (a.owner_customer_id IS NULL OR r.customer_id = a.owner_customer_id)
+                  AND r.delivery_state <> 'cancelled'
+                ORDER BY r.created_at DESC
+                LIMIT 50
+              `.execute(trx))
+        : { rows: [] };
+
+      const bookings = scopedCurrentAssetIds.length
+        ? (role === 'CUSTOMER' && customerIds.length > 0
+            ? await sql<any>`
+                SELECT * FROM gulax_service_bookings
+                WHERE tenant_id = ${tenantId}::uuid
+                  AND asset_id = ANY(${scopedCurrentAssetIds}::uuid[])
+                  AND customer_id = ANY(${customerIds}::uuid[])
+                ORDER BY created_at DESC
+                LIMIT 50
+              `.execute(trx)
+            : await sql<any>`
+                SELECT b.* FROM gulax_service_bookings b
+                JOIN gulax_assets a ON a.id = b.asset_id AND a.tenant_id = b.tenant_id
+                WHERE b.tenant_id = ${tenantId}::uuid
+                  AND b.asset_id = ANY(${scopedCurrentAssetIds}::uuid[])
+                  AND (a.owner_customer_id IS NULL OR b.customer_id = a.owner_customer_id)
+                ORDER BY b.created_at DESC
+                LIMIT 50
+              `.execute(trx))
+        : { rows: [] };
+
+      return {
+        assets,
+        prior_owned_count: priorAssetIds.length,
+        total_assets: totalAssets,
+        service_cards: serviceCards,
+        cards_pagination: {
+          page: q.page,
+          page_size: q.page_size,
+          total: totalCards,
+          total_pages: totalPages,
+        },
+        continuity,
+        ownership_transfers: transfersRes.rows,
+        due_items: dueItems.rows,
+        reminders: reminders.rows,
+        bookings: bookings.rows.map(sanitizeBookingForCustomer),
+      };
+    });
+  });
+
+  // On-demand lifetime continuity & service booklet summary for a single authorized asset
+  server.get('/customer-portal/continuity/:assetId', async (request, reply) => {
+    const tenantId = request.gulaxUser.tenant_id;
+    const userId = request.gulaxUser.sub;
+    const role = String(request.gulaxUser.role).toUpperCase();
+    const { assetId } = z.object({ assetId: uuid }).parse(request.params);
+
+    return withTenant(tenantId, async (trx) => {
+      let cutoff: string | null = null;
+      if (role === 'FLEET_REP') {
+        const ok = await sql`
+          SELECT 1 FROM gulax_fleet_authorizations
+          WHERE tenant_id = ${tenantId}::uuid AND fleet_rep_user_id = ${userId}::uuid
+            AND asset_id = ${assetId}::uuid AND status = 'active' AND (expires_at IS NULL OR expires_at > now())
+          LIMIT 1
+        `.execute(trx);
+        if (!ok.rows.length) return reply.status(403).send({ error: 'Not authorized for this asset' });
       } else if (role === 'CUSTOMER') {
         const prof = await sql<{ customer_id: string }>`
           SELECT customer_id FROM gulax_profiles
@@ -1398,79 +1896,23 @@ export async function bookingsRoutes(server: FastifyInstance) {
             AND profile_type = 'customer' AND status = 'active' AND customer_id IS NOT NULL
         `.execute(trx);
         const cIds = prof.rows.map((r) => r.customer_id);
-        if (cIds.length) {
-          const as = await sql<{ id: string }>`
-            SELECT id FROM gulax_assets
-            WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ANY(${cIds}::uuid[])
-          `.execute(trx);
-          assetIds = as.rows.map((r) => r.id);
+        const owned = cIds.length
+          ? await sql`SELECT 1 FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid AND id = ${assetId}::uuid AND owner_customer_id = ANY(${cIds}::uuid[]) LIMIT 1`.execute(trx)
+          : { rows: [] };
+        if (!owned.rows.length) {
+          const prior = cIds.length
+            ? await sql<{ completed_at: string }>`
+                SELECT MAX(completed_at)::text AS completed_at FROM gulax_asset_transfers
+                WHERE tenant_id = ${tenantId}::uuid AND asset_id = ${assetId}::uuid
+                  AND from_customer_id = ANY(${cIds}::uuid[]) AND status = 'accepted' AND completed_at IS NOT NULL
+              `.execute(trx)
+            : { rows: [] };
+          if (!prior.rows[0]?.completed_at) return reply.status(403).send({ error: 'Not authorized for this asset' });
+          cutoff = prior.rows[0].completed_at;
         }
-      } else if (isManager(request.gulaxUser) && q.customer_id) {
-        const as = await sql<{ id: string }>`
-          SELECT id FROM gulax_assets
-          WHERE tenant_id = ${tenantId}::uuid AND owner_customer_id = ${q.customer_id}::uuid
-        `.execute(trx);
-        assetIds = as.rows.map((r) => r.id);
-      } else {
-        // Staff preview of all customer-linked assets in tenant
-        const as = await sql<{ id: string }>`
-          SELECT id FROM gulax_assets WHERE tenant_id = ${tenantId}::uuid ORDER BY created_at DESC LIMIT 50
-        `.execute(trx);
-        assetIds = as.rows.map((r) => r.id);
       }
-
-      if (!assetIds.length) {
-        return { assets: [], service_cards: [], due_items: [], reminders: [], bookings: [] };
-      }
-
-      const assets = await sql<any>`
-        SELECT id, permanent_code, owner_customer_id, name, asset_class, industry_key, registration_or_hull,
-               serial_or_vin, make, model, model_year, meter_type, current_meter, last_meter_at, status
-        FROM gulax_assets
-        WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${assetIds}::uuid[])
-        ORDER BY name ASC
-      `.execute(trx);
-
-      const cards = await sql<any>`
-        SELECT c.*,
-          COALESCE((
-            SELECT json_agg(am ORDER BY am.created_at)
-            FROM gulax_service_card_amendments am
-            WHERE am.card_id = c.id AND am.tenant_id = c.tenant_id
-          ), '[]'::json) AS amendments
-        FROM gulax_digital_service_cards c
-        WHERE c.tenant_id = ${tenantId}::uuid AND c.asset_id = ANY(${assetIds}::uuid[])
-        ORDER BY c.service_date DESC
-      `.execute(trx);
-
-      const dueItems = await sql<any>`
-        SELECT * FROM gulax_asset_service_items
-        WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${assetIds}::uuid[])
-        ORDER BY CASE status WHEN 'overdue' THEN 1 WHEN 'due' THEN 2 WHEN 'due_soon' THEN 3 ELSE 4 END, next_due_at ASC NULLS LAST
-      `.execute(trx);
-
-      const reminders = await sql<any>`
-        SELECT * FROM gulax_service_reminders
-        WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${assetIds}::uuid[])
-          AND delivery_state <> 'cancelled'
-        ORDER BY created_at DESC
-        LIMIT 50
-      `.execute(trx);
-
-      const bookings = await sql<any>`
-        SELECT * FROM gulax_service_bookings
-        WHERE tenant_id = ${tenantId}::uuid AND asset_id = ANY(${assetIds}::uuid[])
-        ORDER BY created_at DESC
-        LIMIT 50
-      `.execute(trx);
-
-      return {
-        assets: assets.rows,
-        service_cards: cards.rows,
-        due_items: dueItems.rows,
-        reminders: reminders.rows,
-        bookings: bookings.rows.map(sanitizeBookingForCustomer),
-      };
+      const continuity = await computeAssetContinuity(trx, tenantId, assetId, cutoff);
+      return { continuity };
     });
   });
 }
