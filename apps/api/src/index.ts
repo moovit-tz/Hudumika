@@ -76,6 +76,7 @@ import { opsExceptionRoutes } from './routes/ops-exceptions.routes.js';
 import { gulaxFinancingRoutes } from './routes/gulax-financing.routes.js';
 import { gulaxSupplierPortalRoutes, gulaxSupplierLinkRoutes } from './routes/gulax-supplier-portal.routes.js';
 import { gulaxHireRoutes } from './routes/gulax-hire.routes.js';
+import { gulaxImportRoutes } from './routes/gulax-imports.routes.js';
 import { gulaxRecallRoutes } from './routes/gulax-recalls.routes.js';
 import { gulaxSpecialistRoutes } from './routes/gulax-specialist.routes.js';
 import { gulaxSharingRoutes, gulaxShareLinkRoutes } from './routes/gulax-sharing.routes.js';
@@ -704,6 +705,7 @@ export async function registerApp() {
     await server.register(gulaxFinancingRoutes, { prefix: '/v1/gulax/financing' });
     await server.register(gulaxSupplierPortalRoutes, { prefix: '/v1/gulax/supplier-portal' });
     await server.register(gulaxHireRoutes, { prefix: '/v1/gulax/hire' });
+    await server.register(gulaxImportRoutes, { prefix: '/v1/gulax/imports' });
     await server.register(gulaxRecallRoutes, { prefix: '/v1/gulax' });
     await server.register(gulaxSpecialistRoutes, { prefix: '/v1/gulax' });
     await server.register(gulaxSharingRoutes, { prefix: '/v1/gulax/sharing' });

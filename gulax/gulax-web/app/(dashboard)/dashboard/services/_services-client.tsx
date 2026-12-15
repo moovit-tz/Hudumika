@@ -8,6 +8,7 @@ import {
   Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, Layers, Pencil, Plus,
   Receipt, RefreshCw, Search, ShoppingCart, Sparkles, Tag, Trash2, X,
 } from "lucide-react"
+import { ImportButton } from "@/components/import/import-dialog"
 import "./services.css"
 import { NumberInput } from "@/components/ui/number-input"
 
@@ -389,6 +390,7 @@ export default function ServicesPageClient() {
                 >
                   <Sparkles size={14} /> Industry packs
                 </button>
+                <ImportButton kind="services" className="g-btn g-btn-outline g-btn-sm" context={{ industry: activeIndustry }} onImported={() => void load(activeIndustry)} />
                 <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={openCreateModal}>
                   <Plus size={14} /> New service
                 </button>

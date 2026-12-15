@@ -4,9 +4,24 @@ import { useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
 import {
-  Check, ChevronLeft, ChevronRight, ExternalLink, Minus, Package, Plus,
-  Search, ShieldCheck, ShoppingCart, SlidersHorizontal, Star, Tag, X,
+  Check, ChevronLeft, ChevronRight, ExternalLink, Minus,
+  Package, Plus, Search, ShieldCheck, ShoppingCart, SlidersHorizontal, Star, Tag, X,
 } from "lucide-react"
+
+function GridViewIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" />
+    </svg>
+  )
+}
+function RowsViewIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" />
+    </svg>
+  )
+}
 import { useCart } from "@/lib/use-cart"
 import { NumberInput } from "@/components/ui/number-input"
 import "./marketplace.css"
@@ -34,7 +49,9 @@ export type ShopProduct = {
 
 export type ShopCategory = { id: string; name: string; count: number }
 
-const PAGE_SIZE = 8
+const DEFAULT_GRID_SIZE = 8
+const ROW_HEIGHT_PX = 60
+const ROW_HEAD_PX = 38
 
 function parseTags(raw: string): string[] {
   try { return JSON.parse(raw) as string[] } catch { return [] }
@@ -150,6 +167,108 @@ function ProductCard({ p, fmt, onOpen }: {
   )
 }
 
+function ProductRow({ p, fmt, onOpen }: {
+  p: ShopProduct
+  fmt: (n: number) => string
+  onOpen: (p: ShopProduct) => void
+}) {
+  const { add, cart } = useCart()
+  const [imgErr, setImgErr] = useState(false)
+  const inCart = cart.find(c => c.id === p.id)
+  const soldOut = p.stock !== null && p.stock === 0
+  const discount = p.comparePrice && p.comparePrice > p.price ? pct(p.price, p.comparePrice) : null
+  const hasPhoto = Boolean(p.thumbnail && !imgErr)
+
+  function addToCart(e: React.MouseEvent) {
+    e.stopPropagation()
+    if (soldOut) return
+    add({
+      id: p.id, name: p.name, brand: p.brand, sku: p.sku, price: p.price,
+      thumbnail: p.thumbnail, unit: p.unit, stock: p.stock, supplierName: p.supplierName, category: p.category,
+    })
+  }
+
+  return (
+    <div
+      className="mktv-row"
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(p)}
+      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(p) } }}
+      aria-label={`Inspect ${p.name}`}
+    >
+      <div className="mktv-row-part">
+        <div className={`mktv-row-thumb${hasPhoto ? " has-img" : ""}`}>
+          {hasPhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.thumbnail!} alt="" onError={() => setImgErr(true)} />
+          ) : (
+            <Package size={16} aria-hidden="true" />
+          )}
+        </div>
+        <div className="mktv-row-txt">
+          <div className="mktv-row-title-line">
+            {p.brand && <span className="mktv-row-brand">{p.brand}</span>}
+            <strong className="mktv-row-name">{p.name}</strong>
+            {p.isFeatured && <span className="mktv-badge is-feat"><Star size={9} aria-hidden="true" /></span>}
+            {discount && <span className="mktv-badge is-disc">−{discount}%</span>}
+          </div>
+          {(p.shortDesc || p.description) && (
+            <div className="mktv-row-sub">{p.shortDesc ?? p.description}</div>
+          )}
+        </div>
+      </div>
+
+      <div className="mktv-row-sku">{p.sku || "—"}</div>
+      <div className="mktv-row-cat">{p.category || "Uncategorised"}</div>
+
+      <div className="mktv-row-stock">
+        {soldOut ? (
+          <span className="mktv-tag">Out of stock</span>
+        ) : p.stock === null ? (
+          <span className="mktv-tag">{p.unit}</span>
+        ) : p.stock <= 5 ? (
+          <span className="mktv-tag is-low">Only {p.stock} left</span>
+        ) : (
+          <span className="mktv-tag is-warr">{p.stock} {p.unit}</span>
+        )}
+      </div>
+
+      <div className="mktv-row-price">
+        <strong>{fmt(p.price)}</strong>
+        {p.comparePrice && p.comparePrice > p.price && (
+          <small>{fmt(p.comparePrice)}</small>
+        )}
+      </div>
+
+      <div className="mktv-row-act">
+        <button
+          type="button"
+          className={`g-btn g-btn-sm mktv-add-btn ${inCart ? "g-btn-outline" : "g-btn-primary"}`}
+          onClick={addToCart}
+          disabled={soldOut}
+          aria-label={soldOut ? `${p.name} out of stock` : `Add ${p.name} to cart`}
+        >
+          {inCart ? <Check size={13} /> : <ShoppingCart size={13} />}
+          {soldOut ? "Sold out" : inCart ? `In cart (${inCart.qty})` : "Add"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function visiblePages(current: number, total: number): Array<number | "..."> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i)
+  const pages: Array<number | "..."> = [0]
+  if (current > 2) pages.push("...")
+  const start = Math.max(1, current - 1)
+  const end = Math.min(total - 2, current + 1)
+  for (let i = start; i <= end; i++) pages.push(i)
+  if (current < total - 3) pages.push("...")
+  pages.push(total - 1)
+  return pages
+}
+
 export function ShopClient({
   products,
   categories,
@@ -179,13 +298,28 @@ export function ShopClient({
   const [priceRange, setPriceRange] = useState<[number, number]>([0, maxPrice])
   const [inStockOnly, setInStockOnly] = useState(false)
   const [sort, setSort] = useState<"featured" | "price-asc" | "price-desc" | "name">("featured")
+  const [viewMode, setViewMode] = useState<"grid" | "rows">("grid")
   const [page, setPage] = useState(0)
+
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selected, setSelected] = useState<ShopProduct | null>(null)
   const [modalQty, setModalQty] = useState(1)
 
   const { add, cart, count, total } = useCart()
+
+  useEffect(() => {
+    if (!stageEl) return
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      if (!rect) return
+      setStageSize({ w: rect.width, h: rect.height })
+    })
+    ro.observe(stageEl)
+    return () => ro.disconnect()
+  }, [stageEl])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -219,9 +353,20 @@ export function ShopClient({
     return list
   }, [products, query, selCats, selBrands, priceRange, inStockOnly, sort])
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const gridCols = stageSize.w > 0
+    ? stageSize.w >= 1020 ? 4 : stageSize.w >= 720 ? 3 : stageSize.w >= 460 ? 2 : 1
+    : 4
+  const gridRows = stageSize.h > 0
+    ? Math.max(1, Math.min(2, Math.floor((stageSize.h - 12) / 215)))
+    : 2
+  const rowsPerPage = stageSize.h > 0
+    ? Math.max(3, Math.floor((stageSize.h - ROW_HEAD_PX - 26) / ROW_HEIGHT_PX))
+    : 8
+  const pageSize = viewMode === "rows" ? rowsPerPage : Math.max(DEFAULT_GRID_SIZE > 0 ? gridCols * gridRows : 4, 2)
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const safePage = Math.min(page, pageCount - 1)
-  const pageItems = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
+  const pageItems = filtered.slice(safePage * pageSize, (safePage + 1) * pageSize)
 
   const filterBadgeCount =
     selCats.length + selBrands.length + (inStockOnly ? 1 : 0) + (priceRange[0] > 0 || priceRange[1] < maxPrice ? 1 : 0)
@@ -512,6 +657,27 @@ export function ShopClient({
             <option value="name">Name A–Z</option>
           </select>
 
+          <div className="mktv-view-seg" role="group" aria-label="Layout view">
+            <button
+              type="button"
+              className={viewMode === "grid" ? "is-on" : ""}
+              aria-pressed={viewMode === "grid"}
+              onClick={() => { setViewMode("grid"); setPage(0) }}
+              title="Grid view"
+            >
+              <GridViewIcon size={14} /> <span>Grid</span>
+            </button>
+            <button
+              type="button"
+              className={viewMode === "rows" ? "is-on" : ""}
+              aria-pressed={viewMode === "rows"}
+              onClick={() => { setViewMode("rows"); setPage(0) }}
+              title="Rows view"
+            >
+              <RowsViewIcon size={14} /> <span>Rows</span>
+            </button>
+          </div>
+
           <button type="button" className="g-btn g-btn-primary mktv-cart-btn" onClick={openCartDrawer}>
             <ShoppingCart size={14} />
             Cart {count > 0 ? `(${count})` : ""}
@@ -550,8 +716,8 @@ export function ShopClient({
         </div>
       )}
 
-      {/* Paginated 4x2 Grid Stage */}
-      <div className="mktv-stage">
+      {/* Paginated Grid or Rows Stage (zero scrolling) */}
+      <div className="mktv-stage" ref={setStageEl}>
         {pageItems.length === 0 ? (
           <div className="mkt2-empty" style={{ flex: 1 }}>
             <Package size={48} className="mkt2-empty-icon" />
@@ -559,9 +725,29 @@ export function ShopClient({
             <p className="mkt2-empty-sub">Adjust your search or clear active filters.</p>
             {hasFilters && <button type="button" className="g-btn g-btn-outline" onClick={clearAll}>Clear Filters</button>}
           </div>
-        ) : (
-          <div className="mktv-grid">
+        ) : viewMode === "grid" ? (
+          <div
+            className="mktv-grid"
+            style={{
+              gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${gridRows}, minmax(0, 1fr))`,
+            }}
+          >
             {pageItems.map(p => <ProductCard key={p.id} p={p} fmt={fmt} onOpen={openProduct} />)}
+          </div>
+        ) : (
+          <div className="mktv-rows" role="list" aria-label="Parts list">
+            <div className="mktv-rows-head" aria-hidden="true">
+              <span>Part</span>
+              <span>SKU</span>
+              <span>Category</span>
+              <span>Stock</span>
+              <span>Price</span>
+              <span />
+            </div>
+            <div className="mktv-rows-body">
+              {pageItems.map(p => <ProductRow key={p.id} p={p} fmt={fmt} onOpen={openProduct} />)}
+            </div>
           </div>
         )}
       </div>
@@ -571,7 +757,7 @@ export function ShopClient({
         <span>
           {filtered.length === 0
             ? "0 parts"
-            : `Showing ${safePage * PAGE_SIZE + 1}–${Math.min(filtered.length, (safePage + 1) * PAGE_SIZE)} of ${filtered.length} parts`}
+            : `Showing ${safePage * pageSize + 1}–${Math.min(filtered.length, (safePage + 1) * pageSize)} of ${filtered.length} parts`}
         </span>
         {pageCount > 1 && (
           <div className="mktv-pager">
@@ -584,18 +770,22 @@ export function ShopClient({
             >
               <ChevronLeft size={14} /> Prev
             </button>
-            {Array.from({ length: pageCount }, (_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`mktv-pg-btn${idx === safePage ? " is-on" : ""}`}
-                onClick={() => setPage(idx)}
-                aria-label={`Page ${idx + 1}`}
-                aria-current={idx === safePage ? "page" : undefined}
-              >
-                {idx + 1}
-              </button>
-            ))}
+            {visiblePages(safePage, pageCount).map((entry, idx) =>
+              entry === "..." ? (
+                <span key={`e-${idx}`} className="mktv-pg-ellipsis">…</span>
+              ) : (
+                <button
+                  key={entry}
+                  type="button"
+                  className={`mktv-pg-btn${entry === safePage ? " is-on" : ""}`}
+                  onClick={() => setPage(entry)}
+                  aria-label={`Page ${entry + 1}`}
+                  aria-current={entry === safePage ? "page" : undefined}
+                >
+                  {entry + 1}
+                </button>
+              ),
+            )}
             <button
               type="button"
               className="mktv-pg-btn"

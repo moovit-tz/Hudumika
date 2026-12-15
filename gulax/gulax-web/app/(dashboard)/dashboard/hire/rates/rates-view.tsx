@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { ImportButton } from "@/components/import/import-dialog"
 import { ArrowLeft, CalendarDays, Clock, Gauge, Pencil, Plus, Search, Tag, X } from "lucide-react"
 import { BASIS_LABEL, ROUNDING_LABEL, type HireRate } from "@/lib/data/hire-labels"
 import { formatCurrency } from "@/lib/utils"
@@ -53,7 +54,7 @@ export function RatesView({ rates, assets, currency, manager, initialEdit }: {
             <strong>Rate cards</strong>
             <small>{rates.length} rate{rates.length === 1 ? "" : "s"} on {units} unit{units === 1 ? "" : "s"} · a hire keeps the terms it started with</small>
           </div>
-          {manager && <div className="hcx-acts"><button type="button" className="g-btn g-btn-primary g-btn-sm" aria-haspopup="dialog" onClick={() => setDialog({ editing: null })}><Plus size={14} /> Add a rate</button></div>}
+          {manager && <div className="hcx-acts"><ImportButton kind="equipment" className="g-btn g-btn-outline g-btn-sm" onImported={() => router.refresh()} /><button type="button" className="g-btn g-btn-primary g-btn-sm" aria-haspopup="dialog" onClick={() => setDialog({ editing: null })}><Plus size={14} /> Add a rate</button></div>}
         </div>
 
         <div className="hcx-bar">

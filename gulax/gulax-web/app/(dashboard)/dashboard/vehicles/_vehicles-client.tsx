@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useRef, useEffect } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { ImportButton } from "@/components/import/import-dialog"
 import { X, Wrench, Plus, ChevronLeft, ChevronRight } from "lucide-react"
 import { CAR_LOGO_MAP, BRAND_COLORS } from "@/lib/car-images"
 import { PageBanner } from "@/components/layout/header"
@@ -30,6 +32,7 @@ function fmtDate(sec: number | null) {
 }
 
 export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
+  const router = useRouter()
   const [search, setSearch]     = useState("")
   const [filterMake, setMake]   = useState("")
   const [filterFuel, setFuel]   = useState("")
@@ -123,9 +126,12 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
         crumb="Customer Vehicles"
         badge={`${vehicles.length} Registered`}
         actions={
-          <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary jc-new-btn">
-            <Plus size={15} /> Add Vehicle
-          </Link>
+          <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+            <ImportButton kind="vehicles" onImported={() => router.refresh()} />
+            <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary jc-new-btn">
+              <Plus size={15} /> Add Vehicle
+            </Link>
+          </div>
         }
       />
 

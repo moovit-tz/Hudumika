@@ -438,6 +438,35 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
     });
   });
 
+  // Remove an asset that was added by mistake (or by an import being undone). Only allowed while nothing has
+  // happened to it beyond being added: no hire, fuel, parts, service, transfers or costs other than its purchase.
+  // Anything with a working history is disposed of instead, so its passport stays complete.
+  server.delete('/:id', { preHandler: managers }, async (request, reply) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    await withTenant(tenantId, async trx => {
+      await asset(trx, tenantId, id, true);
+      const used = (await sql<{ what: string }>`
+        select what from (
+          select 'hire contracts' as what where exists (select 1 from gulax_hire_contracts where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'fuel logs' where exists (select 1 from gulax_fuel_logs where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'fitted components' where exists (select 1 from gulax_asset_components where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'installed parts' where exists (select 1 from gulax_stock_lots where tenant_id = ${tenantId} and installed_asset_id = ${id})
+          union all select 'service bookings' where exists (select 1 from gulax_service_bookings where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'service reminders' where exists (select 1 from gulax_service_reminders where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'transfers' where exists (select 1 from gulax_asset_transfers where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'disputes' where exists (select 1 from gulax_asset_disputes where tenant_id = ${tenantId} and asset_id = ${id})
+          union all select 'costs' where exists (select 1 from gulax_asset_costs where tenant_id = ${tenantId} and asset_id = ${id} and category <> 'acquisition')
+          union all select 'history' where exists (select 1 from gulax_asset_history where tenant_id = ${tenantId} and asset_id = ${id} and event_type not in ('acquisition', 'meter_reading'))
+          union all select 'listings' where exists (select 1 from gulax_transactable_units where tenant_id = ${tenantId} and asset_id = ${id})
+        ) u`.execute(trx)).rows.map(r => r.what);
+      if (used.length) throw new HttpError(409, `This asset already has ${used.join(', ')}. Dispose of it instead, so its history is kept.`);
+      await sql`delete from gulax_assets where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+    });
+    reply.status(204);
+    return null;
+  });
+
   // ── Components ─────────────────────────────────────────────────────
   server.post('/:id/components', async (request, reply) => {
     const { id } = z.object({ id: uuid }).parse(request.params);

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowUpRight, ChevronLeft, ChevronRight, KeyRound, Plus, Tags, X } from "lucide-react"
+import { ImportButton } from "@/components/import/import-dialog"
+import { useRouter } from "next/navigation"
 import { PageBanner } from "@/components/layout/header"
 import { formatCurrency } from "@/lib/utils"
 import {
@@ -47,6 +49,7 @@ export default function HireClient({
   /** Opened from /dashboard/hire/new (and ?asset= to preselect the unit). */
   openNew?: { asset?: string }
 }) {
+  const router = useRouter()
   const startFilter: FilterKey =
     initialStatus && FILTERS.some(f => f.key === initialStatus) ? (initialStatus as FilterKey) : "all"
 
@@ -127,6 +130,7 @@ export default function HireClient({
           badge={`${contracts.length} Contracts`}
           actions={
             <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <ImportButton kind="equipment" label="Import equipment" onImported={() => router.refresh()} />
               <Link href="/dashboard/hire/rates" className="g-btn g-btn-outline">
                 <Tags size={14} /> Rate cards
               </Link>

@@ -113,22 +113,26 @@ html .g-card.spd:not(#\#) {
   min-width: 0;
   min-height: 0;
   padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 14px;
   overflow: hidden;
 }
 
-/* Top Hero: Enlarged Media + Buy Box + Relocated Gallery Bar */
+/* Top Hero: 50% Enlarged Image Left + 50% Buy Box & More Images Right */
 .spd-hero {
-  flex-shrink: 0;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(295px, 345px) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
   align-items: stretch;
+  overflow: hidden;
 }
 
 .spd-media-col {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -137,7 +141,8 @@ html .g-card.spd:not(#\#) {
   position: relative;
   width: 100%;
   flex: 1 1 auto;
-  min-height: 295px;
+  min-height: 0;
+  height: 100%;
   border-radius: 16px;
   overflow: hidden;
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 4%, transparent));
@@ -148,12 +153,12 @@ html .g-card.spd:not(#\#) {
 }
 .spd-media-frame.has-img {
   background: #e7e8ea;
-  padding: 18px;
+  padding: 16px;
 }
 .spd-media-frame img {
   width: 100%;
   height: 100%;
-  max-height: 285px;
+  max-height: 100%;
   object-fit: contain;
   border-radius: 10px;
   display: block;
@@ -358,13 +363,12 @@ html .g-card.spd:not(#\#) {
   background: var(--sk-well-bg, color-mix(in srgb, var(--g-text) 5%, transparent));
 }
 
-/* Lower Left Bento: Description & Stock side-by-side with Specifications */
+/* Lower Left Bento: Aligned 50/50 under Hero Image & Buy Box */
 .spd-bento {
-  flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
   align-items: stretch;
   overflow: hidden;
 }
@@ -707,11 +711,14 @@ html .g-card.spd:not(#\#) {
   html .g-card.spd:not(#\#),
   .spd-workspace,
   .spd-left,
+  .spd-hero,
   .spd-bento,
   .spd-bento-body,
   .spd-rel-list { overflow: visible; }
+  .spd-left { display: flex; flex-direction: column; }
+  .spd-media-frame { min-height: 260px; }
   .spd-workspace { grid-template-columns: minmax(0, 1fr); }
-  .spd-bento { grid-template-columns: minmax(0, 1fr); }
+  .spd-hero, .spd-bento { grid-template-columns: minmax(0, 1fr); }
   .spd-right { border-left: 0; border-top: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); }
   .spd-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

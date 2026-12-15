@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { ImportButton } from "@/components/import/import-dialog"
 import { Header } from "@/components/layout/header"
 import { useCurrency } from "@/lib/currency-context"
 import { BookOpenCheck, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Package, PackageX, Pencil, Plus, Search, Star, Tag, Trash2, TrendingUp, Wallet, X } from "lucide-react"
@@ -188,7 +189,7 @@ export default function ProductsPage() {
       <Header
         title="Products"
         badge={loading ? undefined : `${filtered.length} item${filtered.length === 1 ? "" : "s"}`}
-        actions={<Link href="/dashboard/store/products/new" className="g-btn g-btn-primary g-btn-sm"><Plus size={14} /> Add product</Link>}
+        actions={<div style={{ display: "inline-flex", gap: 8 }}><ImportButton kind="products" className="g-btn g-btn-outline g-btn-sm" onImported={load} /><Link href="/dashboard/store/products/new" className="g-btn g-btn-primary g-btn-sm"><Plus size={14} /> Add product</Link></div>}
       />
       <main className="g-main spl-main">
         <section className="g-card spl" aria-label="Products">
