@@ -15,6 +15,9 @@ import { SessionProvider } from "next-auth/react"
 import { CurrencyProvider } from "@/lib/currency-context"
 import { ModuleProvider } from "@/lib/module-context"
 import type { BusinessType } from "@/lib/business"
+import { IndustryProvider } from "@/lib/industry-context"
+import { activeIndustry, workspaceIndustries } from "@/lib/data/industry"
+import type { WorkspaceIndustry } from "@/lib/units"
 import { BusinessSetup } from "@/components/business-setup/business-setup"
 import { can } from "@/lib/permissions"
 
@@ -43,12 +46,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (ws.company) {
       companyName = ws.company.name
       logoUrl = ws.company.logoUrl
+      faviconUrl = ws.company.faviconUrl
       currency = currencyFor(ws.company.country)
     }
     modules = { ...settings.modules, business: ws.business.type }
     needsSetup = ws.business.needsSetup
     branding = settings.branding
   } catch { /* fall back to the Gulax defaults */ }
+
+  let industries: WorkspaceIndustry[] = []
+  let industry: string | null = null
+  try { industries = await workspaceIndustries(); industry = (await activeIndustry()) ?? null } catch { /* no selector, vehicle wording */ }
 
   // Permitted workspace customisation (Settings ▸ Branding), validated by Hudumika.
   const accent = /^#[0-9a-f]{6}$/i.test(branding.accent) ? branding.accent : "#ff9900"
@@ -64,15 +72,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <LanguageProvider initialLang={initialLang}>
       <CurrencyProvider currency={currency}>
         <ModuleProvider modules={modules}>
+        <IndustryProvider industries={industries} active={industry}>
           <style data-gulax-skin={branding.theme ?? "classic"} data-gulax-font={branding.headingFont ?? "geist"}>{brandCss}</style>
           <FaviconSync url={faviconUrl} />
           <CustomSelectEnhancer />
-          <AppBar logoUrl={logoUrl} companyName={companyName} />
-          <TopNav logoUrl={logoUrl} companyName={companyName} />
+          <AppBar logoUrl={faviconUrl ?? logoUrl} companyName={companyName} />
+          <TopNav iconUrl={faviconUrl} companyName={companyName} />
           <LayoutShell>
             {children}
           </LayoutShell>
           {needsSetup && can(session.user.role, "manage:settings") && <BusinessSetup />}
+        </IndustryProvider>
         </ModuleProvider>
       </CurrencyProvider>
       </LanguageProvider>

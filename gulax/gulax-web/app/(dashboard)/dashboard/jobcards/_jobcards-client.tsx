@@ -4,12 +4,16 @@ import { useState, useRef, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { createPortal } from "react-dom"
 import {
-  X, ClipboardList, Plus, AlignLeft, Car, User,
+  X, ClipboardList, Plus, AlignLeft, User,
   ExternalLink, Clock, ChevronRight, ChevronLeft,
 } from "lucide-react"
 import { CAR_LOGO_MAP } from "@/lib/car-images"
 import { PageBanner } from "@/components/layout/header"
 import { JobCardActions } from "./job-card-list-actions"
+import { IndustryTag } from "@/components/industry/industry-select"
+import { UnitIcon } from "@/components/industry/unit-art"
+import { useIndustry } from "@/lib/industry-context"
+import { formatMeter, isRoadVehicle, unitMeter, unitWords } from "@/lib/units"
 import "./job-table.css"
 
 export type JobItem = {
@@ -21,6 +25,7 @@ export type JobItem = {
   assignedToId?: string | null; mechanicName: string | null
   invoiceId?: string | null
   nextServiceDate?: string | null; nextServiceKm?: number | null
+  industry: string; meterType: string | null
 }
 
 const STAGES = [
@@ -201,16 +206,16 @@ function CardModal({ job, onClose, onStatusChange }: {
             </div>
 
             <div className="kb-modal-side-card">
-              <div className="kb-modal-side-label"><Car size={11} /> Vehicle</div>
+              <div className="kb-modal-side-label"><UnitIcon industry={job.industry} size={11} /> {unitWords(job.industry).One}</div>
               <dl className="kb-modal-dl">
                 {job.plate && (
                   <>
-                    <dt>Plate</dt>
+                    <dt>{unitWords(job.industry).id}</dt>
                     <dd>{job.vehicleId ? <Link href={`/dashboard/vehicles/${job.vehicleId}`}>{job.plate}</Link> : job.plate}</dd>
                   </>
                 )}
                 {job.model && <><dt>Model</dt><dd>{job.make} {job.model}</dd></>}
-                {job.mileageIn != null && <><dt>Mileage</dt><dd>{job.mileageIn.toLocaleString()} km</dd></>}
+                {job.mileageIn != null && <><dt>{unitMeter(job.industry, job.meterType).label}</dt><dd>{formatMeter(job.mileageIn, job.industry, job.meterType)}</dd></>}
               </dl>
             </div>
 
@@ -245,6 +250,7 @@ function CardModal({ job, onClose, onStatusChange }: {
 }
 
 export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
+  const { words } = useIndustry()
   const [jobs, setJobs] = useState<JobItem[]>(initialJobs)
   const [search, setSearch] = useState("")
   const [filterPriority, setFilterPriority] = useState("")
@@ -407,7 +413,7 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
               <thead>
                 <tr>
                   <th>Job #</th>
-                  <th>Vehicle</th>
+                  <th>{words.One}</th>
                   <th>Customer</th>
                   <th>Work</th>
                   <th>Priority</th>
@@ -434,18 +440,19 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                       </td>
                       <td>
                         {job.vehicleId ? (
-                          <Link href={`/dashboard/vehicles/${job.vehicleId}`} className="jc-vehicle-cell jc-entity-link" title={`View vehicle ${job.plate ?? ""}`}>
+                          <Link href={`/dashboard/vehicles/${job.vehicleId}`} className="jc-vehicle-cell jc-entity-link" title={`Open ${job.plate ?? unitWords(job.industry).one}`}>
                             <div className="jc-vehicle-logo-wrap">
                               {logo
                                 ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
-                                : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
+                                : <div className="jc-vehicle-logo-init">{isRoadVehicle(job.industry) ? (job.make ?? "?")[0] : <UnitIcon industry={job.industry} size={18} />}</div>}
                             </div>
                             <div className="jc-vehicle-text">
-                              <span className="jc-plate">{job.plate ?? "No plate"}</span>
+                              <span className="jc-plate">{job.plate ?? "—"}</span>
                               <span className="jc-makemodel">
                                 {[job.make, job.model].filter(Boolean).join(" ") || "—"}
-                                {job.mileageIn != null ? ` · ${job.mileageIn.toLocaleString()} km` : ""}
+                                {job.mileageIn != null ? ` · ${formatMeter(job.mileageIn, job.industry, job.meterType)}` : ""}
                               </span>
+                              <IndustryTag industry={job.industry} />
                             </div>
                           </Link>
                         ) : (
@@ -453,14 +460,15 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                             <div className="jc-vehicle-logo-wrap">
                               {logo
                                 ? <img src={logo} alt={job.make ?? ""} className="jc-vehicle-logo" />
-                                : <div className="jc-vehicle-logo-init">{(job.make ?? "?")[0]}</div>}
+                                : <div className="jc-vehicle-logo-init">{isRoadVehicle(job.industry) ? (job.make ?? "?")[0] : <UnitIcon industry={job.industry} size={18} />}</div>}
                             </div>
                             <div className="jc-vehicle-text">
-                              <span className="jc-plate">{job.plate ?? "No plate"}</span>
+                              <span className="jc-plate">{job.plate ?? "—"}</span>
                               <span className="jc-makemodel">
                                 {[job.make, job.model].filter(Boolean).join(" ") || "—"}
-                                {job.mileageIn != null ? ` · ${job.mileageIn.toLocaleString()} km` : ""}
+                                {job.mileageIn != null ? ` · ${formatMeter(job.mileageIn, job.industry, job.meterType)}` : ""}
                               </span>
+                              <IndustryTag industry={job.industry} />
                             </div>
                           </div>
                         )}
@@ -504,11 +512,11 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
                           return (
                             <span className="jc-next">
                               <span className="jc-next-day">{fmtDate(job.nextServiceDate)}</span>
-                              <span className={`jc-next-sub${due.late ? " is-late" : ""}`}>{due.text}{job.nextServiceKm != null ? ` · ${job.nextServiceKm.toLocaleString("en-GB")} km` : ""}</span>
+                              <span className={`jc-next-sub${due.late ? " is-late" : ""}`}>{due.text}{job.nextServiceKm != null ? ` · ${formatMeter(job.nextServiceKm, job.industry, job.meterType)}` : ""}</span>
                             </span>
                           )
                         })() : job.nextServiceKm != null ? (
-                          <span className="jc-next"><span className="jc-next-day">{job.nextServiceKm.toLocaleString("en-GB")} km</span></span>
+                          <span className="jc-next"><span className="jc-next-day">{formatMeter(job.nextServiceKm, job.industry, job.meterType)}</span></span>
                         ) : (
                           <Link href={`/dashboard/jobcards/${job.id}/edit`} className="jc-next-set">Set date</Link>
                         )}

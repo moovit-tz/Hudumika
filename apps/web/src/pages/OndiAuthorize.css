@@ -1,0 +1,117 @@
+/* Ondi's permission screen: who is asking on the left, what they get on the
+   right. One column on phones and narrow tablets. */
+.ondi-consent {
+  /* The app frame never scrolls, so this screen scrolls itself when a short
+     window or a long permission list needs it. */
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 14px;
+  padding: 24px 16px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+.ondi-consent-card {
+  width: 100%;
+  max-width: 920px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--elev);
+}
+.ondi-consent-card:not([data-state='consent']) { max-width: 440px; }
+
+.ondi-consent-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ondi-consent-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 32px;
+  text-align: center;
+}
+.ondi-consent-status h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.ondi-consent-status p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink2); }
+
+.ondi-consent-body {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 48px;
+  padding: 36px 40px 32px;
+}
+
+.ondi-consent-who { min-width: 0; }
+.ondi-consent-who h1 {
+  margin: 20px 0 22px;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.ondi-consent-who h1 span { color: var(--teal); }
+
+.ondi-consent-account { display: flex; align-items: center; gap: 12px; }
+.ondi-consent-account > div { min-width: 0; display: grid; gap: 2px; }
+.ondi-consent-account strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ondi-consent-account div > span { font-size: 13px; color: var(--ink2); }
+.ondi-consent .ondi-consent-switch { margin: 2px 0 0 48px; padding-inline: 0; border-color: transparent !important; background: transparent; box-shadow: none; }
+
+.ondi-consent-ask { min-width: 0; }
+.ondi-consent-ask h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.ondi-consent-list { margin-bottom: 22px; }
+.ondi-consent-row { padding: 12px 4px; border-bottom: 1px solid var(--border); }
+.ondi-consent-list > :last-child { border-bottom: 0; }
+.ondi-consent-line { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.ondi-consent-line > svg { flex-shrink: 0; margin-top: 1px; color: var(--teal); }
+.ondi-consent-list p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+
+.ondi-consent-note { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.ondi-consent-note a { color: var(--teal); font-weight: 600; }
+.ondi-consent-note strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+
+.ondi-consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+
+.ondi-consent-footer { display: flex; gap: 24px; font-size: 12.5px; }
+.ondi-consent-footer a { color: var(--ink2); text-decoration: none; }
+.ondi-consent-footer a:hover { color: var(--ink); text-decoration: underline; }
+
+@media (max-width: 720px) {
+  .ondi-consent { justify-content: flex-start; gap: 12px; padding: 12px; }
+  .ondi-consent-bar { padding: 10px 18px; }
+  .ondi-consent-body { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 18px 0; }
+  .ondi-consent-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+  .ondi-consent-who h1 { margin: 0; font-size: 20px; }
+  .ondi-consent-account { grid-column: 1 / -1; }
+  .ondi-consent .ondi-consent-switch { grid-column: 1 / -1; justify-self: start; margin: -14px 0 0 48px; }
+  .ondi-consent-list { margin-bottom: 14px; }
+  /* The choice stays in view while a long list scrolls behind it. */
+  .ondi-consent-actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: 10px;
+    padding: 10px 0 16px;
+    background: var(--card-bg);
+    border-radius: var(--card-radius);
+  }
+}

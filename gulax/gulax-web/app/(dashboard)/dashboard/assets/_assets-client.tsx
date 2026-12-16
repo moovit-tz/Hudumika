@@ -17,13 +17,13 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react"
-import { PageBanner } from "@/components/layout/header"
+import { Header } from "@/components/layout/header"
 import type { AssetRow } from "@/lib/data/assets"
 
 const STATUS_META: Record<string, [string, string]> = {
-  active: ["Active", "g-badge-green"],
-  off_road: ["Off road", "g-badge-yellow"],
-  disposed: ["Disposed", "g-badge-gray"],
+  active: ["Active", "as-st is-active"],
+  off_road: ["Off road", "as-st is-warn"],
+  disposed: ["Disposed", "as-st is-muted"],
 }
 
 function AssetIcon({ assetClass }: { assetClass: string }) {
@@ -118,7 +118,7 @@ export function AssetsClient({
 
   return (
     <>
-      <PageBanner
+      <Header
         title="Fleet & Equipment"
         badge={`${assets.length} Registered`}
         actions={

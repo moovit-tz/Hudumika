@@ -6,7 +6,6 @@ import { Link } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useEntitlements } from '../hooks/useEntitlements.js';
-import { useBranding } from '../hooks/useBranding.js';
 import { getOndiConfig } from '../lib/ondiConfig.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Icon } from '../components/Icon.js';
@@ -15,36 +14,11 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { Button } from '../components/ui/button.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { TotpEnrollCard } from '../components/TotpEnrollCard.js';
-import { LAUNCHER_APPS, LauncherAppSvg } from '../components/LauncherApps.js';
+import { ConnectedAppLogo } from '../components/ConnectedAppLogo.js';
+import { describeScopes } from '../lib/ondiScopes.js';
 import { showConfirm } from '../lib/confirm.js';
 import { showAlert } from '../lib/alert.js';
 import './OndiApps.css';
-
-// The OAuth client_id → LAUNCHER_APPS id mapping is `hudumika-<id>` for
-// every first-party client except this one, where the OAuth client kept the
-// product name ("hudufreight") but the launcher's own id is the older
-// "tracking" (see LauncherApps.tsx) — kept as an explicit exception here
-// rather than touching either established id, which other code keys off.
-const CLIENT_ID_TO_APP_ID: Record<string, string> = { 'hudumika-hudufreight': 'tracking' };
-
-/** Real, live-branded app icon (the same LauncherAppSvg every app switcher
- *  in the platform uses) for a first-party Hudumika OAuth client, falling
- *  back to the client's own stored logo_url (genuine third-party apps only
- *  ever have this) and finally a generic icon if neither resolves. */
-function ConnectedAppLogo({ isFirstParty, clientId, logoUrl, size = 40 }: {
-  isFirstParty: boolean; clientId: string; logoUrl: string | null; size?: number;
-}) {
-  const branding = useBranding();
-  if (isFirstParty) {
-    const appId = CLIENT_ID_TO_APP_ID[clientId] ?? clientId.replace(/^hudumika-/, '');
-    const app = LAUNCHER_APPS.find(a => a.id === appId);
-    if (app) {
-      return <LauncherAppSvg id={app.id} color={branding.getAppColor(app.id, app.color)} logoUrl={branding.getAppLogo(app.id)} size={size} />;
-    }
-  }
-  if (logoUrl) return <img src={logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />;
-  return <Icon name="grid" size={Math.round(size * 0.55)} color="var(--teal)" />;
-}
 
 /** Real official Google "G" mark — same paths/colors as GoogleSignInButton.tsx's
  *  GOOGLE_G_ICON, kept as a React element here rather than an innerHTML string. */
@@ -104,12 +78,6 @@ interface FirstPartyClient {
 // link or an honest "ask your admin" notice; the server is what actually
 // enforces it.
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN'];
-
-const SCOPE_LABELS: Record<string, { label: string; icon: 'user' | 'mail' | 'shield' | 'key' }> = {
-  openid: { label: 'Confirm identity', icon: 'shield' },
-  profile: { label: 'View profile details', icon: 'user' },
-  email: { label: 'View primary email', icon: 'mail' },
-};
 
 function fmtDate(d: string): string {
   return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -367,16 +335,12 @@ export const OndiApps: React.FC = () => {
                           </div>
 
                           <div className="oa-scopes-list">
-                            {c.scopes &&
-                              c.scopes.map((s) => {
-                                const info = SCOPE_LABELS[s] || { label: s, icon: 'shield' };
-                                return (
-                                  <span key={s} className="oa-scope-chip">
-                                    <Icon name={info.icon} size={11} color="var(--teal)" />
-                                    {info.label}
-                                  </span>
-                                );
-                              })}
+                            {describeScopes(c.scopes ?? []).map((p) => (
+                              <span key={p.key} className="oa-scope-chip">
+                                <Icon name={p.icon} size={11} color="var(--teal)" />
+                                {p.title}
+                              </span>
+                            ))}
                           </div>
                         </div>
                       </div>

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation"
 import { useSession, signIn, signOut } from "next-auth/react"
 import { can, type Permission } from "@/lib/permissions"
 import { useModules } from "@/lib/module-context"
+import { useIndustry } from "@/lib/industry-context"
 import { WorkspaceSwitcher } from "./workspace-switcher"
 import { useI18n } from "@/lib/i18n"
 import { LANG_OPTIONS } from "@/lib/i18n-dict"
@@ -203,18 +204,23 @@ function shortBrandName(name: string): string {
   return out
 }
 
-type TopNavProps = { logoUrl?: string | null; companyName?: string | null }
+type TopNavProps = { iconUrl?: string | null; logoUrl?: string | null; companyName?: string | null }
 
-export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
+export function TopNav({ iconUrl, logoUrl, companyName }: TopNavProps = {}) {
   const brandFull  = companyName?.trim() || "Gulax"
   const brandShort = shortBrandName(brandFull)
   const [logoFailed, setLogoFailed] = useState(false)
-  const showLogo   = !!logoUrl && !logoFailed
+  // Prefer the square favicon / logo icon inside the square sidebar tile instead of squeezing a wide wordmark.
+  const badgeSrc   = iconUrl || null
+  const showLogo   = !!badgeSrc && !logoFailed
   const path    = usePathname()
   const modules = useModules()
   const { data: session } = useSession()
   const { lang, setLang, t } = useI18n()
-  const tr = (label: string) => (label.startsWith("nav.") ? t(label) : NAV_I18N[label] ? t(NAV_I18N[label]) : label)
+  // "Customer vehicles" is wrong for an aircon or generator workshop, so the label follows what it services.
+  const { words } = useIndustry()
+  const tr = (label: string) => label === "Customer Vehicles" && words.many !== "vehicles"
+    ? (lang === "en" ? `Customer ${words.many}` : t("nav.customerUnits")) : (label.startsWith("nav.") ? t(label) : NAV_I18N[label] ? t(NAV_I18N[label]) : label)
   const role      = session?.user?.role ?? "mechanic"
   const workspace = workspaceFor(path, modules, role)
   const sections  = moduleOn(workspace, modules) ? buildSections(modules, role, workspace) : []
@@ -419,9 +425,9 @@ export function TopNav({ logoUrl, companyName }: TopNavProps = {}) {
           <Link href="/dashboard" className="vx-sb-logo-link" title={`${brandFull} · Home`} onClick={() => setMobileOpen(false)}>
             <span className={`vx-brand-mark${showLogo ? " has-logo" : ""}`} aria-hidden="true">
               {showLogo ? (
-                // Tenant logos are arbitrary remote URLs from Hudumika; next/image would need each host allow-listed.
+                // Tenant favicons/icons are served from Hudumika; next/image would need each host allow-listed.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoUrl!} alt="" onError={() => setLogoFailed(true)} />
+                <img src={badgeSrc!} alt="" onError={() => setLogoFailed(true)} />
               ) : (
                 <Image src="/gulax-icon.svg" alt="" width={22} height={22} priority unoptimized />
               )}

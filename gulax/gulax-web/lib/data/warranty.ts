@@ -15,5 +15,5 @@ export const WARRANTY_STATUS: Record<WarrantyClaim["status"], [string, string]> 
   submitted: ["Submitted", "g-badge-yellow"], under_review: ["Under review", "g-badge-yellow"], approved: ["Approved", "g-badge-green"],
   partially_approved: ["Partly approved", "g-badge-green"], rejected: ["Rejected", "g-badge-red"], settled: ["Recovered", "g-badge-blue"], withdrawn: ["Withdrawn", "g-badge-gray"],
 }
-export const listWarrantyClaims = () => hudumika.get<{ claims: WarrantyClaim[] }>("/v1/gulax/warranty").then(r => r.claims)
+export const listWarrantyClaims = (industry?: string) => hudumika.get<{ claims: WarrantyClaim[] }>("/v1/gulax/warranty", { industry }).then(r => r.claims)
 export const getWarrantyClaim = (id: string) => hudumika.get<WarrantyClaim>(`/v1/gulax/warranty/${id}`)

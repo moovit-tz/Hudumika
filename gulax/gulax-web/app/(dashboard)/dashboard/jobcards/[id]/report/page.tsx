@@ -7,6 +7,7 @@ import { getCurrency } from "@/lib/get-currency"
 import { parseInspection } from "@/lib/job-workflow"
 import { JobReport, type ReportData } from "@/components/job-report"
 import { PrintButton } from "@/components/print-button"
+import { unitWords } from "@/lib/units"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
@@ -28,7 +29,7 @@ export default async function JobReportPage({ params }: { params: Promise<{ id: 
   const data: ReportData = {
     reference: job.number, status: job.stage, priority: job.priority, openedAt: String(job.checkinAt),
     workshop: ws?.company?.name ?? "Workshop",
-    vehicle: { registration: v?.plate ?? null, make: v?.make ?? null, model: v?.model ?? null, year: v?.year ?? null },
+    vehicle: { registration: v?.plate ?? null, make: v?.make ?? null, model: v?.model ?? null, year: v?.year ?? null, label: unitWords(v?.industry ?? "cars").One },
     customerName: c?.name ?? null, complaint: job.description ?? null, diagnosis: job.diagnosis ?? null,
     mileageIn: job.mileageIn ?? null, mileageOut: job.mileageOut ?? null, fuelLevel: job.fuelLevel ?? null,
     checkin: asChecklist(job.checkinItems ?? null), scratchMap: job.scratchMap ?? null,

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
+import { useIndustry } from "@/lib/industry-context"
 import { formatCurrency } from "@/lib/utils"
 import {
-  Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, Layers, Pencil, Plus,
+  Archive, ArchiveRestore, Check, ChevronLeft, ChevronRight, Clock, FileText, Layers, Pencil, Plus,
   Receipt, RefreshCw, Search, ShoppingCart, Sparkles, Tag, Trash2, X,
 } from "lucide-react"
 import { ImportButton } from "@/components/import/import-dialog"
@@ -109,7 +110,7 @@ function Modal({
 export default function ServicesPageClient() {
   const [services, setServices] = useState<ServiceCatalogItem[]>([])
   const [industries, setIndustries] = useState<ServiceIndustryMeta[]>([])
-  const [activeIndustry, setActiveIndustry] = useState<string>("all")
+  const activeIndustry = useIndustry().active ?? "all"
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all")
   const [query, setQuery] = useState("")
@@ -123,7 +124,6 @@ export default function ServicesPageClient() {
   const [creating, setCreating] = useState(false)
   const [seedOpen, setSeedOpen] = useState(false)
   const [viewing, setViewing] = useState<ServiceCatalogItem | null>(null)
-  const [pickIndustry, setPickIndustry] = useState(false)
   const [seedScope, setSeedScope] = useState<"single" | "enabled" | "all">("single")
   const [seedTarget, setSeedTarget] = useState<string>("cars")
   const [seedOverwrite, setSeedOverwrite] = useState(false)
@@ -404,13 +404,6 @@ export default function ServicesPageClient() {
         <section className="g-card spc-shell" aria-label="Priced Service Catalog">
           {/* Filters & Search */}
           <div className="spc-toolbar">
-            {/* Industries open in a popup: no sideways-sliding strip, however many are enabled. */}
-            <button type="button" className="spc-ind-btn" onClick={() => setPickIndustry(true)} aria-haspopup="dialog">
-              <Layers size={14} />
-              <span className="spc-ind-btn-label">{activeIndustry === "all" ? "All industries" : indLabel(activeIndustry)}</span>
-              <span className="spc-count">{activeIndustry === "all" ? services.length : industries.find(i => i.industry_key === activeIndustry)?.service_count ?? 0}</span>
-              <ChevronDown size={14} />
-            </button>
             <div className="spc-seg" role="group" aria-label="Status">
               {(["all", "active", "inactive"] as const).map(st => (
                 <button
@@ -674,23 +667,6 @@ export default function ServicesPageClient() {
           </Modal>
         )
       })()}
-
-      {pickIndustry && (
-        <Modal title="Choose an industry" icon={<Layers size={16} />} width={720} onClose={() => setPickIndustry(false)}>
-          <div className="spc-ind-grid" role="listbox" aria-label="Industries">
-            {[{ industry_key: "all", display_name: "All industries", service_count: services.length, active_service_count: services.filter(x => x.is_active).length } as Pick<ServiceIndustryMeta, "industry_key" | "display_name" | "service_count" | "active_service_count">, ...industries].map(ind => {
-              const on = activeIndustry === ind.industry_key
-              return (
-                <button key={ind.industry_key} type="button" role="option" aria-selected={on} className={`spc-ind-opt${on ? " is-on" : ""}`}
-                  onClick={() => { setActiveIndustry(ind.industry_key); setCategoryFilter("all"); setPage(0); setPickIndustry(false) }}>
-                  <span className="spc-ind-opt-name">{on && <Check size={13} />} {ind.display_name}</span>
-                  <span className="spc-ind-opt-meta">{ind.active_service_count} billable · {ind.service_count} total</span>
-                </button>
-              )
-            })}
-          </div>
-        </Modal>
-      )}
 
       {(creating || editing) && (
         <Modal

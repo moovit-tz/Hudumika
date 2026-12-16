@@ -168,7 +168,9 @@ export function NewAssetForm({ branches, vehicles, customers, industries, presel
     const d = await res?.json().catch(() => ({}))
     setBusy(false)
     if (!res?.ok) return setError(d?.error ?? d?.details?.[0]?.message ?? "Couldn't save")
-    router.push(`/dashboard/assets/${d.asset.id}`)
+    // Opened from a new job card: carry on with that job.
+    const backToJob = new URLSearchParams(window.location.search).get("then") === "job"
+    router.push(backToJob ? `/dashboard/jobcards/new?assetId=${d.asset.id}` : `/dashboard/assets/${d.asset.id}`)
   }
 
   const input = (k: keyof typeof f, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (

@@ -2,7 +2,8 @@ import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { getCurrency } from "@/lib/get-currency"
 import { getOverview } from "@/lib/data/overview"
-import { listVehicles } from "@/lib/data/vehicles"
+import { listUnits } from "@/lib/data/vehicles"
+import { activeIndustry } from "@/lib/data/industry"
 import { listJobCards } from "@/lib/data/job-cards"
 import { listInvoices, OPEN_INVOICE_STATUSES } from "@/lib/data/invoices"
 import { listParts } from "@/lib/data/parts"
@@ -19,14 +20,14 @@ export const dynamic = "force-dynamic"
 export default async function GmsPage() {
   const session = await auth()
   if (!session) redirect("/login")
-  const currency = await getCurrency()
+  const [currency, industry] = await Promise.all([getCurrency(), activeIndustry()])
 
   const [overview, vehicles, jobCards, invoices, lowParts] = await Promise.all([
-    getOverview(7).catch(() => null),
-    listVehicles().catch(() => []),
-    listJobCards().catch(() => []),
-    listInvoices().catch(() => []),
-    listParts({ lowStock: true, limit: 20 }).catch(() => []),
+    getOverview(7, industry).catch(() => null),
+    listUnits({ industry }).catch(() => []),
+    listJobCards({ industry }).catch(() => []),
+    listInvoices({ industry }).catch(() => []),
+    listParts({ lowStock: true, limit: 20, industry }).catch(() => []),
   ])
 
   const openInvoices = invoices.filter((i) => OPEN_INVOICE_STATUSES.includes(i.status))
@@ -38,6 +39,7 @@ export default async function GmsPage() {
 
   return (
     <GmsDashboard
+      key={industry ?? "all"}
       currency={currency}
       role={session.user.role ?? "mechanic"}
       initialStats={overview?.stats ?? null}
@@ -52,8 +54,15 @@ export default async function GmsPage() {
         color: v.color,
         fuelType: v.fuelType,
         engineSize: v.engineSize,
-        mileage: v.mileage,
         vin: v.vin,
+        industry: v.industry,
+        name: v.assetName,
+        site: v.site,
+        meterType: v.meterType,
+        meter: v.meter,
+        specs: v.specs,
+        href: v.href,
+        newJobHref: v.newJobHref,
         customerName: v.customerName,
         jobCount: v.jobCount,
         lastServiceSec: v.lastServiceSec,
@@ -78,6 +87,7 @@ export default async function GmsPage() {
         model: j.model,
         customerName: j.customerName,
         total: j.total,
+        industry: j.industry,
       }))}
       abos={{
         openInvoicesCount: openInvoices.length,

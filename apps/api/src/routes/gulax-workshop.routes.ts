@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { industryParam, jobInIndustry, workInIndustry, customerInIndustry, productInIndustry, productMarkedForIndustry } from '../lib/gulax-units.js';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { addonBilledForToday, addonChargeToday, addonCurrenciesOf, addonPriceFor } from '../services/subscription-billing.service.js';
@@ -9,7 +10,7 @@ import { defaultTaxCode } from '../services/tax-code.service.js';
 import { checkLocationLimit } from '../lib/plan-limits.js';
 import { invoiceGrandTotal, invoiceNetAndTax } from '../services/invoice-totals.js';
 import { lineMetaSchema, applyLineMeta } from '../lib/gulax-job-line-meta.js';
-import { renderInvoicePdf } from '../services/invoice-pdf.service.js';
+import { renderGulaxInvoicePdf } from '../services/gulax-invoice-pdf.service.js';
 import { getInvoiceHuduPayState, startInvoiceHuduPay, HuduPayInvoiceError } from '../services/hudupay-invoice.service.js';
 import {
   commitUnitInTrx,
@@ -138,6 +139,12 @@ function contrastRatio(a: string, b: string) {
 }
 
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v as Record<string, unknown> : typeof v === 'string' ? JSON.parse(v) : {});
+
+/** The equipment passport behind a workshop record, when it has one: its meter, location and industry facts. */
+async function passportOf(trx: any, tenantId: string, vehicleId: string) {
+  return (await sql<any>`select id, name, permanent_code, meter_type, current_meter::float8 as current_meter, station_name, specialist_meta
+    from gulax_assets where tenant_id = ${tenantId} and vehicle_record_id = ${vehicleId} limit 1`.execute(trx)).rows[0] ?? null;
+}
 
 export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
@@ -300,6 +307,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     const q = z.object({
       months: z.coerce.number().int().min(1).max(24).default(6),
       tz: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/).default('Africa/Dar_es_Salaam'),
+      industry: industryParam.optional(),
     }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
@@ -309,38 +317,38 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
             date_trunc('month', now() at time zone ${q.tz}) - make_interval(months => ${q.months}::int - 1),
             date_trunc('month', now() at time zone ${q.tz}), interval '1 month') gs
         ),
-        inv as (select w.invoice_id from finance_industry_work w where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null),
+        inv as (select w.invoice_id from finance_industry_work w where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null and ${workInIndustry(tenantId, q.industry)}),
         rev as (select to_char(p.payment_date, 'YYYY-MM') as month, sum(p.amount)::float8 as revenue
                 from invoice_payments p join inv on inv.invoice_id = p.invoice_id where p.tenant_id = ${tenantId} group by 1),
         jobs as (select to_char(j.received_at at time zone ${q.tz}, 'YYYY-MM') as month, count(*)::int as jobs
-                 from finance_job_cards j where j.tenant_id = ${tenantId} group by 1),
+                 from finance_job_cards j where j.tenant_id = ${tenantId} and ${jobInIndustry(tenantId, q.industry)} group by 1),
         invd as (select to_char(si.created_at at time zone ${q.tz}, 'YYYY-MM') as month, count(*)::int as invoiced
                  from sales_invoices si join inv on inv.invoice_id = si.id where si.tenant_id = ${tenantId} group by 1)
         select m.month, coalesce(rev.revenue, 0)::float8 as revenue, coalesce(jobs.jobs, 0)::int as jobs, coalesce(invd.invoiced, 0)::int as invoiced
         from m left join rev using (month) left join jobs using (month) left join invd using (month) order by m.month`.execute(trx);
 
-      const jobStatus = await trx.selectFrom('finance_job_cards').select(['status', sql<number>`count(*)::int`.as('count')])
-        .where('tenant_id', '=', tenantId).groupBy('status').execute();
+      const jobStatus = await trx.selectFrom('finance_job_cards as j').select(['j.status', sql<number>`count(*)::int`.as('count')])
+        .where('j.tenant_id', '=', tenantId).where(jobInIndustry(tenantId, q.industry)).groupBy('status').execute();
       const invoiceStatus = await trx.selectFrom('sales_invoices as si')
         .innerJoin('finance_industry_work as w', join => join.onRef('w.invoice_id', '=', 'si.id').on('w.tenant_id', '=', tenantId))
         .select(['si.status', sql<number>`count(*)::int`.as('count')])
-        .where('si.tenant_id', '=', tenantId).where('w.industry', '=', 'automotive' as any).groupBy('si.status').execute();
+        .where('si.tenant_id', '=', tenantId).where('w.industry', '=', 'automotive' as any).where(workInIndustry(tenantId, q.industry)).groupBy('si.status').execute();
       const technicians = await trx.selectFrom('finance_job_cards as j')
         .innerJoin('users as u', join => join.onRef('u.id', '=', 'j.technician_id').on('u.tenant_id', '=', tenantId))
         .select(['u.id', 'u.name', sql<number>`count(*)::int`.as('total'),
           sql<number>`count(*) filter (where j.status in ('ready','delivered'))::int`.as('completed')])
-        .where('j.tenant_id', '=', tenantId).groupBy(['u.id', 'u.name']).orderBy(sql`count(*) filter (where j.status in ('ready','delivered'))`, 'desc').limit(50).execute();
+        .where('j.tenant_id', '=', tenantId).where(jobInIndustry(tenantId, q.industry)).groupBy(['u.id', 'u.name']).orderBy(sql`count(*) filter (where j.status in ('ready','delivered'))`, 'desc').limit(50).execute();
       const customers = await trx.selectFrom('customers').select([
         sql<number>`count(*)::int`.as('total'),
         sql<number>`count(*) filter (where created_at >= date_trunc('month', now() at time zone ${q.tz}) at time zone ${q.tz})::int`.as('new_this_month'),
-      ]).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow();
+      ]).where('tenant_id', '=', tenantId).where(customerInIndustry(tenantId, q.industry)).executeTakeFirstOrThrow();
       // Average invoice value from the invoices' own lines (gross, workshop invoices only).
       const avg = await sql<{ avg: number | null; n: number }>`
         select avg(t.total)::float8 as avg, count(*)::int as n from (
           select sum(l.qty * l.rate * (1 + coalesce(l.tax_pct, 0) / 100)) as total
           from sales_invoice_lines l join sales_invoices si on si.id = l.invoice_id
           join finance_industry_work w on w.invoice_id = si.id and w.tenant_id = ${tenantId} and w.industry = 'automotive'
-          where si.tenant_id = ${tenantId} and si.status not in ('Void', 'Draft', 'Cancelled') group by si.id) t`.execute(trx);
+          where si.tenant_id = ${tenantId} and si.status not in ('Void', 'Draft', 'Cancelled') and ${workInIndustry(tenantId, q.industry)} group by si.id) t`.execute(trx);
       return {
         monthly: monthly.rows, job_status: jobStatus, invoice_status: invoiceStatus, technicians,
         customers, avg_invoice_value: avg.rows[0]?.avg ?? 0, invoice_count: avg.rows[0]?.n ?? 0, time_zone: q.tz,
@@ -358,6 +366,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     const q = z.object({
       months: z.coerce.number().int().min(1).max(24).default(6),
       tz: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/).default('Africa/Dar_es_Salaam'),
+      industry: industryParam.optional(),
     }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
@@ -369,7 +378,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         join finance_industry_work w on w.id = l.work_id and w.tenant_id = l.tenant_id and w.industry = 'automotive'
         left join finance_job_cards j on j.work_id = w.id and j.tenant_id = w.tenant_id
         left join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = w.tenant_id
-        where l.tenant_id = ${tenantId} and l.billable and l.created_at >= ${since}`;
+        where l.tenant_id = ${tenantId} and l.billable and l.created_at >= ${since} and ${workInIndustry(tenantId, q.industry)}`;
 
       const [mix, services, parts, customers, makes, turnaround, weekdays, techs, receivables, store] = await Promise.all([
         sql<{ kind: string; billed: number; cost: number; lines: number }>`
@@ -383,13 +392,13 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         sql<{ id: string; name: string; billed: number; jobs: number }>`
           select c.id, c.name, sum(x.billed)::float8 as billed,
                  (select count(*) from finance_job_cards j2 join finance_industry_work w2 on w2.id = j2.work_id
-                  where j2.tenant_id = ${tenantId} and w2.customer_id = c.id and j2.received_at >= ${since})::int as jobs
+                  where j2.tenant_id = ${tenantId} and w2.customer_id = c.id and j2.received_at >= ${since} and ${jobInIndustry(tenantId, q.industry, 'j2')})::int as jobs
           from (${lines}) x join customers c on c.id = x.customer_id and c.tenant_id = ${tenantId}
           group by c.id, c.name order by 3 desc limit 10`.execute(trx),
         sql<{ make: string; jobs: number }>`
           select coalesce(nullif(trim(v.make), ''), 'Unknown') as make, count(*)::int as jobs
           from finance_job_cards j join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = j.tenant_id
-          where j.tenant_id = ${tenantId} and j.received_at >= ${since} group by 1 order by 2 desc limit 8`.execute(trx),
+          where j.tenant_id = ${tenantId} and j.received_at >= ${since} and ${jobInIndustry(tenantId, q.industry)} group by 1 order by 2 desc limit 8`.execute(trx),
         sql<{ done: number; avg_h: number | null; median_h: number | null; p90_h: number | null; open: number; open_avg_age_h: number | null }>`
           select count(*) filter (where j.completed_at is not null)::int as done,
                  avg(extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as avg_h,
@@ -397,10 +406,10 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
                  percentile_cont(0.9) within group (order by extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as p90_h,
                  count(*) filter (where j.status not in ('ready', 'delivered', 'cancelled'))::int as open,
                  avg(extract(epoch from (now() - j.received_at)) / 3600) filter (where j.status not in ('ready', 'delivered', 'cancelled'))::float8 as open_avg_age_h
-          from finance_job_cards j where j.tenant_id = ${tenantId} and (j.received_at >= ${since} or j.status not in ('ready', 'delivered', 'cancelled'))`.execute(trx),
+          from finance_job_cards j where j.tenant_id = ${tenantId} and (j.received_at >= ${since} or j.status not in ('ready', 'delivered', 'cancelled')) and ${jobInIndustry(tenantId, q.industry)}`.execute(trx),
         sql<{ dow: number; jobs: number }>`
           select extract(isodow from j.received_at at time zone ${q.tz})::int as dow, count(*)::int as jobs
-          from finance_job_cards j where j.tenant_id = ${tenantId} and j.received_at >= ${since} group by 1 order by 1`.execute(trx),
+          from finance_job_cards j where j.tenant_id = ${tenantId} and j.received_at >= ${since} and ${jobInIndustry(tenantId, q.industry)} group by 1 order by 1`.execute(trx),
         sql<{ id: string; name: string | null; billed: number; jobs: number; done: number; avg_h: number | null }>`
           select u.id, u.name,
                  coalesce((select sum(x.billed) from (${lines}) x where x.technician_id = u.id), 0)::float8 as billed,
@@ -408,7 +417,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
                  count(j.*) filter (where j.status in ('ready', 'delivered'))::int as done,
                  avg(extract(epoch from (j.completed_at - j.received_at)) / 3600) filter (where j.completed_at is not null)::float8 as avg_h
           from finance_job_cards j join users u on u.id = j.technician_id and u.tenant_id = j.tenant_id
-          where j.tenant_id = ${tenantId} and j.received_at >= ${since}
+          where j.tenant_id = ${tenantId} and j.received_at >= ${since} and ${jobInIndustry(tenantId, q.industry)}
           group by u.id, u.name order by 3 desc limit 20`.execute(trx),
         sql<{ bucket: string; owed: number; invoices: number }>`
           with inv as (
@@ -416,7 +425,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
                    (select sum(l.qty * l.rate * (1 + coalesce(l.tax_pct, 0) / 100)) from sales_invoice_lines l where l.invoice_id = si.id)::float8 as total
             from sales_invoices si
             join finance_industry_work w on w.invoice_id = si.id and w.tenant_id = si.tenant_id and w.industry = 'automotive'
-            where si.tenant_id = ${tenantId} and si.status in ('Unpaid', 'Partial', 'Overdue')
+            where si.tenant_id = ${tenantId} and si.status in ('Unpaid', 'Partial', 'Overdue') and ${workInIndustry(tenantId, q.industry)}
           )
           select case
                    when due_date is null or due_date >= current_date then 'current'
@@ -430,7 +439,8 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
           select to_char(o.created_at at time zone ${q.tz}, 'YYYY-MM') as month,
                  sum(oi.quantity * oi.unit_price)::float8 as revenue, count(distinct o.id)::int as orders
           from gulax_store_orders o join gulax_store_order_items oi on oi.order_id = o.id and oi.tenant_id = o.tenant_id
-          where o.tenant_id = ${tenantId} and o.status <> 'cancelled' and o.created_at >= ${since} group by 1 order by 1`.execute(trx),
+          left join products p on p.id = oi.product_id and p.tenant_id = o.tenant_id
+          where o.tenant_id = ${tenantId} and o.status <> 'cancelled' and o.created_at >= ${since} and ${productMarkedForIndustry(tenantId, q.industry)} group by 1 order by 1`.execute(trx),
       ]);
       return {
         months: q.months, time_zone: q.tz,
@@ -524,6 +534,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     const q = z.object({
       days: z.coerce.number().int().min(7).max(90).default(14),
       tz: z.string().regex(/^[A-Za-z]+(?:\/[A-Za-z_+-]+){0,2}$/).default('Africa/Dar_es_Salaam'),
+      industry: industryParam.optional(),
     }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
@@ -536,15 +547,20 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
           sql<number>`count(distinct j.vehicle_id) filter (where j.status = any(${active}))::int`.as('vehicles_in_bay'),
           sql<number>`count(*) filter (where j.completed_at >= date_trunc('day', now() at time zone ${q.tz}) at time zone ${q.tz})::int`.as('completed_today'),
         ])
-        .where('j.tenant_id', '=', tenantId)
+        .where('j.tenant_id', '=', tenantId).where(jobInIndustry(tenantId, q.industry))
         .executeTakeFirstOrThrow();
-      const [customers, vehicles, lowStock] = await Promise.all([
-        trx.selectFrom('customers').select(sql<number>`count(*)::int`.as('n')).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow(),
-        trx.selectFrom('finance_vehicle_records').select(sql<number>`count(*)::int`.as('n')).where('tenant_id', '=', tenantId).executeTakeFirstOrThrow(),
+      const [customers, vehicles, equipment, lowStock] = await Promise.all([
+        trx.selectFrom('customers').select(sql<number>`count(*)::int`.as('n')).where('tenant_id', '=', tenantId).where(customerInIndustry(tenantId, q.industry)).executeTakeFirstOrThrow(),
+        trx.selectFrom('finance_vehicle_records').select(sql<number>`count(*)::int`.as('n')).where('tenant_id', '=', tenantId)
+          .$if(!!q.industry, qb => qb.where('industry_key', '=', q.industry!)).executeTakeFirstOrThrow(),
+        // Registered equipment that has not been through the workshop yet.
+        sql<{ n: number }>`select count(*)::int as n from gulax_assets a where a.tenant_id = ${tenantId} and a.vehicle_record_id is null and a.status <> 'disposed'
+          and (${q.industry ?? null}::text is null or a.industry_key = ${q.industry ?? null})`.execute(trx).then(r => r.rows[0]),
         // Items at or below their reorder point (items without one are not "low").
         trx.selectFrom('inventory_items as i')
+          .leftJoin('products as p', join => join.onRef('p.id', '=', 'i.product_id').on('p.tenant_id', '=', tenantId))
           .select(sql<number>`count(*)::int`.as('n'))
-          .where('i.tenant_id', '=', tenantId)
+          .where('i.tenant_id', '=', tenantId).where(productInIndustry(tenantId, q.industry))
           .where('i.reorder_point', 'is not', null)
           .where(sql<boolean>`coalesce((select sum(s.qty_on_hand) from inventory_stock_levels s where s.tenant_id = ${tenantId} and s.item_id = i.id), 0) <= i.reorder_point`)
           .executeTakeFirstOrThrow(),
@@ -556,9 +572,9 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         ),
         work_inv as (
           select w.invoice_id from finance_industry_work w
-          where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null
+          where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null and ${workInIndustry(tenantId, q.industry)}
           union
-          select o.invoice_id from gulax_store_orders o where o.tenant_id = ${tenantId} and o.invoice_id is not null and ${shopSale(tenantId, 'o.invoice_id')}
+          select o.invoice_id from gulax_store_orders o where o.tenant_id = ${tenantId} and o.invoice_id is not null and ${shopSale(tenantId, 'o.invoice_id')} and ${!q.industry}
         ),
         rev as (
           select coalesce(p.payment_date, (p.created_at at time zone ${q.tz})::date) as day, sum(p.amount)::float8 as revenue
@@ -568,12 +584,12 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         ),
         done as (
           select (j.completed_at at time zone ${q.tz})::date as day, count(*)::int as jobs
-          from finance_job_cards j where j.tenant_id = ${tenantId} and j.completed_at >= now() - make_interval(days => ${q.days}::int + 1)
+          from finance_job_cards j where j.tenant_id = ${tenantId} and j.completed_at >= now() - make_interval(days => ${q.days}::int + 1) and ${jobInIndustry(tenantId, q.industry)}
           group by 1
         ),
         intake as (
           select (j.received_at at time zone ${q.tz})::date as day, count(*)::int as intake
-          from finance_job_cards j where j.tenant_id = ${tenantId} and j.received_at >= now() - make_interval(days => ${q.days}::int + 1)
+          from finance_job_cards j where j.tenant_id = ${tenantId} and j.received_at >= now() - make_interval(days => ${q.days}::int + 1) and ${jobInIndustry(tenantId, q.industry)}
           group by 1
         )
         select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(rev.revenue, 0)::float8 as revenue,
@@ -581,15 +597,16 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         from d left join rev on rev.day = d.day left join done on done.day = d.day left join intake on intake.day = d.day
         order by d.day`.execute(trx);
 
-      const byStatus = await trx.selectFrom('finance_job_cards')
+      const byStatus = await trx.selectFrom('finance_job_cards as j')
         .select(['status', sql<number>`count(*)::int`.as('count')])
-        .where('tenant_id', '=', tenantId).where('status', '!=', 'cancelled')
+        .where('j.tenant_id', '=', tenantId).where(jobInIndustry(tenantId, q.industry)).where('status', '!=', 'cancelled')
         .groupBy('status').orderBy(sql`count(*)`, 'desc').execute();
 
       return {
         ...counts,
         total_customers: customers.n,
         total_vehicles: vehicles.n,
+        total_units: vehicles.n + equipment.n,
         low_stock_items: lowStock.n,
         series: series.rows,
         by_status: byStatus,
@@ -601,13 +618,20 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   // ── Vehicles ───────────────────────────────────────────────────────────
 
   server.get('/vehicles', async (request) => {
-    const q = z.object({ q: z.string().trim().optional(), customer_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
+    const q = z.object({
+      q: z.string().trim().optional(), customer_id: uuid.optional(), industry: industryParam.optional(),
+      // Adds registered equipment that has no workshop record yet (asset_id set, id null).
+      include_equipment: z.enum(['true', 'false']).default('false'),
+      limit: z.coerce.number().int().min(1).max(500).default(200),
+    }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
       let query = trx.selectFrom('finance_vehicle_records as v')
+        .leftJoin('gulax_assets as ga', join => join.onRef('ga.vehicle_record_id', '=', 'v.id').on('ga.tenant_id', '=', tenantId))
         .leftJoin('customers as c', join => join.onRef('c.id', '=', 'v.customer_id').on('c.tenant_id', '=', tenantId))
         .selectAll('v')
-        .select(['c.name as customer_name', 'c.phone as customer_phone'])
+        .select(['c.name as customer_name', 'c.phone as customer_phone', 'ga.id as asset_id', 'ga.name as asset_name', 'ga.permanent_code', 'ga.meter_type', 'ga.station_name', 'ga.specialist_meta',
+          sql<number | null>`ga.current_meter::float8`.as('current_meter')])
         .select(eb => [
           eb.selectFrom('finance_job_cards as j').whereRef('j.vehicle_id', '=', 'v.id').where('j.tenant_id', '=', tenantId)
             .select(sql<number>`count(*)::int`.as('n')).as('job_count'),
@@ -616,6 +640,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         ])
         .where('v.tenant_id', '=', tenantId);
       if (q.customer_id) query = query.where('v.customer_id', '=', q.customer_id);
+      if (q.industry) query = query.where('v.industry_key', '=', q.industry);
       if (q.q) {
         const like = `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
         query = query.where(eb => eb.or([
@@ -623,7 +648,22 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
           eb('v.vin', 'ilike', like), eb('c.name', 'ilike', like),
         ]));
       }
-      return { vehicles: await query.orderBy('v.created_at', 'desc').limit(q.limit).execute() };
+      const vehicles = await query.orderBy('v.created_at', 'desc').limit(q.limit).execute();
+      if (q.include_equipment !== 'true') return { vehicles };
+      const like = q.q ? `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%` : null;
+      const equipment = await sql<any>`
+        select null::uuid as id, a.id as asset_id, a.name as asset_name, a.permanent_code, a.owner_customer_id as customer_id,
+               coalesce(a.registration_or_hull, a.serial_or_vin, a.permanent_code) as registration, a.make, a.model, a.model_year as year, a.serial_or_vin as vin,
+               null::int as mileage, null::text as color, null::text as notes, null::text as fuel_type, null::text as engine_size, a.industry_key,
+               a.meter_type, a.current_meter::float8 as current_meter, a.station_name, a.specialist_meta, a.created_at, a.updated_at,
+               c.name as customer_name, c.phone as customer_phone, 0 as job_count, null::timestamptz as last_visit_at
+          from gulax_assets a left join customers c on c.id = a.owner_customer_id and c.tenant_id = a.tenant_id
+         where a.tenant_id = ${tenantId} and a.vehicle_record_id is null and a.status <> 'disposed'
+           and (${q.industry ?? null}::text is null or a.industry_key = ${q.industry ?? null})
+           and (${q.customer_id ?? null}::uuid is null or a.owner_customer_id = ${q.customer_id ?? null})
+           and (${like}::text is null or concat_ws(' ', a.name, a.permanent_code, a.registration_or_hull, a.serial_or_vin, a.make, a.model, c.name) ilike ${like})
+         order by a.created_at desc limit ${q.limit}`.execute(trx);
+      return { vehicles: [...vehicles, ...equipment.rows] };
     });
   });
 
@@ -697,7 +737,8 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
           order by n.updated_at desc limit 25`.execute(trx)).rows
         : [];
 
-      return { vehicle, customer: customer ?? null, jobCards, yardVisits, syncedNotes };
+      const asset = await passportOf(trx, tenantId, id);
+      return { vehicle, customer: customer ?? null, jobCards, yardVisits, syncedNotes, asset };
     });
   });
 
@@ -773,7 +814,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
           .leftJoin('customers as c', join => join.onRef('c.id', '=', 'w.customer_id').on('c.tenant_id', '=', tenantId))
           .select([
             'j.id', 'j.status', 'j.priority', 'j.reported_fault', 'j.bay_number', 'j.received_at', 'j.completed_at', 'j.delivered_at',
-            'j.next_service_date', 'w.reference as number', 'v.registration', 'v.make', 'v.model', 'c.name as customer_name',
+            'j.next_service_date', 'w.reference as number', 'v.registration', 'v.make', 'v.model', 'v.industry_key', 'c.name as customer_name',
           ])
           .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('v.tenant_id', '=', tenantId)
           .where('j.technician_id', '=', me)
@@ -826,7 +867,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   server.get('/job-cards', async (request) => {
     const q = z.object({
       status: z.string().optional(), q: z.string().trim().optional(),
-      vehicle_id: uuid.optional(), customer_id: uuid.optional(),
+      vehicle_id: uuid.optional(), customer_id: uuid.optional(), industry: industryParam.optional(),
       limit: z.coerce.number().int().min(1).max(500).default(200),
     }).parse(request.query);
     const tenantId = request.user.tenant_id;
@@ -839,7 +880,8 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         .selectAll('j')
         .select([
           'w.reference as number', 'w.customer_id', 'w.currency', 'w.invoice_id',
-          'v.registration', 'v.make', 'v.model', 'v.year',
+          'v.registration', 'v.make', 'v.model', 'v.year', 'v.industry_key',
+          sql<string | null>`(select ga.meter_type from gulax_assets ga where ga.tenant_id = ${tenantId} and ga.vehicle_record_id = v.id limit 1)`.as('meter_type'),
           'c.name as customer_name', 'c.phone as customer_phone', 'u.name as technician_name', 'u.avatar_url as technician_avatar_url',
         ])
         .select(eb => eb.selectFrom('finance_industry_work_lines as l').whereRef('l.work_id', '=', 'j.work_id').where('l.tenant_id', '=', tenantId)
@@ -848,6 +890,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
       if (q.status) query = query.where('j.status', 'in', q.status.split(',') as any);
       if (q.vehicle_id) query = query.where('j.vehicle_id', '=', q.vehicle_id);
       if (q.customer_id) query = query.where('w.customer_id', '=', q.customer_id);
+      if (q.industry) query = query.where('v.industry_key', '=', q.industry);
       if (q.q) {
         const like = `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
         query = query.where(eb => eb.or([
@@ -879,8 +922,9 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
           : Promise.resolve(undefined),
       ]);
       const items = lines.map(toLine);
+      const asset = await passportOf(trx, tenantId, jobCard.vehicle_id);
       return {
-        jobCard, vehicle: vehicle ?? null, customer: customer ?? null, items,
+        jobCard, vehicle: vehicle ?? null, asset, customer: customer ?? null, items,
         totals: { labour: items.filter(i => i.type === 'labour').reduce((s, i) => s + i.total, 0), parts: items.filter(i => i.type !== 'labour').reduce((s, i) => s + i.total, 0), total: items.reduce((s, i) => s + i.total, 0) },
         invoice: invoice ?? null,
       };
@@ -1166,6 +1210,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         'i.id', 'i.invoice_number', 'i.status', 'i.currency', 'i.exchange_rate', 'i.received', 'i.bill_date', 'i.due_date',
         'i.notes', 'i.created_at', 'i.customer_id', 'i.tra_status', 'i.tra_rctvnum', 'i.tra_qr_url',
         sql<string | null>`coalesce(w.reference, hc.contract_number, (select so.order_number from gulax_store_orders so where so.tenant_id = ${tenantId} and so.invoice_id = i.id limit 1))`.as('work_reference'), 'hc.id as hire_contract_id', 'j.id as job_card_id', 'v.id as vehicle_id', 'v.registration', 'v.make', 'v.model',
+        sql<string | null>`coalesce(v.industry_key, (select ha.industry_key from gulax_assets ha where ha.tenant_id = ${tenantId} and ha.id = hc.asset_id))`.as('industry_key'),
         sql<string | null>`coalesce(c.name, i.client_name)`.as('customer_name'), 'c.email as customer_email', 'c.phone as customer_phone',
       ])
       .where('i.tenant_id', '=', tenantId)
@@ -1173,12 +1218,13 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   }
 
   server.get('/invoices', async (request) => {
-    const q = z.object({ status: z.string().optional(), customer_id: uuid.optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
+    const q = z.object({ status: z.string().optional(), customer_id: uuid.optional(), industry: industryParam.optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(request.query);
     const tenantId = request.user.tenant_id;
     return withTenant(tenantId, async trx => {
       let query = workshopInvoices(trx, tenantId);
       if (q.status) query = query.where('i.status', 'in', q.status.split(','));
       if (q.customer_id) query = query.where('i.customer_id', '=', q.customer_id);
+      if (q.industry) query = query.where(sql<boolean>`(v.industry_key = ${q.industry} or exists (select 1 from gulax_assets ha where ha.tenant_id = ${tenantId} and ha.id = hc.asset_id and ha.industry_key = ${q.industry}))`);
       const rows = await query.orderBy('i.created_at', 'desc').limit(q.limit).execute();
       const totals = await invoiceTotals(trx, tenantId, rows);
       return { invoices: rows.map((r: any) => ({ ...r, ...totals.get(r.id) })) };
@@ -1200,13 +1246,13 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     });
   });
 
-  /** The workshop invoice as a PDF (the same FinOps renderer the customer pay page uses). */
+  /** The Gulax invoice as a PDF (matches the redesigned on-screen invoice sheet). */
   server.get('/invoices/:id/pdf', async (request, reply) => {
     const { id } = idParams.parse(request.params);
     const tenantId = request.user.tenant_id;
     const inv: any = await withTenant(tenantId, (trx: any) => workshopInvoices(trx, tenantId).where('i.id', '=', id).executeTakeFirst());
     if (!inv) throw new HttpError(404, 'Invoice not found');
-    const pdf = await renderInvoicePdf(tenantId, id);
+    const pdf = await renderGulaxInvoicePdf(tenantId, id);
     const name = String(inv.invoice_number).replace(/[^\w.-]+/g, '-');
     return reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `attachment; filename="${name}.pdf"`).header('Cache-Control', 'no-store').send(pdf);
   });

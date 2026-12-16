@@ -6826,6 +6826,18 @@ export interface FinanceIndustryWorkLinesTable {
   invoice_id: string | null; created_by: string; approved_by: string | null;
   approved_at: Date | null; created_at: Generated<Date>;
 }
+/** The columns the typed queries read; the register's own routes use SQL for the rest. */
+export interface GulaxAssetsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  vehicle_record_id: string | null;
+  name: string;
+  permanent_code: string;
+  meter_type: string;
+  station_name: string | null;
+  specialist_meta: Record<string, unknown> | null;
+}
+
 export interface Database {
   finance_production_recipes: {
     id: Generated<string>; tenant_id: string; name: string; version: number;
@@ -6923,6 +6935,7 @@ export interface Database {
     qty_this_period: number; qty_cumulative: number; amount: Generated<number>;
     created_at: Generated<Date>;
   };
+  gulax_assets: GulaxAssetsTable;
   finance_vehicle_records: {
     id: Generated<string>; tenant_id: string; customer_id: string | null;
     registration: string; make: string | null; model: string | null;
@@ -6930,6 +6943,8 @@ export interface Database {
     color: string | null; notes: string | null;
     /** Migration 941. */
     fuel_type: string | null; engine_size: string | null;
+    /** Migration 1052: the workspace industry this unit belongs to. */
+    industry_key: Generated<string>;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
   finance_job_cards: {

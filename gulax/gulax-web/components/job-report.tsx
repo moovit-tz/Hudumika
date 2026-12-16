@@ -16,7 +16,7 @@ export type ReportData = {
   priority?: string | null
   openedAt: string
   workshop: string
-  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null }
+  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null; /** "Aircon unit", "Generator"… */ label?: string }
   customerName: string | null
   complaint: string | null
   diagnosis: string | null
@@ -92,7 +92,7 @@ export function JobReport({ data: r, fileUrl }: { data: ReportData; fileUrl: (fi
           <div className="jrp-sub">Opened {day(r.openedAt)} · Status: <strong>{STATUS_LABEL[r.status] ?? r.status}</strong></div>
         </div>
         <dl className="jrp-facts">
-          <div><dt>Vehicle</dt><dd>{r.vehicle.registration ?? "—"}<small>{vehicle || ""}</small></dd></div>
+          <div><dt>{r.vehicle.label ?? "Vehicle"}</dt><dd>{r.vehicle.registration ?? "—"}<small>{vehicle || ""}</small></dd></div>
           {r.customerName && <div><dt>Customer</dt><dd>{r.customerName}</dd></div>}
           <div><dt>Meter in / out</dt><dd>{r.mileageIn != null ? r.mileageIn.toLocaleString("en-GB") : "—"} / {r.mileageOut != null ? r.mileageOut.toLocaleString("en-GB") : "—"}</dd></div>
         </dl>

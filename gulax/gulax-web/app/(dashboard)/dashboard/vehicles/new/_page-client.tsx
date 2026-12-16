@@ -3,13 +3,17 @@
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
-import { ArrowLeft, ArrowRight, Check, Camera, Car } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Camera } from "lucide-react"
 import Link from "next/link"
-import { POPULAR_MAKES, POPULAR_MODELS, MAKE_LOGO } from "@/lib/car-data"
+import { POPULAR_MAKES, POPULAR_MODELS, MAKE_LOGO, OTHER_MODELS } from "@/lib/car-data"
+import { UnitArt } from "@/components/industry/unit-art"
+import { equipmentType } from "@/lib/equipment-types"
+import { useIndustry } from "@/lib/industry-context"
+import { unitWords } from "@/lib/units"
 import { CAR_LOGO_MAP } from "@/lib/car-images"
 import { NumberInput } from "@/components/ui/number-input"
 
-const STEPS = ["Owner & Plate", "Select Vehicle", "Details"]
+const STEPS = ["Owner & Plate", "Make & model", "Details"]
 
 export default function NewVehiclePage() {
   const router = useRouter()
@@ -19,6 +23,12 @@ export default function NewVehiclePage() {
   const [customers, setCustomers]     = useState<{ id: string; name: string }[]>([])
   const photoRef                      = useRef<HTMLInputElement>(null)
 
+  // Plated vehicles only: everything else is registered under Add equipment.
+  const { industries, active }        = useIndustry()
+  const kinds                         = industries.filter(i => equipmentType(i.key).customerVehicleFlow)
+  const [kind, setKind]               = useState(() => kinds.find(i => i.key === active)?.key ?? kinds[0]?.key ?? "cars")
+  const words                         = unitWords(kind)
+  const others                        = OTHER_MODELS[kind]
   const [customerId, setCustomerId]   = useState("")
   const [plate, setPlate]             = useState("")
   const [fuelType, setFuelType]       = useState("Petrol")
@@ -40,7 +50,7 @@ export default function NewVehiclePage() {
   const [logoError, setLogoError]     = useState(false)
 
   const models       = POPULAR_MODELS[make] ?? []
-  const logoUrl      = make ? (CAR_LOGO_MAP[make] ?? MAKE_LOGO[make] ?? null) : null
+  const logoUrl      = make && !others ? (CAR_LOGO_MAP[make] ?? MAKE_LOGO[make] ?? null) : null
   const displayModel = model === "Other" ? (customModel || "") : model
 
   function validate(): string {
@@ -66,6 +76,7 @@ export default function NewVehiclePage() {
     const body: Record<string, unknown> = {
       customerId: customerId || undefined,
       plate,
+      industry: kind,
       fuelType,
       make,
       model:      model === "Other" ? customModel.trim() : model,
@@ -90,11 +101,11 @@ export default function NewVehiclePage() {
 
   return (
     <>
-      <Header title="Add Vehicle" />
+      <Header title={`Add ${words.one}`} />
       <main className="g-main">
         <div className="vnew-wrap">
           <Link href="/dashboard/vehicles" className="g-btn g-btn-ghost g-btn-sm vnew-back">
-            <ArrowLeft size={14} /> Back to Vehicles
+            <ArrowLeft size={14} /> Back to {words.many}
           </Link>
           <p className="g-td-sm" style={{ margin: "0 0 12px" }}>
             Registering an aircon, generator, boat, aircraft or other machine? Use{" "}
@@ -125,6 +136,14 @@ export default function NewVehiclePage() {
               {step === 0 && (
                 <div className="vnew-section">
                   <h2 className="vnew-section-title">Owner &amp; Plate</h2>
+                  {kinds.length > 1 && (
+                    <div className="g-form-group">
+                      <label className="g-label" htmlFor="vnew-kind">What is it?</label>
+                      <select id="vnew-kind" className="g-select" value={kind} onChange={e => { setKind(e.target.value); setMake(""); setModel(""); setCustomModel("") }}>
+                        {kinds.map(i => <option key={i.key} value={i.key}>{i.name}</option>)}
+                      </select>
+                    </div>
+                  )}
                   <div className="g-form-group">
                     <label className="g-label">Customer (Owner)</label>
                     <select className="g-select" aria-label="Customer" value={customerId} onChange={e => setCustomerId(e.target.value)}>
@@ -155,7 +174,19 @@ export default function NewVehiclePage() {
               {/* Step 1 ─ Select Vehicle */}
               {step === 1 && (
                 <div className="vnew-section">
-                  <h2 className="vnew-section-title">Select Vehicle</h2>
+                  <h2 className="vnew-section-title">Make &amp; model</h2>
+                  {others ? <>
+                    <div className="g-form-group">
+                      <label className="g-label" htmlFor="vnew-make">Make *</label>
+                      <input id="vnew-make" className="g-input" list="vnew-makes" autoComplete="off" value={make} onChange={e => { setMake(e.target.value); setModel("") }} placeholder="Pick or type" />
+                      <datalist id="vnew-makes">{Object.keys(others).map(m => <option key={m} value={m} />)}</datalist>
+                    </div>
+                    <div className="g-form-group">
+                      <label className="g-label" htmlFor="vnew-model">Model *</label>
+                      <input id="vnew-model" className="g-input" list="vnew-models" autoComplete="off" value={model} onChange={e => setModel(e.target.value)} placeholder="Pick or type" />
+                      <datalist id="vnew-models">{(others[make] ?? []).map(m => <option key={m} value={m} />)}</datalist>
+                    </div>
+                  </> : <>
                   <div className="g-form-group">
                     <label className="g-label">Make *</label>
                     <select
@@ -191,13 +222,14 @@ export default function NewVehiclePage() {
                       />
                     )}
                   </div>
+                  </>}
                 </div>
               )}
 
               {/* Step 2 ─ Details */}
               {step === 2 && (
                 <div className="vnew-section">
-                  <h2 className="vnew-section-title">Vehicle Details</h2>
+                  <h2 className="vnew-section-title">Details</h2>
                   <div className="vnew-detail-grid">
                     <div className="g-form-group">
                       <label className="g-label">Year</label>
@@ -279,7 +311,7 @@ export default function NewVehiclePage() {
                   </button>
                 ) : (
                   <button type="button" className="g-btn g-btn-primary" onClick={handleSubmit} disabled={loading}>
-                    {loading ? "Saving…" : <><Check size={14} /> Register Vehicle</>}
+                    {loading ? "Saving…" : <><Check size={14} /> Register {words.one}</>}
                   </button>
                 )}
               </div>
@@ -296,7 +328,7 @@ export default function NewVehiclePage() {
                         className="vnew-preview-logo"
                         onError={() => setLogoError(true)}
                       />
-                    : <div className="vnew-preview-icon"><Car size={100} /></div>
+                    : <div className="vnew-preview-icon"><UnitArt industry={kind} large /></div>
                   }
                 </div>
                 <div className="vnew-preview-name">

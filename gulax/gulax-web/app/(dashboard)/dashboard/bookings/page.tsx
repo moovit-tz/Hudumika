@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { buildPageMetadata } from "@/lib/seo"
+import { activeIndustry } from "@/lib/data/industry"
 import BookingsClient from "./_bookings-client"
 
 export const metadata = buildPageMetadata({
@@ -18,7 +19,7 @@ export default async function BookingsPage() {
   if (!can(session.user.role, "view:dashboard")) redirect("/dashboard")
   return (
     <Suspense fallback={null}>
-      <BookingsClient />
+      <BookingsClient key={(await activeIndustry()) ?? "all"} />
     </Suspense>
   )
 }

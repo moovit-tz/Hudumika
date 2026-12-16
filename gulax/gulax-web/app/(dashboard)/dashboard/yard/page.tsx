@@ -53,7 +53,7 @@ export default async function YardPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <Header title="Yard & Parking" />
-      <main className="g-main">
+      <main className="g-main yp-main">
         <YardBoard
           key={current.id}
           branchId={current.id}

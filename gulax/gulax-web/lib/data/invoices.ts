@@ -15,7 +15,7 @@ type ApiInvoice = {
   work_reference: string; job_card_id: string | null; hire_contract_id?: string | null; vehicle_id: string | null
   registration: string | null; make: string | null; model: string | null
   customer_name: string | null; customer_email: string | null; customer_phone: string | null
-  net?: number; tax?: number; total?: number
+  net?: number; tax?: number; total?: number; industry_key?: string | null
 }
 
 export type Invoice = {
@@ -24,7 +24,7 @@ export type Invoice = {
   dueDate: Date | null; createdAt: Date; notes: string | null; jobCardId: string | null; hireContractId: string | null; workReference: string
   customerId: string | null; vehicleId: string | null
   fiscal: { status: string | null; receipt: string | null; qrUrl: string | null }
-  customerName: string | null; plate: string | null; vehicleLabel: string | null
+  customerName: string | null; plate: string | null; vehicleLabel: string | null; industry: string | null
 }
 
 function toInvoice(i: ApiInvoice): Invoice {
@@ -38,7 +38,7 @@ function toInvoice(i: ApiInvoice): Invoice {
     jobCardId: i.job_card_id, hireContractId: i.hire_contract_id ?? null, workReference: i.work_reference,
     customerId: i.customer_id ?? null, vehicleId: i.vehicle_id ?? null,
     fiscal: { status: i.tra_status, receipt: i.tra_rctvnum, qrUrl: i.tra_qr_url },
-    customerName: i.customer_name, plate: i.registration,
+    industry: i.industry_key ?? null, customerName: i.customer_name, plate: i.registration,
     vehicleLabel: i.registration ? [i.make, i.model].filter(Boolean).join(" ") : null,
   }
 }
@@ -50,8 +50,8 @@ export const INVOICE_BADGE: Record<string, string> = {
 }
 export const OPEN_INVOICE_STATUSES = ["Draft", "Unpaid", "Partial", "Overdue"]
 
-export async function listInvoices(opts: { customerId?: string } = {}): Promise<Invoice[]> {
-  const { invoices } = await hudumika.get<{ invoices: ApiInvoice[] }>("/v1/gulax/invoices", { customer_id: opts.customerId, limit: 500 })
+export async function listInvoices(opts: { customerId?: string; industry?: string } = {}): Promise<Invoice[]> {
+  const { invoices } = await hudumika.get<{ invoices: ApiInvoice[] }>("/v1/gulax/invoices", { customer_id: opts.customerId, industry: opts.industry, limit: 500 })
   return invoices.map(toInvoice)
 }
 

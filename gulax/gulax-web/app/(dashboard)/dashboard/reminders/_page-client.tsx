@@ -13,6 +13,7 @@ import { createPortal } from "react-dom"
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
 import { EQUIPMENT_TYPES } from "@/lib/equipment-types"
+import { useIndustry } from "@/lib/industry-context"
 import {
   AlertTriangle, Bell, CalendarClock, ChevronLeft, ChevronRight, Inbox, Mail, MessageSquare, Play, Plus, RefreshCw, Search, Smartphone, Truck, X,
 } from "lucide-react"
@@ -69,7 +70,7 @@ export default function RemindersPage({ assets }: { assets: ReminderAsset[] }) {
   const [captured, setCaptured] = useState<Captured[]>([])
   const [hires, setHires] = useState<HireRow[]>([])
   const [tab, setTab] = useState<Tab>("service")
-  const [industry, setIndustry] = useState("all")
+  const industry = useIndustry().active ?? "all"
   const [channel, setChannel] = useState("all")
   const [q, setQ] = useState("")
   const [page, setPage] = useState(0)
@@ -144,13 +145,6 @@ export default function RemindersPage({ assets }: { assets: ReminderAsset[] }) {
     (channel === "all" || c.channel === channel) &&
     (!needle || `${c.recipient} ${c.subject} ${c.body}`.toLowerCase().includes(needle))), [captured, channel, needle])
 
-  const industries = useMemo(() => {
-    const keys = new Set<string>()
-    for (const r of reminders ?? []) keys.add(r.industry_key ?? "other")
-    for (const h of hires) keys.add(h.industry_key ?? "other")
-    return [...keys].sort((a, b) => industryLabel(a).localeCompare(industryLabel(b)))
-  }, [reminders, hires])
-
   const list: unknown[] = tab === "service" ? svc : tab === "hire" ? hire : outbox
   const pages = Math.max(1, Math.ceil(list.length / fit.rows))
   const pg = Math.min(page, pages - 1)
@@ -202,14 +196,9 @@ export default function RemindersPage({ assets }: { assets: ReminderAsset[] }) {
               <input value={q} onChange={e => reset(() => setQ(e.target.value))} placeholder="Search asset, customer, message" aria-label="Search reminders" />
               {q && <button type="button" onClick={() => reset(() => setQ(""))} aria-label="Clear search"><X size={13} /></button>}
             </label>
-            {tab === "outbox" ? (
+            {tab === "outbox" && (
               <select className="g-input rmx-select" aria-label="Channel" value={channel} onChange={e => reset(() => setChannel(e.target.value))}>
                 <option value="all">All channels</option><option value="sms">SMS</option><option value="email">Email</option><option value="in_app">In the app</option><option value="whatsapp">WhatsApp</option>
-              </select>
-            ) : (
-              <select className="g-input rmx-select" aria-label="Industry" value={industry} onChange={e => reset(() => setIndustry(e.target.value))}>
-                <option value="all">All industries</option>
-                {industries.map(k => <option key={k} value={k}>{industryLabel(k)}</option>)}
               </select>
             )}
             <div className="rmx-acts">

@@ -2,6 +2,7 @@ import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { listHireRates } from "@/lib/data/hire"
 import { listAssets } from "@/lib/data/assets"
+import { activeIndustry } from "@/lib/data/industry"
 import { getCurrency } from "@/lib/get-currency"
 import { RatesView } from "./rates-view"
 import { buildPageMetadata } from "@/lib/seo"
@@ -17,12 +18,13 @@ export default async function HireRatesPage({ searchParams }: { searchParams: Pr
   const session = await auth()
   const role = session?.user.role
   const manager = role === "owner" || role === "admin" || role === "super_admin"
-  const [rates, assets, currency] = await Promise.all([listHireRates(), manager ? listAssets({ status: "active" }) : Promise.resolve([]), getCurrency()])
+  const industry = await activeIndustry()
+  const [rates, assets, currency] = await Promise.all([listHireRates(undefined, industry), manager ? listAssets({ status: "active", industry }) : Promise.resolve([]), getCurrency()])
   return (
     <>
       <Header title="Hire rate cards" />
       <main className="g-main hcx-main">
-        <RatesView rates={rates} currency={currency} manager={manager} initialEdit={edit}
+        <RatesView key={industry ?? "all"} rates={rates} currency={currency} manager={manager} initialEdit={edit}
           assets={assets.map(a => ({ id: a.id, label: `${a.permanent_code} · ${a.name}`, hours: ["engine_hours", "hydraulic_hours", "flight_hours"].includes(a.meter_type) }))} />
       </main>
     </>

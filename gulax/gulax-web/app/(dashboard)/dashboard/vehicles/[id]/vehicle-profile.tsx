@@ -2,10 +2,13 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Car, ClipboardList, Gauge, Pencil, Plus, Calendar, Phone, Mail, Wrench, CalendarClock, MapPin, StickyNote } from "lucide-react"
+import { ClipboardList, Gauge, Pencil, Plus, Calendar, Phone, Mail, Wrench, CalendarClock, MapPin, StickyNote } from "lucide-react"
 import { ProfileHero, ProfileTabbedCard, ProfileSection, ProfileField } from "@/components/ui/entity-profile"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { CAR_LOGO_MAP } from "@/lib/car-images"
+import { UnitIcon } from "@/components/industry/unit-art"
+import { equipmentType, formatSpec } from "@/lib/equipment-types"
+import { formatMeter, isRoadVehicle, unitMeter, unitWords } from "@/lib/units"
 import { formatDate } from "@/lib/utils"
 import { DueNextPanel, ServiceCardsPanel } from "@/components/equipment/service-panels"
 import type { ScheduleItem, ServiceCard } from "@/lib/data/equipment-service"
@@ -17,6 +20,7 @@ type ServiceRecordInfo = { assetId: string; industryKey: string; schedule: Sched
 type VehicleInfo = {
   id: string; plate: string; make: string; model: string; year: number | null; color: string | null
   vin: string | null; engineSize: string | null; fuelType: string; mileage: number | null; notes: string | null
+  industry: string; assetName: string | null; site: string | null; meterType: string | null; meter: number | null; specs: Record<string, unknown>
 }
 type OwnerInfo = { id: string; name: string; phone: string | null; email: string | null } | null
 type VehicleJob = {
@@ -49,6 +53,8 @@ export function VehicleProfile({
   const attention = serviceRecord?.schedule?.filter(i => ["overdue", "due"].includes(i.evaluated?.status)).length ?? 0
   const [tab, setTab] = useState("overview")
   const logo = CAR_LOGO_MAP[v.make]
+  const type = equipmentType(v.industry), words = unitWords(v.industry), road = isRoadVehicle(v.industry), meter = unitMeter(v.industry, v.meterType)
+  const newJob = `/dashboard/jobcards/new?vehicleId=${v.id}`
   const activeJob = jobs.find(j => ["pending", "in_progress", "awaiting_parts"].includes(j.status))
   const lastJob = jobs[0]
 
@@ -59,11 +65,11 @@ export function VehicleProfile({
       <ProfileHero
         crumb={v.plate}
         backHref="/dashboard/vehicles"
-        backLabel="All Vehicles"
+        backLabel={`All ${words.many}`}
         avatarIsLogo={Boolean(logo)}
-        avatar={logo ? <img src={logo} alt={v.make} /> : <span>{v.make?.[0] ?? "V"}</span>}
+        avatar={logo ? <img src={logo} alt={v.make} /> : <span>{road && v.make ? v.make[0] : <UnitIcon industry={v.industry} size={26} />}</span>}
         statusDot={activeJob ? "warn" : "active"}
-        title={`${v.make} ${v.model}`.trim() || v.plate}
+        title={`${v.make} ${v.model}`.trim() || v.assetName || v.plate}
         status={{ label: activeJob ? activeJob.stage.replaceAll("_", " ") : "Ready", tone: activeJob ? "amber" : "green" }}
         tags={[v.plate]}
         subtitle={
@@ -82,14 +88,14 @@ export function VehicleProfile({
             <Link href={`/dashboard/vehicles/${v.id}/edit`} className="g-prof-act-btn">
               <Pencil size={13} /> Edit
             </Link>
-            <DeleteRecordButton endpoint={`/api/vehicles/${v.id}`} doneHref="/dashboard/vehicles" confirmText="Delete this vehicle?" />
-            <Link href="/dashboard/jobcards/new" className="g-prof-act-btn is-primary">
+            <DeleteRecordButton endpoint={`/api/vehicles/${v.id}`} doneHref="/dashboard/vehicles" confirmText={`Delete this ${words.one}?`} />
+            <Link href={newJob} className="g-prof-act-btn is-primary">
               <Plus size={14} /> Open Job Card
             </Link>
           </>
         }
         kpis={[
-          { label: "Odometer", value: v.mileage != null ? `${v.mileage.toLocaleString()} km` : "—", sub: "Recorded mileage", icon: <Gauge size={14} /> },
+          { label: meter.label, value: formatMeter(v.meter, v.industry, v.meterType), sub: "Last reading", icon: <Gauge size={14} /> },
           { label: "Service Visits", value: jobs.length, sub: jobs.length === 0 ? "No visits yet" : "All time", icon: <ClipboardList size={14} /> },
           { label: "Last Service", value: lastJob ? formatDate(new Date(lastJob.checkinAt)) : "None", sub: lastJob?.number ?? "No visit recorded", icon: <Calendar size={14} /> },
           { label: "Open Work", value: activeJob ? activeJob.number : "None", sub: activeJob ? activeJob.stage.replaceAll("_", " ") : "Nothing in the workshop", tone: activeJob ? "amber" : "default", icon: <Wrench size={14} /> },
@@ -100,21 +106,26 @@ export function VehicleProfile({
         active={tab}
         onChange={setTab}
         tabs={[
-          { id: "overview", label: "Overview & Specs", icon: <Car size={14} /> },
+          { id: "overview", label: "Overview & Specs", icon: <UnitIcon industry={v.industry} size={14} /> },
           { id: "history", label: "Service & Yard History", count: jobs.length + yardVisits.length, icon: <ClipboardList size={14} /> },
           { id: "plan", label: "Service Plan & Cards", ...(attention ? { count: attention } : {}), icon: <CalendarClock size={14} /> },
         ]}
       >
         {tab === "overview" && (
           <div className="g-prof-grid-2">
-            <ProfileSection flat title="Specifications" icon={<Car size={15} />}>
+            <ProfileSection flat title="Specifications" icon={<UnitIcon industry={v.industry} size={15} />}>
               <div className="g-prof-fields">
                 <ProfileField label="Year" value={v.year} />
-                <ProfileField label="Colour" value={v.color} />
-                <ProfileField label="Fuel Type" value={v.fuelType} />
-                <ProfileField label="Engine Size" value={v.engineSize} />
+                {road ? <>
+                  <ProfileField label="Colour" value={v.color} />
+                  <ProfileField label="Fuel Type" value={v.fuelType} />
+                  <ProfileField label="Engine Size" value={v.engineSize} />
+                </> : <>
+                  <ProfileField label={type.locationLabel} value={v.site} />
+                  {type.specs.map(f => <ProfileField key={f.key} label={f.label} value={formatSpec(f, v.specs[f.key])} />)}
+                </>}
                 <div style={{ gridColumn: "1 / -1" }}>
-                  <ProfileField label="VIN / Chassis" value={v.vin} />
+                  <ProfileField label={type.secondIdentifierLabel ?? "Serial number"} value={v.vin} />
                 </div>
                 <div style={{ gridColumn: "1 / -1" }}>
                   <ProfileField label="Notes" value={v.notes} />
@@ -126,7 +137,7 @@ export function VehicleProfile({
               {jobs.length === 0 ? (
                 <div className="g-prof-empty">
                   <span>No service history recorded yet.</span>
-                  <Link href="/dashboard/jobcards/new" className="g-prof-act-btn is-primary">Open First Job Card</Link>
+                  <Link href={newJob} className="g-prof-act-btn is-primary">Open First Job Card</Link>
                 </div>
               ) : (
                 <div className="g-prof-table-wrap">
@@ -169,7 +180,7 @@ export function VehicleProfile({
                       <th>Job #</th>
                       <th>Description</th>
                       <th>Status</th>
-                      <th>Mileage In</th>
+                      <th>{meter.label}</th>
                       <th>Date</th>
                     </tr>
                   </thead>
@@ -179,7 +190,7 @@ export function VehicleProfile({
                         <td><Link href={`/dashboard/jobcards/${job.id}`} className="g-link">{job.number}</Link></td>
                         <td style={{ maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.description ?? "—"}</td>
                         <td><span className={`g-badge ${statusBadge[job.status] ?? "g-badge-gray"}`}>{job.stage.replaceAll("_", " ")}</span></td>
-                        <td>{job.mileageIn ? `${job.mileageIn.toLocaleString()} km` : "—"}</td>
+                        <td>{formatMeter(job.mileageIn, v.industry, v.meterType)}</td>
                         <td className="g-td-sm">{formatDate(new Date(job.checkinAt))}</td>
                       </tr>
                     ))}

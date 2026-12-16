@@ -10,10 +10,15 @@ import { CAR_LOGO_MAP, getCarImage } from "@/lib/car-images"
 import { ChevronRight, ChevronLeft, Check, Car, User, ClipboardList, ShieldCheck } from "lucide-react"
 import "./njw-shell.css"
 import { NumberInput } from "@/components/ui/number-input"
+import { OTHER_MODELS } from "@/lib/car-data"
+import { UnitArt, UnitIcon } from "@/components/industry/unit-art"
+import { equipmentType } from "@/lib/equipment-types"
+import { checkinItems, complaintExample, formatMeter, hasFuelGauge, isRoadVehicle, unitMeter, unitWords, withArticle, type WorkspaceIndustry } from "@/lib/units"
+import { EquipmentPicker, IndustryPicker, type Unit } from "./unit-picker"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type Customer     = { id: string; name: string; phone: string | null }
-type Vehicle      = { id: string; plate: string; make: string; model: string; year: number | null; fuelType: string | null; color: string | null }
+type Vehicle      = Unit
 type DamagePin    = { id: number; x: number; y: number; type: string; note: string }
 type TiramisResult = {
   plate: string; ownerName: string | null; make: string | null; model: string | null
@@ -111,13 +116,6 @@ const PRIORITY_OPTIONS = [
   { value: "urgent", label: "URGENT", color: "var(--st-red)", bg: "var(--st-red-bg)", border: "var(--st-red-line)" },
 ]
 
-const CHECKIN_ITEMS = [
-  "SPARE TYRE","JACK & SPANNER","VEHICLE DOCUMENTS","FIRE EXTINGUISHER",
-  "FIRST AID KIT","CAR RADIO/STEREO","FLOOR MATS","WHEEL COVERS",
-  "ALL TYRES GOOD","WINDSCREEN INTACT","ALL LIGHTS WORK","WIPERS WORKING",
-  "AC FUNCTIONAL","SEAT BELTS OK","DASHBOARD LIGHTS OK","MIRRORS INTACT",
-]
-
 const YEARS = Array.from({ length: new Date().getFullYear() - 1984 }, (_, i) =>
   String(new Date().getFullYear() - i)
 )
@@ -168,7 +166,9 @@ function CarHero({ make, model, year, plate, fuel, onClear }: {
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
-export default function NewJobCardPage() {
+export default function NewJobCardPage({ industries, startIndustry, unitId, startCustomerId }: {
+  industries: WorkspaceIndustry[]; startIndustry: string; unitId?: string; startCustomerId?: string
+}) {
   const router = useRouter()
   const [step, setStep]             = useState(1)
   const [submitting, setSubmitting] = useState(false)
@@ -177,9 +177,31 @@ export default function NewJobCardPage() {
   const [customers, setCustomers]     = useState<Customer[]>([])
   const [allVehicles, setAllVehicles] = useState<Vehicle[]>([])
   useEffect(() => {
-    fetch("/api/customers").then(r => r.json()).then(d => setCustomers(Array.isArray(d) ? d : []))
-    fetch("/api/vehicles").then(r => r.json()).then(d => setAllVehicles(Array.isArray(d) ? d : []))
+    Promise.all([
+      fetch("/api/customers").then(r => r.json()).catch(() => []),
+      fetch("/api/vehicles?equipment=1").then(r => r.json()).catch(() => []),
+    ]).then(([cs, vs]: [Customer[], Vehicle[]]) => {
+      const people = Array.isArray(cs) ? cs : [], units = Array.isArray(vs) ? vs : []
+      setCustomers(people); setAllVehicles(units)
+      // Opened from a vehicle, a piece of equipment or a customer: start with it chosen.
+      const unit = unitId ? units.find(u => u.id === unitId || u.assetId === unitId) : undefined
+      if (unit) applyVehicle(unit)
+      const owner = people.find(c => c.id === startCustomerId)
+      if (owner) setSelectedCust(owner)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // ── What the job is for ────────────────────────────────────────────────────
+  const [jobIndustry, setJobIndustry] = useState(startIndustry)
+  /** Cars, motorcycles and bajaj are found by plate and can be registered here; the rest come from the equipment register. */
+  const byPlate = equipmentType(jobIndustry).customerVehicleFlow === true
+  const words = unitWords(jobIndustry)
+  function changeIndustry(key: string) {
+    if (key === jobIndustry) return
+    setJobIndustry(key); setError("")
+    setPlate(""); setExisting(null); setIsNew(false); setMakeSelect(""); setCustomMake(""); setModelSelect(""); setCustomModel(""); setMakeQuery(""); setMileage(""); setCheckin({})
+  }
 
   // ── Vehicle state ──────────────────────────────────────────────────────────
   const [plate, setPlate]              = useState("")
@@ -228,6 +250,9 @@ export default function NewJobCardPage() {
   }, [plate, allVehicles, existingVehicle])
 
   function applyVehicle(found: Vehicle) {
+    // A plate typed under one kind can belong to another: follow the record.
+    setJobIndustry(found.industry)
+    if (found.customerId) setSelectedCust(c => c ?? { id: found.customerId!, name: found.customerName ?? "Owner", phone: found.customerPhone })
     setPlate(found.plate.toUpperCase())
     setExisting(found); setMakeSelect(found.make); setModelSelect(found.model)
     setYear(String(found.year ?? new Date().getFullYear()))
@@ -259,9 +284,9 @@ export default function NewJobCardPage() {
       models[m] ??= new Set()
       if (model?.trim()) models[m].add(model.trim())
     }
-    POPULAR_MAKES.forEach(m => add(m))
-    Object.entries(POPULAR_MODELS).forEach(([m, list]) => list.forEach(x => add(m, x)))
-    allVehicles.forEach(v => add(v.make, v.model))
+    if (jobIndustry === "cars") POPULAR_MAKES.forEach(m => add(m))
+    Object.entries(OTHER_MODELS[jobIndustry] ?? POPULAR_MODELS).forEach(([m, list]) => list.forEach(x => add(m, x)))
+    allVehicles.filter(v => v.industry === jobIndustry).forEach(v => add(v.make, v.model))
     return models
   })()
 
@@ -358,6 +383,14 @@ export default function NewJobCardPage() {
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = "#f9fafb"; ctx.fillRect(0, 0, W, H)
     const cx = W / 2, cy = H / 2
+    if (!isRoadVehicle(jobIndustry) || jobIndustry === "motorcycles") {
+      // No single outline fits every machine: a plain front panel to mark on.
+      ctx.beginPath(); ctx.roundRect(cx - 130, cy - 110, 260, 220, 14)
+      ctx.fillStyle = "#e5e7eb"; ctx.fill(); ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2; ctx.stroke()
+      ctx.fillStyle = "#6b7280"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"
+      ctx.fillText("FRONT", cx, cy - 122); ctx.fillText("Tap to mark damage", cx, H - 8)
+      return
+    }
     ctx.beginPath(); ctx.roundRect(cx - 60, cy - 120, 120, 240, 18)
     ctx.fillStyle = "#e5e7eb"; ctx.fill()
     ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2; ctx.stroke()
@@ -373,7 +406,7 @@ export default function NewJobCardPage() {
     ctx.fillStyle = "#9ca3af"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"
     ctx.fillText("FRONT", cx, cy - 132); ctx.fillText("REAR", cx, cy + 152)
     ctx.fillText("Tap to mark damage", cx, H - 8)
-  }, [])
+  }, [jobIndustry])
 
   const redrawCanvas = useCallback((pinsToShow: DamagePin[]) => {
     const cv = canvasRef.current; if (!cv) return
@@ -429,11 +462,13 @@ export default function NewJobCardPage() {
   // ── Wizard navigation ──────────────────────────────────────────────────────
   function goNext() {
     if (step === 1) {
-      if (!plate.trim())                     { setError("PLATE NUMBER IS REQUIRED");        return }
+      if (!byPlate && !existingVehicle)      { setError(`CHOOSE THE ${words.one.toUpperCase()} FIRST`); return }
+      if (byPlate && !plate.trim())          { setError("PLATE NUMBER IS REQUIRED");        return }
       if (!existingVehicle && !isNewVehicle) { setError("LOOK UP THE PLATE NUMBER FIRST"); return }
       if (isNewVehicle && !effectiveMake.trim()){ setError("SELECT A VEHICLE MAKE");           return }
       if (isNewVehicle && !effectiveModel.trim()){ setError("SELECT A VEHICLE MODEL");          return }
     }
+    if (step === 2 && !selectedCust && !(newCustMode && newCustName.trim())) { setError("CHOOSE THE CUSTOMER, ADD ONE, OR USE WALK-IN"); return }
     setError("")
     setStep(s => Math.min(s + 1, 4))
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -453,11 +488,13 @@ export default function NewJobCardPage() {
     setSubmitting(true); setError("")
 
     try {
-      let customerId: string | null = selectedCust?.id === "walkin" ? null : (selectedCust?.id ?? null)
-      if (newCustMode && newCustName.trim()) {
+      // Every job is billed to someone, so walk-ins share one "Walk-in customer" record.
+      const walkIn = selectedCust?.id === "walkin"
+      let customerId: string | null = walkIn ? customers.find(c => c.name.trim().toLowerCase() === "walk-in customer")?.id ?? null : (selectedCust?.id ?? null)
+      if ((walkIn && !customerId) || (!selectedCust && newCustMode && newCustName.trim())) {
         const cr = await fetch("/api/customers", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: newCustName.trim(), phone: newCustPhone.trim() || null }),
+          body: JSON.stringify(walkIn ? { name: "Walk-in customer" } : { name: newCustName.trim(), phone: newCustPhone.trim() || null }),
         })
         if (cr.ok) {
           const cj = await cr.json()
@@ -471,19 +508,21 @@ export default function NewJobCardPage() {
       }
 
       const normPlate = plate.trim().toUpperCase()
-      let vehicleId: string | null = existingVehicle?.id ?? null
+      let vehicleId: string | null = existingVehicle?.recordId ?? null
+      // Registered equipment with no job yet: the server starts its workshop record.
+      const assetId = existingVehicle && !existingVehicle.recordId ? existingVehicle.id : null
 
-      if (!vehicleId) {
+      if (!vehicleId && !assetId) {
         const vr = await fetch("/api/vehicles", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            plate: normPlate,
+            plate: normPlate, industry: jobIndustry,
             make: canonicalMake(effectiveMake).trim() || undefined,
             model: effectiveModel.trim() || undefined,
             year: year ? Math.round(Number(year)) : null,
             fuelType: fuelType || "Petrol",
             color: color.trim() || null,
-            customerId: customerId || undefined,
+            customerId: (walkIn ? null : customerId) || undefined,
             mileage: mileage ? Math.max(0, Math.round(Number(mileage))) : null,
           }),
         })
@@ -509,23 +548,23 @@ export default function NewJobCardPage() {
         }
       }
 
-      if (!vehicleId) {
+      if (!vehicleId && !assetId) {
         setError("COULD NOT RESOLVE VEHICLE — CHECK PLATE NUMBER AND TRY AGAIN.")
         setSubmitting(false)
         return
       }
 
-      const scratchMap = canvasRef.current?.toDataURL("image/png") ?? null
+      const scratchMap = pins.length > 0 || photoLoaded ? canvasRef.current?.toDataURL("image/png") ?? null : null
       const r = await fetch("/api/jobcards", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          vehicleId, customerId, priority, description,
-          mileageIn:        mileage ? Number(mileage) : null,
+          vehicleId: vehicleId ?? undefined, assetId: assetId ?? undefined, customerId, priority, description,
+          mileageIn:        mileage ? Math.round(Number(mileage)) : null,
           insuranceCompany:  insuranceCompany || null,
           insurancePolicyNo: insurancePolicyNo || null,
           insuranceCover:    insuranceCover || null,
           insuranceExpiry:   insuranceExpiry ? Math.floor(new Date(insuranceExpiry).getTime() / 1000) : null,
-          fuelLevel, checkinItems: JSON.stringify(checkin), scratchMap,
+          fuelLevel: hasFuelGauge(jobIndustry) ? fuelLevel : null, checkinItems: JSON.stringify(checkin), scratchMap,
         }),
       })
       if (r.ok) {
@@ -535,10 +574,11 @@ export default function NewJobCardPage() {
       } else {
         const err = await r.json()
         setError(err.error?.toUpperCase() ?? "FAILED TO CREATE JOB CARD")
+        setSubmitting(false)
       }
+      // On success the button stays locked while the job card opens, so a second tap can't create it twice.
     } catch {
       setError("AN ERROR OCCURRED — PLEASE TRY AGAIN.")
-    } finally {
       setSubmitting(false)
     }
   }
@@ -566,9 +606,9 @@ export default function NewJobCardPage() {
                 <div key={s.id} className={`njw-step${active ? " active" : done ? " done" : ""}`}>
                   {i > 0 && <div className={`njw-connector${done || active ? " filled" : ""}`} />}
                   <div className="njw-step-dot">
-                    {done ? <Check size={16} /> : <s.Icon size={16} />}
+                    {done ? <Check size={16} /> : s.id === 1 ? <UnitIcon industry={jobIndustry} size={16} /> : <s.Icon size={16} />}
                   </div>
-                  <span className="njw-step-lbl">{s.label}</span>
+                  <span className="njw-step-lbl">{s.id === 1 ? words.one.toUpperCase() : s.label}</span>
                 </div>
               )
             })}
@@ -582,12 +622,27 @@ export default function NewJobCardPage() {
               <div className="njw-step-hdr">
                 <span className="njw-step-num">01</span>
                 <div>
-                  <div className="njw-step-title">VEHICLE</div>
-                  <div className="njw-step-sub">Type the plate: registered vehicles appear as you type, new ones are registered here</div>
+                  <div className="njw-step-title">{words.one.toUpperCase()}</div>
+                  <div className="njw-step-sub">{byPlate ? `Type the plate: registered ${words.many} appear as you type, new ones are registered here` : "Find it by serial, site, name or owner"}</div>
                 </div>
               </div>
 
-              <div className="njw-step1-split">
+              <IndustryPicker industries={industries} value={jobIndustry} onChange={changeIndustry} />
+
+              {!byPlate && (
+                <>
+                  <EquipmentPicker key={jobIndustry} industry={jobIndustry} selected={existingVehicle} onSelect={u => { if (u) applyVehicle(u); else { setExisting(null); setPlate(""); setMileage("") } }} />
+                  {existingVehicle && (
+                    <div className="njw-field njw-unit-meter">
+                      <label className="njw-label" htmlFor="njw-meter">{unitMeter(jobIndustry, existingVehicle.meterType).label.toUpperCase()} NOW</label>
+                      <NumberInput id="njw-meter" className="njw-input" inputMode="numeric" value={mileage} onChange={e => setMileage(e.target.value)}
+                        placeholder={existingVehicle.meter != null ? `Last: ${formatMeter(existingVehicle.meter, jobIndustry, existingVehicle.meterType)}` : "Reading on the unit"} />
+                    </div>
+                  )}
+                </>
+              )}
+
+              {byPlate && <div className="njw-step1-split">
                 {/* ── Left: plate (searches as you type) + the vehicle's own fields ── */}
                 <div className="njw-step1-left">
                   <div className="njw-field" style={{ marginBottom: 0 }}>
@@ -605,7 +660,7 @@ export default function NewJobCardPage() {
                         </button>
                       </div>
                       {!existingVehicle && !isNewVehicle && (plateHits.length > 0 || plateSearching) && (
-                        <ul id="njw-plate-hits" className="njw-plate-hits" role="listbox" aria-label="Registered vehicles">
+                        <ul id="njw-plate-hits" className="njw-plate-hits" role="listbox" aria-label={`Registered ${words.many}`}>
                           {plateHits.map(v => (
                             <li key={v.id} role="option" aria-selected={false}>
                               <button type="button" className="njw-plate-hit" onClick={() => applyVehicle(v)}>
@@ -614,7 +669,7 @@ export default function NewJobCardPage() {
                               </button>
                             </li>
                           ))}
-                          {plateSearching && plateHits.length === 0 && <li className="njw-plate-hit-note">Searching registered vehicles…</li>}
+                          {plateSearching && plateHits.length === 0 && <li className="njw-plate-hit-note">Searching registered {words.many}…</li>}
                         </ul>
                       )}
                     </div>
@@ -626,7 +681,7 @@ export default function NewJobCardPage() {
                     <div className="njw-lookup-guide-title">What Lookup checks</div>
                     <ul>
                       <li><strong>Garage Vehicle Registry</strong> — matches registered plates as you type, then loads make, model &amp; fuel type.</li>
-                      <li><strong>Service &amp; Mileage History</strong> — pre-fills last recorded odometer reading.</li>
+                      <li><strong>Service &amp; Mileage History</strong> — shows the last recorded odometer reading.</li>
                       <li><strong>TIRAMIS Cover Check</strong> — detects active motor policy details if available.</li>
                     </ul>
                   </div>
@@ -636,7 +691,7 @@ export default function NewJobCardPage() {
                     <div className="njw-field">
                       <label className="njw-label" htmlFor="njw-mileage-ex">MILEAGE IN (KM)</label>
                       <NumberInput id="njw-mileage-ex" className="njw-input" inputMode="numeric" value={mileage}
-                        onChange={e => setMileage(e.target.value)} placeholder="85000" />
+                        onChange={e => setMileage(e.target.value)} placeholder={existingVehicle.meter != null ? `Last: ${existingVehicle.meter.toLocaleString("en-GB")}` : "85000"} />
                     </div>
                   )}
 
@@ -697,21 +752,30 @@ export default function NewJobCardPage() {
                   <div className="njw-lookup-head">
                     <span className="njw-label" style={{ margin: 0 }}>{isNewVehicle && !existingVehicle ? "FIND MAKE & MODEL" : "LOOKUP RESULTS"}</span>
                     <span className={`g-badge ${existingVehicle ? "g-badge-blue" : isNewVehicle ? "g-badge-yellow" : "g-badge-gray"}`}>
-                      {existingVehicle ? "Vehicle Found" : isNewVehicle ? `New · ${plate}` : "Waiting for Plate"}
+                      {existingVehicle ? "Found" : isNewVehicle ? `New · ${plate}` : "Waiting for Plate"}
                     </span>
                   </div>
 
                   {!existingVehicle && !isNewVehicle && (
                     <div className="njw-lookup-empty">
                       <div className="njw-lookup-empty-ic" aria-hidden="true">
-                        <Car size={28} />
+                        <UnitIcon industry={jobIndustry} size={28} />
                       </div>
-                      <strong>Ready to look up a vehicle</strong>
+                      <strong>Ready to look up {withArticle(words.one)}</strong>
                       <p>Start typing a plate on the left (e.g. <span className="g-mono">T 482 DQR</span>): registered vehicles appear as you type. Press <strong>LOOKUP</strong> to register a new one.</p>
                     </div>
                   )}
 
-                  {existingVehicle && (
+                  {existingVehicle && jobIndustry !== "cars" && (
+                    <div className="njw-unit">
+                      <div className="njw-unit-art"><UnitArt industry={jobIndustry} large /></div>
+                      <div className="njw-unit-head">
+                        <div><strong>{[existingVehicle.make, existingVehicle.model].filter(Boolean).join(" ") || plate}</strong><span>{[plate, existingVehicle.year, existingVehicle.customerName].filter(Boolean).join(" · ")}</span></div>
+                        <button type="button" className="njw-make-change" onClick={() => { setExisting(null); setPlate("") }}>Change</button>
+                      </div>
+                    </div>
+                  )}
+                  {existingVehicle && jobIndustry === "cars" && (
                     <CarHero
                       make={existingVehicle.make}
                       model={existingVehicle.model}
@@ -726,7 +790,8 @@ export default function NewJobCardPage() {
                     const make = canonicalMake(effectiveMake)
                     const q = makeQuery.trim().toLowerCase()
                     const tokens = q.split(/\s+/).filter(Boolean)
-                    const allMakes = [...POPULAR_MAKES, ...Object.keys(catalogue).filter(m => !POPULAR_MAKES.includes(m)).sort()]
+                    const common = jobIndustry === "cars" ? POPULAR_MAKES : []
+                    const allMakes = [...common, ...Object.keys(catalogue).filter(m => !common.includes(m)).sort()]
                     const pairs = Object.entries(catalogue).flatMap(([mk, set]) => [...set].map(md => ({ make: mk, model: md })))
                     const makeHits = q ? allMakes.filter(m => m.toLowerCase().includes(q)) : []
                     const pairHits = q ? pairs.filter(p => tokens.every(t => `${p.make} ${p.model}`.toLowerCase().includes(t))).slice(0, 12) : []
@@ -734,7 +799,7 @@ export default function NewJobCardPage() {
                     const shownMakes = showAllMakes ? allMakes : allMakes.slice(0, TOP_MAKES)
                     return (
                       <>
-                        {make && effectiveModel && (
+                        {make && effectiveModel && jobIndustry === "cars" && (
                           <div className="njw-finder-hero">
                             <CarHero make={make} model={effectiveModel} year={Number(year)} fuel={fuelType} />
                           </div>
@@ -742,7 +807,7 @@ export default function NewJobCardPage() {
 
                         <input id="njw-make-search" className="njw-input njw-make-search" type="search" aria-label="Find make or model"
                           value={makeQuery} onChange={e => setMakeQuery(e.target.value)} autoComplete="off"
-                          placeholder="Search make or model, e.g. Corolla, BYD Atto 3…" />
+                          placeholder={`Search make or model, e.g. ${jobIndustry === "cars" ? "Corolla, BYD Atto 3" : jobIndustry === "bajaj" ? "RE, King" : "Boxer, HLX"}…`} />
 
                         {q ? (
                           makeHits.length + pairHits.length === 0 ? (
@@ -783,7 +848,7 @@ export default function NewJobCardPage() {
                             <button type="button" className="njw-make-change" onClick={() => pickMake("")}>All makes</button>
                           </div>
                         ) : (
-                          <div className="njw-make-chips" role="group" aria-label="Vehicle make">
+                          <div className="njw-make-chips" role="group" aria-label="Make">
                             {shownMakes.map(m => (
                               <button key={m} type="button" className="njw-make-chip" onClick={() => pickMake(m)}>
                                 <MakeLogo make={m} /><span className="njw-make-name">{m}</span>
@@ -805,7 +870,7 @@ export default function NewJobCardPage() {
                     )
                   })()}
                 </div>{/* /njw-step1-right */}
-              </div>{/* /njw-step1-split */}
+              </div>}{/* /njw-step1-split */}
             </div>
           )}
 
@@ -883,7 +948,7 @@ export default function NewJobCardPage() {
                     </button>
                     <button type="button" className="njw-cust-action-btn walkin"
                       onClick={() => setSelectedCust({ id: "walkin", name: "Walk-in", phone: null })}>
-                      WALK-IN (NO RECORD)
+                      WALK-IN CUSTOMER
                     </button>
                   </div>
                 </div>
@@ -923,9 +988,10 @@ export default function NewJobCardPage() {
                 <label className="njw-label" htmlFor="njw-desc">CUSTOMER COMPLAINT</label>
                 <textarea id="njw-desc" className="njw-textarea" rows={4} value={description}
                   onChange={e => setDescription(e.target.value)}
-                  placeholder="E.G. ENGINE NOISE ON STARTUP, BRAKES FEEL SOFT, OIL CHANGE DUE…" />
+                  placeholder={complaintExample(jobIndustry)} />
               </div>
 
+              {isRoadVehicle(jobIndustry) && <>
               <div className="njw-tiramis-bar">
                 <div className="njw-tiramis-info">
                   <ShieldCheck size={17} />
@@ -998,6 +1064,7 @@ export default function NewJobCardPage() {
                     onChange={e => setInsExpiry(e.target.value)} />
                 </div>
               </div>
+              </>}
             </div>
           )}
 
@@ -1010,7 +1077,7 @@ export default function NewJobCardPage() {
                 <span className="njw-step-num">04</span>
                 <div>
                   <div className="njw-step-title">CONDITION</div>
-                  <div className="njw-step-sub">Document vehicle condition, fuel level and checklist</div>
+                  <div className="njw-step-sub">{hasFuelGauge(jobIndustry) ? "Record its condition, fuel level and checklist" : "Record its condition and checklist"}</div>
                 </div>
               </div>
 
@@ -1029,8 +1096,8 @@ export default function NewJobCardPage() {
 
               {condMode === "photo" && !photoLoaded && (
                 <div className="njw-photo-drop">
-                  <Car size={52} className="njw-photo-icon" />
-                  <div className="njw-photo-title">PHOTOGRAPH THE VEHICLE</div>
+                  <span className="njw-photo-icon"><UnitIcon industry={jobIndustry} size={52} /></span>
+                  <div className="njw-photo-title">PHOTOGRAPH THE {words.one.toUpperCase()}</div>
                   <p className="njw-photo-sub">Take or upload a photo, then tap to mark damage points.</p>
                   <div className="njw-photo-btns">
                     <button type="button" className="njw-photo-btn primary"
@@ -1103,7 +1170,7 @@ export default function NewJobCardPage() {
               </div>
 
               {/* Fuel level */}
-              <div className="njw-field">
+              {hasFuelGauge(jobIndustry) && <div className="njw-field">
                 <div className="njw-fuel-hdr">
                   <label className="njw-label njw-label-inline">FUEL LEVEL</label>
                   <span className="njw-fuel-val">{fuelLevel}%</span>
@@ -1120,18 +1187,18 @@ export default function NewJobCardPage() {
                 <div className="njw-fuel-markers">
                   <span>E</span><span>¼</span><span>½</span><span>¾</span><span>F</span>
                 </div>
-              </div>
+              </div>}
 
               {/* Check-in */}
               <div className="njw-field">
                 <div className="njw-checkin-hdr">
-                  <label className="njw-label njw-label-inline">VEHICLE CHECK-IN</label>
+                  <label className="njw-label njw-label-inline">{words.one.toUpperCase()} CHECK-IN</label>
                   <span className="njw-checkin-count">
-                    {Object.values(checkin).filter(Boolean).length} / {CHECKIN_ITEMS.length}
+                    {Object.values(checkin).filter(Boolean).length} / {checkinItems(jobIndustry).length}
                   </span>
                 </div>
                 <div className="njw-checkin-grid">
-                  {CHECKIN_ITEMS.map(item => {
+                  {checkinItems(jobIndustry).map(item => {
                     const on = checkin[item] ?? false
                     return (
                       <label key={item} className={`njw-check-item${on ? " on" : ""}`}>

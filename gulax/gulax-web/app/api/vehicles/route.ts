@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server"
 import { errorResponse } from "@/lib/hudumika/client"
-import { listVehicles, createVehicle, type VehicleInput } from "@/lib/data/vehicles"
+import { listUnits, listVehicles, createVehicle, type VehicleInput } from "@/lib/data/vehicles"
 
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url)
-    return NextResponse.json(await listVehicles({ q: url.searchParams.get("q") ?? undefined, customerId: url.searchParams.get("customerId") ?? undefined }))
+    const get = (k: string) => url.searchParams.get(k) || undefined
+    const opts = { q: get("q"), customerId: get("customerId"), industry: get("industry") }
+    // equipment=1 adds registered equipment (aircons, generators, boats…) that has had no job yet.
+    return NextResponse.json(await (get("equipment") ? listUnits(opts) : listVehicles(opts)))
   } catch (e) { return errorResponse(e) }
 }
 

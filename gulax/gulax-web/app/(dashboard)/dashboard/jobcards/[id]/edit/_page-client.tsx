@@ -8,7 +8,6 @@ import Link from "next/link"
 import {
   AlertCircle,
   ArrowLeft,
-  Car,
   CheckSquare,
   ClipboardCheck,
   MapPin,
@@ -21,6 +20,8 @@ import { useCurrency } from "@/lib/currency-context"
 import { formatCurrency } from "@/lib/utils"
 import { NEXT_STAGES, STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-status"
 import { NumberInput } from "@/components/ui/number-input"
+import { UnitIcon } from "@/components/industry/unit-art"
+import { checkinItems, hasFuelGauge, isRoadVehicle, unitMeter, unitWords } from "@/lib/units"
 import "./edit-jobcard.css"
 
 type JobCard = {
@@ -34,7 +35,7 @@ type JobCard = {
   fuelLevel: number | null; inspection: string | null
   assignedToId: string | null
 }
-type Vehicle = { id: string; plate: string; make: string; model: string; year: number | null; fuelType: string | null }
+type Vehicle = { id: string; plate: string; make: string; model: string; year: number | null; fuelType: string | null; industry: string; meterType: string | null; assetName: string | null; site: string | null }
 type Customer = { id: string; name: string; phone: string | null }
 type DamagePin = { id: number; x: number; y: number; type: string; note: string }
 
@@ -101,13 +102,6 @@ const PRIORITY_OPTIONS = [
   { value: "normal", label: "Normal" },
   { value: "high", label: "High" },
   { value: "urgent", label: "Urgent" },
-]
-
-const CHECKIN_ITEMS = [
-  "Spare Tyre", "Jack & Spanner", "Vehicle Documents", "Fire Extinguisher",
-  "First Aid Kit", "Car Radio/Stereo", "Floor Mats", "Wheel Covers",
-  "All Tyres Good", "Windscreen Intact", "All Lights Work", "Wipers Working",
-  "AC Functional", "Seat Belts OK", "Dashboard Lights OK", "Mirrors Intact",
 ]
 
 function ModalShell({
@@ -423,7 +417,7 @@ function DamageMapModal({
 
   return (
     <ModalShell
-      title="Damage Map & Vehicle Photo"
+      title="Damage map & photo"
       wide
       onClose={onClose}
       footer={
@@ -480,7 +474,7 @@ function DamageMapModal({
               ref={photoInputRef}
               type="file"
               accept="image/*"
-              aria-label="Upload vehicle photo"
+              aria-label="Upload a photo"
               hidden
               onChange={e => {
                 const f = e.target.files?.[0]
@@ -504,7 +498,7 @@ function DamageMapModal({
           <div className="jec-tool-tile" style={{ display: "block" }}>
             <div className="jec-label" style={{ marginBottom: 4 }}>Markers recorded ({localPins.length})</div>
             {localPins.length === 0 ? (
-              <p className="jec-card-hint" style={{ margin: 0 }}>Click or tap anywhere on the vehicle diagram or photo to drop numbered damage pins.</p>
+              <p className="jec-card-hint" style={{ margin: 0 }}>Click or tap anywhere on the diagram or photo to drop numbered damage pins.</p>
             ) : (
               <div className="jec-tool-chips">
                 {localPins.map(p => (
@@ -580,7 +574,7 @@ export default function EditJobCardPage() {
         setFuelLevel(j.fuelLevel ?? 50)
         setScratchMap(j.scratchMap ?? null)
         setPhotoLoaded(Boolean(j.scratchMap))
-        try { setCheckin(JSON.parse(j.checkinItems ?? "{}")) } catch { /* ignore */ }
+        try { setCheckin(Object.fromEntries(Object.entries(JSON.parse(j.checkinItems ?? "{}") as Record<string, boolean>).map(([k, on]) => [k.toUpperCase(), on]))) } catch { /* ignore */ }
         try { if (j.inspection) setInspection({ ...defaultInspection(), ...JSON.parse(j.inspection) }) } catch { /* ignore */ }
         setLoading(false)
       })
@@ -588,7 +582,9 @@ export default function EditJobCardPage() {
     return () => { live = false }
   }, [id])
 
-  const checkedList = useMemo(() => CHECKIN_ITEMS.filter(k => checkin[k]), [checkin])
+  const industry = vehicle?.industry ?? "cars", words = unitWords(industry), road = isRoadVehicle(industry), meter = unitMeter(industry, vehicle?.meterType)
+  const CHECKIN_ITEMS = checkinItems(industry)
+  const checkedList = CHECKIN_ITEMS.filter(k => checkin[k])
 
   const mpiCounts = useMemo(() => {
     let ok = 0, attn = 0, crit = 0
@@ -628,9 +624,9 @@ export default function EditJobCardPage() {
         insuranceExpiry: insuranceExpiry ? Math.floor(new Date(insuranceExpiry).getTime() / 1000) : null,
         nextServiceDate: nextServiceDate || null,
         nextServiceKm: nextServiceKm ? Number(nextServiceKm) : null,
-        fuelLevel,
+        ...(hasFuelGauge(industry) ? { fuelLevel } : {}),
         checkinItems: JSON.stringify(checkin),
-        inspection: JSON.stringify(inspection),
+        ...(road ? { inspection: JSON.stringify(inspection) } : {}),
         scratchMap,
       }),
     })
@@ -673,16 +669,16 @@ export default function EditJobCardPage() {
           <section className="g-card jec-summary-card" aria-label="Job card context and fuel level">
             <div className="jec-summary-grid">
               <div className="jec-stat-cell">
-                <span className="jec-stat-label">Vehicle</span>
+                <span className="jec-stat-label">{words.One}</span>
                 <span className="jec-stat-val">
                   {vehicle ? (
                     <Link href={`/dashboard/vehicles/${vehicle.id}`} className="jec-link">
-                      {vehicle.plate} · {vehicle.make} {vehicle.model}
+                      {vehicle.plate} · {[vehicle.make, vehicle.model].filter(Boolean).join(" ") || vehicle.assetName}
                     </Link>
                   ) : "—"}
                 </span>
                 <span className="jec-stat-sub">
-                  {vehicle?.year ? `${vehicle.year} · ` : ""}{vehicle?.fuelType ?? "Fleet unit"}
+                  {vehicle?.year ? `${vehicle.year} · ` : ""}{road ? vehicle?.fuelType ?? "—" : vehicle?.site ?? ""}
                 </span>
               </div>
 
@@ -706,7 +702,7 @@ export default function EditJobCardPage() {
                 <span className="jec-stat-sub">Calculated from work items</span>
               </div>
 
-              <div className="jec-stat-cell">
+              {hasFuelGauge(industry) && <div className="jec-stat-cell">
                 <div className="jec-stat-label">
                   <span>Fuel at check-in</span>
                   <strong style={{ color: "var(--g-text)" }}>{fuelLevel}%</strong>
@@ -727,7 +723,7 @@ export default function EditJobCardPage() {
                   <span>F</span>
                 </div>
                 <span className="jec-stat-sub">Recorded on intake</span>
-              </div>
+              </div>}
             </div>
           </section>
 
@@ -736,8 +732,8 @@ export default function EditJobCardPage() {
             {/* Left: Work Scope, Readings & Insurance */}
             <section className="g-card jec-form-card" aria-label="Job card scope and readings">
               <div className="jec-card-bar">
-                <h2 className="jec-card-title">Work Scope &amp; Vehicle Readings</h2>
-                <span className="jec-card-hint">Stage, complaint, diagnosis, mileage &amp; insurance</span>
+                <h2 className="jec-card-title">Work Scope &amp; Readings</h2>
+                <span className="jec-card-hint">Stage, complaint, diagnosis and {meter.label.toLowerCase()}</span>
               </div>
 
               <div className="jec-form-body">
@@ -781,11 +777,11 @@ export default function EditJobCardPage() {
 
                 <div className="jec-row-4">
                   <div className="jec-field">
-                    <label className="jec-label" htmlFor="edit-mi">Mileage In (km)</label>
-                    <NumberInput id="edit-mi" className="g-input" value={mileageIn} onChange={e => setMileageIn(e.target.value)} placeholder="85 000" />
+                    <label className="jec-label" htmlFor="edit-mi">{meter.label} in ({meter.short})</label>
+                    <NumberInput id="edit-mi" className="g-input" value={mileageIn} onChange={e => setMileageIn(e.target.value)} placeholder={meter.unit === "km" ? "85 000" : "1 250"} />
                   </div>
                   <div className="jec-field">
-                    <label className="jec-label" htmlFor="edit-mo">Mileage Out (km)</label>
+                    <label className="jec-label" htmlFor="edit-mo">{meter.label} out ({meter.short})</label>
                     <NumberInput id="edit-mo" className="g-input" value={mileageOut} onChange={e => setMileageOut(e.target.value)} placeholder="—" />
                   </div>
                   <div className="jec-field">
@@ -793,12 +789,12 @@ export default function EditJobCardPage() {
                     <input id="edit-next-date" type="date" className="g-input" value={nextServiceDate} onChange={e => setNextDate(e.target.value)} />
                   </div>
                   <div className="jec-field">
-                    <label className="jec-label" htmlFor="edit-next-km">Next Service (km)</label>
-                    <NumberInput id="edit-next-km" min={0} className="g-input" value={nextServiceKm} onChange={e => setNextKm(e.target.value)} placeholder="e.g. 95 000" />
+                    <label className="jec-label" htmlFor="edit-next-km">Next service ({meter.short})</label>
+                    <NumberInput id="edit-next-km" min={0} className="g-input" value={nextServiceKm} onChange={e => setNextKm(e.target.value)} placeholder={meter.unit === "km" ? "e.g. 95 000" : "e.g. 1 500"} />
                   </div>
                 </div>
 
-                <div className="jec-row-2">
+                {road && <div className="jec-row-2">
                   <div className="jec-field">
                     <label className="jec-label" htmlFor="edit-ins-co">Insurance Company</label>
                     <input id="edit-ins-co" className="g-input" value={insuranceCompany} onChange={e => setInsCo(e.target.value)} placeholder="e.g. Jubilee Insurance" />
@@ -807,7 +803,7 @@ export default function EditJobCardPage() {
                     <label className="jec-label" htmlFor="edit-ins-exp">Insurance Expiry</label>
                     <input id="edit-ins-exp" type="date" className="g-input" value={insuranceExpiry} onChange={e => setInsExp(e.target.value)} />
                   </div>
-                </div>
+                </div>}
               </div>
             </section>
 
@@ -823,12 +819,12 @@ export default function EditJobCardPage() {
                 <div className="jec-tool-tile">
                   <div className="jec-tool-main">
                     <div className="jec-tool-head">
-                      <span className="jec-tool-title"><CheckSquare size={15} /> Vehicle Check-in</span>
+                      <span className="jec-tool-title"><CheckSquare size={15} /> Check-in</span>
                       <span className="g-badge g-badge-blue">{checkedList.length} / {CHECKIN_ITEMS.length}</span>
                     </div>
                     <p className="jec-tool-desc">
                       {checkedList.length === 0
-                        ? "Spare tyre, jack, documents, extinguisher & interior accessories."
+                        ? "What came with it and its state on arrival."
                         : checkedList.slice(0, 3).join(" · ") + (checkedList.length > 3 ? ` +${checkedList.length - 3} more` : "")}
                     </p>
                   </div>
@@ -837,8 +833,8 @@ export default function EditJobCardPage() {
                   </button>
                 </div>
 
-                {/* 2. Multi-Point Inspection */}
-                <div className="jec-tool-tile">
+                {/* 2. Multi-Point Inspection: under-hood, tyres and brakes, so road vehicles only */}
+                {road && <div className="jec-tool-tile">
                   <div className="jec-tool-main">
                     <div className="jec-tool-head">
                       <span className="jec-tool-title"><ClipboardCheck size={15} /> Multi-Point Inspection</span>
@@ -852,7 +848,7 @@ export default function EditJobCardPage() {
                   <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setPopup("inspection")}>
                     Inspect
                   </button>
-                </div>
+                </div>}
 
                 {/* 3. Damage Map */}
                 <div className="jec-tool-tile">
@@ -860,7 +856,7 @@ export default function EditJobCardPage() {
                     {scratchMap
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={scratchMap} alt="Damage map preview" />
-                      : <Car size={20} style={{ color: "var(--g-text-muted)" }} />}
+                      : <span style={{ color: "var(--g-text-muted)" }}><UnitIcon industry={industry} size={20} /></span>}
                   </div>
                   <div className="jec-tool-main">
                     <div className="jec-tool-head">
@@ -868,7 +864,7 @@ export default function EditJobCardPage() {
                       {pins.length > 0 && <span className="g-badge g-badge-orange">{pins.length} pins</span>}
                     </div>
                     <p className="jec-tool-desc">
-                      {photoLoaded ? "Custom vehicle photo & pins attached" : "Mark dents, scratches or upload intake photo."}
+                      {photoLoaded ? "Photo and damage marks attached" : "Mark dents, scratches or upload intake photo."}
                     </p>
                   </div>
                   <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setPopup("damage")}>
@@ -899,7 +895,7 @@ export default function EditJobCardPage() {
 
       {popup === "checkin" && (
         <ModalShell
-          title={`Vehicle Check-in Items (${checkedList.length}/${CHECKIN_ITEMS.length})`}
+          title={`Check-in items (${checkedList.length}/${CHECKIN_ITEMS.length})`}
           wide
           onClose={() => setPopup(null)}
           footer={

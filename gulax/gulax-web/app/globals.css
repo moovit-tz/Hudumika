@@ -32,6 +32,15 @@
   --g-text-muted:  #8b8fa8;
 }
 [data-theme="dark"] .g-header { border-bottom-color: rgba(255,255,255,0.06); }
+/* Dark-mode image harmony across all work-area illustrations & studio product photos */
+[data-theme="dark"] img[src*="/work-areas/"] {
+  filter: brightness(0.92) contrast(1.04) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.45));
+}
+[data-theme="dark"] img[src*="/images/products/"],
+[data-theme="dark"] img[src*="/uploads/product-"] {
+  filter: brightness(0.88) contrast(1.05);
+  border-radius: 10px;
+}
 [data-theme="dark"] .g-input,
 [data-theme="dark"] .g-select,
 [data-theme="dark"] .g-textarea {

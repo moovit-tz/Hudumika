@@ -413,6 +413,11 @@
   color: var(--g-text);
 }
 
+.gmsc-stage-id { min-width: 0; }
+.gmsc-stage-name { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; min-height: 32px; }
+.gmsc-stage-plate { white-space: nowrap; }
+.gmsc-hero-stage > svg { flex: 1 1 0; min-height: 0; width: min(86%, 640px) !important; height: auto !important; max-height: 260px; margin: auto 0; }
+
 .gmsc-stage-sub {
   margin: 4px 0 0;
   font-size: 13px;
@@ -452,23 +457,26 @@
 .gmsc-hero-stage {
   position: relative;
   flex: 1;
+  /* Takes whatever height the rest of the panel leaves. */
   min-height: 120px;
-  max-height: 220px;
   border-radius: 16px;
   background: var(--gmsc-well);
   border: 1px solid var(--g-border);
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 14px;
   overflow: hidden;
 }
 
 .gmsc-callout {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
-  max-width: 245px;
-  padding: 10px 12px;
+  /* Sits under the car, never over it. */
+  flex: none;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 8px 12px;
   border-radius: 12px;
   background: var(--gmsc-card);
   border: 1px solid var(--g-border);
@@ -480,6 +488,9 @@
   font-weight: 700;
   color: var(--g-text);
   margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gmsc-callout-sub {
@@ -531,11 +542,12 @@
 }
 
 .gmsc-spec-item span {
-  color: var(--g-text-muted);
-  font-weight: 500;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.3;
 }
 
 .gmsc-subhead {
@@ -555,44 +567,58 @@
   text-decoration: none;
 }
 
-.gmsc-mini-table {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.gmsc-mini-row {
+/* Service cards of the selected vehicle: fixed columns, so stage, date and
+   amount line up from row to row. */
+.gmsc-stage-card { container-type: inline-size; }
+.gmsc-stage-history { flex: none; }
+.gmsc-sc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.gmsc-sc-heading { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--g-text); }
+.gmsc-sc-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--gmsc-well); color: var(--g-text-muted); font-size: 11.5px; line-height: 18px; text-align: center; }
+.gmsc-sc-tools { display: flex; align-items: center; gap: 6px; }
+.gmsc-sc-all { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; white-space: nowrap; }
+.gmsc-sc-table { display: grid; gap: 6px; }
+.gmsc-sc-cols, .gmsc-sc-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 118px 76px 112px;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: 10px;
-  text-decoration: none;
-  color: inherit;
-  font-size: 12.5px;
-  transition: background 0.12s ease;
+  gap: 12px;
+  padding: 0 14px;
+}
+.gmsc-sc-cols { padding-top: 4px; font-size: 11.5px; color: var(--g-text-muted); }
+.gmsc-sc-cols > :last-child, .gmsc-sc-amount { text-align: right; }
+.gmsc-sc-row { position: relative; min-height: 50px; border-radius: 12px; background: var(--gmsc-well); transition: background 0.12s ease; }
+.gmsc-sc-row:hover { background: color-mix(in srgb, var(--g-text) 9%, var(--g-glass-fill)); }
+.gmsc-sc-job { min-width: 0; display: grid; gap: 1px; }
+.gmsc-sc-title { font-size: 13px; font-weight: 700; color: var(--g-text); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The whole row opens the job card; the person and invoice links sit above it. */
+.gmsc-sc-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.gmsc-sc-title:focus-visible { outline: none; }
+.gmsc-sc-row:has(.gmsc-sc-title:focus-visible) { box-shadow: 0 0 0 2px var(--gmsc-accent); }
+.gmsc-sc-over { position: relative; z-index: 1; }
+.gmsc-sc-sub { font-size: 11.5px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gmsc-sc-stage { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--g-text); white-space: nowrap; }
+.gmsc-sc-stage::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--g-text-muted); }
+.gmsc-sc-stage:is([data-stage="diagnosing"], [data-stage="in_progress"], [data-stage="quality_check"])::before { background: var(--gmsc-accent); }
+.gmsc-sc-stage[data-stage="awaiting_parts"]::before { background: #f59e0b; }
+.gmsc-sc-stage:is([data-stage="ready"], [data-stage="delivered"])::before { background: var(--g-text); }
+.gmsc-sc-date { font-size: 12px; color: var(--g-text-muted); white-space: nowrap; }
+.gmsc-sc-amount { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gmsc-sc-amount.is-none { font-size: 12px; font-weight: 500; color: var(--g-text-muted); }
+.gmsc-sc-empty { display: flex; align-items: center; gap: 10px; min-height: 50px; margin-top: 6px; padding: 0 14px; border-radius: 12px; background: var(--gmsc-well); color: var(--g-text-muted); font-size: 12.5px; }
+
+/* Narrow panel: stage and date move under the job, the amount stays on the right. */
+@container (max-width: 520px) {
+  .gmsc-callout { display: none; } /* the list below already shows this job */
+  .gmsc-sc-cols { display: none; }
+  .gmsc-sc-table { margin-top: 6px; }
+  .gmsc-sc-row { grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 12px; }
+  .gmsc-sc-job { grid-row: 1 / span 2; }
+  .gmsc-sc-amount { grid-column: 2; grid-row: 1; }
+  .gmsc-sc-stage { grid-column: 2; grid-row: 2; justify-self: end; font-size: 11.5px; }
+  .gmsc-sc-date { display: none; }
 }
 
-.gmsc-mini-row:hover {
-  background: var(--gmsc-well);
-}
-
-.gmsc-mini-row-title {
-  font-weight: 600;
-  color: var(--g-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.gmsc-mini-row-sub {
-  font-size: 12px;
-  color: var(--g-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+@container (max-width: 330px) { .gmsc-stage-actions .gmsc-status-pill { display: none; } }
 
 /* ── Column 3: Operations & ABOS Control Tower ────────────────────────────── */
 .gmsc-right-col {
@@ -831,7 +857,6 @@ html[data-theme="dark"] .gmsc-alert-badge.is-hot { color: #f87171; }
 
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 .gmsc-mode-btn:is(.is-phone, .is-narrow) { display: none; }
-.gmsc-mini-row-title { display: block; }
 @media (max-width: 1180px) {
   /* One screen: two columns, and the week's figures behind their own tab. */
   .g-layout:has(.gmsc-shell) { height: 100dvh; min-height: 0 !important; overflow: hidden; }
@@ -840,7 +865,6 @@ html[data-theme="dark"] .gmsc-alert-badge.is-hot { color: #f87171; }
   .gmsc-grid { flex: 1; min-height: 0; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .gmsc-grid > * { min-height: 0; overflow: hidden; }
   .gmsc-cctv-card { flex: 1; min-height: 0; overflow: auto; }
-  .gmsc-hero-stage { max-height: none; }
   .gmsc-shell:not([data-view="week"]) .gmsc-right-col, .gmsc-shell[data-view="week"] :is(.gmsc-fleet-card, .gmsc-stage-card) { display: none; }
   .gmsc-right-col { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); }
   .gmsc-ops-card { grid-column: 1 / -1; }

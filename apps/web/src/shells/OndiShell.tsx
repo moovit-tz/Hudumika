@@ -36,7 +36,6 @@ import { OndiPolicies } from '../pages/OndiPolicies.js';
 import { OndiIntegrations } from '../pages/OndiIntegrations.js';
 import { OndiBusinessVerification } from '../pages/OndiBusinessVerification.js';
 import { OndiItAdmin } from '../pages/OndiItAdmin.js';
-import { OndiAuthorize } from '../pages/OndiAuthorize.js';
 import { OndiSamlAuthorize } from '../pages/OndiSamlAuthorize.js';
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN'] as const;
@@ -321,7 +320,6 @@ export function OndiShell() {
                 {/* Moved to NexusHR — grouping staff (static or rule-based)
                     is a people-management task, not an identity/access one. */}
                 <Route path="groups" element={<Navigate to="/nexushr/groups" replace />} />
-                <Route path="authorize" element={<OndiAuthorize />} />
                 <Route path="saml/idp/authorize" element={<OndiSamlAuthorize />} />
                 <Route path="sso" element={<RequireRoles roles={[...ADMIN_ROLES]} permissions={['sso_providers.manage']}><OndiSSO /></RequireRoles>} />
                 <Route path="it-admin" element={<RequireRoles roles={[...ADMIN_ROLES]}><OndiItAdmin /></RequireRoles>} />

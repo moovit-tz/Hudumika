@@ -30,6 +30,6 @@ export type HireDetail = {
   charges: { lines: HireLine[]; damage: { id: string; description: string; amount: string | number; decision: "charge" | "waive"; reason: string | null }[]; total: number | null } | { error: string } | null
 }
 
-export const listHireRates = (assetId?: string) => hudumika.get<{ rates: HireRate[] }>("/v1/gulax/hire/rates", { asset_id: assetId }).then(r => r.rates)
-export const listHireContracts = (status?: string) => hudumika.get<{ contracts: HireContractRow[] }>("/v1/gulax/hire/contracts", { status }).then(r => r.contracts)
+export const listHireRates = (assetId?: string, industry?: string) => hudumika.get<{ rates: HireRate[] }>("/v1/gulax/hire/rates", { asset_id: assetId, industry }).then(r => r.rates)
+export const listHireContracts = (status?: string, industry?: string) => hudumika.get<{ contracts: HireContractRow[] }>("/v1/gulax/hire/contracts", { status, industry }).then(r => r.contracts)
 export const getHireContract = (id: string) => hudumika.get<HireDetail>(`/v1/gulax/hire/contracts/${id}`)

@@ -5,8 +5,14 @@ import Link from "next/link"
 import { Car, Plus, Wrench, AlertTriangle, Clock, Package, MapPin, ChevronDown, ChevronLeft, ChevronRight, Search, Gauge, Fuel, Settings, Video, ArrowUpRight, ShieldAlert, Calendar, Droplets, BarChart3 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { CctvRail } from "./_cctv-rail"
+import { STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-status"
 import { useModules } from "@/lib/module-context"
 import { AddonButton, AddonSwitch } from "@/components/yard-addon/yard-addon"
+import { IndustrySelect, IndustryTag } from "@/components/industry/industry-select"
+import { UnitArt, UnitIcon } from "@/components/industry/unit-art"
+import { useIndustry } from "@/lib/industry-context"
+import { equipmentType, formatSpec } from "@/lib/equipment-types"
+import { formatMeter, isRoadVehicle, unitMeter } from "@/lib/units"
 import "./gms-cockpit.css"
 
 type Location = { id: string; name: string; isDefault: boolean; address: string | null }
@@ -17,14 +23,16 @@ type Stats = {
 type ChartPoint = { date: string; label: string; revenue: number; jobs: number; intake: number }
 type CockpitVehicle = {
   id: string; customerId: string | null; plate: string; make: string; model: string; year: number | null; color: string | null
-  fuelType: string; engineSize: string | null; mileage: number | null; vin: string | null
+  fuelType: string; engineSize: string | null; vin: string | null
+  industry: string; name: string | null; site: string | null; meterType: string | null; meter: number | null; specs: Record<string, unknown>
+  href: string; newJobHref: string
   customerName: string | null; jobCount: number; lastServiceSec: number | null; activeJobStatus: string | null
 }
 type CockpitJob = {
   id: string; number: string; vehicleId: string; customerId: string | null; status: string; stage: string; priority: string
   description: string | null; diagnosis: string | null; bayNumber: string | null
   mechanicName: string | null; checkinAt: string; invoiceId: string | null
-  plate: string; make: string; model: string; customerName: string | null; total: number
+  plate: string; make: string; model: string; customerName: string | null; total: number; industry: string
 }
 type AbosSummary = {
   openInvoicesCount: number
@@ -35,7 +43,7 @@ type AbosSummary = {
 }
 
 const DEFAULT_VEHICLES_PER_PAGE = 5
-const RECENT_JOBS_PER_PAGE = 2
+const DEFAULT_RECENT_PER_PAGE = 3
 const DEFAULT_QUEUE_PER_PAGE = 3
 
 function fmtDateShort(sec: number | null) {
@@ -50,6 +58,13 @@ function fmtIsoShort(iso: string | null) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 }
 
+/** A job's stage in words; the list status stands in when the stage is unknown. */
+function stageLabel(stage: string | null | undefined) {
+  if (!stage) return "—"
+  const words = stage.replace(/_/g, " ")
+  return STAGE_LABEL[stage as HudumikaStage] ?? words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 function tintForVehicle(color: string | null): string {
   const c = (color ?? "").toLowerCase()
   if (c.includes("red") || c.includes("burgundy")) return "#dc2626"
@@ -61,42 +76,14 @@ function tintForVehicle(color: string | null): string {
   return "#2563eb"
 }
 
-function VehicleSideVector({ tint, large }: { tint: string; large?: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 340 124"
-      width={large ? 360 : 120}
-      height={large ? 132 : 44}
-      aria-hidden="true"
-      style={{ maxWidth: "100%", height: "auto" }}
-    >
-      {/* Ground shadow */}
-      <ellipse cx="170" cy="108" rx="134" ry="8" fill="currentColor" opacity="0.1" />
-      {/* Chassis silhouette */}
-      <path
-        d="M36 86 C32 86 28 82 28 77 L30 64 C32 58 40 53 56 50 L102 31 C116 25 138 22 168 22 L220 22 C245 22 268 35 286 49 L307 53 C315 55 318 62 318 71 L317 79 C316 84 311 86 304 86 L284 86 A26 26 0 0 0 232 86 L108 86 A26 26 0 0 0 56 86 Z"
-        fill={tint}
-      />
-      {/* Cabin glass */}
-      <path
-        d="M108 48 L122 31 C134 28 152 27 174 27 L212 27 C232 27 252 36 266 48 Z"
-        fill="#e2e8f0"
-        opacity="0.88"
-      />
-      {/* B-pillar */}
-      <rect x="176" y="27" width="7" height="21" rx="2" fill={tint} opacity="0.85" />
-      {/* Headlight & Tail lamp */}
-      <path d="M32 62 L44 59 L42 68 L30 68 Z" fill="#fef3c7" opacity="0.92" />
-      <path d="M304 60 L316 62 L315 69 L302 68 Z" fill="#fca5a5" opacity="0.9" />
-      {/* Wheels */}
-      <circle cx="82" cy="86" r="22" fill="#0f172a" />
-      <circle cx="82" cy="86" r="13" fill="#cbd5e1" />
-      <circle cx="82" cy="86" r="5" fill="#475569" />
-      <circle cx="258" cy="86" r="22" fill="#0f172a" />
-      <circle cx="258" cy="86" r="13" fill="#cbd5e1" />
-      <circle cx="258" cy="86" r="5" fill="#475569" />
-    </svg>
-  )
+/** "Daikin FTKF50", else the name on its equipment record, else its plate or serial. */
+const unitName = (v: CockpitVehicle) => [v.make, v.model].filter(Boolean).join(" ") || v.name || v.plate
+
+/** Up to two facts worth knowing before touching it: fuel and engine for a car, capacity and refrigerant for an aircon. */
+function unitFacts(v: CockpitVehicle): string {
+  const specs = equipmentType(v.industry).specs.filter(f => f.kind !== "number" || f.unit).map(f => formatSpec(f, v.specs[f.key])).filter(x => x !== "—")
+  if (specs.length) return specs.slice(0, 2).join(" · ")
+  return isRoadVehicle(v.industry) ? [v.fuelType, v.engineSize].filter(Boolean).join(" · ") : "No specifications yet"
 }
 
 export function GmsDashboard({
@@ -116,6 +103,9 @@ export function GmsDashboard({
   jobCards: CockpitJob[]
   abos: AbosSummary
 }) {
+  const { words, active, industries } = useIndustry()
+  const listIndustry = active ?? (industries.length === 1 ? industries[0].key : "cars")
+  const addHref = isRoadVehicle(listIndustry) && listIndustry !== "trucks_trailers" ? "/dashboard/vehicles/new" : `/dashboard/assets/new?type=${listIndustry}`
   const [now, setNow] = useState(new Date())
   const [viewMode, setViewMode] = useState<"cockpit" | "fleet" | "week" | "cctv">("cockpit")
   const [locations, setLocations] = useState<Location[]>([])
@@ -129,11 +119,13 @@ export function GmsDashboard({
   const [page, setPage] = useState(1)
   const [fleetPageSize, setFleetPageSize] = useState(DEFAULT_VEHICLES_PER_PAGE)
   const [recentPage, setRecentPage] = useState(1)
+  const [recentPageSize, setRecentPageSize] = useState(DEFAULT_RECENT_PER_PAGE)
   const [queuePage, setQueuePage] = useState(1)
   const [queuePageSize, setQueuePageSize] = useState(DEFAULT_QUEUE_PER_PAGE)
   const [opsTab, setOpsTab] = useState<"queue" | "alerts">("queue")
   const fleetListRef = useRef<HTMLDivElement>(null)
   const queueListRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLElement>(null)
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(() => {
     const activeFirst = vehicles.find((v) => v.activeJobStatus)
     return activeFirst?.id ?? vehicles[0]?.id ?? ""
@@ -142,15 +134,22 @@ export function GmsDashboard({
   useEffect(() => {
     const measureFleet = () => {
       const h = fleetListRef.current?.clientHeight ?? 0
-      if (h > 0) setFleetPageSize(Math.max(3, Math.floor((h + 7) / 69)))
+      if (h > 0) setFleetPageSize(Math.max(3, Math.floor((h + 7) / 82)))
     }
     const measureQueue = () => {
       const h = queueListRef.current?.clientHeight ?? 0
       if (h > 0) setQueuePageSize(Math.max(1, Math.floor((h - 4) / 54)))
     }
+    // Service cards get the room left under the picture, figures and spec strip.
+    const measureRecent = () => {
+      const h = stageRef.current?.clientHeight ?? 0
+      if (h > 0) setRecentPageSize(Math.min(5, Math.max(1, Math.floor((h - 480) / 56))))
+    }
     measureFleet()
     measureQueue()
-    const ro = new ResizeObserver(() => { measureFleet(); measureQueue() })
+    measureRecent()
+    const ro = new ResizeObserver(() => { measureFleet(); measureQueue(); measureRecent() })
+    if (stageRef.current) ro.observe(stageRef.current)
     if (fleetListRef.current) ro.observe(fleetListRef.current)
     if (queueListRef.current) ro.observe(queueListRef.current)
     window.addEventListener("resize", measureFleet)
@@ -235,7 +234,9 @@ export function GmsDashboard({
         v.plate.toLowerCase().includes(q) ||
         v.make.toLowerCase().includes(q) ||
         v.model.toLowerCase().includes(q) ||
-        (v.customerName ?? "").toLowerCase().includes(q)
+        (v.customerName ?? "").toLowerCase().includes(q) ||
+        (v.name ?? "").toLowerCase().includes(q) ||
+        (v.site ?? "").toLowerCase().includes(q)
       )
     })
   }, [vehicles, search, fleetFilter])
@@ -253,9 +254,9 @@ export function GmsDashboard({
     () => (selectedVehicle ? jobCards.filter((j) => j.vehicleId === selectedVehicle.id) : []),
     [jobCards, selectedVehicle]
   )
-  const recentTotalPages = Math.max(1, Math.ceil(vehicleJobs.length / RECENT_JOBS_PER_PAGE))
+  const recentTotalPages = Math.max(1, Math.ceil(vehicleJobs.length / recentPageSize))
   const safeRecentPage = Math.min(recentPage, recentTotalPages)
-  const pagedVehicleJobs = vehicleJobs.slice((safeRecentPage - 1) * RECENT_JOBS_PER_PAGE, safeRecentPage * RECENT_JOBS_PER_PAGE)
+  const pagedVehicleJobs = vehicleJobs.slice((safeRecentPage - 1) * recentPageSize, safeRecentPage * recentPageSize)
 
   const activeVehicleJob = useMemo(
     () => vehicleJobs.find((j) => j.stage !== "delivered" && j.stage !== "cancelled") ?? vehicleJobs[0] ?? null,
@@ -270,9 +271,9 @@ export function GmsDashboard({
   const safeQueuePage = Math.min(queuePage, queueTotalPages)
   const serviceQueue = openQueue.slice((safeQueuePage - 1) * queuePageSize, safeQueuePage * queuePageSize)
 
-  const weeklyJobsCount = weeklyChart.reduce((s, d) => s + d.jobs, 0)
+  const weeklyJobsCount = weeklyChart.reduce((s, d) => s + d.intake, 0)
   const weeklyRevenue = weeklyChart.reduce((s, d) => s + d.revenue, 0)
-  const maxWeekVal = Math.max(1, ...weeklyChart.map((d) => d.jobs || d.intake || 0))
+  const maxWeekVal = Math.max(1, ...weeklyChart.map((d) => d.intake))
 
   const totalVeh = Math.max(1, stats?.totalVehicles ?? vehicles.length)
   const inBay = stats?.vehiclesInBay ?? 0
@@ -324,6 +325,8 @@ export function GmsDashboard({
             )}
           </div>
 
+          <IndustrySelect />
+
           <span className="gmsc-clock-pill">
             <span className="gmsc-live-dot" aria-hidden="true" />
             <span suppressHydrationWarning>{timeStr}</span>
@@ -331,9 +334,9 @@ export function GmsDashboard({
 
           <div className="gmsc-mode-pills" role="tablist" aria-label="Workshop view mode">
             {/* Vehicles and This week are columns on a wide screen, so their tabs only show where the columns don't fit. */}
-            {([["fleet", "Vehicles", Car, " is-phone"], ["cockpit", "Workshop", Wrench, ""], ["week", "This week", BarChart3, " is-narrow"], ["cctv", "Cameras", Video, ""]] as const).map(([v, l, Icon, cls]) => (
+            {([["fleet", words.Many, null, " is-phone"], ["cockpit", "Workshop", Wrench, ""], ["week", "This week", BarChart3, " is-narrow"], ["cctv", "Cameras", Video, ""]] as const).map(([v, l, Icon, cls]) => (
               <button key={v} type="button" role="tab" aria-selected={viewMode === v} className={`gmsc-mode-btn${cls}${viewMode === v ? " is-active" : ""}`} onClick={() => setViewMode(v)}>
-                <Icon size={14} /> {l}
+                {Icon ? <Icon size={14} /> : <UnitIcon industry={listIndustry} size={14} />} {l}
               </button>
             ))}
           </div>
@@ -364,10 +367,10 @@ export function GmsDashboard({
         /* ── Carline 3-Column Cockpit + ABOS Control Tower ─────────────── */
         <div className="gmsc-grid">
           {/* ══ COLUMN 1: YOUR FLEET (Paginated) ═══════════════════════════ */}
-          <section className="gmsc-card gmsc-fleet-card" aria-label="Workshop fleet">
+          <section className="gmsc-card gmsc-fleet-card" aria-label={words.Many}>
             <div className="gmsc-fleet-head">
-              <h2 className="gmsc-col-title">Your fleet</h2>
-              <span className="gmsc-count-muted">{filteredVehicles.length} vehicles</span>
+              <h2 className="gmsc-col-title">{words.Many}</h2>
+              <span className="gmsc-count-muted">{filteredVehicles.length}</span>
             </div>
 
             <div className="gmsc-search-wrap">
@@ -375,7 +378,7 @@ export function GmsDashboard({
               <input
                 type="search"
                 className="gmsc-search-input"
-                placeholder="Search plate, model, owner..."
+                placeholder={words.search}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value)
@@ -411,16 +414,16 @@ export function GmsDashboard({
             <div ref={fleetListRef} className="gmsc-fleet-list">
               {pagedVehicles.length === 0 ? (
                 <div className="g-empty" style={{ padding: "20px 10px" }}>
-                  <div className="g-empty-title">No matching vehicles</div>
-                  <p className="g-td-muted" style={{ fontSize: 12 }}>Clear search or register a vehicle.</p>
-                  <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary g-btn-sm" style={{ marginTop: 8 }}>
-                    <Plus size={13} /> Add Vehicle
+                  <div className="g-empty-title">No matching {words.many}</div>
+                  <p className="g-td-muted" style={{ fontSize: 12 }}>Clear the search or register a new {words.one}.</p>
+                  <Link href={addHref} className="g-btn g-btn-primary g-btn-sm" style={{ marginTop: 8 }}>
+                    <Plus size={13} /> Add {words.one}
                   </Link>
                 </div>
               ) : (
                 pagedVehicles.map((v) => {
                   const selected = selectedVehicle?.id === v.id
-                  const tint = tintForVehicle(v.color)
+                  const tint = isRoadVehicle(v.industry) ? tintForVehicle(v.color) : "#475569"
                   return (
                     <div
                       key={v.id}
@@ -434,12 +437,12 @@ export function GmsDashboard({
                         aria-label={`Select ${v.plate}`}
                       />
                       <div className="gmsc-vi-thumb-sm">
-                        <VehicleSideVector tint={tint} />
+                        <UnitArt industry={v.industry} tint={tint} />
                       </div>
                       <div className="gmsc-vi-content">
                         <div className="gmsc-vi-top">
                           <span className="gmsc-vi-name">
-                            {[v.make, v.model].filter(Boolean).join(" ") || v.plate}
+                            {unitName(v)}
                           </span>
                           {v.activeJobStatus && (
                             <span className="gmsc-status-pill" style={{ height: 18, padding: "0 6px", fontSize: 10 }}>
@@ -448,16 +451,17 @@ export function GmsDashboard({
                           )}
                         </div>
                         <div className="gmsc-vi-meta">
-                          <Link href={`/dashboard/vehicles/${v.id}`} className="gmsc-inline-link">{v.plate}</Link>
-                          {" · "}{v.fuelType}{v.mileage !== null ? ` · ${v.mileage.toLocaleString()} km` : ""}
+                          <Link href={v.href} className="gmsc-inline-link">{v.plate}</Link>
+                          {isRoadVehicle(v.industry) ? ` · ${v.fuelType}` : v.site ? ` · ${v.site}` : ""}{v.meter !== null ? ` · ${formatMeter(v.meter, v.industry, v.meterType)}` : ""}
                         </div>
                         <div className="gmsc-vi-meta">
                           Owner:{" "}
                           {v.customerId && v.customerName ? (
                             <Link href={`/dashboard/customers/${v.customerId}`} className="gmsc-inline-link">{v.customerName}</Link>
                           ) : (
-                            v.customerName ?? "Walk-in"
-                          )}
+                            v.customerName ?? (isRoadVehicle(v.industry) ? "Walk-in" : "Our own")
+                          )}{" "}
+                          <IndustryTag industry={v.industry} />
                         </div>
                       </div>
                     </div>
@@ -469,7 +473,7 @@ export function GmsDashboard({
             <div className="gmsc-pager">
               <span>
                 {filteredVehicles.length === 0
-                  ? "0 vehicles"
+                  ? `0 ${words.many}`
                   : `${(safePage - 1) * fleetPageSize + 1}–${Math.min(safePage * fleetPageSize, filteredVehicles.length)} of ${filteredVehicles.length}`}
               </span>
               {totalPages > 1 && (
@@ -479,7 +483,7 @@ export function GmsDashboard({
                     className="gmsc-icon-btn"
                     disabled={safePage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    aria-label="Previous fleet page"
+                    aria-label="Previous page"
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -488,7 +492,7 @@ export function GmsDashboard({
                     className="gmsc-icon-btn"
                     disabled={safePage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    aria-label="Next fleet page"
+                    aria-label="Next page"
                   >
                     <ChevronRight size={14} />
                   </button>
@@ -498,30 +502,30 @@ export function GmsDashboard({
           </section>
 
           {/* ══ COLUMN 2: VEHICLE SPOTLIGHT & WORKSHOP STAGE ═══════════════ */}
-          <section className="gmsc-card gmsc-stage-card" aria-label="Selected vehicle telemetry">
+          <section ref={stageRef} className="gmsc-card gmsc-stage-card" aria-label={`Selected ${words.one}`}>
             {selectedVehicle ? (
               <>
                 <div className="gmsc-stage-head">
-                  <div>
-                    <h1 className="gmsc-stage-title">
-                      <Link href={`/dashboard/vehicles/${selectedVehicle.id}`} className="gmsc-stage-link">
-                        {[selectedVehicle.make, selectedVehicle.model, selectedVehicle.year].filter(Boolean).join(" ") || selectedVehicle.plate}
-                      </Link>
-                    </h1>
-                    <p className="gmsc-stage-sub">
-                      <Link href={`/dashboard/vehicles/${selectedVehicle.id}`} className="gmsc-inline-link">{selectedVehicle.plate}</Link>
-                      {selectedVehicle.customerName && (
-                        <>
-                          {" · "}
-                          {selectedVehicle.customerId ? (
-                            <Link href={`/dashboard/customers/${selectedVehicle.customerId}`} className="gmsc-inline-link">
-                              {selectedVehicle.customerName}
-                            </Link>
-                          ) : selectedVehicle.customerName}
-                        </>
-                      )}
-                      {activeVehicleJob?.bayNumber ? ` · Bay ${activeVehicleJob.bayNumber}` : ""}
-                    </p>
+                  <div className="gmsc-stage-id">
+                    <div className="gmsc-stage-name">
+                      <h1 className="gmsc-stage-title">
+                        <Link href={selectedVehicle.href} className="gmsc-stage-link">
+                          {[unitName(selectedVehicle), selectedVehicle.year].filter(Boolean).join(" ")}
+                        </Link>
+                      </h1>
+                      <span className="g-plate-pill gmsc-stage-plate">{selectedVehicle.plate}</span>
+                    </div>
+                    {(selectedVehicle.customerName || activeVehicleJob?.bayNumber) && (
+                      <p className="gmsc-stage-sub">
+                        {selectedVehicle.customerName && (selectedVehicle.customerId ? (
+                          <Link href={`/dashboard/customers/${selectedVehicle.customerId}`} className="gmsc-inline-link">
+                            {selectedVehicle.customerName}
+                          </Link>
+                        ) : selectedVehicle.customerName)}
+                        {selectedVehicle.customerName && activeVehicleJob?.bayNumber ? " · " : ""}
+                        {activeVehicleJob?.bayNumber ? `Bay ${activeVehicleJob.bayNumber}` : ""}
+                      </p>
+                    )}
                   </div>
                   <div className="gmsc-stage-actions">
                     <span className={`gmsc-status-pill${selectedVehicle.activeJobStatus ? "" : " is-idle"}`}>
@@ -533,16 +537,16 @@ export function GmsDashboard({
                           background: selectedVehicle.activeJobStatus ? "#3f434b" : "currentColor",
                         }}
                       />
-                      {selectedVehicle.activeJobStatus ? selectedVehicle.activeJobStatus : "Ready / Idle"}
+                      {selectedVehicle.activeJobStatus ? stageLabel(activeVehicleJob?.stage ?? selectedVehicle.activeJobStatus) : "Ready / Idle"}
                     </span>
                     <Link
-                      href={`/dashboard/vehicles/${selectedVehicle.id}`}
+                      href={selectedVehicle.href}
                       className="g-btn g-btn-outline g-btn-sm"
                     >
                       Profile <ArrowUpRight size={13} />
                     </Link>
                     <Link
-                      href={`/dashboard/jobcards/new?vehicleId=${selectedVehicle.id}`}
+                      href={selectedVehicle.newJobHref}
                       className="g-btn g-btn-primary g-btn-sm"
                     >
                       <Plus size={13} /> Job Card
@@ -552,7 +556,7 @@ export function GmsDashboard({
 
                 {/* Hero Vehicle Visual Stage + Live Diagnosis Callout */}
                 <div className="gmsc-hero-stage">
-                  <VehicleSideVector tint={tintForVehicle(selectedVehicle.color)} large />
+                  <UnitArt industry={selectedVehicle.industry} tint={isRoadVehicle(selectedVehicle.industry) ? tintForVehicle(selectedVehicle.color) : "#475569"} large />
 
                   {activeVehicleJob ? (
                     <Link
@@ -571,7 +575,7 @@ export function GmsDashboard({
                   ) : (
                     <div className="gmsc-callout">
                       <div className="gmsc-callout-title">No open job card</div>
-                      <div className="gmsc-callout-sub">Vehicle is clear for intake or wash booking.</div>
+                      <div className="gmsc-callout-sub">Nothing is open on it. Start a job card when it needs work.</div>
                     </div>
                   )}
                 </div>
@@ -580,9 +584,9 @@ export function GmsDashboard({
                 <div className="gmsc-big-metrics">
                   <div>
                     <div className="gmsc-big-metric-val">
-                      {selectedVehicle.mileage !== null ? `${selectedVehicle.mileage.toLocaleString()} km` : "—"}
+                      {formatMeter(selectedVehicle.meter, selectedVehicle.industry, selectedVehicle.meterType)}
                     </div>
-                    <div className="gmsc-big-metric-label">Odometer reading</div>
+                    <div className="gmsc-big-metric-label">{unitMeter(selectedVehicle.industry, selectedVehicle.meterType).label}</div>
                   </div>
                   <div>
                     <div className="gmsc-big-metric-val">{selectedVehicle.jobCount}</div>
@@ -599,31 +603,31 @@ export function GmsDashboard({
                 {/* Spec Strip */}
                 <div className="gmsc-spec-strip">
                   <div className="gmsc-spec-item">
-                    <Fuel size={14} />
-                    <span>{selectedVehicle.fuelType} · {selectedVehicle.engineSize || "Std Engine"}</span>
+                    {isRoadVehicle(selectedVehicle.industry) ? <Fuel size={14} /> : <Settings size={14} />}
+                    <span title={unitFacts(selectedVehicle)}>{unitFacts(selectedVehicle)}</span>
                   </div>
                   <div className="gmsc-spec-item">
                     <Calendar size={14} />
                     <span>Last visit · {fmtDateShort(selectedVehicle.lastServiceSec)}</span>
                   </div>
                   <div className="gmsc-spec-item">
-                    <Gauge size={14} />
-                    <span>VIN · {selectedVehicle.vin || "Not recorded"}</span>
+                    {isRoadVehicle(selectedVehicle.industry) ? <Gauge size={14} /> : <MapPin size={14} />}
+                    <span>{isRoadVehicle(selectedVehicle.industry) ? `VIN · ${selectedVehicle.vin || "Not recorded"}` : `${equipmentType(selectedVehicle.industry).locationLabel} · ${selectedVehicle.site || "Not recorded"}`}</span>
                   </div>
                 </div>
 
                 {/* Service & Job History for Selected Vehicle (Paginated) */}
                 <div className="gmsc-stage-history">
-                  <div className="gmsc-subhead" style={{ marginBottom: 6 }}>
-                    <span>Recent service cards for {selectedVehicle.plate} ({vehicleJobs.length})</span>
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <div className="gmsc-sc-head">
+                    <h2 className="gmsc-sc-heading">Service cards <span className="gmsc-sc-count">{vehicleJobs.length}</span></h2>
+                    <div className="gmsc-sc-tools">
                       {recentTotalPages > 1 && (
                         <>
                           <button
                             type="button"
                             className="gmsc-icon-btn"
                             disabled={safeRecentPage <= 1}
-                            onClick={() => setRecentPage((p) => Math.max(1, p - 1))}
+                            onClick={() => setRecentPage(Math.max(1, safeRecentPage - 1))}
                             aria-label="Previous service cards page"
                           >
                             <ChevronLeft size={13} />
@@ -633,47 +637,48 @@ export function GmsDashboard({
                             type="button"
                             className="gmsc-icon-btn"
                             disabled={safeRecentPage >= recentTotalPages}
-                            onClick={() => setRecentPage((p) => Math.min(recentTotalPages, p + 1))}
+                            onClick={() => setRecentPage(Math.min(recentTotalPages, safeRecentPage + 1))}
                             aria-label="Next service cards page"
                           >
                             <ChevronRight size={13} />
                           </button>
                         </>
                       )}
-                      <Link href={`/dashboard/vehicles/${selectedVehicle.id}`} className="gmsc-subhead-link">
-                        Full history
+                      <Link href={selectedVehicle.href} className="gmsc-subhead-link gmsc-sc-all">
+                        Full history <ArrowUpRight size={13} />
                       </Link>
                     </div>
                   </div>
                   {vehicleJobs.length === 0 ? (
-                    <p className="g-td-muted" style={{ fontSize: 12.5, margin: 0 }}>
-                      No job cards recorded for this vehicle yet.
-                    </p>
+                    <div className="gmsc-sc-empty">
+                      <Wrench size={16} aria-hidden="true" />
+                      <span>No service cards here yet.</span>
+                    </div>
                   ) : (
-                    <div className="gmsc-mini-table">
+                    <div className="gmsc-sc-table" role="table" aria-label={`Service cards for ${selectedVehicle.plate}`}>
+                      <div className="gmsc-sc-cols" role="row">
+                        <span role="columnheader">Job</span>
+                        <span role="columnheader">Stage</span>
+                        <span role="columnheader">Checked in</span>
+                        <span role="columnheader">Amount</span>
+                      </div>
                       {pagedVehicleJobs.map((j) => (
-                        <div key={j.id} className="gmsc-mini-row">
-                          <div style={{ minWidth: 0 }}>
-                            <Link href={`/dashboard/jobcards/${j.id}`} className="gmsc-mini-row-title gmsc-inline-link">
-                              {j.number} · {j.description || "General service"}
+                        <div key={j.id} className="gmsc-sc-row" role="row">
+                          <div className="gmsc-sc-job" role="cell">
+                            <Link href={`/dashboard/jobcards/${j.id}`} className="gmsc-sc-title">
+                              {j.description || "General service"}
                             </Link>
-                            <div className="gmsc-mini-row-sub">
-                              {j.mechanicName ? (
-                                <><Link href="/dashboard/team" className="gmsc-inline-link">{j.mechanicName}</Link>{" · "}</>
-                              ) : null}
-                              {j.status}
-                              {j.invoiceId && (
-                                <>
-                                  {" · "}
-                                  <Link href={`/dashboard/invoices/${j.invoiceId}`} className="gmsc-subhead-link">Invoice</Link>
-                                </>
-                              )}
-                            </div>
+                            <span className="gmsc-sc-sub">
+                              {j.number}
+                              {j.mechanicName && <> · <Link href="/dashboard/team" className="gmsc-inline-link gmsc-sc-over">{j.mechanicName}</Link></>}
+                              {j.invoiceId && <> · <Link href={`/dashboard/invoices/${j.invoiceId}`} className="gmsc-subhead-link gmsc-sc-over">Invoice</Link></>}
+                            </span>
                           </div>
-                          <span className="gmsc-mini-row-sub">{fmtIsoShort(j.checkinAt)}</span>
-                          <Link href={`/dashboard/jobcards/${j.id}`} style={{ fontSize: 12.5, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "inherit", textDecoration: "none" }}>
-                            {formatCurrency(j.total, currency)}
-                          </Link>
+                          <span className="gmsc-sc-stage" data-stage={j.stage} role="cell">{stageLabel(j.stage || j.status)}</span>
+                          <span className="gmsc-sc-date" role="cell">{fmtIsoShort(j.checkinAt)}</span>
+                          <span className={`gmsc-sc-amount${j.total > 0 ? "" : " is-none"}`} role="cell">
+                            {j.total > 0 ? formatCurrency(j.total, currency) : "Not priced"}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -682,11 +687,11 @@ export function GmsDashboard({
               </>
             ) : (
               <div className="g-empty" style={{ padding: "60px 20px" }}>
-                <Car size={32} />
-                <div className="g-empty-title">No vehicles registered yet</div>
-                <p className="g-td-muted">Add your first customer vehicle to monitor bays, service history, and revenue protection here.</p>
-                <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary">
-                  <Plus size={15} /> Register Vehicle
+                <UnitArt industry={listIndustry} large />
+                <div className="g-empty-title">No {words.many} registered yet</div>
+                <p className="g-td-muted">Add the first {words.one} to follow its jobs, service history and unpaid work here.</p>
+                <Link href={addHref} className="g-btn g-btn-primary">
+                  <Plus size={15} /> Register {words.one}
                 </Link>
               </div>
             )}
@@ -701,16 +706,16 @@ export function GmsDashboard({
                 <Link href="/dashboard/invoices" className="gmsc-subhead-link">{formatCurrency(weeklyRevenue, currency)}</Link>
               </div>
               <div className="gmsc-week-figure">
-                <span className="gmsc-week-big">{weeklyJobsCount} jobs</span>
-                <span className="gmsc-count-muted">last 7 days</span>
+                <span className="gmsc-week-big">{weeklyJobsCount} {weeklyJobsCount === 1 ? "job" : "jobs"}</span>
+                <span className="gmsc-count-muted">checked in, last 7 days</span>
               </div>
               <div className="gmsc-week-bars" aria-label="7 day job activity">
                 {(weeklyChart.length > 0 ? weeklyChart : Array.from({ length: 7 }, (_, i) => ({ date: `${i}`, label: "—", revenue: 0, jobs: 0, intake: 0 }))).map((pt, idx) => {
-                  const val = pt.jobs || pt.intake
+                  const val = pt.intake
                   const pct = Math.max(12, Math.round((val / maxWeekVal) * 100))
                   const isPeak = val > 0 && val === maxWeekVal
                   return (
-                    <div key={pt.date || idx} className="gmsc-week-col" title={`${pt.label}: ${pt.jobs} jobs · ${formatCurrency(pt.revenue, currency)}`}>
+                    <div key={pt.date || idx} className="gmsc-week-col" title={`${pt.label}: ${pt.intake} checked in · ${pt.jobs} finished · ${formatCurrency(pt.revenue, currency)}`}>
                       <div className="gmsc-week-track">
                         <div className={`gmsc-week-bar${isPeak ? " is-peak" : ""}`} style={{ height: `${pct}%` }} />
                       </div>
@@ -723,7 +728,7 @@ export function GmsDashboard({
               <div className="gmsc-card-divider" />
 
               <div className="gmsc-fleet-head">
-                <h3 className="gmsc-panel-title">Bay utilization · {inBay}/{stats?.totalVehicles ?? vehicles.length}</h3>
+                <h3 className="gmsc-panel-title">{(active || industries.length === 1 ? isRoadVehicle(listIndustry) : industries.every(i => isRoadVehicle(i.key))) ? "Bay utilization" : "In the workshop"} · {inBay}/{stats?.totalVehicles ?? vehicles.length}</h3>
                 {modules.yard && <Link href="/dashboard/yard" className="gmsc-subhead-link">Yard &amp; Parking</Link>}
               </div>
               <div className="gmsc-seg-bar" aria-hidden="true">
@@ -804,7 +809,7 @@ export function GmsDashboard({
                           </Link>
                           <div className="gmsc-queue-item-meta">
                             <span>
-                              <Link href={`/dashboard/vehicles/${j.vehicleId}`} className="gmsc-inline-link">{j.plate || "Vehicle"}</Link>
+                              <Link href={`/dashboard/vehicles/${j.vehicleId}`} className="gmsc-inline-link">{j.plate || words.One}</Link>
                               {j.customerId && j.customerName ? (
                                 <> · <Link href={`/dashboard/customers/${j.customerId}`} className="gmsc-inline-link">{j.customerName}</Link></>
                               ) : j.customerName ? ` · ${j.customerName}` : ""}

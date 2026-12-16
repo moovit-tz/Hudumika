@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { industryParam, productInIndustry } from '../lib/gulax-units.js';
 import { sql, type Transaction } from 'kysely';
 import { withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
@@ -193,7 +194,7 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
   server.get('/products', async (request) => {
     const q = z.object({
       status: z.string().optional(), category: z.string().optional(), type: z.enum(['product', 'service']).optional(),
-      search: z.string().trim().max(200).optional(), low_stock: z.coerce.boolean().optional(),
+      search: z.string().trim().max(200).optional(), low_stock: z.coerce.boolean().optional(), industry: industryParam.optional(),
       limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).max(1e6).default(0),
     }).merge(channelQuery).parse(request.query);
     const tenantId = request.user.tenant_id;
@@ -204,6 +205,7 @@ export async function gulaxStoreRoutes(server: FastifyInstance) {
       if (q.status) query = query.where('p.status', 'in', q.status.split(','));
       if (q.category) query = query.where('p.category', '=', q.category);
       if (q.type) query = query.where('p.type', '=', q.type);
+      if (q.industry) query = query.where(productInIndustry(tenantId, q.industry));
       if (q.search) {
         const like = `%${q.search.replace(/[%_\\]/g, m => `\\${m}`)}%`;
         query = query.where(eb => eb.or([eb('p.name', 'ilike', like), eb('p.code', 'ilike', like), eb('p.brand', 'ilike', like)]));

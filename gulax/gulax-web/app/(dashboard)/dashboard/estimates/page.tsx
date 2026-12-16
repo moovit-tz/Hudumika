@@ -4,6 +4,9 @@ import { Header } from "@/components/layout/header"
 import { formatCurrency } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import { listEstimates } from "@/lib/data/estimates"
+import { activeIndustry, workspaceIndustries } from "@/lib/data/industry"
+import { unitWords, withArticle } from "@/lib/units"
+import { IndustryTag } from "@/components/industry/industry-select"
 import { ESTIMATE_BADGE } from "./[id]/estimate-client"
 import { buildPageMetadata } from "@/lib/seo"
 
@@ -17,10 +20,11 @@ const FILTERS = [["", "All"], ["draft", "Drafts"], ["sent", "Awaiting customer"]
 
 export default async function EstimatesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const { status, q } = await searchParams
-  const currency = await getCurrency()
+  const [currency, industry, industries] = await Promise.all([getCurrency(), activeIndustry(), workspaceIndustries()])
+  const words = unitWords(industry, industries)
   let rows: Awaited<ReturnType<typeof listEstimates>> = []
   let loadError: string | null = null
-  try { rows = await listEstimates({ status: status || undefined, q }) } catch (e) { loadError = e instanceof Error ? e.message : "Couldn't load estimates" }
+  try { rows = await listEstimates({ status: status || undefined, q, industry }) } catch (e) { loadError = e instanceof Error ? e.message : "Couldn't load estimates" }
   const qs = (s: string) => { const p = new URLSearchParams(); if (s) p.set("status", s); if (q) p.set("q", q); const t = p.toString(); return t ? `?${t}` : "" }
 
   return (
@@ -35,7 +39,7 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
             </div>
             <div className="jc-page-actions">
               <form action="/dashboard/estimates">{status && <input type="hidden" name="status" value={status} />}
-                <input className="g-input" name="q" defaultValue={q ?? ""} placeholder="Number, registration or customer" aria-label="Search estimates" style={{ minWidth: 240 }} />
+                <input className="g-input" name="q" defaultValue={q ?? ""} placeholder={`Number, ${words.id.toLowerCase()} or customer`} aria-label="Search estimates" style={{ minWidth: 240 }} />
               </form>
               <Link href="/dashboard/estimates/new" className="g-btn g-btn-primary"><Plus size={15} /> New estimate</Link>
             </div>
@@ -53,13 +57,13 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
             <div className="g-empty">
               <span className="g-empty-icon"><FileText size={22} /></span>
               <div className="g-empty-title">{q || status ? "No estimates match" : "No estimates yet"}</div>
-              <p className="g-empty-desc">Start one from a vehicle, a diagram part or the calculator.</p>
+              <p className="g-empty-desc">Start one from {withArticle(words.one)}, a diagram part or the calculator.</p>
               <Link href="/dashboard/estimates/new" className="g-btn g-btn-primary">New estimate</Link>
             </div>
           ) : (
             <div className="g-table-wrap">
               <table className="g-table">
-                <thead><tr><th>Estimate</th><th>Vehicle</th><th>Customer</th><th>Lines</th><th>Status</th><th>Total</th><th>Approved</th><th>Created</th></tr></thead>
+                <thead><tr><th>Estimate</th><th>{words.One}</th><th>Customer</th><th>Lines</th><th>Status</th><th>Total</th><th>Approved</th><th>Created</th></tr></thead>
                 <tbody>
                   {rows.map(e => {
                     const b = ESTIMATE_BADGE[e.status] ?? { label: e.status, cls: "g-badge-gray" }
@@ -80,7 +84,7 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
                         <td>
                           <Link href={`/dashboard/vehicles/${e.vehicle_id}`} style={{ color: "inherit", textDecoration: "none" }}>
                             <span className="g-plate-pill">{e.registration}</span>{" "}
-                            <span className="g-td-sm">{[e.make, e.model].filter(Boolean).join(" ")}</span>
+                            <span className="g-td-sm">{[e.make, e.model].filter(Boolean).join(" ")}</span> <IndustryTag industry={e.industry_key} />
                           </Link>
                         </td>
                         <td>

@@ -229,7 +229,6 @@
 /* narrow screens: keep the gutters, let the table scroll sideways */
 @media (max-width: 1024px) {
   .jc-list-card .jc-table-area:not(#\#) { padding: 4px 12px 0; }
-  .jc-list-card .jc-list-table:not(#\#) { min-width: 860px; }
   .jc-list-card .jc-pagination:not(#\#) { padding: 10px 12px; }
 }
 
@@ -266,4 +265,21 @@
 .jc-list-card .jc-next-sub.is-late { color: var(--st-red, #b02840); font-weight: 600; }
 .jc-list-card .jc-next-set { font-size: 12.5px; font-weight: 600; color: var(--g-text-muted); text-decoration: underline dotted; text-underline-offset: 3px; }
 .jc-list-card .jc-next-set:hover { color: var(--g-text); }
-@media (max-width: 1024px) { .jc-list-card .jc-list-table:not(#\#) { min-width: 980px; } }
+/* Smaller screens drop the secondary columns (they are on the job card) instead of scrolling sideways. */
+@media (max-width: 1100px) {
+  .jc-list-card .jc-list-table:not(#\#) { min-width: 0; }
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td):nth-child(3),
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td):nth-child(5),
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td):nth-child(7),
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td):nth-child(8) { display: none !important; }
+}
+@media (max-width: 640px) {
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td):nth-child(4),
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td):nth-child(9) { display: none !important; }
+  .jc-list-card .jc-list-table:not(#\#) :is(th, td) { padding-left: 6px !important; padding-right: 6px !important; }
+  .jc-list-card .jc-list-table:not(#\#) colgroup { display: none; }
+  .jc-list-card .jc-vehicle-logo-wrap:not(#\#) { display: none !important; }
+}
+/* The hidden columns' share goes to what is left. */
+@media (max-width: 1100px) { .jc-list-card .jc-list-table:not(#\#) th:nth-child(1) { width: 124px; } .jc-list-card .jc-list-table:not(#\#) th:nth-child(6) { width: 124px; } .jc-list-card .jc-list-table:not(#\#) th:nth-child(7) { width: 108px; } .jc-list-card .jc-list-table:not(#\#) th:nth-child(9) { width: 52px; } .jc-list-card .jc-list-table:not(#\#) colgroup { display: none; } .jc-list-card .jc-list-table:not(#\#) .ind-tag { display: none; } }
+@media (max-width: 640px) { .jc-list-card .jc-list-table:not(#\#) th:nth-child(1) { width: 92px; } .jc-list-card .jc-number-link:not(#\#) { font-size: 13px; } .jc-list-card .jc-list-table:not(#\#) th:nth-child(6) { width: 112px; } }

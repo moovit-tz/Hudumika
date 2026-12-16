@@ -55,3 +55,13 @@ export const MAKE_LOGO: Record<string, string> = {
   Renault:         "https://logo.clearbit.com/renault.com",
   Chevrolet:       "https://logo.clearbit.com/chevrolet.com",
 }
+
+/** Makes and models for the other plated vehicles; the lists above are cars. */
+export const OTHER_MODELS: Record<string, Record<string, string[]>> = {
+  motorcycles: {
+    Bajaj: ["Boxer BM 100", "Boxer BM 125", "Boxer BM 150", "Pulsar 150", "Discover 125"], TVS: ["HLX 100", "HLX 125", "HLX 150", "Apache RTR"],
+    Honda: ["CG 125", "CB 125", "XL 125", "Ace 125"], Yamaha: ["YBR 125", "Crux", "DT 125", "XTZ 125"], Suzuki: ["GN 125", "AX 100"], Haojue: ["HJ125", "HJ150"],
+    Sanlg: ["SL125", "SL150"], Fekon: ["FK125", "FK150"], KingLion: ["KL125", "KL150"], KTM: ["Duke 200", "Adventure 390"],
+  },
+  bajaj: { Bajaj: ["RE 4S", "RE Maxima", "RE Compact"], TVS: ["King Deluxe", "King Duramax"], Piaggio: ["Ape City", "Ape Xtra"] },
+}

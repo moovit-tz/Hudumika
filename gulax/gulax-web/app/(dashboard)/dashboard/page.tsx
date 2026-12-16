@@ -7,6 +7,8 @@ import { hudumika } from "@/lib/hudumika/client"
 import { isLang, translate, type Lang } from "@/lib/i18n-dict"
 import { getWorkspace } from "@/lib/data/workspace"
 import { getOverview } from "@/lib/data/overview"
+import { workspaceIndustries } from "@/lib/data/industry"
+import { unitWords } from "@/lib/units"
 import { listInvoices, OPEN_INVOICE_STATUSES } from "@/lib/data/invoices"
 import { getSettings } from "@/lib/data/settings"
 import { getCurrency } from "@/lib/get-currency"
@@ -78,10 +80,13 @@ export default async function DashboardPage() {
   const openBalance = open ? open.reduce((sum, i) => sum + i.balance, 0) : null
   const dash = "—"
 
+  const trades = await workspaceIndustries()
+  const onlyVehicles = unitWords(null, trades).many === "vehicles"
+
   const kpis = [
     ...(garage ? [
     { label: t("home.kpi.activeJobs"), value: ov ? String(ov.stats.activeJobs) : dash, sub: ov ? `${ov.stats.vehiclesInBay} in the workshop · ${ov.stats.pendingJobs} waiting` : "Couldn't load", Icon: ClipboardList },
-    { label: t("home.kpi.vehicles"), value: ov ? String(ov.stats.totalVehicles) : dash, sub: ov ? `${ov.stats.totalCustomers} ${t("nav.customers").toLowerCase()}` : "Couldn't load", Icon: Car },
+    { label: t(onlyVehicles ? "home.kpi.vehicles" : "home.kpi.units"), value: ov ? String(ov.stats.totalVehicles) : dash, sub: ov ? `${ov.stats.totalCustomers} ${t("nav.customers").toLowerCase()}` : "Couldn't load", Icon: Car },
     ] : [
       { label: t("home.kpi.newOrders"), value: orders ? String(orders.pagination.total) : dash, sub: orders ? t("home.kpi.newOrdersSub") : "Couldn't load", Icon: ShoppingBag },
       { label: t("nav.customers"), value: ov ? String(ov.stats.totalCustomers) : dash, sub: ov ? "Hudumika" : "Couldn't load", Icon: Users },

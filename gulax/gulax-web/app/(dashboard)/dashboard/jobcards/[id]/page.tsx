@@ -72,7 +72,7 @@ export default async function JobCardDetailPage({ params }: { params: Promise<{ 
             inspection: job.inspection ?? null,
             vehicleId: job.vehicleId ?? undefined,
           }}
-          vehicle={v ? { id: v.id, plate: v.plate, make: v.make, model: v.model, year: v.year ?? null } : null}
+          vehicle={v ? { id: v.id, plate: v.plate, make: v.make, model: v.model, year: v.year ?? null, industry: v.industry, meterType: v.meterType } : null}
           equipment={passport ? { id: passport.asset.id, code: passport.asset.permanent_code, name: passport.asset.name } : null}
           customer={c ? { id: c.id, name: c.name, phone: c.phone ?? null, email: c.email ?? null } : null}
           items={workItems}

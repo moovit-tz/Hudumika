@@ -28,7 +28,7 @@ export type Passport = {
   currency: string
 }
 export type FleetRow = {
-  id: string; permanent_code: string; name: string; asset_class: string; status: string; branch: string | null; registration: string | null
+  id: string; permanent_code: string; name: string; asset_class: string; status: string; branch: string | null; registration: string | null; industry_key?: string | null
   tco: Tco; fuel: { rate: number | null; unit: string; confidence: string; change_percent: number | null; status: string }
 }
 
@@ -38,7 +38,7 @@ export const ASSET_CLASSES: [string, string][] = [
 ]
 export const METER_LABEL: Record<string, string> = { km: "km", miles: "mi", engine_hours: "engine h", hydraulic_hours: "hydraulic h", flight_hours: "flight h", cycles: "cycles" }
 
-export const listAssets = (q: { q?: string; asset_class?: string; status?: string; vehicle_id?: string } = {}) =>
+export const listAssets = (q: { q?: string; asset_class?: string; status?: string; vehicle_id?: string; industry?: string } = {}) =>
   hudumika.get<{ assets: AssetRow[] }>("/v1/gulax/assets", q).then(r => r.assets)
 export const getPassport = (id: string, asOf?: string) => hudumika.get<Passport>(`/v1/gulax/assets/${id}`, { as_of: asOf })
-export const fleetTco = (q: { asset_class?: string } = {}) => hudumika.get<{ currency: string; rows: FleetRow[] }>("/v1/gulax/assets/tco", q)
+export const fleetTco = (q: { asset_class?: string; industry?: string } = {}) => hudumika.get<{ currency: string; rows: FleetRow[] }>("/v1/gulax/assets/tco", q)

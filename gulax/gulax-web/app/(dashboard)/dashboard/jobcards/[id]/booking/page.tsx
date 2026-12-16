@@ -4,6 +4,8 @@ import { notFound } from "next/navigation"
 import { formatDate } from "@/lib/utils"
 import { PrintButton } from "@/components/print-button"
 import { buildPageMetadata } from "@/lib/seo"
+import { equipmentType } from "@/lib/equipment-types"
+import { formatMeter, hasFuelGauge, unitMeter, unitWords } from "@/lib/units"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -23,6 +25,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const [detail, ws] = await Promise.all([getJobCard(id), getWorkspace()])
   if (!detail) notFound()
   const { job, vehicle: v, customer: c } = detail
+  const words = unitWords(v?.industry ?? "cars"), type = equipmentType(v?.industry ?? "cars")
   const company = ws.company ? { name: ws.company.name, phone: null as string | null, email: null as string | null } : null // contact details live in Hudumika's company settings
 
   let checkinItems: Record<string, boolean> = {}
@@ -46,7 +49,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             {company?.email && <div style={{ opacity: 0.85, fontSize: 13 }}>{company.email}</div>}
           </div>
           <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: 11, opacity: 0.7, textTransform: "uppercase", letterSpacing: 1 }}>Vehicle Booking</div>
+            <div style={{ fontSize: 11, opacity: 0.7, textTransform: "uppercase", letterSpacing: 1 }}>{words.One} booking</div>
             <h1 style={{ fontSize: 22, fontWeight: 800, fontFamily: "var(--font-heading)", margin: 0 }}>{job.number}</h1>
             <div style={{ fontSize: 13, opacity: 0.85 }}>{formatDate(job.checkinAt!)}</div>
           </div>
@@ -63,17 +66,18 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             {job.insuranceExpiry && <div style={{ fontSize: 13 }}><strong>Expiry:</strong> {formatDate(new Date(job.insuranceExpiry * 1000))}</div>}
           </div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 8 }}>Vehicle Details</div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 8 }}>{words.One} details</div>
             <div style={{ fontWeight: 700, fontSize: 18, fontFamily: "var(--font-heading)", letterSpacing: 1 }}>{v?.plate}</div>
-            <div style={{ fontSize: 14 }}>{v?.make} {v?.model} {v?.year ?? ""}</div>
+            <div style={{ fontSize: 14 }}>{[v?.make, v?.model].filter(Boolean).join(" ") || v?.assetName} {v?.year ?? ""}</div>
             {v?.color && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>Color: {v.color}</div>}
-            {v?.vin && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>VIN: {v.vin}</div>}
-            {job.mileageIn && <div style={{ fontSize: 13 }}>Mileage in: <strong>{job.mileageIn.toLocaleString()} km</strong></div>}
+            {v?.vin && v.vin !== v.plate && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{type.secondIdentifierLabel ?? "Serial number"}: {v.vin}</div>}
+            {v?.site && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{type.locationLabel}: {v.site}</div>}
+            {job.mileageIn && <div style={{ fontSize: 13 }}>{unitMeter(v?.industry, v?.meterType).label} in: <strong>{formatMeter(job.mileageIn, v?.industry, v?.meterType)}</strong></div>}
           </div>
         </div>
 
         {/* Fuel Level */}
-        {job.fuelLevel !== null && (
+        {job.fuelLevel !== null && hasFuelGauge(v?.industry) && (
           <div style={{ padding: "20px 40px", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
             <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 12 }}>Fuel Level — {job.fuelLevel}%</div>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -91,7 +95,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         {/* Check-in Items */}
         {Object.keys(checkinItems).length > 0 && (
           <div style={{ padding: "20px 40px", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 12 }}>Vehicle Check-in Items</div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 12 }}>Check-in items</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
               {Object.entries(checkinItems).map(([item, ok]) => (
                 <div key={item} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
@@ -106,7 +110,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         {/* Vehicle Damage Map */}
         {job.scratchMap && (
           <div style={{ padding: "20px 40px", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 12 }}>Vehicle Condition (Dents & Scratches)</div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 12 }}>Condition (dents and scratches)</div>
             <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
               <img src={job.scratchMap} alt="Damage map" style={{ width: 160, borderRadius: 8, border: "1px solid rgba(0,0,0,0.08)" }} />
               <div style={{ fontSize: 12, color: "var(--g-text-muted)" }}>

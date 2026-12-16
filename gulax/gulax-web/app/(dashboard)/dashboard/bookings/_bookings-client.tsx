@@ -12,6 +12,9 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Header } from "@/components/layout/header"
+import { IndustryTag } from "@/components/industry/industry-select"
+import { useIndustry } from "@/lib/industry-context"
+import { unitWords } from "@/lib/units"
 import { NumberInput } from "@/components/ui/number-input"
 import { formatCurrency } from "@/lib/utils"
 import {
@@ -192,7 +195,8 @@ export default function BookingsClient() {
     }
   }, [today, tomorrow])
 
-  const all = bookings ?? []
+  const { active: industry } = useIndustry()
+  const all = useMemo(() => (bookings ?? []).filter(b => !industry || b.industry_key === industry), [bookings, industry])
   const counts = useMemo(() => {
     const c = { today: 0, upcoming: 0, action: 0, closed: 0, all: all.length, unassigned: 0, waiting: 0, late: 0 }
     for (const b of all) {
@@ -237,7 +241,7 @@ export default function BookingsClient() {
     { v: "closed", l: "Closed", n: counts.closed },
     { v: "all", l: "All", n: counts.all },
   ]
-  const open = openId ? all.find(b => b.id === openId) ?? null : null
+  const open = openId ? (bookings ?? []).find(b => b.id === openId) ?? null : null
   const notify = async (text: string, err?: boolean) => { setToast({ text, err }); if (!err) await load() }
 
   return (
@@ -307,7 +311,7 @@ export default function BookingsClient() {
                         onClick={() => setOpenId(b.id)} onKeyDown={e => { if (e.key === "Enter") setOpenId(b.id) }}>
                         <td><span className="bkx-two"><strong className="g-mono">{b.booking_number}</strong><small>{CHANNEL_LABEL[b.booking_channel ?? ""] ?? cap(b.booking_channel ?? "Booking")}</small></span></td>
                         <td className="bkx-col-cust"><span className="bkx-two"><strong className="is-light">{b.customer_name ?? "—"}</strong><small>{b.service_contact_name ? `Contact: ${b.service_contact_name}` : b.customer_phone ?? ""}</small></span></td>
-                        <td className="bkx-col-asset"><span className="bkx-two"><strong className="is-light">{b.asset_name ?? "—"}</strong><small>{[b.registration_or_hull ?? b.permanent_code, tasks].filter(Boolean).join(" · ")}</small></span></td>
+                        <td className="bkx-col-asset"><span className="bkx-two"><strong className="is-light">{b.asset_name ?? "—"}</strong><small>{[b.registration_or_hull ?? b.permanent_code, tasks].filter(Boolean).join(" · ")}</small> <IndustryTag industry={b.industry_key} /></span></td>
                         <td>
                           <span className="bkx-two">
                             <strong className={i.late ? "bkx-late" : "is-light"}>{b.preferred_date ? (i.isToday ? `Today ${fmtTime(b.preferred_date)}` : fmtWhen(b.preferred_date)) : "No time set"}</strong>
@@ -528,7 +532,7 @@ function BookingPopup({ b, onClose, notify }: { b: BookingRow; onClose: () => vo
       ) : view === "details" ? (
         <dl className="bkx-facts">
           <div><dt>Customer</dt><dd><Link href={`/dashboard/customers/${b.customer_id}`}>{b.customer_name ?? "Customer"}</Link>{b.customer_phone ? <> · <a href={`tel:${b.customer_phone}`}>{b.customer_phone}</a></> : null}</dd></div>
-          <div><dt>Vehicle / asset</dt><dd><Link href={`/dashboard/assets/${b.asset_id}`}>{b.asset_name ?? "Asset"}</Link> <span className="g-td-muted">{b.registration_or_hull ?? b.permanent_code ?? ""}</span></dd></div>
+          <div><dt>{unitWords(b.industry_key).One}</dt><dd><Link href={`/dashboard/assets/${b.asset_id}`}>{b.asset_name ?? "Asset"}</Link> <span className="g-td-muted">{b.registration_or_hull ?? b.permanent_code ?? ""}</span></dd></div>
           <div><dt>When</dt><dd>{fmtWhen(b.preferred_date)}{b.slot_end_at ? ` – ${fmtTime(b.slot_end_at)}` : ""}</dd></div>
           <div><dt>Where</dt><dd>{where}</dd></div>
           <div><dt>Technician</dt><dd>{b.assigned_provider_name ?? <span className="bkx-none">Not assigned</span>}</dd></div>

@@ -14,6 +14,7 @@ import { invoiceJournalLines } from './invoices.routes.js';
 import { moneyAccount } from '../services/industry-domains.service.js';
 import { lineMetaSchema, applyLineMeta } from '../lib/gulax-job-line-meta.js';
 import { yardLinesForVisit, markYardBilled } from '../services/gulax-yard-billing.service.js';
+import { industryParam, resolveUnit } from '../lib/gulax-units.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 
 const WARRANTY_STATUSES = ['submitted', 'under_review', 'approved', 'partially_approved', 'rejected', 'settled', 'withdrawn'] as const;
@@ -295,8 +296,10 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
   }
 
   fastify.post('/estimates', async (request, reply) => {
-    const body = z.object({
-      vehicle_id: z.string().uuid(),
+    const input = z.object({
+      vehicle_id: z.string().uuid().optional(),
+      // Instead of vehicle_id: equipment from the register, which gets its workshop record here.
+      asset_id: z.string().uuid().optional(),
       customer_id: z.string().uuid().optional(),
       parent_job_card_id: z.string().uuid().optional(),
       notes: z.string().max(4000).optional(),
@@ -307,10 +310,11 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
     const tenantId = request.user.tenant_id;
 
     return withTenant(tenantId, async (trx) => {
-      if (body.request_key) {
-        const prior = await trx.selectFrom('gulax_estimates').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
+      if (input.request_key) {
+        const prior = await trx.selectFrom('gulax_estimates').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', input.request_key).executeTakeFirst();
         if (prior) { reply.status(200); return estimateWithLines(trx, tenantId, prior.id); }
       }
+      const body = { ...input, vehicle_id: await resolveUnit(trx, tenantId, input) };
       // Same-tenant checks on every foreign id.
       const vehicle = await trx.selectFrom('finance_vehicle_records').select(['id', 'customer_id']).where('tenant_id', '=', tenantId).where('id', '=', body.vehicle_id).executeTakeFirst();
       if (!vehicle) throw { statusCode: 404, message: 'Vehicle not found' };
@@ -342,7 +346,7 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
 
   fastify.get('/estimates', async (request) => {
     const q = z.object({
-      status: z.string().optional(), vehicle_id: z.string().uuid().optional(), q: z.string().trim().max(100).optional(),
+      status: z.string().optional(), vehicle_id: z.string().uuid().optional(), q: z.string().trim().max(100).optional(), industry: industryParam.optional(),
       include_superseded: z.coerce.boolean().default(false),
       limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).max(1e6).default(0),
     }).parse(request.query);
@@ -351,13 +355,14 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       let query = trx.selectFrom('gulax_estimates as e')
         .innerJoin('finance_vehicle_records as v', join => join.onRef('v.id', '=', 'e.vehicle_id').on('v.tenant_id', '=', tenantId))
         .leftJoin('customers as c', join => join.onRef('c.id', '=', 'e.customer_id').on('c.tenant_id', '=', tenantId))
-        .selectAll('e').select(['v.registration', 'v.make', 'v.model', 'c.name as customer_name'])
+        .selectAll('e').select(['v.registration', 'v.make', 'v.model', 'v.industry_key', 'c.name as customer_name'])
         .select(eb => eb.selectFrom('gulax_estimate_lines as l').whereRef('l.estimate_id', '=', 'e.id').where('l.tenant_id', '=', tenantId)
           .select(sql<number>`count(*)::int`.as('n')).as('line_count'))
         .where('e.tenant_id', '=', tenantId);
       if (!q.include_superseded) query = query.where('e.status', '!=', 'superseded');
       if (q.status) query = query.where('e.status', 'in', q.status.split(',') as any);
       if (q.vehicle_id) query = query.where('e.vehicle_id', '=', q.vehicle_id);
+      if (q.industry) query = query.where('v.industry_key', '=', q.industry);
       if (q.q) {
         const like = `%${q.q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
         query = query.where(eb => eb.or([eb('e.estimate_number', 'ilike', like), eb('v.registration', 'ilike', like), eb('c.name', 'ilike', like)]));
@@ -583,6 +588,7 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       notes: z.string().optional(),
       fuel_type: z.string().max(40).optional(),
       engine_size: z.string().max(40).optional(),
+      industry_key: industryParam.optional(),
     });
     const body = schema.parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
@@ -596,7 +602,7 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
           registration: body.registration,
           make: body.make ?? null, model: body.model ?? null, year: body.year ?? null,
           vin: body.vin ?? null, mileage: body.mileage ?? null, color: body.color ?? null, notes: body.notes ?? null,
-          fuel_type: body.fuel_type ?? null, engine_size: body.engine_size ?? null,
+          fuel_type: body.fuel_type ?? null, engine_size: body.engine_size ?? null, industry_key: body.industry_key ?? 'cars',
         })
         .returningAll()
         .execute();
@@ -619,9 +625,15 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       notes: z.string().nullable().optional(),
       fuel_type: z.string().max(40).nullable().optional(),
       engine_size: z.string().max(40).nullable().optional(),
+      industry_key: industryParam.optional(),
     });
     const body = schema.parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
+      if (body.industry_key) {
+        // Equipment keeps the industry on its passport; both must say the same.
+        const passport = (await sql<{ industry_key: string | null }>`select industry_key from gulax_assets where tenant_id = ${request.user.tenant_id} and vehicle_record_id = ${id}`.execute(trx)).rows[0];
+        if (passport && passport.industry_key !== body.industry_key) throw Object.assign(new Error('This unit has an equipment record, so its industry is set there'), { statusCode: 409 });
+      }
       const [updated] = await trx.updateTable('finance_vehicle_records')
         .set({ ...body, updated_at: new Date() } as any)
         .where('id', '=', id).where('tenant_id', '=', request.user.tenant_id)
@@ -637,7 +649,9 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
 
   fastify.post('/job-cards', async (request, reply) => {
     const schema = z.object({
-      vehicle_id: z.string().uuid(),
+      vehicle_id: z.string().uuid().optional(),
+      // Instead of vehicle_id: equipment from the register, which gets its workshop record here.
+      asset_id: z.string().uuid().optional(),
       // Defaults to the vehicle's owner; one of the two is required.
       customer_id: z.string().uuid().optional(),
       reported_fault: z.string().trim().min(1),
@@ -658,8 +672,9 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       insurance_cover: z.string().optional(),
       insurance_expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     });
-    const body = schema.parse(request.body);
+    const input = schema.parse(request.body);
     return withTenant(request.user.tenant_id, async trx => {
+      const body = { ...input, vehicle_id: await resolveUnit(trx, request.user.tenant_id, input) };
       const vehicle = await trx.selectFrom('finance_vehicle_records').select(['id', 'registration', 'customer_id'])
         .where('id', '=', body.vehicle_id).where('tenant_id', '=', request.user.tenant_id).executeTakeFirst();
       if (!vehicle) throw { statusCode: 404, message: 'Vehicle not found' };
@@ -1008,7 +1023,9 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
 
   fastify.post('/warranty', async (request, reply) => {
     const schema = z.object({
-      vehicle_id: z.string().uuid(),
+      vehicle_id: z.string().uuid().optional(),
+      // Instead of vehicle_id: equipment from the register, which gets its workshop record here.
+      asset_id: z.string().uuid().optional(),
       job_card_id: z.string().uuid().optional(),
       claim_type: z.enum(['parts', 'labour', 'both']).default('both'),
       description: z.string().trim().min(1),
@@ -1019,9 +1036,10 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       warranty_end: z.string().optional(),
       notes: z.string().optional(),
     });
-    const body = schema.parse(request.body);
+    const input = schema.parse(request.body);
 
     return withTenant(request.user.tenant_id, async (trx) => {
+      const body = { ...input, vehicle_id: await resolveUnit(trx, request.user.tenant_id, input) };
       // Foreign keys don't see row-level security: check ownership explicitly.
       const veh = await trx.selectFrom('finance_vehicle_records').select('id').where('tenant_id', '=', request.user.tenant_id).where('id', '=', body.vehicle_id).executeTakeFirst();
       if (!veh) throw { statusCode: 404, message: 'Vehicle not found' };

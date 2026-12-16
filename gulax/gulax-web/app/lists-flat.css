@@ -44,7 +44,7 @@ html :is(.g-table-wrap, .jc-table-wrap):not(#\#):not(#\#) { border: 0 !important
 /* Lists built from rows instead of a <table>: same rule, no outlines or dividers.
    (The skins' depth shadow on raised rows stays; only the lines go.) */
 html :is(.veh-iso-row, .veh-row, .vl-row, .ins-row, .ins-list-row, .gms-job-row, .gmsc-queue-item,
-  .gmsc-vehicle-item, .gmsc-alert-row, .gmsc-ledger-row, .gmsc-mini-row, .cat-prod-row, .ec-prod-row,
+  .gmsc-vehicle-item, .gmsc-alert-row, .gmsc-ledger-row, .cat-prod-row, .ec-prod-row,
   .cat-dir-item, .loc-item, .st-cam-row, .bl-pay-row, .yp-list-item):not(#\#):not(#\#) {
   border: 0 !important;
   outline: 0 !important;

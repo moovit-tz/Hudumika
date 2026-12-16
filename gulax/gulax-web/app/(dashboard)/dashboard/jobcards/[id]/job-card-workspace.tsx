@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
-  ArrowUpRight, Car, Check, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, FileText, Fuel, ListChecks, MoreHorizontal,
+  ArrowUpRight, Check, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, FileText, Fuel, ListChecks, MoreHorizontal,
   Package, PackageMinus, Pencil, Plus, Printer, Receipt, Search, Share2, Shield, StickyNote, Undo2, User, Wrench, X,
   ParkingSquare,
 } from "lucide-react"
@@ -28,6 +28,8 @@ import { LineStatus, LineProof, PartsStatus, QualityPanel, ActivityTimeline, Bod
 import "./job-tabs.css"
 import "./job-steps.css"
 import { NumberInput } from "@/components/ui/number-input"
+import { UnitIcon } from "@/components/industry/unit-art"
+import { formatMeter, hasFuelGauge, isRoadVehicle, unitWords } from "@/lib/units"
 
 const LIFECYCLE: HudumikaStage[] = ["received", "diagnosing", "awaiting_parts", "in_progress", "quality_check", "ready", "delivered"]
 const PRIORITY: Record<string, string> = { low: "g-badge-gray", normal: "g-badge-blue", high: "g-badge-orange", urgent: "g-badge-red" }
@@ -49,7 +51,7 @@ export type WorkspaceProps = {
     inspection?: string | null
     vehicleId?: string
   }
-  vehicle: { id: string; plate: string; make: string; model: string; year: number | null } | null
+  vehicle: { id: string; plate: string; make: string; model: string; year: number | null; industry: string; meterType: string | null } | null
   equipment: { id: string; code: string; name: string } | null
   customer: { id: string; name: string; phone: string | null; email: string | null } | null
   items: JobItem[]
@@ -114,6 +116,7 @@ function Pager({ page, pages, onPage, label }: { page: number; pages: number; on
 
 export function JobCardWorkspace(p: WorkspaceProps) {
   const { job, vehicle: v, equipment, customer: c, items, totals, invoice, claims, components } = p
+  const industry = v?.industry ?? "cars", words = unitWords(industry)
   const router = useRouter()
   const { format } = useCurrency()
   const [tab, setTab] = useState<Tab>("step")
@@ -158,7 +161,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
     call(stage, `/api/jobcards/${job.id}`, { method: "PATCH", body: JSON.stringify({ status: stage }) }, `Moved to ${STAGE_LABEL[stage]}.`)
 
   async function cancelJob() {
-    if (!confirm("Cancel this job card? It stays in the vehicle's history.")) return
+    if (!confirm(`Cancel this job card? It stays in the ${words.one}'s history.`)) return
     if (await moveTo("cancelled")) setModal(null)
   }
 
@@ -254,9 +257,9 @@ export function JobCardWorkspace(p: WorkspaceProps) {
 
         <div className="jcx-facts">
           <Link className="jcx-fact" href={equipment ? `/dashboard/assets/${equipment.id}` : v ? `/dashboard/vehicles/${v.id}` : jobUrl}>
-            <span className="jcx-fact-k">{equipment ? <Shield size={12} /> : <Car size={12} />} {equipment ? "Service card" : "Vehicle"} <ArrowUpRight size={11} style={{ marginLeft: "auto", opacity: 0.7 }} /></span>
+            <span className="jcx-fact-k"><UnitIcon industry={industry} size={12} /> {words.One} <ArrowUpRight size={11} style={{ marginLeft: "auto", opacity: 0.7 }} /></span>
             <span className="jcx-fact-v">{v?.plate ?? equipment?.code ?? "Unassigned"}</span>
-            <span className="jcx-fact-s">{v ? `${v.make} ${v.model}${v.year ? ` ${v.year}` : ""}` : equipment?.name ?? "—"}{equipment && v ? ` · ${equipment.code}` : ""}{job.mileageIn ? ` · ${job.mileageIn.toLocaleString()} km` : ""}</span>
+            <span className="jcx-fact-s">{v ? `${v.make} ${v.model}${v.year ? ` ${v.year}` : ""}` : equipment?.name ?? "—"}{equipment && v ? ` · ${equipment.code}` : ""}{job.mileageIn ? ` · ${formatMeter(job.mileageIn, industry, v?.meterType)}` : ""}</span>
           </Link>
           <Link className="jcx-fact" href={c ? `/dashboard/customers/${c.id}` : jobUrl}>
             <span className="jcx-fact-k"><User size={12} /> Customer {c ? <ArrowUpRight size={11} style={{ marginLeft: "auto", opacity: 0.7 }} /> : null}</span>
@@ -380,7 +383,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
               else router.push(`${jobUrl}/edit`)
             }}
             facts={{
-              hasVehicle: Boolean(v || equipment), hasCustomer: Boolean(c), isEquipment: Boolean(equipment && !v),
+              hasVehicle: Boolean(v || equipment), hasCustomer: Boolean(c), isEquipment: !isRoadVehicle(industry), unitName: words.One, fuelGauge: hasFuelGauge(industry),
               description: job.description, diagnosis: job.diagnosis, hasInspection,
               items: items.map(it => ({ id: it.id, description: it.description })),
               liveParts, invoiced: Boolean(invoice),
@@ -479,7 +482,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
               </div>
 
               <div className="jcx-intake-strip">
-                <div className="jcx-panel jcx-compact-panel">
+                {hasFuelGauge(industry) && <div className="jcx-panel jcx-compact-panel">
                   <div className="jcx-panel-head">
                     <span><Fuel size={13} /> Fuel at check-in</span>
                     <span className="jcx-fuel-inline-val">{job.fuelLevel !== null ? `${job.fuelLevel}%` : "—"}</span>
@@ -498,9 +501,9 @@ export function JobCardWorkspace(p: WorkspaceProps) {
                     />
                   </div>
                   <div className="jcx-fuel-scale"><span>E</span><span>¼</span><span>½</span><span>¾</span><span>F</span></div>
-                </div>
+                </div>}
 
-                <div className="jcx-panel jcx-compact-panel">
+                {isRoadVehicle(industry) && <div className="jcx-panel jcx-compact-panel">
                   <div className="jcx-panel-head">
                     <span><Wrench size={13} /> Multi-point</span>
                     {!closed && canEdit && (
@@ -518,7 +521,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
                   ) : (
                     <p className="jtb-proof-empty">No under-hood, tire, or brake findings logged yet.</p>
                   )}
-                </div>
+                </div>}
               </div>
             </div>
 
@@ -594,12 +597,12 @@ export function JobCardWorkspace(p: WorkspaceProps) {
             </Link>
             {(equipment || v) && (
               <Link href={equipment ? `/dashboard/assets/${equipment.id}` : `/dashboard/vehicles/${v!.id}`} className="jcx-action">
-                <ArrowUpRight size={16} /><span><strong>{equipment ? "Service record" : "Vehicle profile"}</strong><small>History, due items and service cards</small></span>
+                <ArrowUpRight size={16} /><span><strong>{equipment ? "Service record" : `${words.One} profile`}</strong><small>History, due items and service cards</small></span>
               </Link>
             )}
             {canCancel && (
               <button type="button" className="jcx-action is-danger" onClick={cancelJob} disabled={busy !== null}>
-                <X size={16} /><span><strong>Cancel job card</strong><small>It stays in the vehicle&apos;s history</small></span>
+                <X size={16} /><span><strong>Cancel job card</strong><small>It stays in the {words.one}&apos;s history</small></span>
               </button>
             )}
           </div>
@@ -766,7 +769,7 @@ function AddItemModal({ jobId, claims, components, onClose, busy, call }: {
           <div className="g-form-group jcx-full">
             <label className="g-label" htmlFor="jcx-comp">Done on</label>
             <select id="jcx-comp" className="g-select" value={componentId} onChange={e => setComponentId(e.target.value)}>
-              <option value="">The whole vehicle / machine</option>{components.map(cm => <option key={cm.id} value={cm.id}>{cm.label}</option>)}
+              <option value="">All of it</option>{components.map(cm => <option key={cm.id} value={cm.id}>{cm.label}</option>)}
             </select>
           </div>
         )}

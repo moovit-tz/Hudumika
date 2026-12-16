@@ -112,9 +112,20 @@ export async function ondiOauthRoutes(fastify: FastifyInstance) {
     const grantedScopes: string[] = existingConsent ? (Array.isArray(existingConsent.scopes) ? existingConsent.scopes : JSON.parse(existingConsent.scopes ?? '[]')) : [];
     const alreadyConsented = scopes.every(s => grantedScopes.includes(s));
 
+    // Who is sharing, from which workspace, and what each API scope means.
+    const account = await withTenant(user.tenant_id, trx => trx.selectFrom('users').select(['id', 'name', 'email'])
+      .where('id', '=', user.sub).where('tenant_id', '=', user.tenant_id).executeTakeFirst());
+    const tenant = await dbPlatform.selectFrom('tenants').select('name').where('id', '=', user.tenant_id).executeTakeFirst();
+    const apiScopes = scopes.filter(s => !OIDC_IDENTITY_SCOPES.has(s));
+    const described = apiScopes.length === 0 ? [] : await dbPlatform.selectFrom('oauth_resource_scopes')
+      .select(['scope', 'description']).where('scope', 'in', apiScopes).execute();
+
     return {
-      client: { name: client.name, logo_url: client.logo_url, first_party: client.first_party },
+      client: { client_id: client.client_id, name: client.name, logo_url: client.logo_url, first_party: client.first_party },
+      account: account ? { id: account.id, name: account.name, email: account.email } : null,
+      workspace: tenant?.name ?? null,
       scopes,
+      scope_descriptions: Object.fromEntries(described.map(row => [row.scope, row.description])),
       // First-party apps can skip consent for sign-in identity only. Data/API
       // scopes require an explicit grant once; a saved grant can then be
       // reused until the user revokes it.

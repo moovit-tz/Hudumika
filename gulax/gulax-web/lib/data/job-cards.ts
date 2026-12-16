@@ -22,7 +22,7 @@ type ApiJobCard = {
   received_at: string; completed_at: string | null; delivered_at: string | null; cancelled_at: string | null
   created_at: string; updated_at: string; invoice_id: string | null; currency: string
   registration?: string; make?: string | null; model?: string | null
-  customer_name?: string | null; customer_phone?: string | null; total?: number
+  customer_name?: string | null; customer_phone?: string | null; total?: number; industry_key?: string; meter_type?: string | null
 }
 
 /** The UI keeps JSON fields as strings (checklist/inspection JSON, damage-map data URL). */
@@ -67,16 +67,18 @@ function toJobCard(j: ApiJobCard): JobCard {
 
 export type JobCardListItem = JobCard & {
   plate: string; make: string; model: string; customerName: string | null; customerPhone: string | null; total: number
+  industry: string; meterType: string | null
 }
 
-export async function listJobCards(opts: { status?: HudumikaStage[]; vehicleId?: string; customerId?: string; q?: string } = {}): Promise<JobCardListItem[]> {
+export async function listJobCards(opts: { status?: HudumikaStage[]; vehicleId?: string; customerId?: string; q?: string; industry?: string } = {}): Promise<JobCardListItem[]> {
   const { jobCards } = await hudumika.get<{ jobCards: ApiJobCard[] }>("/v1/gulax/job-cards", {
-    status: opts.status?.join(","), vehicle_id: opts.vehicleId, customer_id: opts.customerId, q: opts.q, limit: 500,
+    status: opts.status?.join(","), vehicle_id: opts.vehicleId, customer_id: opts.customerId, q: opts.q, industry: opts.industry, limit: 500,
   })
   return jobCards.map(j => ({
     ...toJobCard(j),
     plate: j.registration ?? "", make: j.make ?? "", model: j.model ?? "",
     customerName: j.customer_name ?? null, customerPhone: j.customer_phone ?? null, total: Number(j.total ?? 0),
+    industry: j.industry_key ?? "cars", meterType: j.meter_type ?? null,
   }))
 }
 
@@ -105,10 +107,11 @@ export async function getJobCard(id: string): Promise<JobCardDetail | null> {
       items: { id: string; type: JobItem["type"]; description: string; quantity: number; unit_price: number; total: number; approved: boolean; billable?: boolean; invoice_id: string | null }[]
       totals: JobCardDetail["totals"]
       invoice: { id: string; invoice_number: string; status: string; currency: string } | null
+      asset?: { id: string; name: string; permanent_code: string; meter_type: string; current_meter: number; station_name: string | null; specialist_meta: { specs?: Record<string, unknown> } | null } | null
     }>(`/v1/gulax/job-cards/${encodeURIComponent(id)}`)
     return {
       job: { ...toJobCard(res.jobCard), estimatedCost: res.totals.total },
-      vehicle: res.vehicle ? toVehicle(res.vehicle) : null,
+      vehicle: res.vehicle ? toVehicle({ ...res.vehicle, ...(res.asset ? { asset_id: res.asset.id, asset_name: res.asset.name, permanent_code: res.asset.permanent_code, meter_type: res.asset.meter_type, current_meter: res.asset.current_meter, station_name: res.asset.station_name, specialist_meta: res.asset.specialist_meta } : {}) }) : null,
       customer: res.customer,
       items: res.items.map(i => ({ id: i.id, type: i.type, description: i.description, quantity: i.quantity, unitPrice: i.unit_price, total: i.total, approved: i.approved, invoiced: !!i.invoice_id, billable: i.billable !== false })),
       totals: res.totals,
@@ -121,7 +124,7 @@ export async function getJobCard(id: string): Promise<JobCardDetail | null> {
 }
 
 export type JobCardInput = {
-  vehicleId: string; customerId?: string | null; priority?: string; description?: string | null; diagnosis?: string | null
+  vehicleId?: string; /** Registered equipment instead of a vehicle. */ assetId?: string; customerId?: string | null; priority?: string; description?: string | null; diagnosis?: string | null
   mileageIn?: number | null; mileageOut?: number | null; fuelLevel?: number | null
   insuranceCompany?: string | null; insurancePolicyNo?: string | null; insuranceCover?: string | null
   /** Unix seconds, as the form sends it. */
@@ -166,7 +169,7 @@ function detailsToApi(input: Partial<JobCardInput>): Record<string, unknown> {
 }
 
 export async function createJobCard(input: JobCardInput): Promise<{ id: string }> {
-  const body: Record<string, unknown> = { vehicle_id: input.vehicleId, ...detailsToApi(input) }
+  const body: Record<string, unknown> = { ...(input.vehicleId ? { vehicle_id: input.vehicleId } : { asset_id: input.assetId }), ...detailsToApi(input) }
   if (input.customerId) body.customer_id = input.customerId
   if (!body.reported_fault) body.reported_fault = "General service"
   for (const k of Object.keys(body)) if (body[k] === null) delete body[k] // create takes optional, not null

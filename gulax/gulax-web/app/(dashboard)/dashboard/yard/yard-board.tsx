@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useModules } from "@/lib/module-context"
 import {
   MapPin, Droplets, Car, Truck, Bike, Clock, ExternalLink, Copy, Check,
-  Share2, MoveRight, Plus, Settings2, Calendar, AlertTriangle, ArrowUpRight,
+  Share2, MoveRight, Plus, Settings2, Calendar, AlertTriangle, ArrowUpRight, X, ChevronLeft, ChevronRight,
 } from "lucide-react"
 import { useCurrency } from "@/lib/currency-context"
 import type { Board, Space } from "@/lib/data/yard"
@@ -122,7 +123,10 @@ export function YardBoard({
     return () => clearInterval(timer)
   }, [router])
 
-  // Right-side form state: Assign Location vs Book Hourly Wash Bay
+  // Right-side form state (now rendered in a clean popup modal so the board never scrolls)
+  const [assignOpen, setAssignOpen] = useState(() => Boolean(initialPlate || initialJobId))
+  const [bayPage, setBayPage] = useState(0)
+  const [listPage, setListPage] = useState(0)
   const [bookTab, setBookTab] = useState<"assign" | "wash">("assign")
   const [assignTiming, setAssignTiming] = useState<"now" | "reserve">("now")
   const [plate, setPlate] = useState(() => (initialPlate ?? "").toUpperCase())
@@ -356,6 +360,7 @@ export function YardBoard({
     setOpenJobs([])
     setLinkJobId("")
     setSelectedSpaceId(assignSpaceId)
+    setAssignOpen(false)
     const syncedParts = [
       d.synced?.location?.space_code ? `Bay ${d.synced.location.space_code}` : null,
       d.synced?.customer?.name ? `Owner: ${d.synced.customer.name}` : null,
@@ -396,6 +401,7 @@ export function YardBoard({
     }
     reqKey.current = crypto.randomUUID()
     setWashPick(null)
+    setAssignOpen(false)
     setMsg({ ok: true, text: `Booked wash bay for ${plate.trim().toUpperCase()}` })
     router.refresh()
   }
@@ -423,9 +429,21 @@ export function YardBoard({
     } catch { /* user can copy manually */ }
   }
 
+  const BAYS_PER_PAGE = 10
+  const LIST_PER_PAGE = 6
+  const bayPages = Math.max(1, Math.ceil(filteredSpaces.length / BAYS_PER_PAGE))
+  const curBayPage = Math.min(bayPage, bayPages - 1)
+  const pagedSpaces = filteredSpaces.slice(curBayPage * BAYS_PER_PAGE, (curBayPage + 1) * BAYS_PER_PAGE)
+
+  const listItems = viewMode === "visits" ? board.on_site : board.washes_today
+  const listPages = Math.max(1, Math.ceil(listItems.length / LIST_PER_PAGE))
+  const curListPage = Math.min(listPage, listPages - 1)
+  const pagedVisits = board.on_site.slice(curListPage * LIST_PER_PAGE, (curListPage + 1) * LIST_PER_PAGE)
+  const pagedWashes = board.washes_today.slice(curListPage * LIST_PER_PAGE, (curListPage + 1) * LIST_PER_PAGE)
+
   return (
     <div className="yp-shell">
-      {/* Top Bar: Branch Switcher + Customer Self-Booking Link + Setup */}
+      {/* Top Bar: Branch Switcher + Actions */}
       <div className="yp-top-bar">
         <div className="yp-branch-pill">
           <MapPin size={15} />
@@ -453,65 +471,47 @@ export function YardBoard({
               onClick={generateBookingLink}
               disabled={sharingBusy}
             >
-              <Share2 size={14} /> {sharingBusy ? "Generating…" : "Customer Booking Link"}
+              <Share2 size={14} /> {sharingBusy ? "Generating…" : "Booking Link"}
             </button>
           )}
-          {washOn && <Link href={`/dashboard/yard/wash?branch=${branchId}`} className="g-btn g-btn-outline g-btn-sm">
-            <Droplets size={14} /> Wash Bays
-          </Link>}
+          {washOn && (
+            <Link href={`/dashboard/yard/wash?branch=${branchId}`} className="g-btn g-btn-outline g-btn-sm">
+              <Droplets size={14} /> Wash Bays
+            </Link>
+          )}
           {isManager && (
             <Link href={`/dashboard/yard/setup?branch=${branchId}`} className="g-btn g-btn-outline g-btn-sm">
               <Settings2 size={14} /> Setup
             </Link>
           )}
+          <button
+            type="button"
+            className="g-btn g-btn-outline g-btn-sm"
+            onClick={() => { setBookTab("assign"); setAssignOpen(true) }}
+          >
+            <MoveRight size={14} /> Assign / Book
+          </button>
           <Link href={`/dashboard/yard/check-in?branch=${branchId}`} className="g-btn g-btn-primary g-btn-sm">
             <Plus size={14} /> Check in
           </Link>
         </div>
       </div>
 
-      {bookingUrl && (
-        <div className="g-card yp-share-banner">
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Share2 size={15} />
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Customer booking link ({washOn ? "parking and washes" : "parking"}):</span>
-          </div>
-          <code className="yp-share-url">{bookingUrl}</code>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              className="g-btn g-btn-outline g-btn-sm"
-              onClick={async () => {
-                await navigator.clipboard.writeText(bookingUrl).catch(() => {})
-                setCopiedUrl(true)
-                setTimeout(() => setCopiedUrl(false), 2000)
-              }}
-            >
-              {copiedUrl ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
-            </button>
-            <Link href={bookingUrl} target="_blank" className="g-btn g-btn-primary g-btn-sm">
-              Open Customer App <ExternalLink size={13} />
-            </Link>
-          </div>
-        </div>
-      )}
-
       {msg && (
         <div
-          className="g-alert"
+          className={`yp-toast${msg.ok ? "" : " is-err"}`}
           role={msg.ok ? "status" : "alert"}
-          style={{
-            background: msg.ok ? "var(--st-green-bg)" : "var(--st-red-bg)",
-            color: msg.ok ? "var(--st-green)" : "var(--st-red)",
-          }}
         >
-          {msg.text}
+          <span>{msg.text}</span>
+          <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setMsg(null)} aria-label="Dismiss">
+            <X size={13} />
+          </button>
         </div>
       )}
 
-      {/* ── TOP MAIN GRID: Left Floor Map + Right Overview & Booking ───── */}
+      {/* ── VIEWPORT-FITTED 2-COLUMN WORKSPACE (ZERO SCROLLING) ───────── */}
       <div className="yp-main-grid">
-        {/* Left: Parkzone Bay Grid */}
+        {/* Left: Paginated Floorplan / On-Site / Washes */}
         <section className="g-card yp-floor-card" aria-label="Yard floorplan and bays">
           <div className="yp-card-head">
             <h2 className="yp-card-title">{branchName} Yard</h2>
@@ -519,40 +519,68 @@ export function YardBoard({
               <button
                 type="button"
                 className={`yp-view-pill${viewMode === "map" ? " is-active" : ""}`}
-                onClick={() => setViewMode("map")}
+                onClick={() => { setViewMode("map"); setBayPage(0) }}
               >
                 Bays ({spaces.length})
               </button>
               <button
                 type="button"
                 className={`yp-view-pill${viewMode === "visits" ? " is-active" : ""}`}
-                onClick={() => setViewMode("visits")}
+                onClick={() => { setViewMode("visits"); setListPage(0) }}
               >
                 On site ({board.on_site.length})
               </button>
-              {washOn && <button
-                type="button"
-                className={`yp-view-pill${viewMode === "wash" ? " is-active" : ""}`}
-                onClick={() => setViewMode("wash")}
-              >
-                Washes ({board.washes_today.length})
-              </button>}
+              {washOn && (
+                <button
+                  type="button"
+                  className={`yp-view-pill${viewMode === "wash" ? " is-active" : ""}`}
+                  onClick={() => { setViewMode("wash"); setListPage(0) }}
+                >
+                  Washes ({board.washes_today.length})
+                </button>
+              )}
             </div>
           </div>
 
           {viewMode === "map" && (
             <>
-              <div className="yp-zones" role="group" aria-label="Filter by zone">
-                {zones.map(z => (
-                  <button
-                    key={z}
-                    type="button"
-                    className={`yp-zone-pill${zone === z ? " is-active" : ""}`}
-                    onClick={() => setZone(z)}
-                  >
-                    {z}
-                  </button>
-                ))}
+              <div className="yp-filter-bar">
+                <div className="yp-zones-inline" role="group" aria-label="Filter by zone">
+                  {zones.map(z => (
+                    <button
+                      key={z}
+                      type="button"
+                      className={`yp-zone-pill${zone === z ? " is-active" : ""}`}
+                      onClick={() => { setZone(z); setBayPage(0) }}
+                    >
+                      {z}
+                    </button>
+                  ))}
+                </div>
+                <div className="yp-class-pills" role="group" aria-label="Filter by vehicle class">
+                  {(
+                    [
+                      ["", "All", null],
+                      ["small", "Small", <Bike key="b" size={13} />],
+                      ["medium", "Car", <Car key="c" size={13} />],
+                      ["large", "Truck", <Truck key="t" size={13} />],
+                    ] as const
+                  ).map(([val, lbl, icon]) => (
+                    <button
+                      key={val || "all"}
+                      type="button"
+                      className={`yp-class-pill${(sizeFilter === val || (val === "large" && sizeFilter === "heavy")) ? " is-active" : ""}`}
+                      onClick={() => {
+                        userTouchedSizeRef.current = true
+                        setSizeFilter(p => (p === val ? "" : val as "" | "small" | "medium" | "large"))
+                        setBayPage(0)
+                      }}
+                    >
+                      {icon}
+                      <span>{lbl}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="yp-bay-well">
@@ -560,11 +588,11 @@ export function YardBoard({
                   <div className="g-empty" style={{ margin: "auto" }}>
                     <MapPin size={24} />
                     <div className="g-empty-title">No bays match this filter</div>
-                    <p className="g-empty-desc">Switch zone or add spaces in Yard Setup.</p>
+                    <p className="g-empty-desc">Switch zone or vehicle class, or add bays in Setup.</p>
                   </div>
                 ) : (
                   <div className="yp-bay-grid">
-                    {filteredSpaces.map(s => {
+                    {pagedSpaces.map(s => {
                       const st = !s.active || s.blocked_reason
                         ? "blocked"
                         : s.occupant
@@ -577,9 +605,15 @@ export function YardBoard({
                         <button
                           key={s.id}
                           type="button"
-                          onClick={() => selectBay(s)}
+                          onClick={() => {
+                            selectBay(s)
+                            if (st === "free") {
+                              setBookTab("assign")
+                              setAssignOpen(true)
+                            }
+                          }}
                           className={`yp-bay-slot${st === "occupied" ? " is-occupied" : ""}${st === "blocked" ? " is-blocked" : ""}${isSel ? " is-selected" : ""}`}
-                          title={`${s.code} · ${TYPE_LABEL[s.space_type] ?? s.space_type} (${s.size_class})`}
+                          title={`${s.code} · ${TYPE_LABEL[s.space_type] ?? s.space_type} (${s.size_class})${st === "free" ? " — click to assign" : ""}`}
                         >
                           <div className="yp-bay-top">
                             <span>{s.code}</span>
@@ -593,7 +627,7 @@ export function YardBoard({
                             </>
                           ) : s.reserved_for ? (
                             <>
-                              <Calendar size={20} style={{ opacity: 0.65 }} />
+                              <Calendar size={18} style={{ opacity: 0.65 }} />
                               <span className="yp-bay-plate">{s.reserved_for}</span>
                             </>
                           ) : (
@@ -608,71 +642,112 @@ export function YardBoard({
                   </div>
                 )}
               </div>
+
+              <div className="yp-pager">
+                <span>
+                  {filteredSpaces.length === 0
+                    ? "0 bays"
+                    : `${curBayPage * BAYS_PER_PAGE + 1}–${Math.min(filteredSpaces.length, (curBayPage + 1) * BAYS_PER_PAGE)} of ${filteredSpaces.length} bays · click any free bay to assign`}
+                </span>
+                {bayPages > 1 && (
+                  <div className="yp-pager-btns">
+                    <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={curBayPage <= 0} onClick={() => setBayPage(p => Math.max(0, p - 1))} aria-label="Previous bays">
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span>{curBayPage + 1} / {bayPages}</span>
+                    <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={curBayPage >= bayPages - 1} onClick={() => setBayPage(p => Math.min(bayPages - 1, p + 1))} aria-label="Next bays">
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
 
           {viewMode === "visits" && (
-            <div className="yp-bay-well">
-              {board.on_site.length === 0 ? (
-                <div className="g-empty" style={{ margin: "auto" }}>
-                  <Car size={24} />
-                  <div className="g-empty-title">No vehicles on site</div>
-                </div>
-              ) : (
-                <div className="yp-list-stack">
-                  {board.on_site.map(v => (
-                    <Link key={v.id} href={`/dashboard/yard/visits/${v.id}`} className="yp-list-item">
-                      <div>
-                        <strong>{v.registration}</strong>
-                        <div className="g-td-sm">
-                          {[
-                            v.visit_number,
-                            [v.vehicle_make, v.vehicle_model, v.vehicle_color].filter(Boolean).join(" "),
-                            v.customer_name ?? v.driver_name,
-                            v.space_code ? `${v.space_code} (${v.space_zone ?? "Yard"})` : "Unplaced",
-                            v.job_reference,
-                          ].filter(Boolean).join(" · ")}
+            <>
+              <div className="yp-bay-well">
+                {board.on_site.length === 0 ? (
+                  <div className="g-empty" style={{ margin: "auto" }}>
+                    <Car size={24} />
+                    <div className="g-empty-title">No vehicles on site</div>
+                  </div>
+                ) : (
+                  <div className="yp-list-stack">
+                    {pagedVisits.map(v => (
+                      <Link key={v.id} href={`/dashboard/yard/visits/${v.id}`} className="yp-list-item">
+                        <div>
+                          <strong>{v.registration}</strong>
+                          <div className="g-td-sm">
+                            {[
+                              v.visit_number,
+                              [v.vehicle_make, v.vehicle_model, v.vehicle_color].filter(Boolean).join(" "),
+                              v.customer_name ?? v.driver_name,
+                              v.space_code ? `${v.space_code} (${v.space_zone ?? "Yard"})` : "Unplaced",
+                              v.job_reference,
+                            ].filter(Boolean).join(" · ")}
+                          </div>
                         </div>
-                      </div>
-                      <span className="g-badge g-badge-blue">
-                        {format(v.billable_total ?? 0)} · {v.hours_on_site} h · {v.next_action ?? v.status.replaceAll("_", " ")}
-                      </span>
-                    </Link>
-                  ))}
+                        <span className="yp-pill-neutral">
+                          {format(v.billable_total ?? 0)} · {v.hours_on_site} h
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {listPages > 1 && (
+                <div className="yp-pager">
+                  <span>{board.on_site.length} vehicles on site</span>
+                  <div className="yp-pager-btns">
+                    <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={curListPage <= 0} onClick={() => setListPage(p => Math.max(0, p - 1))}><ChevronLeft size={14} /></button>
+                    <span>{curListPage + 1} / {listPages}</span>
+                    <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={curListPage >= listPages - 1} onClick={() => setListPage(p => Math.min(listPages - 1, p + 1))}><ChevronRight size={14} /></button>
+                  </div>
                 </div>
               )}
-            </div>
+            </>
           )}
 
           {viewMode === "wash" && (
-            <div className="yp-bay-well">
-              {board.washes_today.length === 0 ? (
-                <div className="g-empty" style={{ margin: "auto" }}>
-                  <Droplets size={24} />
-                  <div className="g-empty-title">No washes scheduled today</div>
-                </div>
-              ) : (
-                <div className="yp-list-stack">
-                  {board.washes_today.map(w => (
-                    <div key={w.id} className="yp-list-item">
-                      <div>
-                        <strong>{w.registration}</strong>
-                        <div className="g-td-sm">{w.lane} · {w.service} · {fmtClock(w.starts)}–{fmtClock(w.ends)}</div>
+            <>
+              <div className="yp-bay-well">
+                {board.washes_today.length === 0 ? (
+                  <div className="g-empty" style={{ margin: "auto" }}>
+                    <Droplets size={24} />
+                    <div className="g-empty-title">No washes scheduled today</div>
+                  </div>
+                ) : (
+                  <div className="yp-list-stack">
+                    {pagedWashes.map(w => (
+                      <div key={w.id} className="yp-list-item">
+                        <div>
+                          <strong>{w.registration}</strong>
+                          <div className="g-td-sm">{w.lane} · {w.service} · {fmtClock(w.starts)}–{fmtClock(w.ends)}</div>
+                        </div>
+                        <span className="yp-pill-neutral">{w.status.replaceAll("_", " ")}</span>
                       </div>
-                      <span className={`g-badge ${w.status === "completed" ? "g-badge-green" : w.status === "in_progress" ? "g-badge-yellow" : "g-badge-blue"}`}>
-                        {w.status.replaceAll("_", " ")}
-                      </span>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                )}
+              </div>
+              {listPages > 1 && (
+                <div className="yp-pager">
+                  <span>{board.washes_today.length} washes today</span>
+                  <div className="yp-pager-btns">
+                    <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={curListPage <= 0} onClick={() => setListPage(p => Math.max(0, p - 1))}><ChevronLeft size={14} /></button>
+                    <span>{curListPage + 1} / {listPages}</span>
+                    <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={curListPage >= listPages - 1} onClick={() => setListPage(p => Math.min(listPages - 1, p + 1))}><ChevronRight size={14} /></button>
+                  </div>
                 </div>
               )}
-            </div>
+            </>
           )}
         </section>
 
-        {/* Right Rail: Overview Gauge + Quick Assign / Hourly Wash Book */}
+        {/* Right Rail: Compact Yard Overview + Current Parked Spotlight */}
         <div className="yp-rail">
-          <section className="g-card yp-overview-card" aria-label="Yard overview">
+          <section className="g-card yp-overview-card" aria-label="Yard overview and tariff">
             <div className="yp-card-head">
               <h2 className="yp-card-title" style={{ fontSize: 15 }}>Yard Overview</h2>
               <span className="g-td-sm">{occupiedCount}/{totalSpaces || 0} active</span>
@@ -687,153 +762,218 @@ export function YardBoard({
 
             <div className="yp-mini-stats">
               <div className="yp-mini-box">
-                <div className="yp-mini-top">
-                  <span>{topZone}</span>
-                  <MapPin size={14} />
-                </div>
-                <span className="yp-mini-sub">Most active · {freeSpaces.length} free</span>
+                <div className="yp-mini-top"><span>{topZone}</span><MapPin size={13} /></div>
+                <span className="yp-mini-sub">{freeSpaces.length} free bays</span>
               </div>
               <div className="yp-mini-box">
-                <div className="yp-mini-top">
-                  <span>{avgHours}</span>
-                  <Clock size={14} />
-                </div>
-                <span className="yp-mini-sub">Avg stay{washOn ? ` · ${board.washes_today.length} washes` : ""}</span>
+                <div className="yp-mini-top"><span>{avgHours}</span><Clock size={13} /></div>
+                <span className="yp-mini-sub">Avg stay{washOn ? ` · ${board.washes_today.length} wash` : ""}</span>
+              </div>
+              <div className="yp-mini-box">
+                <div className="yp-mini-top"><span>{currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h` : "Unbilled"}</span><Clock size={13} /></div>
+                <span className="yp-mini-sub">{currentTariff ? `${currentTariff.grace_minutes}m grace` : "No tariff"}</span>
+              </div>
+              <div className="yp-mini-box">
+                <div className="yp-mini-top"><span>{board.overstays.length} / {board.uncollected.length}</span><AlertTriangle size={13} /></div>
+                <span className="yp-mini-sub">Overstays · Ready</span>
               </div>
             </div>
           </section>
 
-          <section className="g-card yp-book-card" aria-label={washOn ? "Assign location or book wash" : "Assign location"}>
+          <section className="g-card yp-parked-card" aria-label="Current parked spotlight">
+            <OverheadCarSvg className="yp-parked-watermark" />
             <div className="yp-card-head">
-              <h2 className="yp-card-title" style={{ fontSize: 15 }}>
+              <h2 className="yp-card-title" style={{ fontSize: 15 }}>Current Parked</h2>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {activeVisit?.job_reference && (
+                  <Link href={`/dashboard/jobcards/${activeVisit.job_card_id}`} className="yp-pill-brand">
+                    {activeVisit.job_reference}
+                  </Link>
+                )}
+                {activeVisit && (
+                  <span className="yp-pill-neutral">{activeVisit.visit_number}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="yp-parked-meta">
+              <div className="yp-parked-kv">
+                <span>Vehicle</span>
+                <strong>{activeSpace?.occupant ?? activeVisit?.registration ?? "No car selected"}</strong>
+                <small>
+                  {activeVisit
+                    ? ([activeVisit.vehicle_make, activeVisit.vehicle_model, activeVisit.size_class].filter(Boolean).join(" · ") || "Standard")
+                    : "Click any bay on the floor"}
+                </small>
+              </div>
+              <div className="yp-parked-kv">
+                <span>Billable</span>
+                <strong>{activeVisit ? format(activeVisit.billable_total ?? 0) : (currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h` : "Free")}</strong>
+                <small>{activeVisit ? `Park ${format(activeVisit.parking_due ?? 0)}` : "Idle"}</small>
+              </div>
+              <div className="yp-parked-kv">
+                <span>Location</span>
+                <strong>{activeSpace ? `${activeSpace.code}` : "—"}</strong>
+                <small>{activeSpace?.zone ?? branchName}</small>
+              </div>
+              <div className="yp-parked-kv">
+                <span>Owner</span>
+                <strong>{activeVisit?.customer_name ?? activeVisit?.driver_name ?? "—"}</strong>
+                <small>{activeVisit?.customer_phone ?? activeVisit?.driver_phone ?? "—"}</small>
+              </div>
+            </div>
+
+            <div className="yp-parked-foot">
+              <div>
+                <span className="yp-timer-label">Duration on site</span>
+                <span className="yp-timer-val" suppressHydrationWarning>
+                  {activeVisit ? formatElapsed(activeVisit.arrived_at, nowMs) : "00:00:00"}
+                </span>
+              </div>
+              <div className="yp-parked-btns">
+                {activeVisit ? (
+                  <>
+                    {washOn && (
+                      <Link href={`/dashboard/yard/wash?branch=${branchId}&visit=${activeVisit.id}`} className="g-btn g-btn-outline g-btn-sm">
+                        <Droplets size={13} /> Wash
+                      </Link>
+                    )}
+                    <Link href={`/dashboard/yard/visits/${activeVisit.id}`} className="g-btn g-btn-primary g-btn-sm">
+                      Manage <ArrowUpRight size={13} />
+                    </Link>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="g-btn g-btn-primary g-btn-sm"
+                    onClick={() => { setBookTab("assign"); setAssignOpen(true) }}
+                  >
+                    <MoveRight size={13} /> Assign Bay
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* ── POPUP: Assign Location or Book Hourly Wash ─────────────────── */}
+      {assignOpen && typeof document !== "undefined" && createPortal(
+        <div className="g-modal-backdrop" style={{ zIndex: 1000 }} onMouseDown={e => { if (e.target === e.currentTarget && !busy) setAssignOpen(false) }}>
+          <div className="g-modal yp-modal" role="dialog" aria-modal="true" aria-label={bookTab === "assign" ? "Assign Location or Reserve" : "Book Wash Bay"}>
+            <div className="g-modal-header">
+              <div className="g-modal-title">
                 {bookTab === "assign" ? "Assign Location or Reserve" : "Book Wash Bay (Hourly)"}
-              </h2>
+              </div>
+              <button type="button" className="g-btn g-btn-ghost g-btn-sm" disabled={busy} onClick={() => setAssignOpen(false)} aria-label="Close">
+                <X size={15} />
+              </button>
             </div>
-
-            {washOn && <div className="yp-mode-tabs" role="tablist">
-              <button
-                type="button"
-                className={`yp-mode-tab${bookTab === "assign" ? " is-active" : ""}`}
-                onClick={() => setBookTab("assign")}
-              >
-                <MoveRight size={14} /> Assign Bay
-              </button>
-              <button
-                type="button"
-                className={`yp-mode-tab${bookTab === "wash" ? " is-active" : ""}`}
-                onClick={() => setBookTab("wash")}
-              >
-                <Droplets size={14} /> Wash (Hourly)
-              </button>
-            </div>}
-
-            <div className="yp-field-box">
-              <label className="yp-field-lbl" htmlFor="yp-plate">Vehicle Plate</label>
-              <input
-                id="yp-plate"
-                className="g-input"
-                placeholder="e.g. T 123 ABC"
-                value={plate}
-                onChange={e => {
-                  setPlate(e.target.value.toUpperCase())
-                  setPickedVeh(null)
-                  setVehCtx(null)
-                  userTouchedSizeRef.current = false
-                }}
-                autoComplete="off"
-              />
-              {plate.trim().length >= 2 && vehHits.length > 0 && !pickedVeh && (
-                <div className="g-dropdown" style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 30 }}>
-                  {vehHits.map(v => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      className="g-dropdown-item"
-                      style={{ width: "100%", textAlign: "left", background: "none", border: 0, cursor: "pointer" }}
-                      onClick={() => { setPickedVeh(v); setPlate(v.plate); setVehHits([]) }}
-                    >
-                      <strong>{v.plate}</strong> · {v.make} {v.model}
-                    </button>
-                  ))}
+            <div className="yp-modal-body">
+              {washOn && (
+                <div className="yp-mode-tabs" role="tablist">
+                  <button
+                    type="button"
+                    className={`yp-mode-tab${bookTab === "assign" ? " is-active" : ""}`}
+                    onClick={() => setBookTab("assign")}
+                  >
+                    <MoveRight size={14} /> Assign Bay
+                  </button>
+                  <button
+                    type="button"
+                    className={`yp-mode-tab${bookTab === "wash" ? " is-active" : ""}`}
+                    onClick={() => setBookTab("wash")}
+                  >
+                    <Droplets size={14} /> Wash (Hourly)
+                  </button>
                 </div>
               )}
-              {vehCtx?.vehicle && (
-                <div className="yp-confirm-card" role="status" aria-label="Confirmed vehicle profile">
-                  <div className="yp-confirm-head">
-                    <span className="yp-confirm-badge"><Check size={12} /> {vehCtx.vehicle.registration} confirmed</span>
-                    <div className="yp-confirm-chips">
-                      {vehCtx.vehicle.color && <span className="yp-chip">{vehCtx.vehicle.color}</span>}
-                      <span className="yp-chip">{vehCtx.vehicle.size_class}</span>
-                    </div>
-                  </div>
-                  <div className="yp-confirm-meta">
-                    {[vehCtx.vehicle.make, vehCtx.vehicle.model, vehCtx.vehicle.year].filter(Boolean).join(" ") || "Registered vehicle"}
-                    {vehCtx.customer ? ` · Owner: ${vehCtx.customer.name}` : ""}
-                  </div>
-                  {(vehCtx.active_visit || openJobs.find(j => j.id === linkJobId)) && (
-                    <div className="yp-confirm-meta">
-                      {vehCtx.active_visit
-                        ? `On site: ${vehCtx.active_visit.space_code ?? vehCtx.active_visit.visit_number} (${vehCtx.active_visit.branch_name ?? branchName}) · Billable ${format(vehCtx.active_visit.billable_total ?? 0)}`
-                        : (() => {
-                            const j = openJobs.find(x => x.id === linkJobId)
-                            return j ? `Job ${j.reference} · Est. ${format(Number(j.billable_total ?? 0))}` : ""
-                          })()}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
 
-            {bookTab === "assign" ? (
-              <>
-                {openJobs.length > 0 && (
-                  <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-job">Job card</label>
-                    <select id="yp-job" className="g-select" value={linkJobId} onChange={e => setLinkJobId(e.target.value)}>
-                      {openJobs.map(j => (
-                        <option key={j.id} value={j.id}>{j.reference} · {j.status.replace(/_/g, " ")}{j.reported_fault ? ` · ${j.reported_fault.slice(0, 40)}` : ""}</option>
-                      ))}
-                      <option value="">Don&apos;t link to a job card</option>
-                    </select>
-                    <span className="yp-field-hint">{linkJobId ? `Parking${washOn ? " and washes" : ""} for this visit bill${washOn ? "" : "s"} with the job card.` : `Parking${washOn ? " and washes bill on their own" : " bills on its own"} when the car leaves.`}</span>
+              <div className="yp-field-box">
+                <label className="yp-field-lbl" htmlFor="yp-plate">Vehicle Plate</label>
+                <input
+                  id="yp-plate"
+                  className="g-input"
+                  placeholder="e.g. T 123 ABC"
+                  value={plate}
+                  onChange={e => {
+                    setPlate(e.target.value.toUpperCase())
+                    setPickedVeh(null)
+                    setVehCtx(null)
+                    userTouchedSizeRef.current = false
+                  }}
+                  autoComplete="off"
+                />
+                {plate.trim().length >= 2 && vehHits.length > 0 && !pickedVeh && (
+                  <div className="g-dropdown" style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 30 }}>
+                    {vehHits.map(v => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        className="g-dropdown-item"
+                        style={{ width: "100%", textAlign: "left", background: "none", border: 0, cursor: "pointer" }}
+                        onClick={() => { setPickedVeh(v); setPlate(v.plate); setVehHits([]) }}
+                      >
+                        <strong>{v.plate}</strong> · {v.make} {v.model}
+                      </button>
+                    ))}
                   </div>
                 )}
-                <div className="yp-form-grid-2">
-                  <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-space">Target Space</label>
-                    <select
-                      id="yp-space"
-                      className="g-select"
-                      value={assignSpaceId}
-                      onChange={e => setAssignSpaceId(e.target.value)}
-                    >
-                      <option value="">Select bay…</option>
-                      {freeSpaces.map(s => (
-                        <option key={s.id} value={s.id}>{s.code} · {TYPE_LABEL[s.space_type] ?? s.space_type}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-timing">Action</label>
-                    <select
-                      id="yp-timing"
-                      className="g-select"
-                      value={assignTiming}
-                      onChange={e => setAssignTiming(e.target.value as "now" | "reserve")}
-                    >
-                      <option value="now">Place Car Now</option>
-                      <option value="reserve">Book Time Slot</option>
-                    </select>
-                  </div>
-                </div>
-
-                {assignTiming === "reserve" && (
-                  <>
-                    <div className="yp-field-box">
-                      <label className="yp-field-lbl" htmlFor="yp-rdate">Date</label>
-                      <input id="yp-rdate" type="date" className="g-input" value={resDate} onChange={e => setResDate(e.target.value)} />
+                {vehCtx?.vehicle && (
+                  <div className="yp-confirm-card" role="status" aria-label="Confirmed vehicle profile">
+                    <div className="yp-confirm-head">
+                      <span className="yp-confirm-badge"><Check size={12} /> {vehCtx.vehicle.registration} confirmed</span>
+                      <div className="yp-confirm-chips">
+                        {vehCtx.vehicle.color && <span className="yp-chip">{vehCtx.vehicle.color}</span>}
+                        <span className="yp-chip">{vehCtx.vehicle.size_class}</span>
+                      </div>
                     </div>
-                    <div className="yp-form-grid-2">
+                    <div className="yp-confirm-meta">
+                      {[vehCtx.vehicle.make, vehCtx.vehicle.model, vehCtx.vehicle.year].filter(Boolean).join(" ") || "Registered vehicle"}
+                      {vehCtx.customer ? ` · Owner: ${vehCtx.customer.name}` : ""}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {bookTab === "assign" ? (
+                <>
+                  {openJobs.length > 0 && (
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-job">Job card</label>
+                      <select id="yp-job" className="g-select" value={linkJobId} onChange={e => setLinkJobId(e.target.value)}>
+                        {openJobs.map(j => (
+                          <option key={j.id} value={j.id}>{j.reference} · {j.status.replace(/_/g, " ")}{j.reported_fault ? ` · ${j.reported_fault.slice(0, 40)}` : ""}</option>
+                        ))}
+                        <option value="">Don&apos;t link to a job card</option>
+                      </select>
+                    </div>
+                  )}
+                  <div className="yp-form-grid-2">
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-space">Target Space</label>
+                      <select id="yp-space" className="g-select" value={assignSpaceId} onChange={e => setAssignSpaceId(e.target.value)}>
+                        <option value="">Select bay…</option>
+                        {freeSpaces.map(s => (
+                          <option key={s.id} value={s.id}>{s.code} · {TYPE_LABEL[s.space_type] ?? s.space_type}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-timing">Action</label>
+                      <select id="yp-timing" className="g-select" value={assignTiming} onChange={e => setAssignTiming(e.target.value as "now" | "reserve")}>
+                        <option value="now">Place Car Now</option>
+                        <option value="reserve">Book Time Slot</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {assignTiming === "reserve" && (
+                    <div className="yp-form-grid-3">
+                      <div className="yp-field-box">
+                        <label className="yp-field-lbl" htmlFor="yp-rdate">Date</label>
+                        <input id="yp-rdate" type="date" className="g-input" value={resDate} onChange={e => setResDate(e.target.value)} />
+                      </div>
                       <div className="yp-field-box">
                         <label className="yp-field-lbl" htmlFor="yp-rfrom">Arrive</label>
                         <input id="yp-rfrom" type="time" className="g-input" value={resStart} onChange={e => setResStart(e.target.value)} />
@@ -843,254 +983,123 @@ export function YardBoard({
                         <input id="yp-rto" type="time" className="g-input" value={resEnd} onChange={e => setResEnd(e.target.value)} />
                       </div>
                     </div>
-                  </>
-                )}
+                  )}
 
-                <div className="yp-form-grid-2">
+                  <div className="yp-form-grid-2">
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-dn">Driver / Owner</label>
+                      <input id="yp-dn" className="g-input" value={driverName} onChange={e => setDriverName(e.target.value)} placeholder="Name" />
+                    </div>
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-dp">Phone</label>
+                      <input id="yp-dp" className="g-input" value={driverPhone} onChange={e => setDriverPhone(e.target.value)} placeholder="+255..." />
+                    </div>
+                  </div>
+
                   <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-dn">Driver / Owner</label>
-                    <input id="yp-dn" className="g-input" value={driverName} onChange={e => setDriverName(e.target.value)} placeholder="Name" />
+                    <label className="yp-field-lbl" htmlFor="yp-note">Yard Note (syncs to Customer Notes &amp; Vehicle History)</label>
+                    <input id="yp-note" className="g-input" value={yardNote} onChange={e => setYardNote(e.target.value)} placeholder="e.g. Key in office safe…" maxLength={500} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="yp-form-grid-2">
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-wsvc">Wash Package</label>
+                      <select id="yp-wsvc" className="g-select" value={washSvcId} onChange={e => setWashSvcId(e.target.value)}>
+                        {washServices.map(s => (
+                          <option key={s.id} value={s.id}>{s.name} · {format(Number(s.price))}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-wdate">Day</label>
+                      <input id="yp-wdate" type="date" className="g-input" value={washDate} onChange={e => setWashDate(e.target.value)} />
+                    </div>
                   </div>
                   <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-dp">Phone</label>
-                    <input id="yp-dp" className="g-input" value={driverPhone} onChange={e => setDriverPhone(e.target.value)} placeholder="+255..." />
-                  </div>
-                </div>
-
-                <div className="yp-field-box">
-                  <label className="yp-field-lbl" htmlFor="yp-note">Yard Note (syncs to Customer Notes &amp; Vehicle History)</label>
-                  <input
-                    id="yp-note"
-                    className="g-input"
-                    value={yardNote}
-                    onChange={e => setYardNote(e.target.value)}
-                    placeholder="e.g. Key in office safe, awaiting brake pads…"
-                    maxLength={500}
-                  />
-                </div>
-
-                <button type="button" className="g-btn g-btn-primary" disabled={busy} onClick={submitAssignment} style={{ width: "100%" }}>
-                  {busy ? "Saving…" : assignTiming === "reserve" ? "Book Location Slot" : "Assign Car to Location"}
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="yp-form-grid-2">
-                  <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-wsvc">Wash Package</label>
-                    <select
-                      id="yp-wsvc"
-                      className="g-select"
-                      value={washSvcId}
-                      onChange={e => setWashSvcId(e.target.value)}
-                    >
-                      {washServices.map(s => (
-                        <option key={s.id} value={s.id}>{s.name} · {format(Number(s.price))}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-wdate">Day</label>
-                    <input id="yp-wdate" type="date" className="g-input" value={washDate} onChange={e => setWashDate(e.target.value)} />
-                  </div>
-                </div>
-
-                <div className="yp-field-box">
-                  <span className="yp-field-lbl">Hourly Wash Slots ({washSlots.length} open)</span>
-                  {washSlots.length === 0 ? (
-                    <div className="g-td-sm">No free hourly wash bays on this date.</div>
-                  ) : (
-                    <div className="yp-slots-grid">
-                      {washSlots.map(s => {
-                        const active = washPick?.starts === s.starts
-                        return (
+                    <span className="yp-field-lbl">Hourly Wash Slots ({washSlots.length} open)</span>
+                    {washSlots.length === 0 ? (
+                      <div className="g-td-sm">No free hourly wash bays on this date.</div>
+                    ) : (
+                      <div className="yp-slots-grid">
+                        {washSlots.map(s => (
                           <button
                             key={s.starts}
                             type="button"
-                            className={`yp-hour-btn${active ? " is-active" : ""}`}
+                            className={`yp-hour-btn${washPick?.starts === s.starts ? " is-active" : ""}`}
                             onClick={() => setWashPick({ starts: s.starts, lane: s.free_lanes[0] })}
                           >
                             {fmtClock(s.starts)}
                           </button>
-                        )
-                      })}
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {washPick && washLanes.length > 0 && (
+                    <div className="yp-field-box">
+                      <label className="yp-field-lbl" htmlFor="yp-wlane">Wash Bay</label>
+                      <select id="yp-wlane" className="g-select" value={washPick.lane} onChange={e => setWashPick({ ...washPick, lane: e.target.value })}>
+                        {washSlots.find(x => x.starts === washPick.starts)?.free_lanes.map(id => (
+                          <option key={id} value={id}>{washLanes.find(l => l.id === id)?.code ?? id}</option>
+                        ))}
+                      </select>
                     </div>
                   )}
-                </div>
-
-                {washPick && washLanes.length > 0 && (
-                  <div className="yp-field-box">
-                    <label className="yp-field-lbl" htmlFor="yp-wlane">Wash Bay</label>
-                    <select
-                      id="yp-wlane"
-                      className="g-select"
-                      value={washPick.lane}
-                      onChange={e => setWashPick({ ...washPick, lane: e.target.value })}
-                    >
-                      {washSlots.find(x => x.starts === washPick.starts)?.free_lanes.map(id => (
-                        <option key={id} value={id}>{washLanes.find(l => l.id === id)?.code ?? id}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {washDayBookings.length > 0 && (
-                  <div className="g-td-sm">
-                    {washDayBookings.length} booking{washDayBookings.length > 1 ? "s" : ""} on {washDate}
-                  </div>
-                )}
-
-                <button type="button" className="g-btn g-btn-primary" disabled={busy || !washPick} onClick={submitWashBooking} style={{ width: "100%" }}>
+                </>
+              )}
+            </div>
+            <div className="g-modal-footer">
+              <button type="button" className="g-btn g-btn-outline g-btn-sm" disabled={busy} onClick={() => setAssignOpen(false)}>Cancel</button>
+              {bookTab === "assign" ? (
+                <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={busy} onClick={submitAssignment}>
+                  {busy ? "Saving…" : assignTiming === "reserve" ? "Book Location Slot" : "Assign Car to Location"}
+                </button>
+              ) : (
+                <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={busy || !washPick} onClick={submitWashBooking}>
                   <Droplets size={14} /> {busy ? "Booking…" : "Book Hourly Wash"}
                 </button>
-              </>
-            )}
-          </section>
-        </div>
-      </div>
-
-      {/* ── BOTTOM 3-CARD ROW: Yard Alerts / Current Parked / Size Filter ──── */}
-      <div className="yp-bottom-grid">
-        <section className="g-card yp-bot-card" aria-label="Tariff and yard status">
-          <div className="yp-card-head">
-            <h2 className="yp-card-title" style={{ fontSize: 15 }}>Branch Tariff &amp; Alerts</h2>
-          </div>
-          <div className="yp-info-stack">
-            <div className="yp-info-row">
-              <div>
-                <strong>{currentTariff ? `${format(Number(currentTariff.hourly_rate))} / hr` : "No hourly tariff"}</strong>
-                <span>{currentTariff ? `${currentTariff.grace_minutes} min grace · ${currentTariff.name}` : "Parking unbilled at this branch"}</span>
-              </div>
-              <Clock size={16} />
-            </div>
-            <div className="yp-info-row">
-              <div>
-                <strong>{board.overstays.length} Overstays · {board.uncollected.length} Ready</strong>
-                <span>Vehicles &gt;24h or awaiting handover</span>
-              </div>
-              <AlertTriangle size={16} />
-            </div>
-          </div>
-        </section>
-
-        <section className="g-card yp-bot-card" aria-label="Current parked spotlight">
-          <OverheadCarSvg className="yp-parked-watermark" />
-          <div className="yp-card-head">
-            <h2 className="yp-card-title" style={{ fontSize: 15 }}>Current Parked</h2>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              {activeVisit?.job_reference && (
-                <Link href={`/dashboard/jobcards/${activeVisit.job_card_id}`} className="g-badge g-badge-blue">
-                  {activeVisit.job_reference}
-                </Link>
-              )}
-              {activeVisit && (
-                <span className="g-badge g-badge-green">{activeVisit.visit_number}</span>
               )}
             </div>
           </div>
+        </div>,
+        document.body,
+      )}
 
-          <div className="yp-parked-meta">
-            <div className="yp-parked-kv">
-              <span>Amount Billable</span>
-              <strong>{activeVisit ? format(activeVisit.billable_total ?? 0) : (currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h` : "Free")}</strong>
-              <small>{activeVisit ? (currentTariff ? `${format(Number(currentTariff.hourly_rate))}/h · Park ${format(activeVisit.parking_due ?? 0)}` : "No hourly tariff") : "No car selected"}</small>
+      {/* ── POPUP: Customer Self-Booking Link ──────────────────────────── */}
+      {bookingUrl && typeof document !== "undefined" && createPortal(
+        <div className="g-modal-backdrop" style={{ zIndex: 1000 }} onMouseDown={e => { if (e.target === e.currentTarget) setBookingUrl("") }}>
+          <div className="g-modal yp-modal" role="dialog" aria-modal="true" aria-label="Customer Booking Link">
+            <div className="g-modal-header">
+              <div className="g-modal-title">Customer Booking Link</div>
+              <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setBookingUrl("")} aria-label="Close"><X size={15} /></button>
             </div>
-            <div className="yp-parked-kv">
-              <span>Car &amp; Type</span>
-              <strong>{activeSpace?.occupant ?? activeVisit?.registration ?? "No car selected"}</strong>
-              <small>
-                {activeVisit
-                  ? ([activeVisit.vehicle_make, activeVisit.vehicle_model, activeVisit.vehicle_color, activeVisit.size_class].filter(Boolean).join(" · ") || activeVisit.size_class || "Standard")
-                  : "—"}
-              </small>
+            <div className="yp-modal-body">
+              <p className="g-td-sm" style={{ margin: 0 }}>
+                Share this link so customers can book {washOn ? "parking or hourly wash bays" : "parking bays"} at {branchName}:
+              </p>
+              <code className="yp-share-url" style={{ display: "block" }}>{bookingUrl}</code>
             </div>
-            <div className="yp-parked-kv">
-              <span>Location Slot</span>
-              <strong>{activeSpace ? `${activeSpace.code} (${activeSpace.zone})` : "—"}</strong>
-              <small>{activeVisit?.branch_name ?? branchName}</small>
-            </div>
-            <div className="yp-parked-kv">
-              <span>Owner</span>
-              <strong>{activeVisit?.customer_name ?? activeVisit?.driver_name ?? "—"}</strong>
-              <small>{activeVisit?.customer_phone ?? activeVisit?.driver_phone ?? "—"}</small>
-            </div>
-            <div className="yp-parked-kv">
-              <span>{washOn ? "Job & Washes Due" : "Job Due"}</span>
-              <strong>{activeVisit ? format((activeVisit.job_due ?? 0) + (activeVisit.washes_due ?? 0)) : "—"}</strong>
-              <small>{activeVisit?.job_reference ? `${activeVisit.job_reference}${washOn ? " + Washes" : ""}` : "Direct visit"}</small>
-            </div>
-            <div className="yp-parked-kv">
-              <span>Next Action</span>
-              <strong>{activeVisit?.next_action ?? (activeVisit ? activeVisit.status.replaceAll("_", " ") : "Idle")}</strong>
-              <small>{activeVisit?.open_holds ? `${activeVisit.open_holds} hold(s)` : "Clear"}</small>
+            <div className="g-modal-footer">
+              <button
+                type="button"
+                className="g-btn g-btn-outline g-btn-sm"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(bookingUrl).catch(() => {})
+                  setCopiedUrl(true)
+                  setTimeout(() => setCopiedUrl(false), 2000)
+                }}
+              >
+                {copiedUrl ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
+              </button>
+              <Link href={bookingUrl} target="_blank" className="g-btn g-btn-primary g-btn-sm">
+                Open Customer App <ExternalLink size={13} />
+              </Link>
             </div>
           </div>
-
-          <div className="yp-parked-foot">
-            <div>
-              <span className="yp-timer-label">Duration on site</span>
-              <span className="yp-timer-val" suppressHydrationWarning>
-                {activeVisit ? formatElapsed(activeVisit.arrived_at, nowMs) : "00:00:00"}
-              </span>
-            </div>
-            <div className="yp-parked-btns">
-              {activeVisit ? (
-                <>
-                  {washOn && <Link href={`/dashboard/yard/wash?branch=${branchId}&visit=${activeVisit.id}`} className="g-btn g-btn-outline g-btn-sm">
-                    <Droplets size={13} /> Wash
-                  </Link>}
-                  <Link href={`/dashboard/yard/visits/${activeVisit.id}`} className="g-btn g-btn-primary g-btn-sm">
-                    Manage Visit <ArrowUpRight size={13} />
-                  </Link>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="g-btn g-btn-outline g-btn-sm"
-                  onClick={() => setBookTab("assign")}
-                >
-                  Select a Bay to Assign
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="g-card yp-bot-card" aria-label="Vehicle size filter">
-          <div className="yp-card-head">
-            <h2 className="yp-card-title" style={{ fontSize: 15 }}>Vehicle Class</h2>
-            {sizeFilter && (
-              <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => { userTouchedSizeRef.current = true; setSizeFilter("") }}>Reset</button>
-            )}
-          </div>
-          <div className="yp-class-grid">
-            <button
-              type="button"
-              className={`yp-class-tile${sizeFilter === "small" ? " is-active" : ""}`}
-              onClick={() => { userTouchedSizeRef.current = true; setSizeFilter(p => p === "small" ? "" : "small") }}
-            >
-              <Bike size={22} />
-              <span>Small</span>
-            </button>
-            <button
-              type="button"
-              className={`yp-class-tile${sizeFilter === "medium" ? " is-active" : ""}`}
-              onClick={() => { userTouchedSizeRef.current = true; setSizeFilter(p => p === "medium" ? "" : "medium") }}
-            >
-              <Car size={22} />
-              <span>Car</span>
-            </button>
-            <button
-              type="button"
-              className={`yp-class-tile${sizeFilter === "heavy" || sizeFilter === "large" ? " is-active" : ""}`}
-              onClick={() => { userTouchedSizeRef.current = true; setSizeFilter(p => (p === "heavy" || p === "large") ? "" : "large") }}
-            >
-              <Truck size={22} />
-              <span>Truck / SUV</span>
-            </button>
-          </div>
-        </section>
-      </div>
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

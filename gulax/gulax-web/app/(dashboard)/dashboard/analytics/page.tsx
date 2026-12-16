@@ -3,6 +3,7 @@ import { AnalyticsClient } from "./analytics-client"
 import { getCurrency } from "@/lib/get-currency"
 import { getAnalytics, getDeepAnalytics } from "@/lib/data/analytics"
 import { getWorkspace } from "@/lib/data/workspace"
+import { activeIndustry } from "@/lib/data/industry"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
@@ -16,8 +17,9 @@ const PERIODS = [3, 6, 12] as const
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ months?: string }> }) {
   const sp = await searchParams
   const months = PERIODS.find(p => String(p) === sp.months) ?? 6
+  const industry = await activeIndustry()
   const [currency, a, deep, ws] = await Promise.all([
-    getCurrency(), getAnalytics(months), getDeepAnalytics(months), getWorkspace().catch(() => null),
+    getCurrency(), getAnalytics(months, industry), getDeepAnalytics(months, industry), getWorkspace().catch(() => null),
   ])
   return (
     <>

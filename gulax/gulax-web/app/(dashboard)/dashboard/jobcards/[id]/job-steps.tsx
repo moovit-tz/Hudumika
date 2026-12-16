@@ -35,6 +35,9 @@ export type StepFacts = {
   hasVehicle: boolean
   hasCustomer: boolean
   isEquipment: boolean
+  /** "Aircon unit", "Vehicle"… */
+  unitName: string
+  fuelGauge: boolean
   description: string | null
   diagnosis: string | null
   hasInspection: boolean
@@ -59,10 +62,10 @@ export function planFor(stage: HudumikaStage, f: StepFacts, wf: Workflow): { che
         goal: "Book the job in properly before anyone starts on it.",
         next: "diagnosing",
         checks: [
-          { id: "who", label: `${f.isEquipment ? "Equipment" : "Vehicle"} and customer recorded`, kind: "auto", done: f.hasVehicle && f.hasCustomer, action: { label: "Edit job card", run: "edit" } },
+          { id: "who", label: `${f.unitName} and customer recorded`, kind: "auto", done: f.hasVehicle && f.hasCustomer, action: { label: "Edit job card", run: "edit" } },
           { id: "complaint", label: "Customer's complaint written down", kind: "auto", done: Boolean(f.description?.trim()), action: { label: "Edit job card", run: "edit" } },
-          { id: "inspection", label: "Check-in inspection done", hint: "Checklist, fuel level and damage map", kind: "auto", done: f.hasInspection, action: { label: "Do inspection", run: "edit" }, proof: true },
-          manual("handover", "Keys and belongings logged with the customer"),
+          { id: "inspection", label: "Check-in inspection done", hint: f.fuelGauge ? "Checklist, fuel level and damage map" : "Checklist and damage map", kind: "auto", done: f.hasInspection, action: { label: "Do inspection", run: "edit" }, proof: true },
+          manual("handover", f.isEquipment ? "Access, keys and contact person confirmed" : "Keys and belongings logged with the customer"),
         ],
       }
     case "diagnosing": {
@@ -72,7 +75,7 @@ export function planFor(stage: HudumikaStage, f: StepFacts, wf: Workflow): { che
         next: wf.parts_on_order === undefined ? null : wf.parts_on_order ? "awaiting_parts" : "in_progress",
         checks: [
           { id: "diagnosis", label: "Diagnosis written", kind: "auto", done: Boolean(f.diagnosis?.trim()), action: { label: "Write diagnosis", run: "edit" } },
-          { id: "scan", label: f.isEquipment ? "Diagnostic or test report attached" : "OBD scan report attached", hint: "Attach the scan tool's report (PDF, CSV) or a photo of the codes", kind: "auto", done: scan, optional: true, proof: true },
+          { id: "scan", label: f.isEquipment ? "Diagnostic or test report attached" : "OBD scan report attached", hint: f.isEquipment ? "Attach the readings (PDF, CSV) or a photo of the display" : "Attach the scan tool's report (PDF, CSV) or a photo of the codes", kind: "auto", done: scan, optional: true, proof: true },
           { id: "quoted", label: "Work and parts added to the job", kind: "auto", done: f.items.length > 0, action: { label: "Add item", run: "item" } },
           manual("approved", "Customer approved the work and price", "Send a supplementary estimate from Actions if they need it in writing", false),
           { id: "parts", label: "Waiting for parts from a supplier?", hint: "Decides the next step: Awaiting parts, or straight to In progress", kind: "choice", done: wf.parts_on_order !== undefined },
@@ -233,7 +236,7 @@ export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, on
       <div className="jst-closed">
         <Sparkles size={22} aria-hidden="true" />
         <strong>{stage === "delivered" ? "This job is delivered." : "This job was cancelled."}</strong>
-        <span className="g-td-muted">{stage === "delivered" ? "Every step was completed. Open Actions ▸ Job report to share or save it as a PDF." : "It stays in the vehicle's history."}</span>
+        <span className="g-td-muted">{stage === "delivered" ? "Every step was completed. Open Actions ▸ Job report to share or save it as a PDF." : facts.isEquipment ? "It stays in this unit's history." : "It stays in the vehicle's history."}</span>
       </div>
     )
   }

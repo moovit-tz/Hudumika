@@ -7,14 +7,14 @@ import { dbPlatform } from '../db/client.js';
  * almost every request. The settings and tenants.logo_url keep a short URL:
  * /v1/public/tenant-logo/<tenant>/<slot>?v=<version>.
  */
-export const LOGO_SLOTS = ['logoUrl', 'logoUrlDark', 'logoVerticalLight', 'logoVerticalDark'] as const;
+export const LOGO_SLOTS = ['logoUrl', 'logoUrlDark', 'logoVerticalLight', 'logoVerticalDark', 'favicon'] as const;
 export type LogoSlot = (typeof LOGO_SLOTS)[number];
 
 /** Image types a workspace logo may be. Anything else stays where it was. */
 const DATA_URI = /^data:(image\/(?:png|jpeg|jpg|gif|webp|svg\+xml))(?:;[^,;]*)*;base64,([A-Za-z0-9+/=\s]+)$/;
 const MAX_BYTES = 3 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PATH = /^(?:https?:\/\/[^/]+)?\/v1\/public\/tenant-logo\/([0-9a-f-]{36})\/(logoUrl|logoUrlDark|logoVerticalLight|logoVerticalDark)(?:\?.*)?$/i;
+const PATH = /^(?:https?:\/\/[^/]+)?\/v1\/public\/tenant-logo\/([0-9a-f-]{36})\/(logoUrl|logoUrlDark|logoVerticalLight|logoVerticalDark|favicon)(?:\?.*)?$/i;
 
 export const tenantLogoUrl = (tenantId: string, slot: LogoSlot, version: string) =>
   `/v1/public/tenant-logo/${tenantId}/${slot}?v=${version}`;
@@ -70,5 +70,24 @@ export async function readTenantLogo(tenantId: string, slot: LogoSlot): Promise<
     .where('tenant_id', '=', tenantId)
     .where('slot', '=', slot)
     .executeTakeFirst();
-  return row ?? null;
+  if (row) return row;
+  // Legacy inline data-URI favicon in tenant_settings.branding.favicon (served as bytes without mutating tenant_settings).
+  if (slot === 'favicon') {
+    const ts = await dbPlatform.selectFrom('tenant_settings')
+      .select('settings')
+      .where('tenant_id', '=', tenantId)
+      .executeTakeFirst();
+    const raw = ts?.settings ? (typeof ts.settings === 'string' ? JSON.parse(ts.settings) : ts.settings) : null;
+    const val = raw?.branding?.favicon ?? raw?.company?.favicon;
+    const m = typeof val === 'string' ? val.match(DATA_URI) : null;
+    if (m) {
+      const data = Buffer.from(m[2], 'base64');
+      if (data.length > 0 && data.length <= MAX_BYTES) {
+        const mime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1];
+        const version = createHash('md5').update(val).digest('hex').slice(0, 12);
+        return { mime, data, version };
+      }
+    }
+  }
+  return null;
 }

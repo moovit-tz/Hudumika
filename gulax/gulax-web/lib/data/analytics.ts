@@ -12,8 +12,8 @@ type Api = {
   avg_invoice_value: number; invoice_count: number
 }
 
-export async function getAnalytics(months = 6) {
-  const a = await hudumika.get<Api>("/v1/gulax/analytics", { months })
+export async function getAnalytics(months = 6, industry?: string) {
+  const a = await hudumika.get<Api>("/v1/gulax/analytics", { months, industry })
   const cur = a.monthly[a.monthly.length - 1], prev = a.monthly[a.monthly.length - 2]
   const statusCounts = a.job_status.reduce<Record<string, number>>((acc, r) => { const k = uiStatus(r.status, false); acc[k] = (acc[k] ?? 0) + r.count; return acc }, {})
   const totalJobs = a.job_status.reduce((s, r) => s + r.count, 0)
@@ -54,9 +54,9 @@ export type DeepAnalytics = {
   store: { month: string; revenue: number; orders: number }[]
 }
 
-export async function getDeepAnalytics(months = 6): Promise<DeepAnalytics | null> {
+export async function getDeepAnalytics(months = 6, industry?: string): Promise<DeepAnalytics | null> {
   try {
-    return await hudumika.get<DeepAnalytics>("/v1/gulax/analytics/deep", { months })
+    return await hudumika.get<DeepAnalytics>("/v1/gulax/analytics/deep", { months, industry })
   } catch {
     return null
   }

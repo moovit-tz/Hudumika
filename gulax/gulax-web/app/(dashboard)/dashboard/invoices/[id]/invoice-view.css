@@ -109,6 +109,86 @@ html .g-modal.ivx-modal:not(#\#) { width: min(520px, calc(100vw - 24px)); max-wi
   .g-layout:has(.ivx) { height: auto; }
   html .g-main.ivx-main:not(#\#), .ivx, .ivx-body, .ivx-stage { display: block; overflow: visible; height: auto; background: none; box-shadow: none; padding: 0; }
   .ivx-scale { position: static; transform: none !important; width: auto; }
-  #invoice-print { box-shadow: none !important; border-radius: 0 !important; max-width: 100% !important; }
+  #invoice-print { box-shadow: none !important; border: 0 !important; border-radius: 0 !important; max-width: 100% !important; }
   body { background: white; }
+}
+
+/* ── Executive Tax Invoice Sheet (ivp- prefix, 1-to-1 parity with PDF) ───── */
+.ivp-sheet {
+  width: 760px; max-width: 100%; background: #ffffff; color: #161a1e;
+  border-radius: 12px; border: 1px solid #e2e6ec; overflow: hidden;
+  padding: 36px 40px 28px; display: flex; flex-direction: column; gap: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.ivp-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
+  padding-bottom: 18px; border-bottom: 1.5px solid #161a1e;
+}
+.ivp-brand { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.ivp-logo { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; flex-shrink: 0; }
+.ivp-monogram {
+  width: 42px; height: 42px; border-radius: 8px; flex-shrink: 0;
+  background: #161a1e; color: #ffffff; display: grid; place-items: center;
+  font-weight: 800; font-size: 14px; letter-spacing: .04em;
+}
+.ivp-company { min-width: 0; }
+.ivp-company-name { font-size: 18px; font-weight: 800; font-family: var(--font-heading); letter-spacing: -.02em; color: #161a1e; line-height: 1.25; }
+.ivp-company-meta { font-size: 12px; color: #5c6775; margin-top: 2px; line-height: 1.4; }
+.ivp-doc { text-align: right; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ivp-eyebrow { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: #5c6775; }
+.ivp-number { margin: 0; font-size: 24px; font-weight: 800; font-family: var(--font-heading); letter-spacing: -.02em; color: #161a1e; line-height: 1.1; }
+.ivp-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.ivp-pill.is-paid { background: #161a1e; color: #ffffff; }
+.ivp-pill.is-open { background: #f3f5f8; color: #161a1e; }
+.ivp-pill.is-err { background: #fbecef; color: #b02840; }
+
+.ivp-meta-band {
+  display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 18px;
+  padding: 16px 18px; border-radius: 10px; background: #f8f9fb; border: 1px solid #e5e9f0;
+}
+.ivp-k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #5c6775; margin-bottom: 6px; }
+.ivp-v-strong { font-size: 13.5px; font-weight: 700; color: #161a1e; line-height: 1.35; }
+.ivp-v { font-size: 12px; color: #5c6775; margin-top: 2px; line-height: 1.4; }
+.ivp-meta-kv { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.ivp-meta-kv > div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.ivp-meta-kv span { color: #5c6775; }
+.ivp-meta-kv strong { color: #161a1e; font-weight: 700; text-align: right; }
+
+.ivp-table { width: 100%; border-collapse: collapse; }
+.ivp-table thead tr { background: #f3f5f8; }
+.ivp-table th {
+  padding: 9px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .06em; color: #5c6775; text-align: left;
+}
+.ivp-table th:first-child { border-radius: 6px 0 0 6px; }
+.ivp-table th:last-child { border-radius: 0 6px 6px 0; }
+.ivp-table td { padding: 13px 10px; font-size: 13px; color: #161a1e; border-bottom: 1px solid #eceff4; vertical-align: top; }
+.ivp-c-idx { width: 32px; color: #5c6775 !important; }
+.ivp-c-desc { line-height: 1.45; }
+.ivp-c-qty { width: 58px; text-align: center !important; color: #5c6775 !important; }
+.ivp-c-num { width: 120px; text-align: right !important; white-space: nowrap; }
+.ivp-c-total { font-weight: 700; }
+.ivp-empty { text-align: center; padding: 24px 0 !important; color: #5c6775 !important; }
+
+.ivp-settle { display: grid; grid-template-columns: 1fr 276px; gap: 28px; align-items: start; }
+.ivp-notes p { margin: 0; font-size: 12.5px; color: #5c6775; line-height: 1.5; }
+.ivp-fiscal { margin-top: 10px; font-size: 11.5px; color: #5c6775; }
+.ivp-totals { display: flex; flex-direction: column; }
+.ivp-t-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 8px 4px; font-size: 13px; color: #5c6775; border-bottom: 1px solid #eceff4;
+}
+.ivp-t-row span:last-child { color: #161a1e; }
+.ivp-t-row.is-bold { font-weight: 700; color: #161a1e; font-size: 14px; }
+.ivp-balance-bar {
+  margin-top: 10px; padding: 12px 14px; border-radius: 8px; background: #161a1e; color: #ffffff;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+}
+.ivp-balance-bar span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #d1d5db; }
+.ivp-balance-bar strong { font-size: 17px; font-weight: 800; font-family: var(--font-heading); }
+
+.ivp-foot {
+  margin-top: 8px; padding-top: 14px; border-top: 1px solid #e5e9f0;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-size: 11.5px; color: #5c6775;
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { industryParam } from '../lib/gulax-units.js';
 import { sql, type Transaction } from 'kysely';
 import { withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
@@ -88,13 +89,14 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
 
   // ── Rate cards ──────────────────────────────────────────────────────────────
   server.get('/rates', async (request) => {
-    const q = z.object({ asset_id: uuid.optional() }).parse(request.query);
+    const q = z.object({ asset_id: uuid.optional(), industry: industryParam.optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => ({
       rates: (await sql<any>`select r.*, r.rate::float8 as rate, r.late_rate::float8 as late_rate, r.minimum_units::float8 as minimum_units, r.deposit_amount::float8 as deposit_amount,
-          a.name as asset_name, a.permanent_code, a.asset_class, a.meter_type
+          a.name as asset_name, a.permanent_code, a.asset_class, a.industry_key, a.meter_type
         from gulax_hire_rates r join gulax_assets a on a.id = r.asset_id and a.tenant_id = r.tenant_id
         where r.tenant_id = ${tenantId} and r.is_active and (${q.asset_id ?? null}::uuid is null or r.asset_id = ${q.asset_id ?? null}::uuid)
+          and (${q.industry ?? null}::text is null or a.industry_key = ${q.industry ?? null})
         order by a.name, r.basis`.execute(trx)).rows,
     }));
   });
@@ -134,7 +136,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
 
   // ── Contracts ───────────────────────────────────────────────────────────────
   server.get('/contracts', async (request) => {
-    const q = z.object({ status: z.enum(['reserved', 'out', 'returned', 'settled', 'cancelled']).optional(), asset_id: uuid.optional() }).parse(request.query);
+    const q = z.object({ status: z.enum(['reserved', 'out', 'returned', 'settled', 'cancelled']).optional(), asset_id: uuid.optional(), industry: industryParam.optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => ({
       contracts: (await sql<any>`select c.id, c.contract_number, c.status, c.basis, c.rate::float8 as rate, c.currency, c.agreed_start, c.agreed_end, c.out_at, c.returned_at,
@@ -145,6 +147,7 @@ export async function gulaxHireRoutes(server: FastifyInstance) {
         join customers cu on cu.id = c.customer_id and cu.tenant_id = c.tenant_id
         where c.tenant_id = ${tenantId} and (${q.status ?? null}::text is null or c.status = ${q.status ?? null})
           and (${q.asset_id ?? null}::uuid is null or c.asset_id = ${q.asset_id ?? null}::uuid)
+          and (${q.industry ?? null}::text is null or a.industry_key = ${q.industry ?? null})
         order by c.agreed_start desc limit 500`.execute(trx)).rows,
     }));
   });

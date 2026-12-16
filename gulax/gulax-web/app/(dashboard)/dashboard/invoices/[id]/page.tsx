@@ -21,141 +21,176 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   })
 }
 
+function initialsOf(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? "").join("") || "GX"
+}
+
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const currency = await getCurrency()
   const [detail, ws, session] = await Promise.all([getInvoice(id), getWorkspace(), auth()])
   if (!detail) notFound()
   const { invoice, items, job, vehicle, customer, taxRate } = detail
-  // Contact details live in Hudumika's company settings.
-  const company = ws.company ? { name: ws.company.name, address: null as string | null, email: null as string | null, phone: null as string | null } : null
+  const wsCompany = ws.company as { name: string; logoUrl?: string | null; email?: string | null; phone?: string | null; address?: string | null } | null
+  const company = wsCompany
+    ? {
+        name: wsCompany.name,
+        logo: wsCompany.logoUrl ?? null,
+        email: wsCompany.email ?? null,
+        phone: wsCompany.phone ?? null,
+        address: wsCompany.address ?? null,
+      }
+    : null
   const role = session?.user.role
+  const companyName = company?.name ?? "Gulax"
+  const statusUpper = String(invoice.status || "Unpaid").toUpperCase()
+  const statusTone = statusUpper === "PAID" ? "is-paid" : statusUpper === "VOID" || statusUpper === "OVERDUE" ? "is-err" : "is-open"
 
   return (
     <InvoiceView
-      invoice={{ id, number: invoice.number, status: invoice.status, badge: INVOICE_BADGE[invoice.status] ?? "g-badge-gray", currency,
-        total: invoice.total, received: invoice.received, balance: invoice.balance, subtotal: invoice.subtotal, taxAmount: invoice.taxAmount,
-        dueDate: invoice.dueDate ? invoice.dueDate.toISOString() : null, customerName: customer?.name ?? null, customerPhone: customer?.phone ?? null,
-        workReference: invoice.workReference ?? null, jobCardId: invoice.jobCardId ?? null, hireContractId: invoice.hireContractId }}
+      invoice={{
+        id,
+        number: invoice.number,
+        status: invoice.status,
+        badge: INVOICE_BADGE[invoice.status] ?? "g-badge-gray",
+        currency,
+        total: invoice.total,
+        received: invoice.received,
+        balance: invoice.balance,
+        subtotal: invoice.subtotal,
+        taxAmount: invoice.taxAmount,
+        dueDate: invoice.dueDate ? invoice.dueDate.toISOString() : null,
+        customerName: customer?.name ?? null,
+        customerPhone: customer?.phone ?? null,
+        workReference: invoice.workReference ?? null,
+        jobCardId: invoice.jobCardId ?? null,
+        hireContractId: invoice.hireContractId,
+      }}
       items={items.map(i => ({ description: i.description, quantity: i.quantity, unitPrice: i.unitPrice, total: i.total }))}
       canVoid={invoice.status !== "Void" && !!role && can(role, "manage:invoices")}
     >
-          {/* Printable Invoice */}
-          <div id="invoice-print" style={{ maxWidth: 760, margin: "0 auto 40px", background: "white", borderRadius: 12, boxShadow: "0 0 0 1px rgba(0,0,0,0.08)", overflow: "hidden" }}>
-            {/* Header */}
-            <div style={{ background: "var(--g-blue)", color: "white", padding: "32px 40px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div>
-                <div style={{ fontSize: 28, fontWeight: 800, fontFamily: "var(--font-heading)", letterSpacing: -0.5 }}>{company?.name}</div>
-                {company?.address && <div style={{ opacity: 0.85, fontSize: 13, marginTop: 4 }}>{company.address}</div>}
-                {company?.email && <div style={{ opacity: 0.85, fontSize: 13 }}>{company.email}</div>}
-                {company?.phone && <div style={{ opacity: 0.85, fontSize: 13 }}>{company.phone}</div>}
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 13, opacity: 0.7, textTransform: "uppercase", letterSpacing: 1 }}>Invoice</div>
-                <h1 style={{ fontSize: 26, fontWeight: 800, fontFamily: "var(--font-heading)", margin: 0 }}>{invoice.number}</h1>
-                <div style={{ fontSize: 13, opacity: 0.85, marginTop: 4 }}>Date: {formatDate(invoice.createdAt!)}</div>
-                {invoice.dueDate && <div style={{ fontSize: 13, opacity: 0.85 }}>Due: {formatDate(invoice.dueDate)}</div>}
-              </div>
-            </div>
-
-            {/* Bill To & Vehicle */}
-            <div style={{ padding: "28px 40px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 8 }}>Bill To</div>
-                {customer ? (
-                  <>
-                    <div style={{ fontWeight: 700, fontSize: 15, fontFamily: "var(--font-heading)" }}>{customer.name}</div>
-                    {customer.email && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{customer.email}</div>}
-                    {customer.phone && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{customer.phone}</div>}
-                    {customer.address && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{customer.address}</div>}
-                  </>
-                ) : (
-                  <div style={{ color: "var(--g-text-muted)", fontSize: 14 }}>Walk-in customer</div>
-                )}
-              </div>
-              {vehicle && (
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 8 }}>Vehicle</div>
-                  <div style={{ fontWeight: 700, fontSize: 15, fontFamily: "var(--font-heading)" }}>{vehicle.plate}</div>
-                  <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{vehicle.make} {vehicle.model} {vehicle.year ?? ""}</div>
-                  {vehicle.color && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>{vehicle.color}</div>}
-                  {job && <div style={{ color: "var(--g-text-muted)", fontSize: 13 }}>Job Card: {job.number}</div>}
-                </div>
-              )}
-            </div>
-
-            {/* Items Table */}
-            <div style={{ padding: "0 40px" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 24 }}>
-                <thead>
-                  <tr style={{ borderBottom: "2px solid rgba(0,0,0,0.08)" }}>
-                    <th style={{ textAlign: "left", padding: "10px 0", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--g-text-muted)" }}>Description</th>
-                    <th style={{ textAlign: "center", padding: "10px 0", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--g-text-muted)", width: 80 }}>Qty</th>
-                    <th style={{ textAlign: "right", padding: "10px 0", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--g-text-muted)", width: 120 }}>Unit Price</th>
-                    <th style={{ textAlign: "right", padding: "10px 0", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--g-text-muted)", width: 120 }}>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length > 0 ? items.map(item => (
-                    <tr key={item.id} style={{ borderBottom: "1px solid rgba(0,0,0,0.04)" }}>
-                      <td style={{ padding: "12px 0", fontSize: 14 }}>{item.description}</td>
-                      <td style={{ padding: "12px 0", textAlign: "center", fontSize: 14, color: "var(--g-text-muted)" }}>{item.quantity}</td>
-                      <td style={{ padding: "12px 0", textAlign: "right", fontSize: 14 }}>{formatCurrency(item.unitPrice, currency)}</td>
-                      <td style={{ padding: "12px 0", textAlign: "right", fontSize: 14, fontWeight: 600 }}>{formatCurrency(item.total, currency)}</td>
-                    </tr>
-                  )) : (
-                    <tr>
-                      <td colSpan={4} style={{ padding: "24px 0", textAlign: "center", color: "var(--g-text-muted)", fontSize: 14 }}>
-                        {job?.description ?? "Vehicle service"}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Totals */}
-            <div style={{ padding: "20px 40px 32px", display: "flex", justifyContent: "flex-end" }}>
-              <div style={{ width: 280 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 14, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-                  <span style={{ color: "var(--g-text-muted)" }}>Subtotal</span>
-                  <span>{formatCurrency(invoice.subtotal, currency)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 14, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-                  <span style={{ color: "var(--g-text-muted)" }}>{taxRate !== null ? `VAT (${taxRate}%)` : "Tax"}</span>
-                  <span>{formatCurrency(invoice.taxAmount, currency)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", fontSize: 18, fontWeight: 800, fontFamily: "var(--font-heading)" }}>
-                  <span>Total</span>
-                  <span style={{ color: "var(--g-brand-text)" }}>{formatCurrency(invoice.total, currency)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 14 }}>
-                  <span style={{ color: "var(--g-text-muted)" }}>Received</span>
-                  <span>{formatCurrency(invoice.received, currency)}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 14, fontWeight: 700 }}>
-                  <span>Balance due</span>
-                  <span>{formatCurrency(invoice.balance, currency)}</span>
-                </div>
-                {invoice.fiscal.receipt && (
-                  <div style={{ fontSize: 12, color: "var(--g-text-muted)", paddingTop: 6 }}>TRA receipt {invoice.fiscal.receipt}</div>
-                )}
-              </div>
-            </div>
-
-            {/* Notes & Footer */}
-            {invoice.notes && (
-              <div style={{ padding: "0 40px 28px" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--g-text-muted)", marginBottom: 8 }}>Notes</div>
-                <div style={{ fontSize: 13, color: "var(--g-text-muted)" }}>{invoice.notes}</div>
-              </div>
+      {/* Printable & On-Screen Executive Tax Invoice (1-to-1 parity with exported PDF) */}
+      <article id="invoice-print" className="ivp-sheet">
+        <header className="ivp-head">
+          <div className="ivp-brand">
+            {company?.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={company.logo} alt={companyName} className="ivp-logo" />
+            ) : (
+              <div className="ivp-monogram" aria-hidden="true">{initialsOf(companyName)}</div>
             )}
-
-            <div style={{ background: "var(--g-hover)", padding: "20px 40px", borderTop: "1px solid rgba(0,0,0,0.06)", textAlign: "center", fontSize: 12, color: "var(--g-text-muted)" }}>
-              Thank you for choosing {company?.name ?? "us"}. For inquiries, contact {company?.email ?? company?.phone ?? "us"}.
+            <div className="ivp-company">
+              <div className="ivp-company-name">{companyName}</div>
+              {company?.address && <div className="ivp-company-meta">{company.address}</div>}
+              {(company?.email || company?.phone) && (
+                <div className="ivp-company-meta">{[company.email, company.phone].filter(Boolean).join(" · ")}</div>
+              )}
             </div>
           </div>
 
+          <div className="ivp-doc">
+            <div className="ivp-eyebrow">Tax Invoice</div>
+            <h1 className="ivp-number">{invoice.number}</h1>
+            <span className={`ivp-pill ${statusTone}`}>{statusUpper}</span>
+          </div>
+        </header>
+
+        <section className="ivp-meta-band" aria-label="Invoice parties and details">
+          <div className="ivp-meta-col">
+            <div className="ivp-k">Bill To</div>
+            {customer ? (
+              <>
+                <div className="ivp-v-strong">{customer.name}</div>
+                {customer.phone && <div className="ivp-v">{customer.phone}</div>}
+                {customer.email && <div className="ivp-v">{customer.email}</div>}
+                {customer.address && <div className="ivp-v">{customer.address}</div>}
+              </>
+            ) : (
+              <div className="ivp-v">Walk-in customer</div>
+            )}
+          </div>
+
+          <div className="ivp-meta-col">
+            <div className="ivp-k">{vehicle ? "Vehicle & Job" : "Reference"}</div>
+            {vehicle ? (
+              <>
+                <div className="ivp-v-strong">{vehicle.plate}</div>
+                <div className="ivp-v">{[vehicle.make, vehicle.model, vehicle.year].filter(Boolean).join(" ")}</div>
+                {job && <div className="ivp-v">Job Card: {job.number}</div>}
+              </>
+            ) : invoice.workReference ? (
+              <div className="ivp-v-strong">{invoice.workReference}</div>
+            ) : (
+              <div className="ivp-v">Direct Sale / Store Order</div>
+            )}
+          </div>
+
+          <div className="ivp-meta-col ivp-meta-kv">
+            <div><span>Issue Date</span><strong>{formatDate(invoice.createdAt!)}</strong></div>
+            <div><span>Due Date</span><strong>{invoice.dueDate ? formatDate(invoice.dueDate) : "—"}</strong></div>
+            <div><span>Currency</span><strong>{currency}</strong></div>
+          </div>
+        </section>
+
+        <section className="ivp-items" aria-label="Line items">
+          <table className="ivp-table">
+            <thead>
+              <tr>
+                <th className="ivp-c-idx">#</th>
+                <th>Description</th>
+                <th className="ivp-c-qty">Qty</th>
+                <th className="ivp-c-num">Unit Price</th>
+                <th className="ivp-c-num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.length > 0 ? items.map((item, idx) => (
+                <tr key={item.id}>
+                  <td className="ivp-c-idx">{idx + 1}</td>
+                  <td className="ivp-c-desc">{item.description}</td>
+                  <td className="ivp-c-qty">{item.quantity}</td>
+                  <td className="ivp-c-num">{formatCurrency(item.unitPrice, currency)}</td>
+                  <td className="ivp-c-num ivp-c-total">{formatCurrency(item.total, currency)}</td>
+                </tr>
+              )) : (
+                <tr>
+                  <td colSpan={5} className="ivp-empty">{job?.description ?? "Service / supply"}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="ivp-settle">
+          <div className="ivp-notes">
+            {invoice.notes && (
+              <>
+                <div className="ivp-k">Notes</div>
+                <p>{invoice.notes}</p>
+              </>
+            )}
+            {invoice.fiscal.receipt && (
+              <div className="ivp-fiscal">TRA Fiscal Receipt: <strong>{invoice.fiscal.receipt}</strong></div>
+            )}
+          </div>
+
+          <div className="ivp-totals">
+            <div className="ivp-t-row"><span>Subtotal</span><span>{formatCurrency(invoice.subtotal, currency)}</span></div>
+            <div className="ivp-t-row"><span>{taxRate !== null ? `VAT (${taxRate}%)` : "VAT / Tax"}</span><span>{formatCurrency(invoice.taxAmount, currency)}</span></div>
+            <div className="ivp-t-row is-bold"><span>Total</span><span>{formatCurrency(invoice.total, currency)}</span></div>
+            <div className="ivp-t-row"><span>Amount Received</span><span>{formatCurrency(invoice.received, currency)}</span></div>
+            <div className="ivp-balance-bar">
+              <span>Balance Due</span>
+              <strong>{formatCurrency(invoice.balance, currency)}</strong>
+            </div>
+          </div>
+        </section>
+
+        <footer className="ivp-foot">
+          <span>Thank you for choosing {companyName}. For inquiries, contact {company?.email ?? company?.phone ?? "us"}.</span>
+          <span>Powered by Gulax</span>
+        </footer>
+      </article>
     </InvoiceView>
   )
 }

@@ -12,7 +12,7 @@ import { DesignSystemProvider } from './components/DesignSystemProvider.js';
 import { AppProviders, AppHosts } from './components/AppProviders.js';
 import { HubPage } from './pages/HubPage.js';
 import { CustomerPortalShell } from './shells/CustomerPortalShell.js';
-import { SignedInFrame, PageStateRestorer, LockScreenGate } from './components/SignedInFrame.js';
+import { SignedInFrame, ImpersonationBanner, PageStateRestorer, LockScreenGate } from './components/SignedInFrame.js';
 import { AppHeader } from './components/AppHeader.js';
 import { PageLayout } from './components/PageLayout.js';
 import { Welcome } from './pages/Welcome.js';
@@ -70,6 +70,7 @@ const CalendarApp = React.lazy(() => import('./pages/CalendarApp.js').then(m => 
 const CustomerSupport = React.lazy(() => import('./pages/CustomerSupport.js').then(m => ({ default: m.CustomerSupport })));
 // MCP account linking (consent) and the customer's own connected-apps list.
 const McpAuthorize = React.lazy(() => import('./pages/mcp/McpAuthorize.js').then(m => ({ default: m.McpAuthorize })));
+const OndiAuthorize = React.lazy(() => import('./pages/OndiAuthorize.js').then(m => ({ default: m.OndiAuthorize })));
 const TermsOfService = React.lazy(() => import('./pages/TermsOfService.js').then(m => ({ default: m.TermsOfService })));
 const PrivacyPolicy = React.lazy(() => import('./pages/PrivacyPolicy.js').then(m => ({ default: m.PrivacyPolicy })));
 const SupportTicket = React.lazy(() => import('./pages/SupportTicket.js').then(m => ({ default: m.SupportTicket })));
@@ -301,6 +302,15 @@ const AppContentBody: React.FC = () => {
 
   /* ── Customer portal — dedicated mobile shell ── */
   if (user.role === 'CUSTOMER') {
+    // Ondi's permission screen is the same full page for everyone.
+    if (pathname === '/ondi/authorize') return (
+      <div className="app-container">
+        <ImpersonationBanner />
+        <main className="main-content">
+          <Suspense fallback={<SkeletonPage />}><OndiAuthorize /></Suspense>
+        </main>
+      </div>
+    );
     return <CustomerPortalShell />;
   }
 
@@ -316,6 +326,8 @@ const AppContentBody: React.FC = () => {
             <Route path="/help/article/:slug" element={<HelpArticleView />} />
             {/* MCP account linking — the gateway's authorization_endpoint. */}
             <Route path="/mcp/authorize" element={<McpAuthorize />} />
+            {/* Ondi's permission screen — full page, without the Ondi sidebar. */}
+            <Route path="/ondi/authorize" element={<OndiAuthorize />} />
 
             {/* Public legal pages — self-contained layout */}
             <Route path="/maintenance"    element={<MaintenancePage />} />

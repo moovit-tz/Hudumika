@@ -1,6 +1,9 @@
 import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
 import { withTenant } from '../db/client.js';
+import { tenantLogoUrl } from '../lib/tenant-logos.js';
 import { z } from 'zod';
+import { industryParam, jobInIndustry } from '../lib/gulax-units.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { requireRole } from '../middleware/rbac.js';
 import { BUSINESS_TYPES, BusinessTypeError, businessProfile, declareBusiness, hasTraded } from '../services/gulax-business.service.js';
@@ -32,13 +35,24 @@ export async function gulaxRoutes(server: FastifyInstance) {
         .where('tenant_id', '=', request.user.tenant_id)
         .where('id', '=', request.user.sub)
         .executeTakeFirst();
+      const ts = await trx.selectFrom('tenant_settings')
+        .select('settings')
+        .where('tenant_id', '=', request.user.tenant_id)
+        .executeTakeFirst();
+      const rawSettings = ts?.settings ? (typeof ts.settings === 'string' ? JSON.parse(ts.settings) : ts.settings) : null;
+      const rawFav = rawSettings?.branding?.favicon ?? rawSettings?.company?.favicon ?? null;
+      const favicon_url = typeof rawFav === 'string' && rawFav.trim()
+        ? (rawFav.startsWith('data:') && tenant
+            ? tenantLogoUrl(tenant.id, 'favicon', createHash('md5').update(rawFav).digest('hex').slice(0, 12))
+            : rawFav)
+        : null;
       const business = await businessProfile(trx, request.user.tenant_id);
       return {
         // needs_setup: nobody has said what this business does and it has no records yet.
         business: { ...business, needs_setup: !business.declared && !await hasTraded(trx, request.user.tenant_id) },
         user: user ? { ...user, email: request.user.email ?? null } : null,
         // A logo still stored inline (pre-938) is megabytes of base64: never ship it.
-        tenant: tenant ? { ...tenant, logo_url: tenant.logo_url?.startsWith('data:') ? null : tenant.logo_url } : null,
+        tenant: tenant ? { ...tenant, logo_url: tenant.logo_url?.startsWith('data:') ? null : tenant.logo_url, favicon_url } : null,
       };
     });
   });
@@ -57,10 +71,12 @@ export async function gulaxRoutes(server: FastifyInstance) {
   // GET /estimates lives in gulax-crud.routes.ts (filters, vehicle and customer, revisions).
 
   server.get('/warranty', async (request) => {
+    const { industry } = z.object({ industry: industryParam.optional() }).parse(request.query);
     return withTenant(request.user.tenant_id, async (trx) => {
       const rows = await trx.selectFrom('gulax_warranty_claims')
         .selectAll()
         .where('tenant_id', '=', request.user.tenant_id)
+        .where(jobInIndustry(request.user.tenant_id, industry, 'gulax_warranty_claims'))
         .orderBy('created_at', 'desc')
         .limit(100)
         .execute();

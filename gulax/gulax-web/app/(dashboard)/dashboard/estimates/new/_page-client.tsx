@@ -4,10 +4,13 @@ import type React from "react"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Car, ChevronLeft, ChevronRight, ClipboardList, Lock, Save, Search } from "lucide-react"
+import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Lock, Save, Search } from "lucide-react"
 import { PageBanner } from "@/components/layout/header"
 import { useCurrency } from "@/lib/currency-context"
 import { formatCurrency } from "@/lib/utils"
+import { IndustryTag } from "@/components/industry/industry-select"
+import { UnitIcon } from "@/components/industry/unit-art"
+import { useIndustry } from "@/lib/industry-context"
 import { LineEditor, newLine, toLineInput, type DraftLine } from "../_line-editor"
 import "./estimate-new.css"
 
@@ -19,6 +22,13 @@ type VehicleHit = {
   year: number | null
   customerId: string | null
   customerName: string | null
+  industry?: string
+  /** Null for registered equipment that has had no job yet; `id` is then its equipment id. */
+  recordId?: string | null
+  assetId?: string | null
+  assetName?: string | null
+  site?: string | null
+  href?: string
 }
 
 type JobCardContext = {
@@ -46,8 +56,9 @@ function NewEstimate() {
   const router = useRouter()
   const sp = useSearchParams()
   const { currency } = useCurrency()
+  const { active: industry, words } = useIndustry()
 
-  const preVehicleId = sp.get("vehicleId") ?? ""
+  const preVehicleId = sp.get("vehicleId") ?? sp.get("assetId") ?? ""
   const jobCardId = sp.get("jobCardId") ?? undefined
   const productId = sp.get("productId")
   const serviceId = sp.get("serviceId")
@@ -78,7 +89,7 @@ function NewEstimate() {
   }, [isSupplementary, jobCard?.number])
 
   useEffect(() => {
-    fetch("/api/vehicles")
+    fetch("/api/vehicles?equipment=1")
       .then(r => (r.ok ? r.json() : []))
       .then((d: VehicleHit[]) => {
         if (Array.isArray(d)) setVehicles(d)
@@ -192,11 +203,12 @@ function NewEstimate() {
 
   const filteredVehicles = useMemo(() => {
     const s = q.trim().toLowerCase()
-    if (!s) return vehicles
-    return vehicles.filter(v =>
-      `${v.plate} ${v.make} ${v.model} ${v.customerName ?? ""}`.toLowerCase().includes(s),
+    const list = industry ? vehicles.filter(v => v.industry === industry) : vehicles
+    if (!s) return list
+    return list.filter(v =>
+      `${v.plate} ${v.make} ${v.model} ${v.assetName ?? ""} ${v.site ?? ""} ${v.customerName ?? ""}`.toLowerCase().includes(s),
     )
-  }, [vehicles, q])
+  }, [vehicles, q, industry])
 
   const pageCount = Math.max(1, Math.ceil(filteredVehicles.length / VEHICLE_PAGE_SIZE))
   const safePage = Math.min(vehPage, pageCount - 1)
@@ -216,7 +228,7 @@ function NewEstimate() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!vehicleId) { setError("Pick a vehicle first"); return }
+    if (!vehicleId) { setError(`Choose the ${words.one} first`); return }
     const filled = lines.filter(l => l.description.trim())
     if (!filled.length) { setError("Add at least one work or part line"); return }
     if (filled.some(l => l.unit_price === "")) { setError("Every line needs a price"); return }
@@ -227,7 +239,7 @@ function NewEstimate() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        vehicle_id: vehicleId,
+        ...(selectedVehicleFromList && selectedVehicleFromList.recordId === null ? { asset_id: vehicleId } : { vehicle_id: vehicleId }),
         parent_job_card_id: jobCardId,
         notes: notes.trim() || undefined,
         valid_until: validUntil || undefined,
@@ -263,16 +275,16 @@ function NewEstimate() {
           <section className="g-card estnew-summary-card" aria-label="Estimate context summary">
             <div className="estnew-summary-grid">
               <div className="estnew-stat-cell">
-                <span className="estnew-stat-label">Vehicle</span>
+                <span className="estnew-stat-label">{words.One}</span>
                 <span className="estnew-stat-val">
                   {activeVehicle ? (
-                    <Link href={`/dashboard/vehicles/${activeVehicle.id}`} className="estnew-link">
+                    <Link href={("href" in activeVehicle && activeVehicle.href) || `/dashboard/vehicles/${activeVehicle.id}`} className="estnew-link">
                       {activeVehicle.plate} · {activeVehicle.make} {activeVehicle.model}
                     </Link>
                   ) : "Not selected"}
                 </span>
                 <span className="estnew-stat-sub">
-                  {activeVehicle?.year ? `${activeVehicle.year} model` : activeVehicle ? "Workshop vehicle" : "Pick a vehicle on the right"}
+                  {activeVehicle?.year ? `${activeVehicle.year} model` : activeVehicle ? "On the register" : "Choose one on the right"}
                 </span>
               </div>
 
@@ -290,7 +302,7 @@ function NewEstimate() {
                     <a href={`tel:${customerPhone}`} className="estnew-link">{customerPhone}</a>
                   ) : activeVehicle ? (
                     customerName ? "Registered owner" : "Link owner on save"
-                  ) : "Shown once vehicle is picked"}
+                  ) : "Shown once it is chosen"}
                 </span>
               </div>
 
@@ -333,7 +345,7 @@ function NewEstimate() {
             <section className="g-card estnew-side-card" aria-labelledby="estnew-side-h">
               <div className="estnew-card-bar">
                 <h2 id="estnew-side-h" className="estnew-card-title">
-                  {isSupplementary ? "Job Card & Terms" : "Vehicle & Terms"}
+                  {isSupplementary ? "Job Card & Terms" : `${words.One} & terms`}
                 </h2>
                 <span className="estnew-card-hint">Approval &amp; validity</span>
               </div>
@@ -344,7 +356,7 @@ function NewEstimate() {
                   <div className="estnew-context-tile">
                     <div className="estnew-tile-head">
                       <span className="estnew-plate-pill">
-                        <Car size={13} aria-hidden="true" />
+                        <UnitIcon industry={"industry" in activeVehicle ? activeVehicle.industry : null} size={13} />
                         {activeVehicle.plate}
                       </span>
                       {isSupplementary ? (
@@ -376,7 +388,7 @@ function NewEstimate() {
                 ) : (
                   <div className="estnew-veh-picker">
                     <div className="estnew-tile-head">
-                      <label htmlFor="estnew-veh-search" className="estnew-label">Select vehicle</label>
+                      <label htmlFor="estnew-veh-search" className="estnew-label">Choose the {words.one}</label>
                       {activeVehicle && !isSupplementary && (
                         <button
                           type="button"
@@ -393,12 +405,12 @@ function NewEstimate() {
                         id="estnew-veh-search"
                         className="g-input"
                         style={{ paddingLeft: 36 }}
-                        placeholder="Search plate, make, or customer"
+                        placeholder={words.search}
                         value={q}
                         onChange={e => { setQ(e.target.value); setVehPage(0) }}
                       />
                     </div>
-                    <div className="estnew-veh-list" role="radiogroup" aria-label="Vehicles">
+                    <div className="estnew-veh-list" role="radiogroup" aria-label={words.Many}>
                       {pagedVehicles.map(v => (
                         <button
                           key={v.id}
@@ -408,14 +420,15 @@ function NewEstimate() {
                           onClick={() => { setVehicleId(v.id); setChangingVehicle(false) }}
                         >
                           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            <strong>{v.plate}</strong> · {v.make} {v.model}
+                            <strong>{v.plate}</strong> · {[v.make, v.model].filter(Boolean).join(" ") || v.assetName}
                           </span>
+                          <IndustryTag industry={v.industry} />
                           <span className="estnew-stat-sub">{v.customerName ?? "No owner"}</span>
                         </button>
                       ))}
                       {pagedVehicles.length === 0 && (
                         <p className="estnew-stat-sub" style={{ margin: "4px 0" }}>
-                          No vehicles match.
+                          No {words.many} match.
                         </p>
                       )}
                     </div>
@@ -426,7 +439,7 @@ function NewEstimate() {
                           <button
                             type="button"
                             className="g-btn g-btn-outline g-btn-sm"
-                            aria-label="Previous vehicles"
+                            aria-label="Previous page"
                             disabled={safePage === 0}
                             onClick={() => setVehPage(p => Math.max(0, p - 1))}
                           >
@@ -435,7 +448,7 @@ function NewEstimate() {
                           <button
                             type="button"
                             className="g-btn g-btn-outline g-btn-sm"
-                            aria-label="Next vehicles"
+                            aria-label="Next page"
                             disabled={safePage >= pageCount - 1}
                             onClick={() => setVehPage(p => Math.min(pageCount - 1, p + 1))}
                           >
@@ -449,7 +462,7 @@ function NewEstimate() {
 
                 {activeVehicle && !customerId && (
                   <div className="estnew-warn-box">
-                    This vehicle has no customer on file — attach an owner on the vehicle profile before sending for approval.
+                    No customer on file for it: add the owner on its profile before sending for approval.
                   </div>
                 )}
 

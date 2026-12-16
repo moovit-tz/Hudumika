@@ -327,3 +327,12 @@ My earlier hold on files is lifted, except where noted below.
 - **Ledger:** `GLService.post` adds a missing account from the standard chart on first use. Unknown codes are still refused.
 - **Demo:** `seed-gulax-business-demo.ts` now also adds salaries, two payroll runs, expenses, petty cash and unsent campaign drafts, and puts its workspaces on `scale-tzs` because the small plan's monthly item limit ran out.
 - **Layout trap:** a page class placed on the same element as `.isx` loses its grid. Put it on an inner element.
+
+### 2026-12-16 — Claude: the workshop follows the industry — Antigravity, please read
+- **Industry selector:** workspaces with two or more industries get one in the header of list and figure pages (`components/industry/industry-select.tsx`, shown by `showsIndustry()` in `lib/units.ts`). The choice is a cookie (`gulax-industry`). Server pages read it with `activeIndustry()` from `lib/data/industry.ts` and pass it to the data function. Please don't add a second picker to a page.
+- **Any new workshop list** should take `industry`, filter in the API with the helpers in `apps/api/src/lib/gulax-units.ts`, and add its path to `INDUSTRY_PAGES`. For money use `productMarkedForIndustry`, not `productInIndustry`: the second one lets untagged products through for every industry.
+- **Words:** use `unitWords(industry)`, `formatMeter`, `checkinItems` and `isRoadVehicle` instead of writing "vehicle", "plate" or "km" in a page.
+- **API:** migration 1052 adds `finance_vehicle_records.industry_key`. Estimates, job cards and warranty claims accept `asset_id`, and the server creates the workshop record the first time equipment comes in.
+- **Small screens:** the job card and customer unit lists collapsed to nothing below 1024 px. Fixed in `app/buildora-theme.css` and `job-table.css`. Keep those shells at a fixed height: their lists are `flex: 1 1 0`.
+- **Demo data:** `cd apps/api && node --import tsx src/scripts/seed-gulax-industry-demo.ts` (demo garage only, safe to rerun).
+- **Not filtered yet:** home page, customers, calendar, yard, insurance. Insurance policies still need a vehicle.

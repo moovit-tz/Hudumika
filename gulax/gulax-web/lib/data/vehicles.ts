@@ -8,15 +8,22 @@ type ApiVehicle = {
   year: number | null; vin: string | null; mileage: number | null; color: string | null; notes: string | null
   fuel_type: string | null; engine_size: string | null; created_at: string; updated_at: string
   customer_name?: string | null; customer_phone?: string | null; job_count?: number; last_visit_at?: string | null
+  industry_key?: string; asset_id?: string | null; asset_name?: string | null; permanent_code?: string | null; meter_type?: string | null
+  current_meter?: number | null; station_name?: string | null; specialist_meta?: { specs?: Record<string, unknown> } | null
 }
 
 export type Vehicle = {
   id: string; plate: string; make: string; model: string; year: number | null; color: string | null
   vin: string | null; engineSize: string | null; fuelType: string; mileage: number | null; notes: string | null
   customerId: string | null; createdAt: string
+  /** Which industry it belongs to; the rest comes from its equipment record, when it has one. */
+  industry: string; assetId: string | null; assetName: string | null; code: string | null; site: string | null
+  meterType: string | null; meter: number | null; specs: Record<string, unknown>
 }
 
 export const toVehicle = (v: ApiVehicle): Vehicle => ({
+  industry: v.industry_key ?? "cars", assetId: v.asset_id ?? null, assetName: v.asset_name ?? null, code: v.permanent_code ?? null, site: v.station_name ?? null,
+  meterType: v.meter_type ?? null, meter: v.current_meter ?? v.mileage, specs: v.specialist_meta?.specs ?? {},
   id: v.id, plate: v.registration, make: v.make ?? "", model: v.model ?? "", year: v.year, color: v.color,
   vin: v.vin, engineSize: v.engine_size, fuelType: v.fuel_type ?? "Petrol", mileage: v.mileage, notes: v.notes,
   customerId: v.customer_id, createdAt: v.created_at,
@@ -27,9 +34,24 @@ export type VehicleListItem = Vehicle & {
   jobCount: number; lastServiceSec: number | null; activeJobStatus: JobStatus | null
 }
 
-export async function listVehicles(opts: { q?: string; customerId?: string } = {}): Promise<VehicleListItem[]> {
+/** One thing the workshop services. Equipment that has never had a job has no vehicle record yet: `recordId` is null and `id` is its equipment id. */
+export type UnitListItem = VehicleListItem & { recordId: string | null; href: string; newJobHref: string }
+
+/** Vehicles and registered equipment together, for screens that list everything the workshop services. */
+export async function listUnits(opts: { q?: string; customerId?: string; industry?: string } = {}): Promise<UnitListItem[]> {
+  const rows = await fetchVehicles(opts, true)
+  return rows.map(v => {
+    const recordId = v.id || null
+    const id = recordId ?? v.assetId!
+    return { ...v, id, recordId, href: recordId ? `/dashboard/vehicles/${id}` : `/dashboard/assets/${id}`, newJobHref: `/dashboard/jobcards/new?${recordId ? "vehicleId" : "assetId"}=${id}` }
+  })
+}
+
+export const listVehicles = (opts: { q?: string; customerId?: string; industry?: string } = {}) => fetchVehicles(opts, false)
+
+async function fetchVehicles(opts: { q?: string; customerId?: string; industry?: string }, equipment: boolean): Promise<VehicleListItem[]> {
   const [{ vehicles }, active] = await Promise.all([
-    hudumika.get<{ vehicles: ApiVehicle[] }>("/v1/gulax/vehicles", { q: opts.q, customer_id: opts.customerId, limit: 500 }),
+    hudumika.get<{ vehicles: ApiVehicle[] }>("/v1/gulax/vehicles", { q: opts.q, customer_id: opts.customerId, industry: opts.industry, include_equipment: equipment ? "true" : undefined, limit: 500 }),
     hudumika.get<{ jobCards: { vehicle_id: string; status: string; invoice_id: string | null }[] }>("/v1/gulax/job-cards", { status: ACTIVE_STAGES.join(","), limit: 500 }),
   ])
   const activeByVehicle = new Map(active.jobCards.map(j => [j.vehicle_id, uiStatus(j.status, !!j.invoice_id)]))
@@ -95,6 +117,7 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
   try {
     const res = await hudumika.get<{
       vehicle: ApiVehicle
+      asset?: { id: string; name: string; permanent_code: string; meter_type: string; current_meter: number; station_name: string | null; specialist_meta: { specs?: Record<string, unknown> } | null } | null
       customer: { id: string; name: string; phone: string | null; email: string | null } | null
       jobCards: { id: string; number: string; status: string; reported_fault: string; received_at: string; invoice_id: string | null; mileage_in?: number | null }[]
       yardVisits?: {
@@ -111,7 +134,7 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
       }[]
     }>(`/v1/gulax/vehicles/${encodeURIComponent(id)}`)
     return {
-      vehicle: toVehicle(res.vehicle),
+      vehicle: toVehicle({ ...res.vehicle, ...(res.asset ? { asset_id: res.asset.id, asset_name: res.asset.name, permanent_code: res.asset.permanent_code, meter_type: res.asset.meter_type, current_meter: res.asset.current_meter, station_name: res.asset.station_name, specialist_meta: res.asset.specialist_meta } : {}) }),
       customer: res.customer,
       jobs: res.jobCards.map(j => ({
         id: j.id, number: j.number, status: uiStatus(j.status, !!j.invoice_id), stage: j.status,
@@ -162,14 +185,14 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
 
 export type VehicleInput = {
   plate: string; make?: string; model?: string; year?: number | null; color?: string | null; vin?: string | null
-  engineSize?: string | null; fuelType?: string | null; mileage?: number | null; notes?: string | null; customerId?: string | null
+  engineSize?: string | null; fuelType?: string | null; mileage?: number | null; notes?: string | null; customerId?: string | null; industry?: string
 }
 
 /** camelCase form body → Hudumika's fields; only the keys present are sent. */
 function toApi(input: Partial<VehicleInput>): Record<string, unknown> {
   const map: Record<keyof VehicleInput, string> = {
     plate: "registration", make: "make", model: "model", year: "year", color: "color", vin: "vin",
-    engineSize: "engine_size", fuelType: "fuel_type", mileage: "mileage", notes: "notes", customerId: "customer_id",
+    engineSize: "engine_size", fuelType: "fuel_type", mileage: "mileage", notes: "notes", customerId: "customer_id", industry: "industry_key",
   }
   const out: Record<string, unknown> = {}
   for (const [k, apiKey] of Object.entries(map)) {

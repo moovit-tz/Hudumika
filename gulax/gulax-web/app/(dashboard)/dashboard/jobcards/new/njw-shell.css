@@ -457,3 +457,42 @@ html .njw-shell .njw-step-body:not(#\#) {
 .njw-finder-hero .njw-car-hero-brand {
   height: 24px;
 }
+
+/* ── What the job is for, and the equipment picker ────────────────────────── */
+.njw-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.njw-kind {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--g-border); background: transparent; color: var(--g-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.njw-kind:hover { border-color: var(--g-brand); }
+.njw-kind.selected { border-color: var(--g-brand); background: var(--g-brand); color: #17130a; }
+.njw-units-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.njw-units-search { position: relative; flex: 1 1 260px; min-width: 0; }
+.njw-units-search > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--g-text-muted); pointer-events: none; }
+html .njw-shell .njw-units-search .njw-input:not(#\#) { padding-left: 38px; }
+.njw-unit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.njw-unit-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 14px;
+  border: 1px solid var(--g-border); background: transparent; color: var(--g-text); font: inherit; text-align: left; cursor: pointer;
+}
+.njw-unit-row:hover, .njw-unit-row:focus-visible { border-color: var(--g-brand); }
+.njw-unit-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--g-hover, rgba(125, 125, 125, 0.12)); }
+.njw-unit-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.njw-unit-txt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.njw-unit-txt > span, .njw-unit-own, .njw-unit-head span, .njw-unit-pager { font-size: 12.5px; color: var(--g-text-muted); }
+.njw-unit-own { flex: none; max-width: 34%; text-align: right; }
+.njw-unit-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.njw-unit-pager .gmsc-icon-btn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--g-border); background: transparent; color: var(--g-text); cursor: pointer; }
+.njw-unit-pager .gmsc-icon-btn:disabled { opacity: 0.4; cursor: default; }
+.njw-unit { flex: none; border: 1px solid var(--g-border); border-radius: 16px; overflow: hidden; }
+.njw-unit-art { display: grid; place-items: center; padding: 10px 16px 0; color: var(--g-text); }
+.njw-unit-art svg { max-height: 104px; }
+.njw-unit-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+.njw-unit-head > div { display: grid; gap: 2px; min-width: 0; }
+.njw-unit-head strong { font-size: 16px; }
+.njw-unit-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--g-border); }
+.njw-unit-facts dt { font-size: 11.5px; color: var(--g-text-muted); }
+.njw-unit-facts dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; }
+.njw-unit-meter { max-width: 320px; margin-top: 14px; }
+
+.njw-photo-icon { display: grid; place-items: center; width: 100%; margin-bottom: 10px; }

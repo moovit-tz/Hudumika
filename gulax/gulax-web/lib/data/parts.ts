@@ -28,8 +28,8 @@ const toPart = (p: ApiPart): Part => ({
   inStore: parseJsonList(p.channels).includes("gulax_store"), imageUrls: parseJsonList(p.image_urls), updatedAt: p.updated_at,
 })
 
-export async function listParts(opts: { search?: string; lowStock?: boolean; limit?: number } = {}) {
-  const { products } = await hudumika.get<{ products: ApiPart[] }>(P, { ...Q, search: opts.search, low_stock: opts.lowStock ? "true" : undefined, status: "active,draft", limit: opts.limit ?? 200 })
+export async function listParts(opts: { search?: string; lowStock?: boolean; limit?: number; industry?: string } = {}) {
+  const { products } = await hudumika.get<{ products: ApiPart[] }>(P, { ...Q, search: opts.search, industry: opts.industry, low_stock: opts.lowStock ? "true" : undefined, status: "active,draft", limit: opts.limit ?? 200 })
   return products.map(toPart)
 }
 export async function getPart(id: string) {

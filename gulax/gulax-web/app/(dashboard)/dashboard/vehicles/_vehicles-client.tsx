@@ -8,6 +8,10 @@ import { X, Wrench, Plus, ChevronLeft, ChevronRight } from "lucide-react"
 import { CAR_LOGO_MAP, BRAND_COLORS } from "@/lib/car-images"
 import { PageBanner } from "@/components/layout/header"
 import { Glyph } from "@/components/ui/glyph"
+import { IndustryTag } from "@/components/industry/industry-select"
+import { UnitArt, UnitIcon } from "@/components/industry/unit-art"
+import { useIndustry } from "@/lib/industry-context"
+import { formatMeter, isRoadVehicle } from "@/lib/units"
 
 export type VehicleItem = {
   id: string; plate: string; make: string; model: string
@@ -16,6 +20,7 @@ export type VehicleItem = {
   notes: string | null; customerId: string | null
   customerName: string | null; customerPhone: string | null
   jobCount: number; lastServiceSec: number | null; activeJobStatus: string | null
+  industry: string; assetName: string | null; site: string | null; meterType: string | null; meter: number | null; href: string
 }
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -33,6 +38,9 @@ function fmtDate(sec: number | null) {
 
 export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   const router = useRouter()
+  const { words, active, industries } = useIndustry()
+  const listIndustry = active ?? (industries.length === 1 ? industries[0].key : "cars")
+  const addHref = isRoadVehicle(listIndustry) && listIndustry !== "trucks_trailers" ? "/dashboard/vehicles/new" : `/dashboard/assets/new?type=${listIndustry}`
   const [search, setSearch]     = useState("")
   const [filterMake, setMake]   = useState("")
   const [filterFuel, setFuel]   = useState("")
@@ -69,12 +77,12 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
 
   const makes = useMemo(() => Array.from(new Set(vehicles.map(v => v.make))).sort(), [vehicles])
   const fuels = useMemo(
-    () => Array.from(new Set(vehicles.map(v => v.fuelType).filter(Boolean) as string[])).sort(),
+    () => Array.from(new Set(vehicles.filter(v => isRoadVehicle(v.industry)).map(v => v.fuelType).filter(Boolean) as string[])).sort(),
     [vehicles],
   )
   const fuelCounts = useMemo(() => {
     const m: Record<string, number> = {}
-    vehicles.forEach(v => { if (v.fuelType) m[v.fuelType] = (m[v.fuelType] ?? 0) + 1 })
+    vehicles.forEach(v => { if (v.fuelType && isRoadVehicle(v.industry)) m[v.fuelType] = (m[v.fuelType] ?? 0) + 1 })
     return m
   }, [vehicles])
 
@@ -84,7 +92,7 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
     const q = search.toLowerCase().trim()
     return vehicles.filter(v => {
       if (filterMake && v.make !== filterMake) return false
-      if (filterFuel && v.fuelType !== filterFuel) return false
+      if (filterFuel && (v.fuelType !== filterFuel || !isRoadVehicle(v.industry))) return false
       if (onlyActive && !v.activeJobStatus) return false
       if (!q) return true
       return (
@@ -93,6 +101,8 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
         v.model.toLowerCase().includes(q) ||
         (v.customerName?.toLowerCase() ?? "").includes(q) ||
         (v.vin?.toLowerCase() ?? "").includes(q) ||
+        (v.assetName?.toLowerCase() ?? "").includes(q) ||
+        (v.site?.toLowerCase() ?? "").includes(q) ||
         String(v.year ?? "").includes(q)
       )
     })
@@ -122,14 +132,14 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   return (
     <div className="veh-viewport-shell">
       <PageBanner
-        title="Customer Vehicles"
-        crumb="Customer Vehicles"
+        title={`Customer ${words.many}`}
+        crumb={`Customer ${words.many}`}
         badge={`${vehicles.length} Registered`}
         actions={
           <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
             <ImportButton kind="vehicles" onImported={() => router.refresh()} />
-            <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary jc-new-btn">
-              <Plus size={15} /> Add Vehicle
+            <Link href={addHref} className="g-btn g-btn-primary jc-new-btn">
+              <Plus size={15} /> Add {words.one}
             </Link>
           </div>
         }
@@ -142,7 +152,7 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
           onClick={clear}
         >
           <span className="veh-kpi-val">{vehicles.length}</span>
-          <span className="veh-kpi-lbl">All Vehicles</span>
+          <span className="veh-kpi-lbl">All {words.many}</span>
         </button>
 
         {fuels.map(f => (
@@ -173,18 +183,18 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
         <div ref={stageRef} className="veh-stage-body">
           {vehicles.length === 0 ? (
             <div className="g-card veh-empty-box">
-              <div className="v-empty-icon"><Glyph name="Car" size={28} /></div>
-              <div className="g-empty-title">No vehicles yet</div>
-              <div className="g-empty-desc">Add your first vehicle to start managing service history</div>
-              <Link href="/dashboard/vehicles/new" className="g-btn g-btn-primary v-empty-btn" style={{ marginTop: 12 }}>
-                <Plus size={14} /> Add Vehicle
+              <UnitArt industry={listIndustry} large />
+              <div className="g-empty-title">No {words.many} yet</div>
+              <div className="g-empty-desc">Add the first {words.one} to start its service history</div>
+              <Link href={addHref} className="g-btn g-btn-primary v-empty-btn" style={{ marginTop: 12 }}>
+                <Plus size={14} /> Add {words.one}
               </Link>
             </div>
           ) : pageItems.length === 0 ? (
             <div className="g-card veh-empty-box">
               <div style={{ marginBottom: 8, color: "var(--g-text-muted)" }}><Glyph name="Search" size={26} /></div>
-              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>No vehicles match your filters</div>
-              <div style={{ fontSize: 12.5, color: "var(--g-text-muted)", marginBottom: 14 }}>Try clearing your search or selecting another make/fuel type.</div>
+              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>No {words.many} match your filters</div>
+              <div style={{ fontSize: 12.5, color: "var(--g-text-muted)", marginBottom: 14 }}>Clear the search or the filters to see them all.</div>
               <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={clear}>Clear Filters</button>
             </div>
           ) : (
@@ -197,8 +207,8 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
         <div className="jc-pagination veh-pagination-bar">
           <div className="jc-pag-info">
             {filtered.length === 0
-              ? "Showing 0 vehicles"
-              : `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)} of ${filtered.length} vehicles`}
+              ? `Showing 0 ${words.many}`
+              : `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)} of ${filtered.length} ${words.many}`}
             {hasFilters && (
               <button type="button" className="jc-active-q-chip" onClick={clear} title="Clear active filter">
                 {search ? `"${search}"` : "Filtered"} <X size={11} />
@@ -246,7 +256,7 @@ function VehicleRow({ v }: { v: VehicleItem }) {
   const st    = v.activeJobStatus ? STATUS_META[v.activeJobStatus] : null
 
   return (
-    <Link href={`/dashboard/vehicles/${v.id}`} className="veh-iso-row veh-iso-row-compact">
+    <Link href={v.href} className="veh-iso-row veh-iso-row-compact">
       <div
         className="veh-row-emblem"
         style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 55%, #1b150c), #2b1f0e)` }}
@@ -254,17 +264,19 @@ function VehicleRow({ v }: { v: VehicleItem }) {
         {logo ? (
           <img src={logo} alt={v.make} style={{ width: 24, height: 24, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
         ) : (
-          <span className="veh-card-monogram" style={{ fontSize: 16 }}>{v.make[0]}</span>
+          <span className="veh-card-monogram" style={{ fontSize: 16 }}>{isRoadVehicle(v.industry) && v.make ? v.make[0] : <UnitIcon industry={v.industry} size={20} />}</span>
         )}
       </div>
 
       <div className="veh-row-main">
         <div className="veh-row-top">
           <span className="veh-plate-badge veh-plate-sm">{v.plate}</span>
-          <strong className="veh-row-title">{v.make} {v.model}</strong>
+          <strong className="veh-row-title">{[v.make, v.model].filter(Boolean).join(" ") || v.assetName || v.plate}</strong>
+          <IndustryTag industry={v.industry} />
           {v.year && <span className="veh-spec-chip">{v.year}</span>}
-          {v.fuelType && <span className="veh-spec-chip">{v.fuelType}</span>}
-          {v.mileage != null && <span className="veh-spec-chip">{v.mileage.toLocaleString()} km</span>}
+          {isRoadVehicle(v.industry) && v.fuelType && <span className="veh-spec-chip">{v.fuelType}</span>}
+          {!isRoadVehicle(v.industry) && v.site && <span className="veh-spec-chip">{v.site}</span>}
+          {v.meter != null && <span className="veh-spec-chip">{formatMeter(v.meter, v.industry, v.meterType)}</span>}
           {v.customerName && <span className="veh-spec-chip">Owner: {v.customerName}</span>}
         </div>
       </div>

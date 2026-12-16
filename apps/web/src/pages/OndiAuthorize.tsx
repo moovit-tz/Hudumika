@@ -2,21 +2,44 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from '../lib/router.js';
 import { apiFetch, csrfToken } from '../lib/api.js';
 import { TRUSTED_ONDI_ISSUERS } from '../lib/appEntry.js';
+import { describeScopes, type ScopePermission } from '../lib/ondiScopes.js';
+import { useAuth } from '../hooks/useAuth.js';
 import { Icon } from '../components/Icon.js';
-import { CompanyAvatar } from '../components/PersonAvatar.js';
+import { OndiLogo } from '../components/OndiLogo.js';
+import { ConnectedAppLogo } from '../components/ConnectedAppLogo.js';
+import { CompanyAvatar, PersonAvatar } from '../components/PersonAvatar.js';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/ui/accordion.js';
 import { Button } from '../components/ui/button.js';
+import { FeaturedIcon } from '../components/ui/featured-icon.js';
+import { Spinner } from '../components/ui/spinner.js';
+import './OndiAuthorize.css';
 
-const SCOPE_LABEL: Record<string, string> = {
-  openid: 'Confirm it\'s you',
-  profile: 'Your name',
-  email: 'Your email address',
-};
+interface AuthorizeInfo {
+  client: { client_id: string; name: string; logo_url: string | null; first_party: boolean };
+  account: { id: string; name: string; email: string } | null;
+  workspace: string | null;
+  scopes: string[];
+  scope_descriptions: Record<string, string>;
+  auto_approve: boolean;
+}
+
+/** The site the browser goes back to; the server has already checked it belongs to the app. */
+function hostOf(url: string): string {
+  try { return new URL(url).host || new URL(url).protocol; } catch { return ''; }
+}
+
+const PermissionLine: React.FC<{ permission: ScopePermission }> = ({ permission }) => (
+  <span className="ondi-consent-line">
+    <Icon name={permission.icon} size={18} />
+    <span>{permission.title}</span>
+  </span>
+);
 
 /**
  * Ondi's OAuth/OIDC consent screen (M6) — reachable at /ondi/authorize,
  * the `authorization_endpoint` the discovery document advertises. Requires
- * an existing Hudumika session (this page renders inside the normal
- * authenticated app shell) — a client redirecting a signed-out browser
+ * an existing Hudumika session (a full page, outside every app shell
+ * and the customer portal) — a client redirecting a signed-out browser
  * here lands on the ordinary login screen first, same as any other
  * protected route in this app.
  *
@@ -45,9 +68,10 @@ const SCOPE_LABEL: Record<string, string> = {
  */
 export const OndiAuthorize: React.FC = () => {
   const [params] = useSearchParams();
+  const { user, logout } = useAuth();
   const [state, setState] = useState<'loading' | 'consent' | 'redirecting' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<{ client: { name: string; logo_url: string | null }; scopes: string[]; auto_approve: boolean } | null>(null);
+  const [info, setInfo] = useState<AuthorizeInfo | null>(null);
   const [busy, setBusy] = useState(false);
 
   const requestedApiBase = params.get('api_base') || '';
@@ -90,7 +114,7 @@ export const OndiAuthorize: React.FC = () => {
           setState('consent');
         }
       })
-      .catch(err => { setState('error'); setError(err.message || 'Could not start sign-in.'); });
+      .catch(err => { setState('error'); setError(err.message === 'invalid_scope' ? 'This app asked for access it is not allowed to have. Contact the app’s support team.' : err.message || 'Could not start sign-in.'); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -113,51 +137,90 @@ export const OndiAuthorize: React.FC = () => {
     window.location.href = url.toString();
   }
 
-  const scopes = (query.scope || 'openid').split(' ').filter(Boolean);
+  const permissions = info ? describeScopes(info.scopes, info.scope_descriptions) : [];
+  const returnHost = hostOf(query.redirect_uri ?? '');
 
   return (
-    <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--bg)' }}>
-      <div style={{ background: 'var(--white)', borderRadius: 'var(--r)', padding: 32, width: 400, maxWidth: '92vw', boxShadow: 'var(--elev-lg)', textAlign: 'center' }}>
+    <div className="ondi-consent">
+      <section className="ondi-consent-card" data-state={state} aria-busy={state === 'loading' || state === 'redirecting'}>
+        <div className="ondi-consent-bar">
+          <OndiLogo size={20} />
+          <span>Sign in with Ondi</span>
+        </div>
+
         {(state === 'loading' || state === 'redirecting') && (
-          <div style={{ padding: '20px 0', color: 'var(--ink3)', fontSize: 13 }}>
-            {state === 'redirecting' ? 'Redirecting…' : 'Loading…'}
+          <div className="ondi-consent-status" role="status">
+            <Spinner />
+            <p>{state === 'redirecting' ? `Taking you back to ${info?.client.name ?? 'the app'}…` : 'Checking the request…'}</p>
           </div>
         )}
 
         {state === 'error' && (
-          <div>
-            <Icon name="alertCircle" size={28} style={{ color: 'var(--red)', marginBottom: 12 } as React.CSSProperties} />
-            <div style={{ fontSize: 14, color: 'var(--ink)', fontWeight: 600, marginBottom: 6 }}>Can't continue</div>
-            <div style={{ fontSize: 13, color: 'var(--ink3)' }}>{error}</div>
+          <div className="ondi-consent-status" role="alert">
+            <FeaturedIcon variant="error" size="lg"><Icon name="alertCircle" size={22} /></FeaturedIcon>
+            <h1>Can’t continue</h1>
+            <p>{error}</p>
           </div>
         )}
 
         {state === 'consent' && info && (
-          <>
-            <CompanyAvatar name={info.client.name} logoUrl={info.client.logo_url} size={48} shape="square" style={{ margin: '0 auto 16px' } as React.CSSProperties} />
-            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>{info.client.name}</div>
-            <div style={{ fontSize: 13, color: 'var(--ink3)', marginBottom: 20 }}>wants to access your Hudumika account</div>
-
-            <div style={{ textAlign: 'left', background: 'var(--bg)', borderRadius: 'var(--r)', padding: '12px 16px', marginBottom: 24 }}>
-              {scopes.map(s => (
-                <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ink2)', padding: '5px 0' }}>
-                  <Icon name="check" size={13} strokeWidth={2.5} style={{ color: 'var(--teal)' } as React.CSSProperties} />
-                  {SCOPE_LABEL[s] || s}
+          <div className="ondi-consent-body">
+            <div className="ondi-consent-who">
+              {info.client.first_party
+                ? <ConnectedAppLogo isFirstParty clientId={info.client.client_id} logoUrl={info.client.logo_url} size={56} />
+                : <CompanyAvatar name={info.client.name} logoUrl={info.client.logo_url} size={56} shape="square" />}
+              <h1><span>{info.client.name}</span> wants to access your Hudumika account</h1>
+              {info.account && (
+                <div className="ondi-consent-account">
+                  <PersonAvatar userId={info.account.id} name={info.account.name} size={36} hideStatus />
+                  <div>
+                    <strong>{info.account.email}</strong>
+                    {info.workspace && <span>{info.workspace}</span>}
+                  </div>
                 </div>
-              ))}
+              )}
+              {/* Signing out returns to this same request after the next sign-in. */}
+              <Button type="button" variant="link" size="sm" className="ondi-consent-switch" onClick={logout} disabled={busy}>
+                Use another account
+              </Button>
             </div>
 
-            <div style={{ display: 'flex', gap: 10 }}>
-              <Button type="button" variant="outline" onClick={deny} disabled={busy} style={{ flex: 1 }}>
-                Deny
-              </Button>
-              <Button type="button" onClick={allow} disabled={busy} style={{ flex: 1 }}>
-                {busy ? 'Allowing…' : 'Allow'}
-              </Button>
+            <div className="ondi-consent-ask">
+              <h2>This will allow {info.client.name} to:</h2>
+              <Accordion type="single" collapsible className="ondi-consent-list">
+                {permissions.map(p => p.details.length > 0 ? (
+                  <AccordionItem key={p.key} value={p.key} className="rounded-none border-0 border-b bg-transparent">
+                    <AccordionTrigger className="px-1 py-3 font-medium"><PermissionLine permission={p} /></AccordionTrigger>
+                    <AccordionContent className="pb-3 pl-[34px] pr-1">
+                      {p.details.map(d => <p key={d}>{d}</p>)}
+                    </AccordionContent>
+                  </AccordionItem>
+                ) : (
+                  <div key={p.key} className="ondi-consent-row"><PermissionLine permission={p} /></div>
+                ))}
+              </Accordion>
+
+              <h2>Make sure you trust {info.client.name}</h2>
+              <p className="ondi-consent-note">
+                {info.client.first_party ? `${info.client.name} is a Hudumika app. ` : `${info.client.name} is not made by Hudumika. `}
+                It can only do what your own role allows.
+                {user?.role !== 'CUSTOMER' && <> You can remove access at any time in <a href="/ondi/personal/apps" target="_blank" rel="noreferrer">Authorized apps</a>.</>}
+                {returnHost && <> Next, you’ll go to <strong>{returnHost}</strong>.</>}
+              </p>
+
+              <div className="ondi-consent-actions">
+                <Button type="button" variant="outline" onClick={deny} disabled={busy}>Cancel</Button>
+                <Button type="button" onClick={allow} loading={busy} loadingText="Allowing…">Allow</Button>
+              </div>
             </div>
-          </>
+          </div>
         )}
-      </div>
+      </section>
+      <footer className="ondi-consent-footer">
+        <a href="/help" target="_blank" rel="noreferrer">Help</a>
+        <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a>
+        <a href="/terms" target="_blank" rel="noreferrer">Terms</a>
+      </footer>
     </div>
   );
 };

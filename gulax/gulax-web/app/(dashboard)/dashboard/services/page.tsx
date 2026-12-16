@@ -1,4 +1,5 @@
 import { buildPageMetadata } from "@/lib/seo"
+import { activeIndustry } from "@/lib/data/industry"
 import ServicesPageClient from "./_services-client"
 
 export const metadata = buildPageMetadata({
@@ -8,6 +9,6 @@ export const metadata = buildPageMetadata({
   index: false,
 })
 
-export default function ServicesCatalogPage() {
-  return <ServicesPageClient />
+export default async function ServicesCatalogPage() {
+  return <ServicesPageClient key={(await activeIndustry()) ?? "all"} />
 }

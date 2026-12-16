@@ -103,7 +103,7 @@ export function kindOfMime(mime: string): EvidenceKind | null {
 
 /** Readable names for ticks in the timeline and the report. */
 export const CHECK_NAMES: Record<string, string> = {
-  "received.handover": "Keys and belongings logged",
+  "received.handover": "Handover details logged",
   "diagnosing.approved": "Customer approved the work",
   "awaiting_parts.arrived": "Ordered parts arrived",
   "quality_check.test": "Road / function test passed",

@@ -8,6 +8,8 @@ import { useModules } from "@/lib/module-context"
 import { useSession } from "next-auth/react"
 import { isPortalRole, workspaceHref, workspaceFor } from "@/lib/workspaces"
 import { useI18n } from "@/lib/i18n"
+import { showsIndustry } from "@/lib/units"
+import { IndustrySelect } from "@/components/industry/industry-select"
 
 export type PageBannerProps = {
   title: string
@@ -111,6 +113,7 @@ export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBan
   const role = useSession().data?.user?.role ?? ""
   const [lead, accent] = splitTitle(title)
   const bannerRef = useRef<HTMLElement>(null)
+  const path = usePathname()
   useDockedActionsCentred(bannerRef)
 
   return (
@@ -130,6 +133,7 @@ export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBan
       </div>
 
       <div className="vx-page-banner-actions">
+        {!isPortalRole(role) && showsIndustry(path) && <IndustrySelect />}
         {!hideSearch && !isPortalRole(role) && (
           <button
             type="button"

@@ -200,7 +200,7 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
   // ── List / fleet ───────────────────────────────────────────────────
   server.get('/', async (request) => {
     const q = z.object({ q: z.string().max(100).optional(), asset_class: z.enum(CLASSES).optional(), status: z.enum(['active', 'off_road', 'disposed']).optional(),
-      branch_id: uuid.optional(), vehicle_id: uuid.optional() }).parse(request.query);
+      branch_id: uuid.optional(), vehicle_id: uuid.optional(), industry: industryKey.optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const like = q.q ? `%${q.q.toLowerCase()}%` : null;
@@ -217,6 +217,7 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
            and (${q.status ?? null}::text is null or a.status = ${q.status ?? null})
            and (${q.branch_id ?? null}::uuid is null or a.branch_id = ${q.branch_id ?? null})
            and (${q.vehicle_id ?? null}::uuid is null or a.vehicle_record_id = ${q.vehicle_id ?? null})
+           and (${q.industry ?? null}::text is null or a.industry_key = ${q.industry ?? null})
            and (${like}::text is null or lower(a.permanent_code || ' ' || a.name || ' ' || coalesce(a.registration_or_hull, '') || ' ' || coalesce(a.serial_or_vin, '') || ' ' || coalesce(a.custodian_name, '')) like ${like})
          order by a.status = 'disposed', a.name limit 500`.execute(trx);
       return { assets: r.rows };
@@ -225,12 +226,13 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
 
   // Fleet TCO and fuel report: one row per asset (disposed assets included; their life is complete).
   server.get('/tco', async (request) => {
-    const q = z.object({ asset_class: z.enum(CLASSES).optional(), branch_id: uuid.optional() }).parse(request.query);
+    const q = z.object({ asset_class: z.enum(CLASSES).optional(), branch_id: uuid.optional(), industry: industryKey.optional() }).parse(request.query);
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const assets = (await sql<any>`select a.*, l.name as branch from gulax_assets a left join locations l on l.id = a.branch_id and l.tenant_id = a.tenant_id
         where a.tenant_id = ${tenantId} and (${q.asset_class ?? null}::text is null or a.asset_class = ${q.asset_class ?? null})
-          and (${q.branch_id ?? null}::uuid is null or a.branch_id = ${q.branch_id ?? null}) order by a.name limit 500`.execute(trx)).rows;
+          and (${q.branch_id ?? null}::uuid is null or a.branch_id = ${q.branch_id ?? null})
+          and (${q.industry ?? null}::text is null or a.industry_key = ${q.industry ?? null}) order by a.name limit 500`.execute(trx)).rows;
       if (!assets.length) return { currency: await tenantCurrency(trx, tenantId), rows: [] };
       const ids = assets.map((a: any) => a.id);
       const costs = (await sql<any>`select * from gulax_asset_costs where tenant_id = ${tenantId} and asset_id in (${sql.join(ids)})`.execute(trx)).rows;
@@ -240,7 +242,7 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
         const f = fuel.filter((x: any) => x.asset_id === a.id);
         const trend = fuelTrend(a, f);
         return {
-          id: a.id, permanent_code: a.permanent_code, name: a.name, asset_class: a.asset_class, status: a.status, branch: a.branch,
+          id: a.id, permanent_code: a.permanent_code, name: a.name, asset_class: a.asset_class, industry_key: a.industry_key, status: a.status, branch: a.branch,
           registration: a.registration_or_hull,
           tco: tcoFor(a, costs.filter((c: any) => c.asset_id === a.id), f, spend.get(a.vehicle_record_id)?.net ?? 0),
           fuel: { rate: trend.lifetime.consumption_rate, unit: trend.lifetime.unit, confidence: trend.lifetime.confidence, change_percent: trend.change_percent, status: trend.status },
@@ -272,7 +274,9 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
           from gulax_assets where tenant_id = ${tenantId} and permanent_code ~ '^AST-[0-9]+$'`.execute(trx);
         code = `AST-${String(n.rows[0].n).padStart(5, '0')}`;
       }
-      const veh = b.vehicle_id ? (await sql<any>`select registration, vin, make, model, year from finance_vehicle_records where id = ${b.vehicle_id} and tenant_id = ${tenantId}`.execute(trx)).rows[0] : null;
+      const veh = b.vehicle_id ? (await sql<any>`select registration, vin, make, model, year, industry_key from finance_vehicle_records where id = ${b.vehicle_id} and tenant_id = ${tenantId}`.execute(trx)).rows[0] : null;
+      // A motorcycle or bajaj already filed as one keeps its industry; otherwise the class decides.
+      const industry = b.industry_key ?? (veh && veh.industry_key !== 'cars' ? veh.industry_key : industryForClass(b.asset_class));
       const ins = await sql<any>`
         insert into gulax_assets (tenant_id, permanent_code, asset_class, name, vehicle_record_id, owner_customer_id, registration_or_hull, serial_or_vin,
           custodian_name, ministry_agency, branch_id, station_name, cost_centre, meter_type, acquired_on, acquired_meter, current_meter, created_by,
@@ -280,10 +284,11 @@ export async function gulaxAssetRoutes(server: FastifyInstance) {
         values (${tenantId}, ${code}, ${b.asset_class}, ${b.name}, ${b.vehicle_id ?? null}, ${b.owner_customer_id ?? null},
           ${b.registration_or_hull ?? veh?.registration ?? null}, ${b.serial_or_vin ?? veh?.vin ?? null}, ${b.custodian_name ?? null}, ${b.ministry_agency ?? null},
           ${b.branch_id ?? null}, ${b.station_name ?? null}, ${b.cost_centre ?? null}, ${b.meter_type}, ${b.acquired_on ?? null}::date, ${b.acquired_meter}, ${current}, ${actor},
-          ${b.industry_key ?? industryForClass(b.asset_class)}, ${b.make ?? veh?.make ?? null}, ${b.model ?? veh?.model ?? null}, ${b.model_year ?? veh?.year ?? null},
+          ${industry}, ${b.make ?? veh?.make ?? null}, ${b.model ?? veh?.model ?? null}, ${b.model_year ?? veh?.year ?? null},
           ${JSON.stringify(b.specs ? { specs: b.specs } : {})}::jsonb)
         returning *`.execute(trx);
       const a = ins.rows[0];
+      if (b.vehicle_id) await sql`update finance_vehicle_records set industry_key = ${industry} where tenant_id = ${tenantId} and id = ${b.vehicle_id} and industry_key <> ${industry}`.execute(trx);
       await history(trx, tenantId, a.id, actor, { type: 'acquisition', to: `${b.acquired_meter} ${b.meter_type}`, at: b.acquired_on ? `${b.acquired_on}T00:00:00Z` : undefined });
       if (current > b.acquired_meter) await history(trx, tenantId, a.id, actor, { type: 'meter_reading', from: b.acquired_meter, to: current });
       if (b.acquisition_cost) {

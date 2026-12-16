@@ -1,6 +1,7 @@
 import "./assets.css"
 import { auth } from "@/lib/auth"
 import { listAssets, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
+import { activeIndustry } from "@/lib/data/industry"
 import { isAssetManager } from "./roles"
 import { buildPageMetadata } from "@/lib/seo"
 import { AssetsClient } from "./_assets-client"
@@ -16,16 +17,18 @@ export default async function AssetsPage({
 }: {
   searchParams: Promise<{ q?: string; class?: string; status?: string }>
 }) {
+  const industry = await activeIndustry()
   const [sp, session, assets] = await Promise.all([
     searchParams,
     auth(),
-    listAssets().catch(() => []),
+    listAssets({ industry }).catch(() => []),
   ])
 
   const manager = isAssetManager(session?.user.role)
 
   return (
     <AssetsClient
+      key={industry ?? "all"}
       assets={assets}
       isManager={manager}
       assetClasses={ASSET_CLASSES}

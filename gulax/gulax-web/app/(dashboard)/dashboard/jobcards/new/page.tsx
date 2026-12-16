@@ -1,4 +1,5 @@
 import { buildPageMetadata } from "@/lib/seo"
+import { activeIndustry, workspaceIndustries } from "@/lib/data/industry"
 import PageClient from "./_page-client"
 
 export const metadata = buildPageMetadata({
@@ -7,6 +8,7 @@ export const metadata = buildPageMetadata({
   index: false,
 })
 
-export default function Page() {
-  return <PageClient />
+export default async function Page({ searchParams }: { searchParams: Promise<{ vehicleId?: string; assetId?: string; customerId?: string }> }) {
+  const [sp, industries, active] = await Promise.all([searchParams, workspaceIndustries(), activeIndustry()])
+  return <PageClient industries={industries} startIndustry={active ?? industries[0]?.key ?? "cars"} unitId={sp.vehicleId ?? sp.assetId} startCustomerId={sp.customerId} />
 }

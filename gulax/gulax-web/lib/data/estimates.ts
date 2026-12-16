@@ -14,7 +14,7 @@ export type Estimate = {
   approved_amount: number | null; approved_by_name: string | null; approval_channel: string | null; approval_note: string | null
   approved_at: string | null; sent_at: string | null; currency: string; valid_until: string | null; notes: string | null
   created_at: string; updated_at: string; supersedes_id?: string | null
-  registration?: string; make?: string | null; model?: string | null; customer_name?: string | null; line_count?: number
+  registration?: string; make?: string | null; model?: string | null; customer_name?: string | null; line_count?: number; industry_key?: string
   lines?: EstimateLine[]; revisions?: { id: string; revision: number; status: string; grand_total: number; approved_amount: number | null; created_at: string }[]
 }
 const N = (v: unknown) => (v === null || v === undefined ? null : Number(v))
@@ -28,13 +28,13 @@ function norm(e: Estimate): Estimate {
 }
 const E = "/v1/gulax/estimates"
 
-export async function listEstimates(q: { status?: string; vehicleId?: string; q?: string } = {}) {
-  const { estimates } = await hudumika.get<{ estimates: Estimate[] }>(E, { status: q.status, vehicle_id: q.vehicleId, q: q.q, limit: 200 })
+export async function listEstimates(q: { status?: string; vehicleId?: string; q?: string; industry?: string } = {}) {
+  const { estimates } = await hudumika.get<{ estimates: Estimate[] }>(E, { status: q.status, vehicle_id: q.vehicleId, q: q.q, industry: q.industry, limit: 200 })
   return estimates.map(norm)
 }
 export const getEstimate = async (id: string) => norm(await hudumika.get<Estimate>(`${E}/${id}`))
 export type LineInput = { line_type: EstimateLine["line_type"]; description: string; quantity: number; unit_price?: number; product_id?: string; part_number?: string }
-export const createEstimate = async (b: { vehicle_id: string; customer_id?: string; parent_job_card_id?: string; notes?: string; valid_until?: string; lines: LineInput[]; request_key?: string }) =>
+export const createEstimate = async (b: { vehicle_id?: string; asset_id?: string; customer_id?: string; parent_job_card_id?: string; notes?: string; valid_until?: string; lines: LineInput[]; request_key?: string }) =>
   norm(await hudumika.post<Estimate>(E, b))
 export const updateEstimate = async (id: string, b: { notes?: string | null; valid_until?: string | null; lines: LineInput[] }) => norm(await hudumika.put<Estimate>(`${E}/${id}`, b))
 export const reviseEstimate = async (id: string) => norm(await hudumika.post<Estimate>(`${E}/${id}/revise`))
