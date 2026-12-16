@@ -190,8 +190,8 @@ export const OndiAuthorize: React.FC = () => {
               <Accordion type="single" collapsible className="ondi-consent-list">
                 {permissions.map(p => p.details.length > 0 ? (
                   <AccordionItem key={p.key} value={p.key} className="rounded-none border-0 border-b bg-transparent">
-                    <AccordionTrigger className="px-1 py-3 font-medium"><PermissionLine permission={p} /></AccordionTrigger>
-                    <AccordionContent className="pb-3 pl-[34px] pr-1">
+                    <AccordionTrigger className="px-0 py-3 font-medium"><PermissionLine permission={p} /></AccordionTrigger>
+                    <AccordionContent className="pb-3 pl-[30px] pr-0">
                       {p.details.map(d => <p key={d}>{d}</p>)}
                     </AccordionContent>
                   </AccordionItem>
