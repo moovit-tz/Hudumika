@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
-import { requireEntitlement } from '../middleware/entitlement.js';
+import { hasActiveAddonGrant, requireEntitlement } from '../middleware/entitlement.js';
 import { issueGulaxInvoice, type GulaxInvoiceLine } from '../lib/gulax-invoice.js';
 import { prepareIndustryBilling, attachIndustryInvoice } from '../services/finance-industry-work.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
@@ -27,6 +27,18 @@ const MANAGE = ['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'];
 const isManager = (r: FastifyRequest) => MANAGE.includes(String(r.user.role));
 const uuid = z.string().uuid();
 const T = (r: FastifyRequest) => r.user.tenant_id;
+/**
+ * Two paid add-ons (migrations 1042, 1043): Yard & Parking and Wash Bays. Each one's endpoints close while
+ * it is off (records kept). Spaces, the board, booking links and vehicle lookup serve whichever is on.
+ */
+const addonsOn = async (tenantId: string) => {
+  const [yard, wash] = await Promise.all([hasActiveAddonGrant(tenantId, 'gulax.yard'), hasActiveAddonGrant(tenantId, 'gulax.wash')]);
+  return { yard, wash };
+};
+const sharedRoute = (url: string) => /\/(spaces|spaces\/:id|board|branches\/summary|booking-links|booking-links\/:id\/revoke|vehicle-context)$/.test(url);
+/** With one add-on on, only its own spaces show; a space with a vehicle in it always shows in the yard. */
+const visibleSpaces = (on: { yard: boolean; wash: boolean }) =>
+  on.yard && on.wash ? sql`true` : on.wash ? sql`s.space_type = 'wash_lane'` : sql`(s.space_type <> 'wash_lane' or v.id is not null)`;
 class HttpError extends Error { constructor(public statusCode: number, message: string) { super(message); } }
 const SIZE_ORDER = ['small', 'medium', 'large', 'heavy'];
 const SPACE_TYPES = ['parking', 'wash_lane', 'reception', 'inspection', 'workshop_bay', 'secure_storage', 'collection', 'berth', 'dry_dock'] as const;
@@ -75,6 +87,14 @@ async function appendVehicleYardNote(trx: any, tenantId: string, vehicleId: stri
 export async function gulaxYardRoutes(server: FastifyInstance) {
   server.addHook('preHandler', server.authenticate);
   server.addHook('preHandler', requireEntitlement('gulax'));
+  server.addHook('preHandler', async (request, reply) => {
+    const on = await addonsOn(T(request));
+    const url = request.routeOptions.url ?? '';
+    const off = (msg: string) => reply.status(403).send({ error: `${msg} switched off for this workspace.`, code: 'ADDON_OFF' });
+    if (sharedRoute(url)) { if (!on.yard && !on.wash) return off('Yard & Parking and Wash Bays are'); }
+    else if (url.includes('/wash/')) { if (!on.wash) return off('Wash Bays is'); }
+    else if (!on.yard) return off('Yard & Parking is');
+  });
   server.setErrorHandler((error: any, _req, reply) => {
     if (error?.name === 'ZodError') return reply.status(400).send({ error: 'Validation failed', details: error.issues });
     if (error?.code === '23P01') return reply.status(409).send({ error: 'That time overlaps another booking for the same lane or space' });
@@ -142,12 +162,13 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
   // ── Setup ─────────────────────────────────────────────────────────────
   server.get('/spaces', async (request) => {
     const { branch_id } = z.object({ branch_id: uuid }).parse(request.query);
+    const on = await addonsOn(T(request));
     return withTenant(T(request), async trx => ({
       spaces: (await sql<any>`select s.*, v.id as visit_id, v.registration as occupant, v.visit_number,
           (select r.registration from gulax_space_reservations r where r.tenant_id = s.tenant_id and r.space_id = s.id and r.status = 'active' and r.period @> now() limit 1) as reserved_for,
           (select min(lower(r.period)) from gulax_space_reservations r where r.tenant_id = s.tenant_id and r.space_id = s.id and r.status = 'active' and lower(r.period) > now()) as next_reservation_at
         from gulax_yard_spaces s left join gulax_visits v on v.tenant_id = s.tenant_id and v.current_space_id = s.id and v.status in ('on_site', 'ready_collection')
-        where s.tenant_id = ${T(request)} and s.branch_id = ${branch_id} order by s.zone, s.code`.execute(trx)).rows,
+        where s.tenant_id = ${T(request)} and s.branch_id = ${branch_id} and ${visibleSpaces(on)} order by s.zone, s.code`.execute(trx)).rows,
     }));
   });
 
@@ -157,6 +178,8 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
       size_class: z.enum(['small', 'medium', 'large', 'heavy']).default('large'), max_length_m: z.number().positive().max(60).nullable().optional(),
       plan: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(0.5).max(100), h: z.number().min(0.5).max(100) }).optional(),
     }).parse(request.body);
+    const on = await addonsOn(T(request));
+    if (b.space_type === 'wash_lane' ? !on.wash : !on.yard) throw new HttpError(403, b.space_type === 'wash_lane' ? 'Turn on Wash Bays to add a wash lane' : 'Turn on Yard & Parking to add this kind of space');
     return withTenant(T(request), async trx => {
       await branch(trx, T(request), b.branch_id);
       const r = await sql<any>`insert into gulax_yard_spaces (tenant_id, branch_id, zone, code, space_type, size_class, max_length_m, plan_x, plan_y, plan_w, plan_h)
@@ -253,6 +276,7 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
   server.get('/board', async (request) => {
     const q = z.object({ branch_id: uuid, overstay_hours: z.coerce.number().min(1).max(720).default(24) }).parse(request.query);
     const tenantId = T(request);
+    const on = await addonsOn(tenantId);
     return withTenant(tenantId, async trx => {
       const tz = await tenantTz(trx, tenantId);
       const occupancy = await sql<any>`select s.space_type, count(*)::int as total,
@@ -260,7 +284,7 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
           count(*) filter (where not s.active or s.blocked_reason is not null)::int as blocked,
           count(*) filter (where v.id is null and exists (select 1 from gulax_space_reservations r where r.tenant_id = s.tenant_id and r.space_id = s.id and r.status = 'active' and r.period @> now()))::int as reserved
         from gulax_yard_spaces s left join gulax_visits v on v.tenant_id = s.tenant_id and v.current_space_id = s.id and v.status in ('on_site', 'ready_collection')
-        where s.tenant_id = ${tenantId} and s.branch_id = ${q.branch_id} group by 1 order by 1`.execute(trx);
+        where s.tenant_id = ${tenantId} and s.branch_id = ${q.branch_id} and ${visibleSpaces(on)} group by 1 order by 1`.execute(trx);
       const brInfo = await branch(trx, tenantId, q.branch_id);
       const onSite = await sql<any>`select v.id, v.visit_number, v.branch_id, v.customer_id, v.vehicle_id, v.registration, v.size_class,
           v.driver_name, v.driver_phone, v.status, v.next_action, v.arrived_at, v.collected_at, v.tariff_id, v.parking_waived,
@@ -283,14 +307,14 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
         left join customers c on c.id = v.customer_id and c.tenant_id = v.tenant_id
         left join finance_job_cards jc2 on jc2.id = v.job_card_id and jc2.tenant_id = v.tenant_id
         left join finance_industry_work w on w.id = jc2.work_id and w.tenant_id = v.tenant_id
-        where v.tenant_id = ${tenantId} and v.branch_id = ${q.branch_id} and v.status in ('on_site', 'ready_collection') order by v.arrived_at`.execute(trx);
+        where ${on.yard} and v.tenant_id = ${tenantId} and v.branch_id = ${q.branch_id} and v.status in ('on_site', 'ready_collection') order by v.arrived_at`.execute(trx);
       const arrivals = await sql<any>`select v.id, v.visit_number, v.registration, v.expected_at, v.arrival_type, c.name as customer_name
         from gulax_visits v left join customers c on c.id = v.customer_id and c.tenant_id = v.tenant_id
-        where v.tenant_id = ${tenantId} and v.branch_id = ${q.branch_id} and v.status = 'expected'
+        where ${on.yard} and v.tenant_id = ${tenantId} and v.branch_id = ${q.branch_id} and v.status = 'expected'
           and (v.expected_at is null or (v.expected_at at time zone ${tz})::date <= (now() at time zone ${tz})::date) order by v.expected_at nulls last`.execute(trx);
       const washes = await sql<any>`select b.id, b.registration, lower(b.slot) as starts, upper(b.slot) as ends, b.status, b.price, b.currency, b.customer_name, b.visit_id, w.name as service, s.code as lane
         from gulax_wash_bookings b join gulax_wash_services w on w.id = b.service_id join gulax_yard_spaces s on s.id = b.lane_space_id
-        where b.tenant_id = ${tenantId} and b.branch_id = ${q.branch_id} and (lower(b.slot) at time zone ${tz})::date = (now() at time zone ${tz})::date and b.status <> 'cancelled' order by lower(b.slot)`.execute(trx);
+        where ${on.wash} and b.tenant_id = ${tenantId} and b.branch_id = ${q.branch_id} and (lower(b.slot) at time zone ${tz})::date = (now() at time zone ${tz})::date and b.status <> 'cancelled' order by lower(b.slot)`.execute(trx);
       const rows = await Promise.all(onSite.rows.map(async (r: any) => {
         const { tariff, charge } = await chargeFor(trx, tenantId, r);
         const billed = !!r.invoice_id;
@@ -1058,6 +1082,25 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
     });
   });
 
+  /** Every wash at a branch on one day, with what each can do next (start, finish, bill, cancel). */
+  server.get('/wash/bookings', async (request) => {
+    const q = z.object({ branch_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(request.query);
+    const tenantId = T(request);
+    return withTenant(tenantId, async trx => {
+      const tz = await tenantTz(trx, tenantId);
+      const r = await sql<any>`select b.id, b.registration, lower(b.slot) as starts, upper(b.slot) as ends, b.status, b.price, b.currency, b.deposit_amount, b.source,
+          b.visit_id, b.customer_id, coalesce(c.name, b.customer_name) as customer_name, coalesce(c.phone, b.customer_phone) as customer_phone,
+          w.name as service, s.code as lane, coalesce(b.invoice_id, v.invoice_id) as invoice_id,
+          exists(select 1 from gulax_wash_redemptions x where x.tenant_id = b.tenant_id and x.booking_id = b.id) as prepaid
+        from gulax_wash_bookings b join gulax_wash_services w on w.id = b.service_id join gulax_yard_spaces s on s.id = b.lane_space_id
+          left join customers c on c.id = b.customer_id and c.tenant_id = b.tenant_id
+          left join gulax_visits v on v.id = b.visit_id and v.tenant_id = b.tenant_id
+        where b.tenant_id = ${tenantId} and b.branch_id = ${q.branch_id} and (lower(b.slot) at time zone ${tz})::date = ${q.date}::date
+        order by lower(b.slot), s.code`.execute(trx);
+      return { bookings: r.rows };
+    });
+  });
+
   server.post('/wash/bookings', async (request, reply) => {
     const b = z.object({
       branch_id: uuid, lane_space_id: uuid, service_id: uuid, starts: z.string().datetime({ offset: true }), registration: z.string().trim().min(2).max(30),
@@ -1123,6 +1166,8 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
   /** A wash not part of a visit is billed on its own (deposit applied, prepaid washes not charged). */
   server.post('/wash/bookings/:id/settle', async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
+    // Online and walk-in bookings often have no customer record yet: it's chosen when the wash is billed.
+    const { customer_id } = z.object({ customer_id: uuid.optional() }).parse(request.body ?? {});
     const tenantId = T(request);
     return withTenant(tenantId, async trx => {
       const bk = (await sql<any>`select b.*, w.name from gulax_wash_bookings b join gulax_wash_services w on w.id = b.service_id where b.tenant_id = ${tenantId} and b.id = ${id} for update of b`.execute(trx)).rows[0];
@@ -1132,6 +1177,11 @@ export async function gulaxYardRoutes(server: FastifyInstance) {
       if (bk.status !== 'completed') throw new HttpError(409, 'Finish the wash before billing it');
       const redeemed = (await sql`select 1 from gulax_wash_redemptions where booking_id = ${id}`.execute(trx)).rows.length > 0;
       if (redeemed) return { invoice_id: null, prepaid: true };
+      if (!bk.customer_id && customer_id) {
+        if (!(await sql`select 1 from customers where tenant_id = ${tenantId} and id = ${customer_id}`.execute(trx)).rows.length) throw new HttpError(404, 'Customer not found');
+        await sql`update gulax_wash_bookings set customer_id = ${customer_id} where tenant_id = ${tenantId} and id = ${id}`.execute(trx);
+        bk.customer_id = customer_id;
+      }
       if (!bk.customer_id) throw new HttpError(409, 'Choose the customer to bill');
       const { invoice, grand } = await issueGulaxInvoice(trx, tenantId, request.user.sub, {
         customerId: bk.customer_id, currency: bk.currency, lines: [{ name: `${bk.name} (${bk.registration})`, qty: 1, rate: Number(bk.price), unit: 'wash', line_group: 'Wash' }],
@@ -1221,12 +1271,14 @@ export async function gulaxPublicBookingRoutes(server: FastifyInstance) {
     return reply.status(status).send({ error: status < 500 ? error.message : 'Unable to complete booking right now.' });
   });
 
-  async function linkFor(token: string) {
+  async function linkFor(token: string, need?: 'yard' | 'wash') {
     const l = await dbPlatform.selectFrom('gulax_yard_booking_links' as any).selectAll()
       .where('token_hash', '=', hashToken(token)).executeTakeFirst() as any;
     if (!l) throw new HttpError(404, 'This booking link is not valid.');
     if (!l.active || l.revoked_at) throw new HttpError(410, 'This booking link was withdrawn. Contact the garage for a new link.');
-    return l as { id: string; tenant_id: string; branch_id: string; label: string };
+    const on = await addonsOn(l.tenant_id);
+    if (need ? !on[need] : !on.yard && !on.wash) throw new HttpError(403, `This garage is not taking online ${need === 'wash' ? 'wash ' : need === 'yard' ? 'parking ' : ''}bookings right now. Please call them instead.`);
+    return { ...l, on } as { id: string; tenant_id: string; branch_id: string; label: string; on: { yard: boolean; wash: boolean } };
   }
 
   server.get('/:token', rateLimit, async (req) => {
@@ -1235,7 +1287,7 @@ export async function gulaxPublicBookingRoutes(server: FastifyInstance) {
     return withTenant(l.tenant_id, async trx => {
       await sql`update gulax_yard_booking_links set last_used_at = now() where tenant_id = ${l.tenant_id} and id = ${l.id}`.execute(trx);
       const [br, company, services, spaces, tariffs] = await Promise.all([
-        sql<any>`select id, name, address, country from locations where tenant_id = ${l.tenant_id} and id = ${l.branch_id}`.execute(trx),
+        sql<any>`select id, name, city as address, country from locations where tenant_id = ${l.tenant_id} and id = ${l.branch_id}`.execute(trx),
         sql<any>`select name, logo_url from tenants where id = ${l.tenant_id}`.execute(trx),
         sql<any>`select id, name, size_class, duration_minutes, price, currency from gulax_wash_services where tenant_id = ${l.tenant_id} and active
           and (branch_id is null or branch_id = ${l.branch_id}) order by name, size_class`.execute(trx),
@@ -1252,10 +1304,12 @@ export async function gulaxPublicBookingRoutes(server: FastifyInstance) {
         branch: br.rows[0],
         company: { name: ws?.name ?? 'Gulax Garage', logo_url: ws?.logo_url?.startsWith('data:') ? null : ws?.logo_url ?? null },
         label: l.label,
-        services: services.rows,
-        lanes: spaces.rows.filter((s: any) => s.space_type === 'wash_lane'),
-        parking_spaces: spaces.rows.filter((s: any) => s.space_type === 'parking'),
-        tariff: tariffs.rows[0] ?? null,
+        /** Which kinds of booking this garage takes. */
+        takes: { wash: l.on.wash, parking: l.on.yard },
+        services: l.on.wash ? services.rows : [],
+        lanes: spaces.rows.filter((s: any) => l.on.wash && s.space_type === 'wash_lane'),
+        parking_spaces: spaces.rows.filter((s: any) => l.on.yard && s.space_type === 'parking'),
+        tariff: l.on.yard ? tariffs.rows[0] ?? null : null,
       };
     });
   });
@@ -1263,7 +1317,7 @@ export async function gulaxPublicBookingRoutes(server: FastifyInstance) {
   server.get('/:token/slots', rateLimit, async (req) => {
     const { token } = tokenParam.parse(req.params);
     const q = z.object({ service_id: uuid, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(req.query);
-    const l = await linkFor(token);
+    const l = await linkFor(token, 'wash');
     return withTenant(l.tenant_id, async trx => {
       const tz = await tenantTz(trx, l.tenant_id);
       const svc = (await sql<any>`select * from gulax_wash_services where tenant_id = ${l.tenant_id} and id = ${q.service_id} and active`.execute(trx)).rows[0];
@@ -1302,7 +1356,7 @@ export async function gulaxPublicBookingRoutes(server: FastifyInstance) {
       notes: z.string().trim().max(400).optional(),
       request_key: z.string().trim().min(8).max(120).optional(),
     }).parse(req.body);
-    const l = await linkFor(token);
+    const l = await linkFor(token, 'wash');
     return withTenant(l.tenant_id, async trx => {
       if (b.request_key) {
         const prior = await sql<any>`select * from gulax_wash_bookings where tenant_id = ${l.tenant_id} and request_key = ${b.request_key}`.execute(trx);
@@ -1338,7 +1392,7 @@ export async function gulaxPublicBookingRoutes(server: FastifyInstance) {
       customer_phone: z.string().trim().min(6).max(40),
       request_key: z.string().trim().min(8).max(120).optional(),
     }).refine(x => new Date(x.to) > new Date(x.from), 'Exit time must be after arrival time').parse(req.body);
-    const l = await linkFor(token);
+    const l = await linkFor(token, 'yard');
     const reg = b.registration.toUpperCase();
     return withTenant(l.tenant_id, async trx => {
       if (b.request_key) {

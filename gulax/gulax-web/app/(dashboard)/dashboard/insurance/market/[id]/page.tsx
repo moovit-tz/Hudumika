@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { HudumikaError } from "@/lib/hudumika/client"
 import { getRequest, listProducts, REQUEST_STATUS, STAGE, COLLECTION, CLAIM_STATUS, COVER_LABEL, DOC_LABEL, ACTOR, type Quote, type Binding } from "@/lib/data/insurance-market"
@@ -11,6 +10,10 @@ import {
   AddDocument, WithdrawRequest, SubmitToInsurers, RespondToInsurer, AcceptQuote, ShareDecision, MakeQuote, WithdrawQuote,
   Collect, Decide, Issue, Deliver, Refund, Remit, Acknowledge, PayCommission, RequestChange, DecideChange, Lapse, Renew, AttachToFinance, ReportClaim,
 } from "./actions"
+import { DeskHead, DeskPanels } from "@/components/market/desk"
+import { OfferTile, PopupButton } from "@/components/market/offer-tile"
+import { initialCap } from "@/components/market/options"
+import { businessHome } from "@/lib/business"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
@@ -35,29 +38,22 @@ const MONEY: Record<string, string> = {
 const d = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : "—")
 const n = Number
 
-function QuoteCard({ q, children }: { q: Quote; children?: React.ReactNode }) {
+const SHARE: Record<string, [string, string]> = {
+  received: ["Waiting for a quote", "g-badge-yellow"], info_requested: ["Asked a question", "g-badge-yellow"], quoted: ["Quoted", "g-badge-blue"], accepted: ["Accepted", "g-badge-blue"],
+  declined: ["Declined", "g-badge-gray"], withdrawn: ["Withdrawn", "g-badge-gray"], expired: ["Expired", "g-badge-gray"],
+}
+
+/** A quote as the parts of a tile: price and three facts up front, the rest behind Details. */
+function quoteTile(q: Quote) {
   const m = (v: number) => formatCurrency(n(v), q.currency)
-  return (
-    <div className="g-card" style={{ padding: 14, display: "grid", gap: 6 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <strong>Quote v{q.version} · {COVER_LABEL[q.cover_type] ?? q.cover_type}</strong>
-        <span className={`g-badge ${q.status === "open" ? "g-badge-green" : q.status === "accepted" ? "g-badge-blue" : "g-badge-gray"}`}>{q.status}</span>
-      </div>
-      <div className="ins-detail-rows">
-        <div className="ins-dr"><span className="ins-dr-k">Cover</span><span className="ins-dr-v">{d(q.cover_start)} to {d(q.cover_end)} · sum insured {m(q.sum_insured)}</span></div>
-        <div className="ins-dr"><span className="ins-dr-k">Premium</span><span className="ins-dr-v g-mono">{m(q.base_premium)}{n(q.addons_premium) > 0 ? ` + add-ons ${m(q.addons_premium)}` : ""} + levy {m(q.levy)} + fee {m(q.policy_fee)}</span></div>
-        {q.addons.length > 0 && <div className="ins-dr"><span className="ins-dr-k">Add-ons</span><span className="ins-dr-v">{q.addons.map(a => `${a.label} (${m(n(a.premium ?? 0))})`).join(", ")}</span></div>}
-        <div className="ins-dr"><span className="ins-dr-k">Excess</span><span className="ins-dr-v">{n(q.excess_pct)}% of each claim, at least {m(q.excess_min)}</span></div>
-        {q.limits.length > 0 && <div className="ins-dr"><span className="ins-dr-k">Limits</span><span className="ins-dr-v">{q.limits.map(l => `${l.label}: ${m(l.amount)}`).join("; ")}</span></div>}
-        {q.exclusions.length > 0 && <div className="ins-dr"><span className="ins-dr-k">Exclusions</span><span className="ins-dr-v">{q.exclusions.join("; ")}</span></div>}
-        {q.conditions.length > 0 && <div className="ins-dr"><span className="ins-dr-k">Conditions</span><span className="ins-dr-v">{q.conditions.join("; ")}</span></div>}
-        <div className="ins-dr"><span className="ins-dr-k">Total payable</span><span className="ins-dr-v g-mono"><strong>{m(q.total_payable)}</strong></span></div>
-        <div className="ins-dr"><span className="ins-dr-k">Valid until</span><span className="ins-dr-v">{new Date(q.valid_until).toLocaleString()}</span></div>
-      </div>
-      <details><summary className="g-td-sm">Policy wording</summary><p className="g-td-sm" style={{ whiteSpace: "pre-wrap" }}>{q.terms_text}</p></details>
-      {children && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{children}</div>}
-    </div>
-  )
+  return {
+    price: m(q.total_payable), unit: q.status === "open" ? "to pay" : q.status, wording: q.terms_text,
+    facts: [["Starts", d(q.cover_start)], ["Ends", d(q.cover_end)], ["You pay first", `${n(q.excess_pct)}% of claim`]] as [string, string][],
+    more: [["Cover", COVER_LABEL[q.cover_type] ?? q.cover_type], ["Value covered", m(q.sum_insured)], ["Premium", m(q.base_premium)], ["Extras", m(q.addons_premium)], ["Levy", m(q.levy)], ["Policy fee", m(q.policy_fee)],
+      ["Least you pay on a claim", m(q.excess_min)], ["Quote valid until", d(q.valid_until)]] as [string, string][],
+    lists: [{ title: "Extras included", items: q.addons.map(a => `${a.label} (${m(n(a.premium ?? 0))})`) }, { title: "Limits", items: q.limits.map(l => `${l.label}: ${m(l.amount)}`) },
+      { title: "Not covered", items: q.exclusions }, { title: "Conditions", items: q.conditions }],
+  }
 }
 
 export default async function InsuranceRequestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -75,98 +71,74 @@ export default async function InsuranceRequestPage({ params }: { params: Promise
   const canSubmit = !isInsurer && ["draft", "submitted"].includes(r.status) && !live
   const status = live ? STAGE[live.stage] : REQUEST_STATUS[r.status]
 
-  return (
-    <>
-      <Header title={`Quote request ${r.request_number}`} />
-      <main className="g-main">
-        <Link href="/dashboard/insurance/market" className="g-btn g-btn-ghost" style={{ marginBottom: 8 }}><ArrowLeft size={15} /> Insurance marketplace</Link>
-        <div className="jc-page-head"><div className="jc-page-head-inner">
-          <div>
-            <h2 className="jc-page-title">{r.holder_name} <span className="jc-page-title-accent">{r.request_number}</span></h2>
-            <p className="jc-page-sub">{r.asset_description}{r.asset_identifier ? ` · ${r.asset_identifier}` : ""} · {COVER_LABEL[r.cover_type] ?? r.cover_type} · sum insured {formatCurrency(n(r.sum_insured), r.currency)}</p>
-          </div>
-          <div className="jc-page-actions">
-            <span className={`g-badge ${status?.[1] ?? "g-badge-gray"}`}>{status?.[0] ?? r.status}</span>
-            {!isInsurer && !["withdrawn", "expired"].includes(r.status) && <WithdrawRequest id={r.id} />}
-          </div>
-        </div></div>
-
-        <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", alignItems: "start" }}>
-          <section className="g-card" aria-labelledby="ir-details" style={{ padding: 16 }}>
-            <h2 id="ir-details" className="g-card-title">Request</h2>
+  const risk = Object.entries(((r as { risk_details?: Record<string, unknown> }).risk_details) ?? {}).filter(([, v]) => typeof v === "string" && v)
+  const panels = [
+    { v: "details", l: "What is insured", node: <div className="mkt-cols">
             <div className="ins-detail-rows">
-              <div className="ins-dr"><span className="ins-dr-k">Started from</span><span className="ins-dr-v">{r.source.replace("_", " ")}{r.renewal_of_binding_id ? " (renewal)" : ""}</span></div>
+              <div className="ins-dr"><span className="ins-dr-k">Started from</span><span className="ins-dr-v">{r.renewal_of_binding_id ? "A policy being renewed" : initialCap(r.source)}</span></div>
               <div className="ins-dr"><span className="ins-dr-k">Holder</span><span className="ins-dr-v">{r.holder_name}{r.holder_phone ? ` · ${r.holder_phone}` : ""}</span></div>
               {r.holder_id_number && <div className="ins-dr"><span className="ins-dr-k">ID number</span><span className="ins-dr-v g-mono">{r.holder_id_number}</span></div>}
-              <div className="ins-dr"><span className="ins-dr-k">Use</span><span className="ins-dr-v">{r.use_type}{r.asset_year ? ` · ${r.asset_year}` : ""}</span></div>
+              <div className="ins-dr"><span className="ins-dr-k">Use</span><span className="ins-dr-v">{initialCap(r.use_type)}{r.asset_year ? ` · ${r.asset_year}` : ""}</span></div>
               <div className="ins-dr"><span className="ins-dr-k">Cover from</span><span className="ins-dr-v">{d(r.cover_start)}</span></div>
               {r.interested_party && <div className="ins-dr"><span className="ins-dr-k">Interested party</span><span className="ins-dr-v">{r.interested_party}</span></div>}
               <div className="ins-dr"><span className="ins-dr-k">Consent</span><span className="ins-dr-v">{r.consent_given_at ? `Given ${d(r.consent_given_at)}` : "Not yet"}</span></div>
+              {risk.map(([k, v]) => <div key={k} className="ins-dr"><span className="ins-dr-k">{initialCap(k)}</span><span className="ins-dr-v">{initialCap(String(v))}</span></div>)}
             </div>
-          </section>
-
-          <section className="g-card" aria-labelledby="ir-docs" style={{ padding: 16 }}>
-            <h2 id="ir-docs" className="g-card-title">Documents</h2>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="mkt-art" src="/work-areas/insurance.webp" width={400} height={300} alt="" />
+      </div> },
+    { v: "docs", l: "Papers", n: documents.length, node: <div className="mkt-stack">
             {documents.length === 0 ? <p className="g-td-sm">{isInsurer ? "None shared with you." : "None yet."}</p>
               : <ul style={{ margin: 0, paddingLeft: 18 }}>{documents.map(x => <li key={x.id}>{DOC_LABEL[x.kind] ?? x.kind}: {x.file_name} <span className="g-td-sm">({x.file_ref})</span></li>)}</ul>}
             {!isInsurer && !["withdrawn", "expired"].includes(r.status) && <div style={{ marginTop: 10 }}><AddDocument id={r.id} /></div>}
-          </section>
-        </div>
-
-        {canSubmit && (
-          <section className="g-card" aria-labelledby="ir-send" style={{ padding: 16, marginTop: 16 }}>
-            <h2 id="ir-send" className="g-card-title">{shares.length ? "Ask more insurers" : "Compare cover and ask insurers"}</h2>
-            <SubmitToInsurers request={{ id: r.id, asset_class: r.asset_class, sum_insured: n(r.sum_insured), currency: r.currency, cover_type: r.cover_type }} documents={documents.map(x => x.kind)} />
-          </section>
-        )}
-
-        {shares.map(s => {
-          const qs = quotes.filter(q => q.share_id === s.id)
+      </div> },
+    ...(shares.length > 0 || canSubmit ? [{ v: "quotes", l: isInsurer ? "Your quote" : "Insurers and quotes", n: quotes.filter(q => q.status === "open").length, node: <div className="mkt-stack">
+        <div className="mkt-offers">{shares.map(s => {
+          const qs = quotes.filter(q => q.share_id === s.id).sort((x, y) => y.version - x.version)
           const product = products.find(p => p.id === s.product_id)
-          const open = qs.find(q => q.status === "open")
+          const open = qs.find(q => q.status === "open"), q = qs.find(x => x.status === "accepted") ?? open ?? qs[0]
+          const live_ = !["declined", "withdrawn", "expired"].includes(s.status)
           return (
-            <section key={s.id} className="g-card" style={{ padding: 16, marginTop: 16, display: "grid", gap: 10 }} aria-label={`Insurer ${s.insurer_name ?? ""}`}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <h2 className="g-card-title" style={{ margin: 0 }}>{isInsurer ? "Your review" : s.insurer_name} · {s.product_name} v{s.product_version}</h2>
-                <span className="g-badge g-badge-gray">{s.status.replace("_", " ")}</span>
-              </div>
-              <div className="g-td-sm">May read: {s.document_kinds.length ? s.document_kinds.map(k => DOC_LABEL[k] ?? k).join(", ") : "no documents"}</div>
-              {s.info_request && s.status === "info_requested" && <p style={{ margin: 0 }}><strong>Insurer asks:</strong> {s.info_request}</p>}
-              {s.decision_note && <p style={{ margin: 0 }}><strong>Insurer:</strong> {s.decision_note}</p>}
-              {!isInsurer && s.status === "info_requested" && <div><RespondToInsurer shareId={s.id} /></div>}
-              {isInsurer && !["declined", "withdrawn", "expired"].includes(s.status) && !live && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <MakeQuote shareId={s.id} addons={product?.addons.map(a => ({ key: a.key, label: a.label })) ?? []} baseRate={product ? n(product.base_rate_pct) : null} revising={!!open} />
-                  <ShareDecision shareId={s.id} />
-                </div>
-              )}
-              {qs.length > 0 && (
-                <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
-                  {[...qs].reverse().map(q => (
-                    <QuoteCard key={q.id} q={q}>
-                      {!isInsurer && q.status === "open" && !live && new Date(q.valid_until) > new Date() && <AcceptQuote quote={{ id: q.id, version: q.version, total_payable: n(q.total_payable), currency: q.currency }} />}
-                      {isInsurer && q.status === "open" && <WithdrawQuote id={q.id} />}
-                    </QuoteCard>
-                  ))}
-                </div>
-              )}
-            </section>
+            <OfferTile key={s.id} name={isInsurer ? r.holder_name : s.insurer_name ?? "Insurer"} sub={s.product_name ?? "Cover"} badge={SHARE[s.status] ?? [initialCap(s.status), "g-badge-gray"]}
+              {...(q ? quoteTile(q) : { waiting: live_ ? (isInsurer ? "No quote yet" : "Their quote will show here") : "No quote" })}
+              notes={[...(s.info_request && s.status === "info_requested" ? [["Question:", s.info_request] as [string, string]] : []), ...(s.decision_note ? [["Note:", s.decision_note] as [string, string]] : []),
+                ...(isInsurer && s.document_kinds.length ? [["You may read:", s.document_kinds.map(k => DOC_LABEL[k] ?? k).join(", ")] as [string, string]] : [])]}>
+              {!isInsurer && s.status === "info_requested" && <RespondToInsurer shareId={s.id} />}
+              {!isInsurer && open && !live && new Date(open.valid_until) > new Date() && <AcceptQuote own={(r as { application_mode?: string }).application_mode === "direct_business"} quote={{ id: open.id, version: open.version, total_payable: n(open.total_payable), currency: open.currency }} />}
+              {isInsurer && open && <WithdrawQuote id={open.id} />}
+              {isInsurer && live_ && !live && <ShareDecision shareId={s.id} />}
+              {isInsurer && live_ && !live && <MakeQuote shareId={s.id} addons={product?.addons.map(a => ({ key: a.key, label: a.label })) ?? []} baseRate={product ? n(product.base_rate_pct) : null} revising={!!open} />}
+            </OfferTile>
           )
-        })}
-
+        })}</div>
+        {canSubmit && <div><PopupButton label={shares.length ? "Ask more insurers" : "Ask insurers"} title="Ask insurers for quotes" variant={shares.length ? "outline" : "primary"}>
+          <SubmitToInsurers request={{ id: r.id, asset_class: r.asset_class, sum_insured: n(r.sum_insured), currency: r.currency, cover_type: r.cover_type }} documents={documents.map(x => x.kind)} /></PopupButton></div>}
+      </div> }] : []),
+    ...(bindings.length ? [{ v: "policy", l: bindings.length > 1 ? "Policies" : "Policy", node: <div className="mkt-stack">
         {bindings.map(b => <BindingSection key={b.id} b={b} isInsurer={isInsurer} accounts={accounts} currency={quotes.find(q => q.id === b.quote_id)?.currency ?? r.currency}
           finance={finance?.agreement && r.finance_application_id ? { id: finance.agreement.id, number: finance.agreement.agreement_number, stage: finance.agreement.stage } : null} />)}
-
-        <section className="g-card" aria-labelledby="ir-history" style={{ padding: 16, marginTop: 16 }}>
-          <h2 id="ir-history" className="g-card-title">History</h2>
+      </div> }] : []),
+    { v: "history", l: "History", node: (
           <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
             {events.map((e, i) => (
               <li key={i}><span className="g-td-sm">{new Date(e.created_at).toLocaleString()}</span> · {EVENT[e.kind] ?? e.kind}
                 {e.next_actor && <span className="g-td-sm"> · next: {ACTOR[e.next_actor] ?? e.next_actor}</span>}</li>
             ))}
           </ol>
-        </section>
-      </main>
+      ) },
+  ]
+
+  return (
+    <>
+      <Header title={`Quote request ${r.request_number}`} />
+      <main className="g-main isx-main"><section className="g-card isx" aria-label={`Quote request ${r.request_number}`}>
+        <DeskHead back={isInsurer ? businessHome("insurance") : "/dashboard/insurance/market"} backLabel="Back" title={isInsurer ? r.holder_name : r.asset_description}
+          badges={<span className={`g-badge ${status?.[1] ?? "g-badge-gray"}`}>{status?.[0] ?? r.status}</span>}
+          sub={`${r.request_number} · ${isInsurer ? `${r.asset_description} · ` : ""}${COVER_LABEL[r.cover_type] ?? r.cover_type} · value ${formatCurrency(n(r.sum_insured), r.currency)}`}>
+          {!isInsurer && !live && !["withdrawn", "expired"].includes(r.status) && <WithdrawRequest id={r.id} />}
+        </DeskHead>
+        <DeskPanels label="Quote request" start={bindings.length ? "policy" : shares.length || canSubmit ? "quotes" : "details"} panels={panels} />
+      </section></main>
     </>
   )
 }
@@ -185,7 +157,7 @@ function BindingSection({ b, isInsurer, accounts, currency, finance }: {
   const pending = b.endorsements.find(e => e.status === "requested")
   const nextMine = b.next.actor && ((b.next.actor === "insurer") === isInsurer)
   return (
-    <section className="g-card" aria-label={`Policy ${b.binding_number}`} style={{ padding: 16, marginTop: 16, display: "grid", gap: 12 }}>
+    <section className="mkt-stack" aria-label={`Policy ${b.binding_number}`}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <h2 className="g-card-title" style={{ margin: 0 }}>Policy {b.policy_number ?? b.binding_number}</h2>
         <span style={{ display: "flex", gap: 6 }}>

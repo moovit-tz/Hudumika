@@ -97,3 +97,74 @@ html .isx-table tbody tr:last-child td:not(#\#) { border-bottom: 0; }
   .isx-kv { grid-template-columns: minmax(0, 1fr); }
   .isx-table th:nth-child(4), .isx-table td:nth-child(4) { display: none; }
 }
+
+.isx-art { width: min(260px, 60%); height: auto; max-height: 42%; object-fit: contain; }
+.isx-rowlink { display: block; color: inherit; text-decoration: none; }
+.isx-rowlink:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.isx-rowlink:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 900px) { .isx-col-md { display: none; } }
+@media (max-width: 640px) { .isx-col-sm { display: none; } .isx-table .num { width: 34%; } html .isx-table th.isx-keep:not(#\#), html .isx-table td.isx-keep:not(#\#) { display: table-cell; } }
+
+/* ── The public shelf (components/market/shelf.tsx): what you need on the left, offers on the right ── */
+.mkt { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 268px minmax(0, 1fr); }
+.mkt-need { min-height: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--g-border); overflow: hidden; }
+.mkt-need h3 { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--g-text); }
+.mkt-need img { margin-top: auto; width: 100%; min-height: 0; flex: 0 1 auto; object-fit: contain; object-position: bottom; }
+.mkt-side { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.mkt-bar { flex-shrink: 0; display: flex; gap: 8px; padding: 12px 16px 0; }
+.mkt-bar > * { min-width: 0; }
+.mkt-bar .g-input:first-child { flex: 1 1 auto; }
+html .mkt-bar select.g-input:not(#\#), .mkt-bar .mkt-sort { flex: 0 0 190px; width: 190px; }
+.mkt-grid { flex: 1 1 auto; min-height: 0; margin: 12px 16px; display: grid; gap: 12px; align-content: start; overflow: hidden; }
+.mkt-card { height: 222px; padding: 13px 14px; display: flex; flex-direction: column; gap: 9px; border-radius: 14px; color: var(--g-text); background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); overflow: hidden; }
+.mkt-card.is-picked { box-shadow: var(--sk-raise, none), inset 0 0 0 2px var(--g-brand); }
+.mkt-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mkt-card-top .isx-two { flex: 1; }
+.mkt-price strong { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.mkt-price small { margin-left: 5px; font-size: 12px; color: var(--g-text-muted); }
+.mkt-price.is-out strong { font-size: 13.5px; font-weight: 650; letter-spacing: 0; color: var(--g-text-muted); }
+.mkt-facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 0; border-block: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); }
+.mkt-facts dt { font-size: 11px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkt-facts dd { margin: 0; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkt-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mkt-pick { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; cursor: pointer; min-height: 36px; }
+.mkt-pick input { width: 17px; height: 17px; accent-color: var(--g-brand); }
+.mkt-card-foot > span { display: inline-flex; gap: 6px; }
+.mkt-picked { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.mkt-compare { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.mkt-compare th, .mkt-compare td { padding: 9px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); overflow-wrap: anywhere; }
+.mkt-compare tbody th { width: 130px; font-weight: 600; color: var(--g-text-muted); }
+.mkt-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
+.mkt-detail dt { font-size: 11.5px; color: var(--g-text-muted); }
+.mkt-detail dd { margin: 1px 0 0; font-size: 13.5px; font-weight: 650; overflow-wrap: anywhere; }
+.mkt-list { margin: 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 1240px) { .mkt { grid-template-columns: 228px minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .mkt { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .mkt-need { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--g-border); }
+  .mkt-need h3, .mkt-need img, .mkt-need .mkt-tip { display: none; }
+  .mkt-bar { padding: 10px 12px 0; }
+  html .mkt-bar select.g-input:not(#\#), .mkt-bar .mkt-sort { flex-basis: 130px; width: 130px; }
+  .mkt-grid { margin: 10px 12px; }
+  .mkt-compare tbody th { width: 92px; }
+}
+.mkt-tip { margin: 0; font-size: 12px; line-height: 1.45; color: var(--g-text-muted); }
+.mkt-consent { display: flex; gap: 10px; padding: 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; cursor: pointer; background: color-mix(in srgb, var(--g-text) 5%, transparent); }
+.mkt-consent input { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; accent-color: var(--g-brand); }
+
+/* Application, quote and claim pages: panels inside the desk card. */
+.mkt-stack { display: grid; gap: 14px; align-content: start; }
+.mkt-cols { height: 100%; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.mkt-art { justify-self: center; align-self: center; width: min(380px, 100%); height: auto; max-height: 100%; object-fit: contain; }
+.mkt-box { display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: 14px; background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+@media (max-width: 760px) { .mkt-cols { grid-template-columns: minmax(0, 1fr); } .mkt-art { display: none; } }
+
+/* Answers side by side (offer-tile.tsx). */
+.mkt-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; align-items: start; }
+.mkt-card.is-tile { height: auto; min-height: 190px; }
+.mkt-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--g-text-muted); overflow-wrap: anywhere; }
+.mkt-note b { color: var(--g-text); }
+.mkt-tile-foot { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.mkt-tile-foot > .g-btn-ghost:first-child { margin-right: auto; }
+.isx-search { width: 220px; }
+@media (max-width: 640px) { .isx-tool-acts .isx-search { width: auto; flex: 1; min-width: 0; } }

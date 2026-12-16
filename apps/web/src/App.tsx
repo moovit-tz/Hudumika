@@ -37,6 +37,9 @@ import { VerifyEmail }          from './pages/VerifyEmail.js';
 // Lazy loaded pages & hub modules
 const OnboardingWizard = React.lazy(() => import('./pages/onboarding/OnboardingWizard.js').then(m => ({ default: m.OnboardingWizard })));
 const OnboardingFinalizing = React.lazy(() => import('./pages/onboarding/OnboardingFinalizing.js').then(m => ({ default: m.OnboardingFinalizing })));
+// The check is written out (no env.ts helper) so the bundler drops this page,
+// and its demo password, from production builds.
+const OndiTestLogin = process.env.NODE_ENV !== 'production' ? React.lazy(() => import('./pages/OndiTestLogin.js')) : null;
 const OrgLogin = React.lazy(() => import('./pages/OrgLogin.js').then(m => ({ default: m.OrgLogin })));
 const OrgShell = React.lazy(() => import('./pages/OrgShell.js').then(m => ({ default: m.OrgShell })));
 const ComplyOSSales = React.lazy(() => import('./pages/ComplyOSSales.js').then(m => ({ default: m.ComplyOSSales })));
@@ -209,6 +212,18 @@ const AppContentBody: React.FC = () => {
           <div className="app-loading-bar-fill" />
         </div>
       </div>
+    );
+  }
+
+  /* Development servers only: an app asking Ondi for a fresh sign-in
+     (OIDC prompt=login) gets an email and password form, whether or not
+     this browser already holds a session. Production builds have no such
+     page and ignore the parameter. */
+  if (OndiTestLogin && pathname === '/ondi/authorize' && new URLSearchParams(search).get('prompt') === 'login') {
+    return (
+      <Suspense fallback={<SkeletonPage />}>
+        <OndiTestLogin />
+      </Suspense>
     );
   }
 

@@ -1,191 +1,133 @@
 "use client"
 
-/**
- * Insurer set-up as one card filling the screen, no scrolling:
- * head (back · insurer · verification · publish / edit) · figures · tabs
- * (Products · Distributors you authorise · Insurers you distribute for · Profile), lists paged to fit.
- * Every form opens in a popup; a new product is a three-step popup.
- */
+/** The insurer's desk: applicants to quote, policies and claims, the cover you offer, the brokers who sell it, and your profile. */
 
-import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
-import { ArrowLeft, BadgeCheck, Building2, ChevronLeft, ChevronRight, Handshake, Layers, ShieldCheck, ShieldQuestion, Store } from "lucide-react"
+import { useState } from "react"
+import { AlertTriangle, FileCheck, Inbox, Layers, ShieldCheck } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
-import type { DistributorAuth, Product, Provider } from "@/lib/data/insurance-market"
+import type { ClaimListRow, DistributorAuth, Product, Provider, RequestRow } from "@/lib/data/insurance-market"
+import { Badge, DeskEmpty, DeskHead, DeskTable, DeskTabs, Two } from "@/components/market/desk"
+import { COVER_CLASS_LABEL } from "@/components/market/options"
 import { ProviderForm, PublishToggle, NewProduct, ProductAction, AuthoriseDistributor } from "./insurer-setup"
-import "./insurer.css"
 
 /** Same labels as lib/data/insurance-market (server-only, so not importable here). */
 const COVER_LABEL: Record<string, string> = { comprehensive: "Comprehensive", tpft: "Third party, fire and theft", tpo: "Third party only", act_only: "Act only" }
-type Tab = "products" | "mine" | "forme" | "profile"
-const VERIFY: Record<string, string> = { unverified: "Not verified", pending: "Awaiting platform verification", verified: "Verified", rejected: "Verification rejected" }
-const VERIFY_BADGE: Record<string, string> = { unverified: "g-badge-gray", pending: "g-badge-yellow", verified: "g-badge-blue", rejected: "g-badge-red" }
-const STATUS_BADGE: Record<string, string> = { published: "g-badge-blue", draft: "g-badge-gray", withdrawn: "g-badge-gray", active: "g-badge-blue", suspended: "g-badge-yellow", revoked: "g-badge-red" }
-const ROW_H = 60
-const HEAD_H = 40
+type Tab = "applicants" | "policies" | "claims" | "products" | "brokers" | "profile"
+const VERIFY: Record<string, [string, string]> = { unverified: ["Not checked yet", "g-badge-gray"], pending: ["Licence being checked", "g-badge-yellow"], verified: ["Licence checked", "g-badge-blue"], rejected: ["Licence refused", "g-badge-red"] }
+const STATUS: Record<string, [string, string]> = { published: ["Published", "g-badge-blue"], draft: ["Draft", "g-badge-gray"], withdrawn: ["Withdrawn", "g-badge-gray"], active: ["Active", "g-badge-blue"], suspended: ["Suspended", "g-badge-yellow"], revoked: ["Removed", "g-badge-red"] }
+const SHARE: Record<string, [string, string]> = { received: ["New", "g-badge-yellow"], info_requested: ["Waiting for answers", "g-badge-gray"], quoted: ["Quoted", "g-badge-blue"], declined: ["Declined", "g-badge-red"], withdrawn: ["Withdrawn", "g-badge-gray"], expired: ["Expired", "g-badge-gray"] }
+const HELD = ["bound", "issued", "delivered", "cancelled", "lapsed", "expired"]
+const OPEN_CLAIM = ["reported", "evidence_requested", "assessing", "authorised", "in_repair", "invoiced", "disputed"]
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, " ") : s)
 
-function useFitRows() {
-  const [el, setEl] = useState<HTMLDivElement | null>(null)
-  const ref = useCallback((n: HTMLDivElement | null) => setEl(n), [])
-  const [h, setH] = useState(0)
-  useEffect(() => {
-    if (!el) return
-    const ro = new ResizeObserver(([e]) => setH(Math.floor(e.contentRect.height)))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [el])
-  return { ref, rows: Math.max(1, Math.floor((h - HEAD_H) / ROW_H)), measured: h > 0 }
-}
-
-export default function InsurerClient({ provider, products, mine, forMe }: { provider: Provider | null; products: Product[]; mine: DistributorAuth[]; forMe: DistributorAuth[] }) {
-  const [tab, setTab] = useState<Tab>(provider ? "products" : forMe.length ? "forme" : "profile")
-  const [page, setPage] = useState(0)
-  const fit = useFitRows()
-
+export default function InsurerClient({ provider, products, brokers, requests, claims, labels, canManage }: {
+  provider: Provider | null; products: Product[]; brokers: DistributorAuth[]; requests: RequestRow[]; claims: ClaimListRow[]
+  labels: Record<"stage" | "claim", Record<string, [string, string]>>; canManage: boolean
+}) {
+  const [tab, setTab] = useState<Tab>(provider ? "applicants" : "profile")
   const live = products.filter(p => p.status === "published").length
-  const activeMine = mine.filter(a => a.status === "active").length
-  const list = tab === "products" ? products.length : tab === "mine" ? mine.length : tab === "forme" ? forMe.length : 0
-  const per = fit.rows
-  const pages = Math.max(1, Math.ceil(list / per))
-  const pg = Math.min(page, pages - 1)
-  const from = pg * per
-  const verified = provider?.verification_status === "verified"
-
-  const TABS: { v: Tab; l: string; n?: number; show: boolean }[] = [
-    { v: "products", l: "Products", n: products.length, show: !!provider },
-    { v: "mine", l: "Distributors you authorise", n: mine.length, show: !!provider },
-    { v: "forme", l: "Insurers you distribute for", n: forMe.length, show: true },
-    { v: "profile", l: "Profile", show: true },
-  ]
+  const verified = provider?.verification_status === "verified", published = provider?.status === "published"
+  const policies = requests.filter(r => HELD.includes(r.binding_stage ?? "")), applicants = requests.filter(r => !HELD.includes(r.binding_stage ?? ""))
+  const toDo = (r: RequestRow) => r.binding_stage === "accepted" || (!r.binding_stage && r.status !== "withdrawn" && r.share_status === "received")
+  const waiting = applicants.filter(toDo), openClaims = claims.filter(c => OPEN_CLAIM.includes(c.status))
+  const href = (r: RequestRow) => `/dashboard/insurance/market/${r.id}`
 
   return (
-    <section className="g-card isx" aria-label="Insurer set-up">
-      <div className="isx-head">
-        <Link href="/dashboard/insurance/market" className="isx-back" aria-label="Back to the insurance marketplace"><ArrowLeft size={17} /></Link>
-        <span className="isx-head-ic" aria-hidden="true">{verified ? <ShieldCheck size={22} /> : <ShieldQuestion size={22} />}</span>
-        <div className="isx-head-title">
-          <div className="isx-head-row">
-            <h2>{provider?.display_name ?? "Insurer set-up"}</h2>
-            {provider && <span className={`g-badge ${VERIFY_BADGE[provider.verification_status] ?? "g-badge-gray"}`}>{VERIFY[provider.verification_status] ?? cap(provider.verification_status)}</span>}
-            {provider && <span className="g-badge g-badge-gray">{provider.status === "published" ? "In the marketplace" : "Hidden"}</span>}
-          </div>
-          <p>{provider ? `${cap(provider.kind)} · licence ${provider.licence_ref ?? "not given"}${provider.jurisdictions?.length ? ` · ${provider.jurisdictions.join(", ")}` : ""}` : "For workspaces that underwrite cover. Distributors see you once the platform has verified your licence and you publish."}</p>
+    <section className="g-card isx" aria-label="Insurer desk">
+      <DeskHead icon={<ShieldCheck size={22} />} title={provider?.display_name ?? "Insurer desk"}
+        sub={provider ? `${cap(provider.kind)} · licence ${provider.licence_ref ?? "not given"}${provider.jurisdictions?.length ? ` · ${provider.jurisdictions.join(", ")}` : ""}` : "Set up your profile, then publish cover for businesses to apply for"}
+        badges={provider && <><Badge v={VERIFY[provider.verification_status]} /><span className="g-badge g-badge-gray">{published ? "In the marketplace" : "Hidden"}</span></>}>
+        {canManage && verified && <PublishToggle published={!!published} />}
+        {canManage && provider && <ProviderForm provider={provider} />}
+      </DeskHead>
+
+      {provider?.verification_note && <div className="isx-note">From the platform: {provider.verification_note}</div>}
+
+      {provider && (
+        <div className="isx-stats">
+          <button type="button" className="isx-stat" onClick={() => setTab("applicants")}><span className="isx-stat-ic"><Inbox size={16} /></span><span><strong>{waiting.length}</strong><small>Applicants waiting for you</small></span></button>
+          <button type="button" className="isx-stat" onClick={() => setTab("policies")}><span className="isx-stat-ic"><FileCheck size={16} /></span><span><strong>{policies.filter(r => ["issued", "delivered"].includes(r.binding_stage!)).length}</strong><small>Policies in force</small></span></button>
+          <button type="button" className="isx-stat" onClick={() => setTab("claims")}><span className="isx-stat-ic"><AlertTriangle size={16} /></span><span><strong>{openClaims.length}</strong><small>Open claims</small></span></button>
+          <button type="button" className="isx-stat" onClick={() => setTab("products")}><span className="isx-stat-ic"><Layers size={16} /></span><span><strong>{live}</strong><small>Products published</small></span></button>
         </div>
-        <div className="isx-head-acts">
-          {verified && <PublishToggle published={provider!.status === "published"} />}
-          <ProviderForm provider={provider} />
+      )}
+
+      <DeskTabs<Tab> label="Insurer desk" value={tab} onChange={setTab}
+        tabs={provider ? [{ v: "applicants", l: "Applicants", n: applicants.length }, { v: "policies", l: "Policies", n: policies.length }, { v: "claims", l: "Claims", n: claims.length }, { v: "products", l: "Cover you offer", n: products.length }, { v: "brokers", l: "Brokers", n: brokers.length }, { v: "profile", l: "Profile" }] : [{ v: "profile", l: "Profile" }]}>
+        {canManage && tab === "products" && <NewProduct />}
+        {canManage && tab === "brokers" && <AuthoriseDistributor />}
+      </DeskTabs>
+
+      {tab === "applicants" && (
+        <DeskTable<RequestRow> rows={[...waiting, ...applicants.filter(r => !waiting.includes(r))]} rowKey={r => r.share_id ?? r.id} href={href}
+          empty={<DeskEmpty art="insurance" title="No applicants yet" text={live && published ? "Businesses can see your cover. Their applications arrive here." : "Publish cover and show your profile in the marketplace to receive applications."} />}
+          columns={[
+            { head: "Applicant", cell: r => <Two a={r.holder_name} b={r.request_number} /> },
+            { head: "Insures", cls: "isx-col-sm", cell: r => <Two a={r.asset_description} b={COVER_LABEL[r.cover_type] ?? cap(r.cover_type)} /> },
+            { head: "Value", cls: "num", cell: r => <strong>{formatCurrency(r.sum_insured, r.currency)}</strong> },
+            { head: "Status", cls: "isx-keep", cell: r => r.binding_stage ? <Badge v={labels.stage[r.binding_stage]} /> : <Badge v={SHARE[r.share_status ?? ""] ?? [cap(r.share_status ?? r.status), "g-badge-gray"]} /> },
+            { head: "Sent by", cls: "isx-col-md", cell: r => r.distributor_name === r.holder_name ? "Themselves" : r.distributor_name ?? "—" },
+          ]} />
+      )}
+      {tab === "policies" && (
+        <DeskTable<RequestRow> rows={policies} rowKey={r => r.share_id ?? r.id} href={href} empty={<DeskEmpty art="insurance" title="No policies yet" text="When an applicant accepts your quote and you issue it, the policy appears here." />}
+          columns={[
+            { head: "Holder", cell: r => <Two a={r.holder_name} b={r.request_number} /> },
+            { head: "Insures", cls: "isx-col-sm", cell: r => <Two a={r.asset_description} b={COVER_LABEL[r.cover_type] ?? cap(r.cover_type)} /> },
+            { head: "Value", cls: "num", cell: r => <strong>{formatCurrency(r.sum_insured, r.currency)}</strong> },
+            { head: "Status", cls: "isx-keep", cell: r => <Badge v={labels.stage[r.binding_stage!]} /> },
+          ]} />
+      )}
+      {tab === "claims" && (
+        <DeskTable<ClaimListRow> rows={[...openClaims, ...claims.filter(c => !openClaims.includes(c))]} rowKey={c => c.id} href={c => `/dashboard/insurance/market/claims/${c.id}`} empty={<DeskEmpty art="insurance" title="No claims" text="Claims on policies you issued arrive here to be assessed and settled." />}
+          columns={[
+            { head: "Claim", cell: c => <Two a={c.holder_name ?? c.claim_ref} b={c.claim_ref} /> },
+            { head: "About", cls: "isx-col-sm", cell: c => <Two a={c.asset_description ?? "—"} b={c.policy_number} /> },
+            { head: "Claimed", cls: "num", cell: c => <strong>{Number(c.claimed_amount).toLocaleString("en-GB")}</strong> },
+            { head: "Approved", cls: "num isx-col-md", cell: c => c.approved_amount == null ? "—" : Number(c.approved_amount).toLocaleString("en-GB") },
+            { head: "Status", cls: "isx-keep", cell: c => <Badge v={labels.claim[c.status]} /> },
+          ]} />
+      )}
+      {tab === "products" && (
+        <DeskTable<Product> rows={products} rowKey={p => p.id} empty={<DeskEmpty art="insurance" title="No cover yet" text="Set what it covers, the price and the wording, then publish it." />}
+          columns={[
+            { head: "Product", cell: p => <Two a={p.name} b={`${COVER_LABEL[p.cover_type] ?? cap(p.cover_type)} · version ${p.version}`} /> },
+            { head: "Covers", cls: "isx-col-md", cell: p => <span className="isx-clip" style={{ display: "block" }}>{p.asset_classes.map(a => COVER_CLASS_LABEL[a] ?? cap(a)).join(", ")}</span> },
+            { head: "Rate", cls: "num", cell: p => <strong>{Number(p.base_rate_pct)}%</strong> },
+            { head: "Value covered", cls: "isx-col-sm", cell: p => <Two a={`Up to ${formatCurrency(Number(p.max_sum_insured), p.currency)}`} b={`from ${formatCurrency(Number(p.min_sum_insured), p.currency)}`} /> },
+            { head: "Status", cls: "isx-keep", cell: p => <Badge v={STATUS[p.status]} /> },
+            ...(canManage ? [{ head: "Action", cls: "isx-col-act isx-keep", cell: (p: Product) => p.status === "draft" ? <ProductAction id={p.id} action="publish" /> : p.status === "published" ? <ProductAction id={p.id} action="withdraw" /> : null }] : []),
+          ]} />
+      )}
+      {tab === "brokers" && (
+        <DeskTable<DistributorAuth> rows={brokers} rowKey={a => a.id} empty={<DeskEmpty title="No brokers yet" text="Add dealers or brokers who may arrange your cover for their customers. Businesses insuring themselves apply directly." />}
+          columns={[
+            { head: "Broker", cell: a => <span className="isx-who"><span className="isx-avatar" aria-hidden="true">{(a.distributor_name ?? "?").slice(0, 2).toUpperCase()}</span><strong>{a.distributor_name}</strong></span> },
+            { head: "Role", cls: "isx-col-sm", cell: a => cap(a.role) },
+            { head: "Commission", cls: "num", cell: a => <strong>{Number(a.commission_pct)}%</strong> },
+            { head: "Collects premium", cls: "isx-col-md", cell: a => a.may_collect_premium ? "Yes, and pays it to you" : "No" },
+            { head: "Status", cls: "isx-keep", cell: a => <Badge v={STATUS[a.status]} /> },
+          ]} />
+      )}
+      {tab === "profile" && (
+        <div className="isx-body is-pad" role="tabpanel">
+          {provider ? (
+            <div className="isx-profile">
+              <dl className="isx-kv">
+                <div><dt>Contact email</dt><dd>{provider.contact_email ?? "—"}</dd></div>
+                <div><dt>Contact phone</dt><dd>{provider.contact_phone ?? "—"}</dd></div>
+              </dl>
+              <ol className="isx-path" aria-label="Steps to your first policy">
+                <li className="is-done"><b>1</b><span>Set up the profile</span></li>
+                <li className={verified ? "is-done" : "is-on"}><b>2</b><span>The platform checks your licence</span></li>
+                <li className={live ? "is-done" : verified ? "is-on" : ""}><b>3</b><span>Publish a product</span></li>
+                <li className={published ? "is-done" : live ? "is-on" : ""}><b>4</b><span>Show your profile in the marketplace</span></li>
+                <li className={requests.length ? "is-done" : published ? "is-on" : ""}><b>5</b><span>Quote applicants</span></li>
+              </ol>
+            </div>
+          ) : <DeskEmpty art="insurance" title="Start selling cover on Gulax" text="Set up your profile. The platform checks your licence before buyers see you.">{canManage && <ProviderForm provider={null} />}</DeskEmpty>}
         </div>
-      </div>
-
-      {provider?.verification_note && <div className="isx-note">Platform note: {provider.verification_note}</div>}
-
-      <div className="isx-stats">
-        <div className="isx-stat"><span className="isx-stat-ic"><BadgeCheck size={16} /></span><span><strong>{provider ? VERIFY[provider.verification_status] ?? cap(provider.verification_status) : "Not set up"}</strong><small>Licence verification</small></span></div>
-        <button type="button" className="isx-stat" onClick={() => { setTab("products"); setPage(0) }} disabled={!provider}><span className="isx-stat-ic"><Layers size={16} /></span><span><strong>{live} live</strong><small>{products.length - live} draft or withdrawn</small></span></button>
-        <button type="button" className="isx-stat" onClick={() => { setTab("mine"); setPage(0) }} disabled={!provider}><span className="isx-stat-ic"><Handshake size={16} /></span><span><strong>{activeMine} active</strong><small>Distributors selling your cover</small></span></button>
-        <button type="button" className="isx-stat" onClick={() => { setTab("forme"); setPage(0) }}><span className="isx-stat-ic"><Store size={16} /></span><span><strong>{forMe.length}</strong><small>Insurers you can sell for</small></span></button>
-      </div>
-
-      <div className="isx-toolbar">
-        <div className="isx-tabs" role="tablist" aria-label="Insurer set-up">
-          {TABS.filter(t => t.show).map(t => (
-            <button key={t.v} type="button" role="tab" aria-selected={tab === t.v} className={tab === t.v ? "is-on" : ""} onClick={() => { setTab(t.v); setPage(0) }}>
-              {t.l}{t.n !== undefined && <span className="isx-count">{t.n}</span>}
-            </button>
-          ))}
-        </div>
-        <div className="isx-tool-acts">
-          {tab === "products" && provider && <NewProduct />}
-          {tab === "mine" && provider && <AuthoriseDistributor />}
-        </div>
-      </div>
-
-      <div ref={fit.ref} className={`isx-body${tab === "profile" ? " is-pad" : ""}`} role="tabpanel">
-        {tab === "products" && (products.length === 0 ? (
-          <div className="isx-empty"><Layers size={28} aria-hidden="true" /><strong>No products yet</strong><span>Add a product to set its cover, pricing and wording, then publish it.</span><NewProduct /></div>
-        ) : fit.measured && (
-          <table className="isx-table">
-            <thead><tr><th>Product</th><th className="isx-col-cover">Cover</th><th className="num">Rate</th><th className="isx-col-excess">Excess</th><th className="isx-col-sum">Sum insured</th><th>Status</th><th className="isx-col-act" aria-label="Action" /></tr></thead>
-            <tbody>
-              {products.slice(from, from + per).map(p => (
-                <tr key={p.id}>
-                  <td><span className="isx-two"><strong>{p.name}</strong><small className="g-mono">{p.product_key} · v{p.version} · {p.term_months} months</small></span></td>
-                  <td className="isx-col-cover"><span className="isx-two"><strong className="is-light">{COVER_LABEL[p.cover_type] ?? cap(p.cover_type)}</strong><small>{p.asset_classes.map(cap).join(", ")}</small></span></td>
-                  <td className="num"><strong>{Number(p.base_rate_pct)}%</strong></td>
-                  <td className="isx-col-excess"><span className="isx-two"><strong className="is-light">{Number(p.excess_pct)}%</strong><small>min {formatCurrency(Number(p.excess_min), p.currency)}</small></span></td>
-                  <td className="isx-col-sum isx-clip">{formatCurrency(Number(p.min_sum_insured), p.currency)} – {formatCurrency(Number(p.max_sum_insured), p.currency)}</td>
-                  <td><span className={`g-badge ${STATUS_BADGE[p.status] ?? "g-badge-gray"}`}>{cap(p.status)}</span></td>
-                  <td className="isx-col-act">{p.status === "draft" && <ProductAction id={p.id} action="publish" />}{p.status === "published" && <ProductAction id={p.id} action="withdraw" />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ))}
-
-        {(tab === "mine" || tab === "forme") && ((tab === "mine" ? mine : forMe).length === 0 ? (
-          <div className="isx-empty">
-            {tab === "mine" ? <Handshake size={28} aria-hidden="true" /> : <Building2 size={28} aria-hidden="true" />}
-            <strong>{tab === "mine" ? "No distributors yet" : "No insurer has authorised you yet"}</strong>
-            <span>{tab === "mine" ? "A distributor gives you its workspace address; authorise it here." : "Give an insurer your workspace address so it can authorise you to sell its cover."}</span>
-            {tab === "mine" && <AuthoriseDistributor />}
-          </div>
-        ) : fit.measured && (
-          <table className="isx-table">
-            <thead><tr><th>{tab === "mine" ? "Distributor" : "Insurer"}</th><th>Role</th><th className="num">Commission</th><th>{tab === "mine" ? "Collects premium" : "You collect premium"}</th><th>Status</th></tr></thead>
-            <tbody>
-              {(tab === "mine" ? mine : forMe).slice(from, from + per).map(a => (
-                <tr key={a.id}>
-                  <td><span className="isx-who"><span className="isx-avatar" aria-hidden="true">{((tab === "mine" ? a.distributor_name : a.insurer_name) ?? "?").slice(0, 2).toUpperCase()}</span><strong>{(tab === "mine" ? a.distributor_name : a.insurer_name) ?? "—"}</strong></span></td>
-                  <td>{cap(a.role)}</td>
-                  <td className="num"><strong>{Number(a.commission_pct)}%</strong></td>
-                  <td>{a.may_collect_premium ? "Yes, and remits it" : "No"}</td>
-                  <td><span className={`g-badge ${STATUS_BADGE[a.status] ?? "g-badge-gray"}`}>{cap(a.status)}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ))}
-
-        {tab === "profile" && (provider ? (
-          <div className="isx-profile">
-            <dl className="isx-kv">
-              <div><dt>Name shown to distributors</dt><dd>{provider.display_name}</dd></div>
-              <div><dt>Kind</dt><dd>{cap(provider.kind)}</dd></div>
-              <div><dt>Licence</dt><dd>{provider.licence_ref ?? "—"}</dd></div>
-              <div><dt>Verification</dt><dd>{VERIFY[provider.verification_status] ?? cap(provider.verification_status)}</dd></div>
-              <div><dt>Countries</dt><dd>{provider.jurisdictions?.join(", ") || "—"}</dd></div>
-              <div><dt>Marketplace</dt><dd>{provider.status === "published" ? "Visible to distributors" : "Hidden"}</dd></div>
-              <div><dt>Contact email</dt><dd>{provider.contact_email ?? "—"}</dd></div>
-              <div><dt>Contact phone</dt><dd>{provider.contact_phone ?? "—"}</dd></div>
-            </dl>
-            <ol className="isx-path" aria-label="How you appear in the marketplace">
-              <li className="is-done"><b>1</b><span>Set up the profile</span></li>
-              <li className={provider.verification_status === "verified" ? "is-done" : "is-on"}><b>2</b><span>Platform verifies the licence</span></li>
-              <li className={provider.status === "published" ? "is-done" : verified ? "is-on" : ""}><b>3</b><span>Publish to the marketplace</span></li>
-              <li className={live > 0 ? "is-done" : provider.status === "published" ? "is-on" : ""}><b>4</b><span>Publish a product</span></li>
-              <li className={activeMine > 0 ? "is-done" : live > 0 ? "is-on" : ""}><b>5</b><span>Authorise distributors</span></li>
-            </ol>
-          </div>
-        ) : (
-          <div className="isx-empty"><ShieldQuestion size={28} aria-hidden="true" /><strong>This workspace isn&apos;t set up as an insurer</strong><span>Set it up to publish cover for distributors to sell.</span><ProviderForm provider={null} /></div>
-        ))}
-      </div>
-
-      <footer className="isx-foot">
-        {tab === "profile" ? <span>A changed licence goes back to the platform for verification.</span> : (
-          <>
-            <span>{list === 0 ? "Nothing yet" : `${from + 1}–${Math.min(list, from + per)} of ${list}`}</span>
-            {pages > 1 && (
-              <div className="isx-pager">
-                <button type="button" onClick={() => setPage(pg - 1)} disabled={pg === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
-                <span>{pg + 1} / {pages}</span>
-                <button type="button" onClick={() => setPage(pg + 1)} disabled={pg >= pages - 1} aria-label="Next page"><ChevronRight size={16} /></button>
-              </div>
-            )}
-          </>
-        )}
-      </footer>
+      )}
     </section>
   )
 }

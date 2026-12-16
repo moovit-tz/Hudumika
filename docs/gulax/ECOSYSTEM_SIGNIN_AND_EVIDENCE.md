@@ -1,0 +1,60 @@
+# Gulax & Hudumika Multi-Business Ecosystem — Sign-In Guide, Rollback Plan & Evidence Matrix
+
+> **Security notice:** No passwords or secrets are stored or printed in this document. Set local/staging test passwords via `GULAX_DEMO_PASSWORD` when running `npx tsx src/scripts/seed-multi-business-ecosystem.ts` (or `--rotate-credentials` to rotate). **Viden and Moovit Mobility (`hudumika-system`) are unconditionally protected and never modified.**
+
+## 1. Local & Staging Seed Commands
+
+- **Idempotent seed (preserves existing passwords & user-created data):**
+  `cd gulax/gulax-api && npx tsx src/scripts/seed-multi-business-ecosystem.ts`
+- **Controlled credential rotation (explicit opt-in):**
+  `cd gulax/gulax-api && GULAX_DEMO_PASSWORD="<local-only-secret>" npx tsx src/scripts/seed-multi-business-ecosystem.ts --rotate-credentials`
+- **Previewable fixture-only cleanup:**
+  `cd gulax/gulax-api && npx tsx src/scripts/seed-multi-business-ecosystem.ts --cleanup --dry-run`
+  `cd gulax/gulax-api && npx tsx src/scripts/seed-multi-business-ecosystem.ts --cleanup`
+- **Production guard:** Script aborts with exit code 1 whenever `NODE_ENV=production` or `HUDUMIKA_ENV=production`.
+
+## 2. Independent Business Test Accounts (Non-Secret Matrix)
+
+Sign-in URL (local): `http://localhost:3000/login` (Ondi SSO via Hudumika `http://localhost:3001`)
+
+| Independent Business Tenant | Slug | Email | Role | Expected Landing | Permitted Actions | Denied Actions |
+|---|---|---|---|---|---|---|
+| Kariakoo Multi-Trade Spares & Marine (Demo) | `kariakoo-multi-demo` | `owner@kariakoo-demo.test` | `ADMIN` (`owner`) | `/dashboard/gms` | Workshop jobs, buy/sell marketplace, direct custody cover, sandbox bundles, Team in Axis | Lender underwriting, insurer underwriting, platform SuperAdmin |
+| Kariakoo Multi-Trade Spares & Marine (Demo) | `kariakoo-multi-demo` | `seller@kariakoo-demo.test` | `SELLER` (`seller`) | `/dashboard/store` | Manage shop products/stock/orders, publish listings | Verify/reverse verified payments, approve loans |
+| Kariakoo Multi-Trade Spares & Marine (Demo) | `kariakoo-multi-demo` | `cashier@kariakoo-demo.test` | `SALES` (`receptionist`) | `/dashboard/gms` | POS orders, walk-in checkout, receipts | Reverse verified payments, payroll, loan approval |
+| Kariakoo Multi-Trade Spares & Marine (Demo) | `kariakoo-multi-demo` | `tech@kariakoo-demo.test` | `TECHNICIAN` (`mechanic`) | `/dashboard/gms` | Job cards, inspections, service cards | Store billing reversals, bundle purchases |
+| Kariakoo Multi-Trade Spares & Marine (Demo) | `kariakoo-multi-demo` | `amina.demo@example.test` | `CUSTOMER` (`customer`) | `/dashboard/customer-portal` | Digital service cards, own bookings/reminders, browse marketplace | Private seller inventory, other customers' bookings |
+| Dar Spares & Equipment Rentals (Demo) | `dar-spares-merchant-demo` | `owner@darspares-demo.test` | `OWNER` (`owner`) | `/dashboard/store` | Publish listings, fulfil Tuma orders, share verified sales summary, borrow working capital | Workshop-only actions when disabled, competing lender offers |
+| Dar Spares & Equipment Rentals (Demo) | `dar-spares-merchant-demo` | `clerk@darspares-demo.test` | `SELLER` (`seller`) | `/dashboard/store` | Publish/update listings, quote RFQs, dispatch orders | Reverse verified payments, activate commercial bundles |
+| Dar Spares & Equipment Rentals (Demo) | `dar-spares-merchant-demo` | `branch-b@darspares-demo.test` | `SALES` (`receptionist`) | `/dashboard/store` | Branch B counter sales | Branch A admin, payment reversal |
+| Mwalimu Capital Partners (Demo) | `crdb-capital-demo` | `credit@crdb-demo.test` | `LENDER` (`lender`) | `/dashboard/store/finance/market/lender` | Review shared applications, inspect consented sales summaries, issue offers | Inspect unshared/revoked summaries, competing lender offers |
+| Kilimanjaro Asset Finance (Demo) | `nmb-capital-demo` | `credit@nmb-demo.test` | `LENDER` (`lender`) | `/dashboard/store/finance/market/lender` | Competing lender desk (proves private offer & sales-summary isolation) | Read Lender 1's shared applications or sales summaries (`403`) |
+| Kazi Jubilee Cover Underwriters (Demo) | `jubilee-cover-demo` | `underwriter@jubilee-demo.test` | `INSURER` (`insurer`) | `/dashboard/insurance/market/insurer` | Review direct business & distributor requests, quote, bind, issue, assess claims | Access unassigned insurer requests or self-approve own purchases |
+| Serengeti General Assurance (Demo) | `uap-cover-demo` | `underwriter@uap-demo.test` | `INSURER` (`insurer`) | `/dashboard/insurance/market/insurer` | Competing insurer desk | Read Insurer 1's assigned shares/quotes |
+| Tanganyika Heavy Trucks & Plant (Demo) | `scania-dealer-demo` | `owner@scaniadealer-demo.test` | `OWNER` (`owner`) | `/dashboard/store` | Originate truck/equipment sales, refer buyers to approved lenders/insurers | Self-underwrite credit without verified provider approval |
+| Pwani Isolation Twin (Demo) | `pwani-isolation-demo` | `owner@pwani-demo.test` | `OWNER` (`owner`) | `/dashboard/gms` | Isolated denial-test workspace | Access any other tenant's private listings, orders, summaries, or policies (`404`/`403`) |
+
+## 3. Migration & Rollback Plan (`1044_gulax_ecosystem_marketplace_and_controls.sql`)
+
+- **Additive migration:** `apps/api/src/db/migrations/1044_gulax_ecosystem_marketplace_and_controls.sql` adds 10 new RLS-forced tables (`gulax_workspace_capabilities`, `gulax_marketplace_listings`, `gulax_marketplace_orders`, `gulax_marketplace_rfqs`, `gulax_finance_sales_summaries`, `gulax_finance_sales_summary_grants`, `gulax_commercial_offers`, `gulax_tenant_offer_subscriptions`, `gulax_billable_events`, `gulax_integration_connections`) and additive nullable/defaulted columns on `products`, `gulax_finance_applications`, and `gulax_ins_requests`.
+- **Safe rollback (zero impact on Moovit Mobility or pre-existing tables):**
+  ```sql
+  DROP TABLE IF EXISTS gulax_integration_connections, gulax_billable_events,
+    gulax_tenant_offer_subscriptions, gulax_commercial_offers,
+    gulax_finance_sales_summary_grants, gulax_finance_sales_summaries,
+    gulax_marketplace_rfqs, gulax_marketplace_orders,
+    gulax_marketplace_listings, gulax_workspace_capabilities CASCADE;
+  DELETE FROM _migrations WHERE filename = '1044_gulax_ecosystem_marketplace_and_controls.sql';
+  ```
+
+## 4. Implementation & Verification Evidence Matrix (Updated 2026-12-16 06:32 EAT)
+
+| Area | Status | Authoritative Code / Migration | Observed Evidence / Gaps |
+|---|---|---|---|
+| Role separation (`SUPER_ADMIN`, `OWNER`, `SELLER`, `LENDER`, `INSURER`) | **Existing and verified (API)** / **Partial (Axis HR assign)** | `apps/api/src/middleware/rbac.ts`, `gulax/gulax-web/lib/auth.ts` | Verified in `gulax-marketplace.test.ts`, `gulax-business-money.test.ts`, and `gulax-integrations.test.ts` (22/22 passed on 2026-12-16). `hr.routes.ts` role lists still need widening by Claude Code so Axis can assign `OWNER`, `SELLER`, `LENDER`, `INSURER`. |
+| Repeatable isolated multi-business seed (8 tenants, 41 users, real products/stock/Tuma offices, Moovit protected) | **Existing and verified (DB seed + Live Browser Sign-In)** | `gulax/gulax-api/src/scripts/seed-multi-business-ecosystem.ts` | Executed cleanly on 2026-12-16 (`verifier@hudumika-demo.test` removed so no demo user has `SUPER_ADMIN`; 41 users synced to `OndiTestLogin` `DEMO_PASSWORD`; `moovitProtected: true`). **Live Chromium one-click Ondi sign-ins verified on `http://localhost:3000` (2026-12-16 11:34 EAT):** `owner@kariakoo-demo.test` (`/dashboard`, allowed `GET /api/integrations -> 200`, refused `PATCH /api/integrations/not-a-real-app -> 400`), `tech@kariakoo-demo.test` (`/dashboard`, refused `PATCH /api/integrations/crm -> 403`), `amina.demo@example.test` (`/dashboard/customer-portal`, refused `POST /api/marketplace/orders -> 403`), `owner@darspares-demo.test` (`/dashboard`, Selling tab shows `MKT-MXPMAG2P-0D08`), `credit@crdb-demo.test` (`/dashboard/store/finance/market/lender`), `underwriter@jubilee-demo.test` (`/dashboard/insurance/market/insurer`, refused `PUT capabilities -> 403`), `owner@scaniadealer-demo.test` (`/dashboard`), `owner@pwani-demo.test` (`/dashboard`, cross-tenant order `404`). |
+| Shared Marketplace (multi-seller browse, orders, Tuma parcels, receive, issue to job, RFQs, product publish/pause) | **Existing and verified (Live API + Postgres DB + Browser Buyer/Seller UI)** | `apps/api/src/routes/gulax-marketplace.routes.ts` (1045), `gulax/gulax-web/app/(dashboard)/dashboard/marketplace/_marketplace-hub.tsx`, `gulax/gulax-web/app/(dashboard)/dashboard/store/products/[id]/_publish-marketplace-btn.tsx`, `gulax/gulax-web/app/api/marketplace/[...path]/route.ts` | **First shared milestone verified live against `:3001`, Postgres, and Chromium on `:3000` (2026-12-16):** Kariakoo Garage (`owner@kariakoo-demo.test`) ordered `1 × Sachs Heavy-Duty Clutch Kit (Hino 500)` from Dar Spares (`owner@darspares-demo.test`) → Order `MKT-MXPMAG2P-0D08` (`TZS 1,285,000.00` incl. TZS 5,000 Tuma fee) → Seller verified payment (`INV-0001` `Paid`, GL balanced `3,490,000 / 3,490,000`, seller stock `15 → 14`) → Dispatched real Tuma parcel `PCL-000001` (`7d6a04a5-b054-49e6-8c81-e49b45d0db7d`, `RECEIVED`) → Buyer received into shelf stock (`movement 1986`, `PRD-C434156A`) → Issued once to job card `515cce87-1c80-4373-8023-96074725fdcd` (`work_line 3ab2db00-c4c8-487f-96c0-c0d0c4d1eb94`, `movement 1987`, remaining shelf stock `0`). Verified both sides on screen in Chromium (`owner@kariakoo-demo.test` Browse/Add/Cart + **Buying** tab showing `MKT-MXPMAG2P-0D08`; `owner@darspares-demo.test` **Selling** tab showing `MKT-MXPMAG2P-0D08`). |
+| Sales-backed borrowing & Verified Sales Summaries | **Existing and verified (API + UI build)** / **Browser walkthrough pending** | `apps/api/src/routes/gulax-finance-market.routes.ts`, `gulax/gulax-web/app/(dashboard)/dashboard/store/finance/market/_business-finance-tools.tsx` | `gulax-business-money.test.ts` passed 100% (exact channel breakdown, monthly trend, `data_gaps`, consented share & revoke). UI popups added for business borrower applications (`working_capital` / `merchant_inventory` / `supplier_invoice`) and Verified Sales Summary preview/share/revoke. |
+| Direct business cover & cash-settlement claims | **Existing and verified (API + UI build)** / **Browser walkthrough pending** | `apps/api/src/routes/gulax-insurance-market.routes.ts` (1046), `gulax/gulax-web/app/(dashboard)/dashboard/insurance/market/_business-cover-tools.tsx`, `claims/[id]/claim-actions.tsx`, `claims/[id]/page.tsx` | `gulax-business-money.test.ts` passed 100% (direct business cover quote→bind→issue→premium acknowledge→cash claim settlement). UI popup added for risk-specific direct business cover (no mandatory motor fields) and cash-settlement claims hide job card & invoice steps. |
+| Integration Centre, sandbox bundle preview & Team in Axis link | **Existing and verified (API + UI build)** / **Axis HR role list pending** | `apps/api/src/routes/gulax-integrations.routes.ts`, `gulax/gulax-web/app/api/integrations/`, `gulax/gulax-web/app/(dashboard)/dashboard/settings/integrations/`, `gulax/gulax-web/components/layout/topnav.tsx`, `gulax/gulax-web/app/(dashboard)/dashboard/team/page.tsx` | `gulax-integrations.test.ts` passed 3/3 (rejects unknown app keys with 400, reports unentitled apps as `unavailable` and refuses `connected` with 403, connects entitled apps with savepoint-safe readiness probes). Bundles UI now previews `charge_today` / `next_invoice` / `apps_added` in a confirmation popup and sends `confirm_charge`. Added `Apps & Integrations` to Admin nav and tenant-scoped `Team in Axis` deep link (`/hr/workers?tenant=...&source=gulax`). |
+| External live gateways / carrier / SMS / credit bureau APIs | **Deliberately disabled** | Sandbox/manual paths only | Live payments, live SMS, live Tuma courier dispatch and live bureau/insurer APIs intentionally kept disabled pending production credentials and owner release sign-off. |

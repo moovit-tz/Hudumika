@@ -1,4 +1,5 @@
 import type { DefaultSession } from "next-auth"
+import type { BusinessType } from "@/lib/business"
 
 declare module "next-auth" {
   interface Session {
@@ -10,6 +11,8 @@ declare module "next-auth" {
       companySlug: string
       /** The Hudumika workspace logo (a URL, never inline base64). */
       companyLogo: string | null
+      /** The kind of business this workspace runs (lib/business.ts). Missing = Hudumika didn't answer. */
+      business?: BusinessType
     }
     /** "RefreshFailed" once the Ondi token can't be renewed: the proxy sends the user back through sign-in. */
     error?: string
@@ -26,6 +29,7 @@ declare module "next-auth/jwt" {
     companyName?: string
     companySlug?: string
     companyLogo?: string | null
+    business?: BusinessType
     /** Ondi tokens: server-side only, never copied into the session the browser sees. */
     accessToken?: string
     refreshToken?: string

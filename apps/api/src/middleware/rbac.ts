@@ -1,17 +1,19 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { JWTPayload, UserRole } from '@hudumika/types';
 
+export type ExtendedRole = UserRole | 'OWNER' | 'SELLER' | 'LENDER' | 'INSURER' | 'TECHNICIAN' | 'INDEPENDENT_FUNDI' | 'FLEET_REP' | 'AVIATION_QUALITY';
+
 /**
  * Route preHandler hook to restrict access to specific user roles
  */
-export function requireRole(...allowedRoles: UserRole[]) {
+export function requireRole(...allowedRoles: ExtendedRole[]) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const user = request.user;
     if (!user) {
       return reply.status(401).send({ error: 'Unauthorized: Authentication required' });
     }
 
-    if (!allowedRoles.includes(user.role)) {
+    if (!allowedRoles.includes(user.role as ExtendedRole)) {
       return reply.status(403).send({
         error: `Forbidden: Access denied. Required one of [${allowedRoles.join(', ')}], user has role: ${user.role}`,
       });

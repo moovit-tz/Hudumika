@@ -14,7 +14,7 @@ import "./action-form.css"
 export function Action({ label, icon, variant = "outline", children, run, submitLabel, hint, modal, wide, steps, size, onDone }: {
   label: string; icon?: React.ReactNode; variant?: "primary" | "outline" | "ghost" | "danger"; submitLabel?: string; hint?: string
   children?: React.ReactNode; run: (f: FormData) => Promise<unknown>
-  /** Open the form in a popup instead of inline (no page growth). */
+  /** False keeps the form inline. */
   modal?: boolean
   wide?: boolean
   /** A popup form in steps; every step's fields stay in the one form, so it submits once. */
@@ -29,7 +29,8 @@ export function Action({ label, icon, variant = "outline", children, run, submit
   const [step, setStep] = useState(0)
   const formRef = useRef<HTMLFormElement | null>(null)
   const stepRefs = useRef<(HTMLDivElement | null)[]>([])
-  const asModal = modal || !!steps
+  // Popups by default, so a form never makes its page longer.
+  const asModal = modal !== false || !!steps
 
   useEffect(() => {
     if (!open || !asModal) return

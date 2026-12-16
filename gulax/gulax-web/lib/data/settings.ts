@@ -4,7 +4,8 @@ import { hudumika } from "@/lib/hudumika/client"
 
 /** Gulax workspace settings (Hudumika /v1/gulax/settings, migration 945). */
 export type GulaxSettings = {
-  modules: { marketplace: boolean; insurance: boolean; finance: boolean; anga: boolean }
+  /** yard and wash are read-only here: each is on while its paid add-on is (/api/yard-addon). */
+  modules: { marketplace: boolean; insurance: boolean; finance: boolean; anga: boolean; yard: boolean; wash: boolean }
   prefs: {
     invoicePrefix: string; quotePrefix: string; jobCardPrefix: string; invoiceDueDays: number
     invoiceFooter: string; quoteFooter: string; mileageUnit: "km" | "mi" | "miles"; defaultFuelType: string

@@ -114,6 +114,7 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '4610', name: 'Loan Interest Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
   { code: '4620', name: 'Insurance Premium Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
   { code: '4630', name: 'Insurance Commission Income', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
+  { code: '4640', name: 'Insurance Claim Proceeds', type: 'REVENUE', subtype: 'OTHER_REVENUE', normalBalance: 'CREDIT' },
   { code: '5000', name: 'Direct Purchase & Service Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5001', name: 'Freight Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5002', name: 'Transport Costs', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
@@ -129,6 +130,7 @@ const STANDARD_COA: { code: string; name: string; type: 'ASSET' | 'LIABILITY' | 
   { code: '5011', name: 'Inventory Shrinkage/Write-off', type: 'EXPENSE', subtype: 'COST_OF_SERVICES', normalBalance: 'DEBIT' },
   { code: '5720', name: 'Insurance Commission Expense', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
   { code: '5730', name: 'Insurance Claims Paid', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
+  { code: '5740', name: 'Insurance Expense', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
   { code: '5100', name: 'Salaries & Wages', type: 'EXPENSE', subtype: 'OPERATING_EXPENSE', normalBalance: 'DEBIT' },
   // Employer-side cost of employing people (contributions matched/paid on
   // top of gross pay), kept out of 5100 for the same "spelled out, not
@@ -259,6 +261,17 @@ export class GLService {
         .execute();
       
       const codeToId = Object.fromEntries(accounts.map(a => [a.code, a.id]));
+      // A workspace set up before an account joined the standard chart doesn't have it yet. Add it
+      // the first time it's needed; a code that isn't standard is still refused below.
+      for (const code of new Set(codes)) {
+        const std = codeToId[code] ? undefined : STANDARD_COA.find(a => a.code === code);
+        if (!std) continue;
+        const added = await trx.insertInto('chart_of_accounts').values({
+          tenant_id: tenantId, code: std.code, name: std.name, type: std.type, subtype: std.subtype,
+          parent_id: null, normal_balance: std.normalBalance, is_system: true,
+        }).onConflict(oc => oc.columns(['tenant_id', 'code']).doUpdateSet({ code: std.code })).returning('id').executeTakeFirstOrThrow();
+        codeToId[code] = added.id;
+      }
       const unknown = [...new Set(codes.filter(c => !codeToId[c]))];
       if (unknown.length) throw new Error(`Unknown account code${unknown.length > 1 ? 's' : ''} in the chart of accounts: ${unknown.join(', ')}`);
 

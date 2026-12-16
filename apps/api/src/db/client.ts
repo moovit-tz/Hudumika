@@ -4900,6 +4900,8 @@ export interface PackageAddonsTable {
   sort_order: Generated<number>;
   /** migration 504 — extra Cloud quota granted per unit; null = not a storage add-on */
   storage_bytes: number | null;
+  /** migration 1042 — price in a plan's own currency; monthly_price/annual_price are US dollars */
+  local_prices: Generated<Record<string, { monthly: number; annual: number }>>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -4912,6 +4914,7 @@ export interface TenantAddonsTable {
   addon_code: string;
   status: Generated<string>; // 'active' | 'cancelled'
   quantity: Generated<number>; // migration 504
+  complimentary: Generated<boolean>; // migration 1042: granted free, never invoiced
   started_at: Generated<Date>;
   cancelled_at: Date | null;
   created_at: Generated<Date>;
@@ -12402,7 +12405,7 @@ export interface SubscriptionInvoicesTable {
   tx_ref: string | null;
   created_at: Generated<Date>;
   // migration 504
-  kind: Generated<'period' | 'proration' | 'data_product'>; // data_product: migration 996
+  kind: Generated<'period' | 'proration' | 'data_product' | 'addons'>; // data_product: migration 996, addons: 1043
   gateway: string | null;
   gateway_ref: string | null;
   checkout_url: string | null;

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useModules } from "@/lib/module-context"
 import { ArrowLeft, MoveRight, KeyRound, Camera, Lock, Unlock, Receipt, LogOut, Wrench, Droplets } from "lucide-react"
 import { useCurrency } from "@/lib/currency-context"
 import type { VisitDetail, Space } from "@/lib/data/yard"
@@ -16,6 +17,7 @@ const TYPE: Record<string, string> = { parking: "Parking", wash_lane: "Wash lane
 
 export function VisitWorkspace({ detail: d, spaces, isManager }: { detail: VisitDetail; spaces: Space[]; isManager: boolean }) {
   const router = useRouter()
+  const { wash: washOn } = useModules()
   const { format } = useCurrency()
   const v = d.visit
   const [busy, setBusy] = useState<string | null>(null)
@@ -59,7 +61,7 @@ export function VisitWorkspace({ detail: d, spaces, isManager }: { detail: Visit
           {d.job_card && <Link href={`/dashboard/jobcards/${d.job_card.id}`} className="g-btn g-btn-outline"><Wrench size={15} /> Job {d.job_card.reference}</Link>}
           {!["collected", "cancelled"].includes(v.status) && <Link href={`/dashboard/yard/visits/${v.id}/edit`} className="g-btn g-btn-outline">Edit details</Link>}
           {v.status === "expected" && <DeleteRecordButton endpoint={`/api/yard/visits/${v.id}/cancel`} method="POST" askReason label="Cancel visit" confirmText="Cancel this expected visit? Unpaid wash bookings are cancelled and reserved spaces released." doneHref={`/dashboard/yard?branch=${v.branch_id}`} />}
-          <Link href={`/dashboard/yard/wash?branch=${v.branch_id}&visit=${v.id}&reg=${encodeURIComponent(v.registration)}`} className="g-btn g-btn-outline"><Droplets size={15} /> Book a wash</Link>
+          {washOn && <Link href={`/dashboard/yard/wash?branch=${v.branch_id}&visit=${v.id}`} className="g-btn g-btn-outline"><Droplets size={15} /> Book a wash</Link>}
         </div>
       </div></div>
 
@@ -98,7 +100,7 @@ export function VisitWorkspace({ detail: d, spaces, isManager }: { detail: Visit
               // eslint-disable-next-line @next/next/no-img-element
               <figure key={p.id}><img src={p.url} alt={`${p.stage.replace("_", " ")} photo`} loading="lazy" /><figcaption>{p.stage.replace("_", " ")} · {new Date(p.at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</figcaption></figure>))}</div>}
             {live && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              {(["arrival", "condition", "before_wash", "after_wash", "collection"] as const).map(stage => (
+              {(["arrival", "condition", "before_wash", "after_wash", "collection"] as const).filter(s => washOn || !s.includes("wash")).map(stage => (
                 <label key={stage} className="g-btn g-btn-outline g-btn-sm" style={{ cursor: "pointer" }}>
                   <Camera size={14} /> {stage.replace("_", " ")}
                   <input type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void addPhoto(stage, f) }} />

@@ -1,0 +1,40 @@
+/* Development-only account chooser (OndiTestLogin.tsx). Colours come from the
+   --lp-* values AuthCard sets, so both login themes apply. */
+.login-card:has(.test-login-groups) { max-width: 1120px; gap: 12px; padding: 20px 24px; }
+
+.login-page .test-login-picker { display: none; }
+.test-login-groups { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.test-login-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* The garage has the most accounts: two columns keep the page on one screen. */
+.test-login-group:first-child { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; }
+.test-login-group:first-child h3 { grid-column: 1 / -1; }
+.test-login-group h3 { margin: 0 0 4px; padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--lp-ink); }
+.test-login-group h3 small { display: block; font-size: 11px; font-weight: 400; color: var(--lp-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.test-login-account {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 2px 8px;
+  border: 1px solid var(--lp-list-border); border-radius: var(--r-sm);
+  background: var(--lp-row-bg); color: var(--lp-ink); font-family: var(--font); text-align: left; cursor: pointer;
+}
+.test-login-account > span:not(.auth-spinner):last-of-type { flex: 1; min-width: 0; }
+.test-login-account strong, .test-login-account small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.test-login-account strong { font-size: 12.5px; font-weight: 600; }
+.test-login-account small { font-size: 11px; color: var(--lp-ink3); }
+.test-login-account:hover:not(:disabled), .test-login-account[data-current="true"] { border-color: var(--lp-accent); }
+.test-login-account:focus-visible, .test-login-toggle:focus-visible, .test-login-picker button:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 1px; }
+.test-login-account:disabled { cursor: default; opacity: 0.7; }
+.test-login-account .auth-spinner { border-color: var(--lp-ink3); border-top-color: transparent; }
+
+.test-login-toggle { align-self: center; padding: 6px 10px; border: 0; background: none; color: var(--lp-link-accent); font-family: var(--font); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 900px) {
+  .login-card:has(.test-login-groups) { max-width: 520px; }
+  .login-page .test-login-picker { display: flex; gap: 2px; padding: 0; border-bottom: 1px solid var(--lp-list-border); }
+  .login-page .test-login-picker button { flex: 1; min-height: 40px; padding: 0 2px; border: 0; border-radius: 0; box-shadow: none; border-bottom: 2px solid transparent; background: none; color: var(--lp-ink3); font-family: var(--font); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .login-page .test-login-picker button[aria-pressed="true"] { color: var(--lp-ink); border-bottom-color: var(--lp-accent); }
+  .test-login-groups { display: block; }
+  .test-login-group, .test-login-group:first-child { display: none; }
+  .test-login-group[data-active="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .test-login-group h3 { grid-column: 1 / -1; }
+  .test-login-account { min-height: 44px; }
+}

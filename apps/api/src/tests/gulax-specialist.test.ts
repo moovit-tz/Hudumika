@@ -39,6 +39,7 @@ beforeAll(async () => {
   manager = await a.addUser('MANAGER'); tech = await a.addUser('SENIOR'); certifier = await a.addUser('SENIOR');
   await withTenant(a.tenantId, async trx => {
     await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true, 'gulax.anga': true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_addons').values(['gulax-yard', 'gulax-wash'].map(addon_code => ({ tenant_id: a.tenantId, addon_code, status: 'active' as const }))).execute();
     await GLService.seedChartOfAccounts(trx, a.tenantId);
     customer = (await trx.insertInto('customers').values({ tenant_id: a.tenantId, name: 'FIXTURE Owner Ltd', phone: '+255700000010' } as any).returning('id').executeTakeFirstOrThrow()).id;
   });
@@ -58,6 +59,7 @@ afterAll(async () => {
   await withTenant(a.tenantId, trx => sql`delete from finance_industry_work where tenant_id = ${a.tenantId}`.execute(trx)).catch(e => console.log('cleanup (work):', (e as Error).message));
   await dbPlatform.deleteFrom('locations' as any).where('tenant_id', '=', a.tenantId).execute().catch(() => {});
   await dbPlatform.deleteFrom('customers').where('tenant_id', '=', a.tenantId).execute().catch(() => {});
+  await dbPlatform.deleteFrom('tenant_addons').where('tenant_id', '=', a.tenantId).execute(); // a workspace that can't be deleted mustn't be billed
   await a.cleanup().catch(e => console.log('cleanup (tenant):', (e as Error).message, a.tenantId));
 }, 180000);
 

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
-import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
+import { createTestTenant, registerGulaxBusiness, getApp, authHeaders, type TestTenant } from './helpers.js';
 
 // Brief §7: financing marketplace from comparison through ownership release, across separate
 // dealer and lender workspaces. Disposable tenants, "FIXTURE" records, no real money.
@@ -25,6 +25,7 @@ async function ledger(t: TestTenant, loanId: string) {
 beforeAll(async () => {
   [dealer, lenderA, lenderB, outsider] = await Promise.all([createTestTenant(), createTestTenant(), createTestTenant(), createTestTenant()]);
   platform = await createTestTenant('SUPER_ADMIN');
+  await registerGulaxBusiness(dealer.tenantId, 'dealer');
   for (const t of [dealer, lenderA, lenderB, outsider]) await withTenant(t.tenantId, async trx => {
     await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
@@ -75,6 +76,7 @@ it('lenders appear only once the platform has verified them, and publish version
 it('the dealer compares lenders; only an authorised dealer can apply', async () => {
   const q = `${M}/market?asset_class=car&cash_price=40000000&deposit=10000000&term_months=36&currency=TZS`;
   let m = (await call('GET', q)).json();
+  m.options = m.options.filter((o: any) => [productA, productB].includes(o.product_id));   // other lenders may be on the market too
   expect(m.options).toHaveLength(2);
   expect(m.options.every((o: any) => !o.eligible && o.not_eligible_because.some((r: string) => /authorised dealer/.test(r)))).toBe(true);
   for (const t of [lenderA, lenderB]) expect((await call('POST', `${M}/dealers`, { dealer_workspace: await slugOf(dealer), currency: 'TZS', max_amount: 60000000 }, t)).statusCode).toBe(201);

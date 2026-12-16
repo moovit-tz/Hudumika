@@ -11,6 +11,7 @@ import { createPortal } from "react-dom"
 import Link from "next/link"
 import { Car, Droplets, Link2, Unlink, ParkingSquare, Clock, Receipt, X, CalendarDays, ExternalLink } from "lucide-react"
 import { useCurrency } from "@/lib/currency-context"
+import { useModules } from "@/lib/module-context"
 import "./job-yard.css"
 
 type Wash = { id: string; service: string; status: string; price: string; currency: string; invoice_id: string | null; starts: string; ends: string; prepaid: boolean }
@@ -54,6 +55,8 @@ export function JobYard({
   if (jobId) qs.set("jobId", jobId)
   const yardHref = `/dashboard/yard${qs.toString() ? `?${qs.toString()}` : ""}`
   const { format } = useCurrency()
+  // Booking needs the Wash Bays add-on; washes already on the visit still show and bill.
+  const { wash: washOn } = useModules()
   const [info, setInfo] = useState<YardInfo | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -75,7 +78,7 @@ export function JobYard({
     }).catch(() => null)
     setBusy(false)
     if (!r?.ok) { onToast({ err: true, text: (await r?.json().catch(() => null))?.error ?? "Couldn't update the link." }); return }
-    onToast({ text: on ? `Visit ${info.visit.visit_number} linked: its parking and washes bill with this job.` : "Visit unlinked: it bills on its own." })
+    onToast({ text: on ? `Visit ${info.visit.visit_number} linked: its parking${washOn ? " and washes" : ""} bill${washOn ? "" : "s"} with this job.` : "Visit unlinked: it bills on its own." })
     await load()
   }
 
@@ -86,7 +89,7 @@ export function JobYard({
     <div className="jyd-empty">
       <span className="jyd-empty-ic"><ParkingSquare size={26} /></span>
       <strong>This vehicle isn&apos;t in the yard</strong>
-      <span>Place it from the yard board and pick this job card there: its parking and washes then bill with the job.</span>
+      <span>Place it from the yard board and pick this job card there: its parking{washOn ? " and washes then bill" : " then bills"} with the job.</span>
       <Link href={yardHref} className="g-btn g-btn-outline g-btn-sm"><ExternalLink size={13} /> Open the yard</Link>
     </div>
   )
@@ -113,7 +116,7 @@ export function JobYard({
           {!billed && open && !closed && (info.linked
             ? <button type="button" className="g-btn g-btn-ghost g-btn-sm" disabled={busy} onClick={() => link(false)}><Unlink size={13} /> Unlink</button>
             : <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={busy} onClick={() => link(true)}><Link2 size={13} /> Link to this job</button>)}
-          {open && !billed && <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setWashOpen(true)}><Droplets size={13} /> Book a wash</button>}
+          {washOn && open && !billed && <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setWashOpen(true)}><Droplets size={13} /> Book a wash</button>}
           <Link href={`${yardHref}${yardHref.includes("?") ? "&" : "?"}branch=${v.branch_id}`} className="g-btn g-btn-ghost g-btn-sm"><ExternalLink size={13} /> View bay</Link>
         </div>
       </div>
@@ -132,11 +135,11 @@ export function JobYard({
         <div className="jyd-tile is-key">
           <span><Receipt size={15} /> {billed ? "Billed" : "Adds to the job's invoice"}</span>
           <strong>{billed ? "Done" : format(info.linked ? info.due_now ?? 0 : 0)}</strong>
-          <small>{billed ? "On the job's invoice" : info.linked ? (invoiced ? "Job already invoiced: bill the visit from the yard" : "Parking to the moment you invoice, plus completed washes") : "Link the visit to include it"}</small>
+          <small>{billed ? "On the job's invoice" : info.linked ? (invoiced ? "Job already invoiced: bill the visit from the yard" : `Parking to the moment you invoice${washOn ? ", plus completed washes" : ""}`) : "Link the visit to include it"}</small>
         </div>
       </div>
 
-      <div className="jyd-washes">
+      {(washOn || washes.length > 0) && <div className="jyd-washes">
         <div className="jyd-washes-head"><Droplets size={14} /> Washes <span>{washes.length}</span></div>
         {washes.length === 0
           ? <p className="jyd-muted">No washes booked for this visit.</p>
@@ -147,7 +150,7 @@ export function JobYard({
               </li>))}
               {washes.length > 4 && <li className="jyd-more">+{washes.length - 4} more in the yard</li>}
             </ul>}
-      </div>
+      </div>}
 
       {washOpen && <BookWash visit={v} onClose={() => setWashOpen(false)} onBooked={async text => { setWashOpen(false); onToast({ text }); await load() }} />}
     </div>

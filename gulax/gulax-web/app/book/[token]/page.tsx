@@ -6,8 +6,8 @@ import { BookingPortal } from "./booking-portal"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
-  title: "Book Wash & Parking",
-  description: "Self-service vehicle wash and yard parking booking portal.",
+  title: "Book online",
+  description: "Book a wash or a parking space.",
   index: false,
 })
 
@@ -15,6 +15,8 @@ type BookingView = {
   branch: { id: string; name: string; address: string | null }
   company: { name: string; logo_url: string | null }
   label: string
+  /** Which kinds of booking this garage takes. */
+  takes: { wash: boolean; parking: boolean }
   services: Array<{ id: string; name: string; size_class: string; duration_minutes: number; price: string; currency: string }>
   lanes: Array<{ id: string; code: string; zone: string; space_type: string; size_class: string; occupied: boolean }>
   parking_spaces: Array<{ id: string; code: string; zone: string; space_type: string; size_class: string; occupied: boolean }>
@@ -41,7 +43,7 @@ export default async function PublicBookingPage({ params }: { params: Promise<{ 
     <div style={{ minHeight: "100vh", background: "var(--g-bg)" }}>
       <header className="g-header" style={{ marginLeft: 0, gap: 10 }}>
         <GulaxWordmark height={26} />
-        <span style={{ fontSize: 13, color: "var(--g-text-muted)" }}>Wash &amp; Yard Self-Booking</span>
+        <span style={{ fontSize: 13, color: "var(--g-text-muted)" }}>{!view ? "Online booking" : view.takes.wash && view.takes.parking ? "Book a wash or parking" : view.takes.wash ? "Book a wash" : "Book parking"}</span>
       </header>
       <main style={{ padding: "24px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 900, margin: "0 auto" }}>
         {!view ? (
@@ -60,6 +62,7 @@ export default async function PublicBookingPage({ params }: { params: Promise<{ 
             <BookingPortal
               token={token}
               branchName={view.branch.name}
+              takes={view.takes}
               services={view.services}
               lanes={view.lanes}
               parkingSpaces={view.parking_spaces}

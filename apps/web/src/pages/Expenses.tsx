@@ -14,6 +14,7 @@ import { showAlert } from '../lib/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
 import { SearchToolbar, SingleSelectFilter } from '../components/ui/filter-dropdown.js';
+import { isAppEnabled, useEnabledApps } from '../hooks/useEnabledApps.js';
 import { useFinanceConfiguration } from '../hooks/useFinanceConfiguration.js';
 import { Tip } from '../components/ui/tooltip.js';
 import { Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, DialogTitle } from '../components/ui/dialog.js';
@@ -372,10 +373,17 @@ export const Expenses: React.FC = () => {
 
   useEffect(() => {
     refresh(); fetchStats();
-    apiFetch('/v1/shipments').then((res: any) => setShipments(res?.data ?? res ?? [])).catch((err: unknown) => showAlert(err instanceof Error ? err.message : 'Could not load shipments.'));
     apiFetch('/v1/customers').then((res: any) => setCustomers(res.data ?? res ?? [])).catch((err: unknown) => showAlert(err instanceof Error ? err.message : 'Could not load customers.'));
     apiFetch('/v1/suppliers').then((res: any) => setSuppliers(Array.isArray(res) ? res : [])).catch((err: unknown) => showAlert(err instanceof Error ? err.message : 'Could not load suppliers.'));
   }, []);
+
+  // Only a workspace with ClearOS has shipments. Everyone else opened this page to an error popup.
+  const enabledApps = useEnabledApps();
+  const hasShipments = enabledApps !== null && isAppEnabled('clearos', enabledApps);
+  useEffect(() => {
+    if (!hasShipments) return;
+    apiFetch('/v1/shipments').then((res: any) => setShipments(res?.data ?? res ?? [])).catch((err: unknown) => showAlert(err instanceof Error ? err.message : 'Could not load shipments.'));
+  }, [hasShipments]);
 
   const [filterCat, setFilterCat] = useState('');
   const [search, setSearch] = useState('');

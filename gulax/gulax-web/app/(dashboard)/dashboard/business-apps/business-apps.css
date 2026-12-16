@@ -1,0 +1,34 @@
+/* One card: six doors into the other Hudumika apps, and a picture where there is room for one. */
+.bza { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 24%); align-items: center; gap: 20px; padding: 18px; }
+.bza-grid { align-self: stretch; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px; }
+.bza-tile { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px; border-radius: 16px; color: var(--g-text); text-decoration: none; background: color-mix(in srgb, var(--g-text) 4%, transparent); transition: background .15s; }
+a.bza-tile:hover { background: color-mix(in srgb, var(--g-brand) 12%, transparent); }
+a.bza-tile:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.bza-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.bza-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--g-brand-ink, #1a1204); background: var(--g-brand); }
+.is-closed .bza-ic { color: var(--g-text-muted); background: color-mix(in srgb, var(--g-text) 10%, transparent); }
+.bza-name { min-width: 0; display: grid; gap: 2px; }
+.bza-name strong { font-size: 16px; }
+.bza-name span, .bza-fig span, .bza-why { font-size: 12.5px; line-height: 1.35; color: var(--g-text-muted); }
+.bza-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.bza-fig { min-width: 0; display: grid; gap: 1px; }
+.bza-fig b { font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.bza-go { flex: none; color: var(--g-text-muted); }
+.bza-why { display: inline-flex; align-items: center; gap: 6px; }
+.bza-art { width: 100%; height: auto; object-fit: contain; }
+
+@media (max-width: 900px) {
+  .bza { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .bza-art { display: none; }
+}
+@media (max-width: 560px) {
+  .bza { padding: 10px; }
+  .bza-grid { gap: 8px; }
+  .bza-tile { padding: 11px; gap: 6px; }
+  .bza-ic { width: 30px; height: 30px; border-radius: 9px; }
+  .bza-top { gap: 8px; align-items: center; }
+  .bza-name strong { font-size: 14px; }
+  .bza-name span, .bza-go { display: none; }
+  .bza-fig b { font-size: 16px; }
+  .bza-fig span, .bza-why { font-size: 11.5px; }
+}

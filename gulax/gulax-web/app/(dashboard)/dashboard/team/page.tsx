@@ -20,7 +20,9 @@ export default async function TeamPage() {
   ])
 
   const portalBase = hudumikaWebUrl()
-  const hudumikaTeamUrl = portalBase ? `${portalBase}/workspace/team` : ""
+  const hudumikaTeamUrl = portalBase
+    ? `${portalBase}/nexushr/employees`
+    : ""
 
   return (
     <TeamClient

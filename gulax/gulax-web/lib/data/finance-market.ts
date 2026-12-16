@@ -30,7 +30,7 @@ export type Agreement = {
   disbursement_reference: string | null; dealer_received_at: string | null; handed_over_at: string | null; released_at: string | null; lender_loan_id: string | null
 }
 export type AppDetail = {
-  application: { customer_id: string; vehicle_identifier: string | null; monthly_income: number | null; employment: string | null; applicant_id_number: string | null; guarantor_name: string | null; guarantor_phone: string | null; consent_given_at: string | null; consent_text_version: string | null; asset_class: string; requested_term_months: number; vehicle_description: string; applicant_name: string; id: string; application_number: string; status: string; currency: string; cash_price: number; deposit: number; requested_amount: number }
+  application: { applicant_type?: string; sales_summary_id?: string | null; customer_id: string; vehicle_identifier: string | null; monthly_income: number | null; employment: string | null; applicant_id_number: string | null; guarantor_name: string | null; guarantor_phone: string | null; consent_given_at: string | null; consent_text_version: string | null; asset_class: string; requested_term_months: number; vehicle_description: string; applicant_name: string; id: string; application_number: string; status: string; currency: string; cash_price: number; deposit: number; requested_amount: number }
   viewer: "dealer" | "lender"; shares: Share[]; offers: Offer[]; agreement: Agreement | null
   documents: { id: string; kind: string; file_name: string; file_ref: string; created_at: string }[]
   events: { kind: string; detail: Record<string, unknown>; next_actor: string | null; actor_tenant_id: string; created_at: string }[]

@@ -160,14 +160,14 @@ export function RespondToLender({ shareId }: { shareId: string }) {
 
 // ── Offers (both sides) ─────────────────────────────────────────────────────
 
-export function OfferButtons({ offer, viewer, total }: { offer: { id: string; kind: string }; viewer: "dealer" | "lender"; total: string }) {
+export function OfferButtons({ offer, viewer, total, own }: { own: boolean; offer: { id: string; kind: string }; viewer: "dealer" | "lender"; total: string }) {
   const key = useRef(crypto.randomUUID())
   if (viewer === "lender") return <Action label="Withdraw offer" icon={<X size={15} />} variant="ghost" submitLabel="Withdraw" run={() => fm("POST", `offers/${offer.id}/withdraw`, {})} />
   if (offer.kind !== "approved") return <p className="g-td-sm" style={{ margin: 0 }}>Indicative only: the lender must approve before it can be accepted.</p>
   return (
-    <Action label="Accept this offer" icon={<Check size={15} />} variant="primary" submitLabel="Accept on the customer's behalf"
+    <Action label="Accept this offer" icon={<Check size={15} />} variant="primary" submitLabel={own ? "Accept the loan" : "Accept on the customer's behalf"}
       run={() => fm("POST", `offers/${offer.id}/accept`, { customer_confirmed: true, request_key: key.current })}>
-      <p style={{ margin: 0 }}>The customer agrees to repay <strong>{total}</strong> on these terms. Every other lender&apos;s offer lapses.</p>
+      <p style={{ margin: 0 }}>{own ? "You agree" : "The customer agrees"} to repay <strong>{total}</strong> on these terms. Every other lender&apos;s offer lapses.</p>
     </Action>
   )
 }

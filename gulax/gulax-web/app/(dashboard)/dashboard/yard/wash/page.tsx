@@ -1,35 +1,45 @@
-import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { redirect } from "next/navigation"
 import { Header } from "@/components/layout/header"
+import { addonsOn } from "@/components/yard-addon/addon-gate"
+import { auth } from "@/lib/auth"
+import { can } from "@/lib/permissions"
 import { listBranches } from "@/lib/data/branches"
-import { getWashServices, getVisit } from "@/lib/data/yard"
-import { WashBooking } from "./wash-booking"
+import { getSpaces, getVisit, getWashServices } from "@/lib/data/yard"
+import { WashDay } from "./wash-day"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
-  title: "Book a wash",
-  description: "Book a wash management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  title: "Wash Bays",
+  description: "The day's washes: book, start, finish and bill each one.",
   index: false,
 })
 
-export default async function WashPage({ searchParams }: { searchParams: Promise<{ branch?: string; visit?: string; reg?: string }> }) {
+export default async function WashPage({ searchParams }: { searchParams: Promise<{ branch?: string; visit?: string }> }) {
+  const on = await addonsOn()
+  if (!on.wash) return null // the layout offers to turn it on
   const sp = await searchParams
+  const session = await auth()
   const branches = await listBranches()
   const branch = branches.find(b => b.id === sp.branch) ?? branches[0]
-  const services = branch ? await getWashServices(branch.id) : []
-  const visit = sp.visit && /^[0-9a-f-]{36}$/i.test(sp.visit) ? await getVisit(sp.visit).catch(() => null) : null
+  if (!branch) redirect("/dashboard/settings/locations")
+  const [services, spaces, visit] = await Promise.all([
+    getWashServices(branch.id),
+    getSpaces(branch.id),
+    on.yard && sp.visit && /^[0-9a-f-]{36}$/i.test(sp.visit) ? getVisit(sp.visit).catch(() => null) : null,
+  ])
   return (
     <>
-      <Header title="Book a wash" />
-      <main className="g-main">
-        <div className="jc-page-head"><div className="jc-page-head-inner"><div>
-          <Link href={`/dashboard/yard${branch ? `?branch=${branch.id}` : ""}`} className="g-btn g-btn-ghost g-btn-sm" style={{ marginBottom: 10 }}><ArrowLeft size={15} /> Yard</Link>
-          <h2 className="jc-page-title">Book a wash</h2>
-          <p className="jc-page-sub">{visit ? `For visit ${visit.visit.visit_number} (${visit.visit.registration}); it is billed with the visit.` : "A stand-alone wash is billed on its own when it is finished."}</p>
-        </div></div></div>
-        {!branch ? <p>Add a branch first.</p> : services.length === 0
-          ? <div className="g-card g-empty"><div className="g-empty-title">No wash services yet</div><p className="g-empty-desc">A manager adds wash services and lanes in Yard ▸ Setup.</p></div>
-          : <WashBooking branchId={branch.id} services={services} visit={visit ? { id: visit.visit.id, registration: visit.visit.registration, customer_id: visit.customer?.id ?? null, customer_name: visit.customer?.name ?? null } : null} defaultReg={sp.reg ?? ""} />}
+      <Header title="Wash Bays" />
+      <main className="g-main ysu-main">
+        <WashDay
+          key={branch.id}
+          branchId={branch.id}
+          branches={branches.map(b => ({ id: b.id, name: b.name }))}
+          services={services}
+          lanes={spaces.filter(s => s.space_type === "wash_lane").map(s => ({ id: s.id, code: s.code, closed: !s.active || !!s.blocked_reason }))}
+          isManager={!!session && can(session.user.role, "manage:settings")}
+          visit={visit ? { id: visit.visit.id, number: visit.visit.visit_number, registration: visit.visit.registration, customer: visit.customer ? { id: visit.customer.id, name: visit.customer.name } : null } : null}
+        />
       </main>
     </>
   )

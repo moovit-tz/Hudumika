@@ -32,7 +32,7 @@ export function WorkspaceSwitcher({ compact = false, onSelect }: { compact?: boo
     insurance: { Icon: Shield, color: "purple" }, anga: { Icon: Plane, color: "cyan" }, admin: { Icon: ShieldCheck, color: "slate" },
   }
   const workspaces: Workspace[] = visibleAreas(modules, role).map(id => ({
-    id, label: t(`ws.${id}`), ...STYLE[id], href: workspaceHref(id, role),
+    id, label: t(`ws.${id}`), ...STYLE[id], href: workspaceHref(id, role, modules.business),
   }))
   const context = workspaceFor(path, modules, role)
   const currentId = context === "anga" ? "gms" : context

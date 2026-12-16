@@ -115,7 +115,7 @@ export function DesignationsPage() {
   );
 }
 
-type PayRun = { created_by?: string | null; calculated_by?: string | null; id: string; name: string; period_month: number; period_year: number; status: string; employee_count?: any; total_gross?: any; total_employee_deductions?: any; total_employer_cost?: any; total_remitted?: any; total_net?: any };
+type PayRun = { created_by?: string | null; calculated_by?: string | null; approved_by?: string | null; id: string; name: string; period_month: number; period_year: number; status: string; employee_count?: any; total_gross?: any; total_employee_deductions?: any; total_employer_cost?: any; total_remitted?: any; total_net?: any };
 type Payslip = { id: string; user_id: string; name: string; email?: string; basic_pay: any; gross_pay: any; taxable_pay: any; income_tax: any; employee_contributions: any; other_deductions: any; total_deductions: any; employer_contributions: any; net_pay: any; lines?: any };
 
 const RUN_STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
@@ -142,7 +142,7 @@ export function PayrollPage() {
   const canRun = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'FINANCE'].includes(user?.role ?? '');
   const [runs, setRuns] = useState<PayRun[]>([]);
   const [selId, setSelId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<{ run: PayRun; payslips: Payslip[]; totals: any } | null>(null);
+  const [detail, setDetail] = useState<{ run: PayRun; payslips: Payslip[]; totals: any; other_approvers?: string[] } | null>(null);
   const [busy, setBusy] = useState<'' | 'create' | 'calc' | 'approve' | 'distribute' | 'mark-paid' | 'delete'>('');
   const [search, setSearch] = useState('');
   const [showPay, setShowPay] = useState(false);
@@ -186,7 +186,7 @@ export function PayrollPage() {
     if (!run || busy) return;
     const period = `${MONTH_ABBR[run.period_month - 1]} ${run.period_year}`;
     const confirmations: Record<string, [string, string]> = {
-      approve: [`Approve the ${period} payroll? Once approved its figures are frozen and can no longer be recalculated.`, 'Approve'],
+      approve: [`${[run.created_by, run.calculated_by].includes(user?.id) ? 'You prepared this run yourself, so check the figures carefully. This is recorded as self-approved. ' : ''}Approve the ${period} payroll? Once approved its figures are frozen and can no longer be recalculated.`, 'Approve'],
       'mark-paid': [`Mark the ${period} payroll as paid? This posts wages, PAYE and statutory liabilities to the general ledger and cannot be undone.`, 'Mark as paid'],
       distribute: [`Email each employee their ${period} payslip?`, 'Send payslips'],
       delete: [`Delete the draft ${period} payroll run?`, 'Delete'],
@@ -246,17 +246,17 @@ export function PayrollPage() {
     return true;
   });
 
+  // A payslip has no status of its own: it stands where its run stands.
   const getStatusBadge = (st: string) => {
     switch (st?.toUpperCase()) {
       case 'PAID':
+        return { bg: 'var(--blue-l)', color: 'var(--blue)', label: 'Paid' };
       case 'APPROVED':
-      case 'COMPLETED':
-        return { bg: 'var(--blue-l)', color: 'var(--blue)', label: 'Completed' };
-      case 'REJECTED':
-      case 'REJECT':
-        return { bg: 'var(--red-l)', color: 'var(--red)', label: 'Reject' };
+        return { bg: 'var(--blue-l)', color: 'var(--blue)', label: 'Approved' };
+      case 'CANCELLED':
+        return { bg: 'var(--red-l)', color: 'var(--red)', label: 'Cancelled' };
       default:
-        return { bg: 'var(--gold-l)', color: 'var(--gold)', label: 'Pending' };
+        return { bg: 'var(--gold-l)', color: 'var(--gold)', label: 'Not approved' };
     }
   };
 
@@ -309,7 +309,7 @@ export function PayrollPage() {
   function downloadPayslipsCsv() {
     const header = ['Name', 'Email', 'Gross pay', 'Overtime', 'Net pay', 'Status'];
     const rows = filteredSlips.map(p => [
-      p.name, p.email || '', payNum(p.gross_pay), overtimePaid(p), payNum(p.net_pay), (p as any).status || 'PAID',
+      p.name, p.email || '', payNum(p.gross_pay), overtimePaid(p), payNum(p.net_pay), getStatusBadge(detail?.run?.status ?? '').label,
     ]);
     const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -357,6 +357,10 @@ export function PayrollPage() {
       {detail?.run && (() => {
         const run = detail.run;
         const st = String(run.status).toUpperCase();
+        // The person who prepared a run approves it only when nobody else can (the API enforces this).
+        const others = detail.other_approvers ?? [];
+        const mustWait = (run.created_by === user?.id || run.calculated_by === user?.id) && others.length > 0;
+        const selfApproved = !!run.approved_by && [run.created_by, run.calculated_by].includes(run.approved_by);
         const steps = ['DRAFT', 'CALCULATED', 'APPROVED', 'PAID'];
         const at = Math.max(0, steps.indexOf(st === 'PENDING_APPROVAL' ? 'CALCULATED' : st));
         const stepLabel: Record<string, string> = { DRAFT: 'Draft', CALCULATED: 'Calculated', APPROVED: 'Approved', PAID: 'Paid' };
@@ -384,6 +388,12 @@ export function PayrollPage() {
                 ))}
               </div>
             </div>
+            {canRun && (st === 'CALCULATED' || st === 'PENDING_APPROVAL') && mustWait && (
+              <div style={{ fontSize: 12.5, color: 'var(--ink2)' }}>You prepared this run, so someone else must approve it: {others.slice(0, 3).join(', ')}{others.length > 3 ? ` or ${others.length - 3} more` : ''}.</div>
+            )}
+            {(st === 'APPROVED' || st === 'PAID') && selfApproved && (
+              <div style={{ fontSize: 12.5, color: 'var(--ink2)' }}>Self-approved: the person who prepared this run also approved it.</div>
+            )}
             {canRun ? (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {st === 'DRAFT' && <>
@@ -391,7 +401,7 @@ export function PayrollPage() {
                   <Button variant="secondary" style={{ ...btn, color: 'var(--red)' }} disabled={!!busy} onClick={() => runAction('delete')}>Delete draft</Button>
                 </>}
                 {(st === 'CALCULATED' || st === 'PENDING_APPROVAL') && <>
-                  <Button style={btn} disabled={!!busy || run.created_by === user?.id || run.calculated_by === user?.id} title={run.created_by === user?.id || run.calculated_by === user?.id ? 'A different payroll administrator must approve this run' : undefined} onClick={() => runAction('approve')}>{busy === 'approve' ? 'Approving…' : 'Approve'}</Button>
+                  <Button style={btn} disabled={!!busy || mustWait} title={mustWait ? 'A different payroll administrator must approve this run' : undefined} onClick={() => runAction('approve')}>{busy === 'approve' ? 'Approving…' : 'Approve'}</Button>
                   <Button variant="secondary" style={btn} disabled={!!busy} onClick={() => runAction('calc')}>{busy === 'calc' ? 'Calculating…' : 'Recalculate'}</Button>
                 </>}
                 {st === 'APPROVED' && (
@@ -469,8 +479,8 @@ export function PayrollPage() {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               <div style={{ width: 62, height: 62, borderRadius: '50%', background: 'var(--white)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)' }}>{yearRuns.reduce((s, r) => s + payNum(r.employee_count), 0)}</span>
-                <span style={{ fontSize: 8, color: 'var(--ink3)' }}>Employees paid</span>
+                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)' }}>{payNum(yearRuns[yearRuns.length - 1]?.employee_count)}</span>
+                <span style={{ fontSize: 8, color: 'var(--ink3)' }}>Employees</span>
               </div>
             </div>
 
@@ -534,7 +544,7 @@ export function PayrollPage() {
                 </tr>
               ) : (
                 filteredSlips.map(p => {
-                  const st = getStatusBadge((p as any).status || 'PAID');
+                  const st = getStatusBadge(detail?.run?.status ?? '');
                   const ot = overtimePaid(p);
                   return (
                     <tr key={p.id} style={{ borderBottom: '1px solid var(--border)' }}>

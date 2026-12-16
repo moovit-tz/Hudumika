@@ -1,17 +1,18 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import { useSession, signOut } from "next-auth/react"
+import { useSession, signIn, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Search, Maximize, Minimize, Moon, Sun, Bell,
-  LogOut, User, Lock, Building2, ChevronDown,
+  LogOut, User, Users, Lock, Building2, ChevronDown,
   Check, CheckCheck, Trash2, X, ArrowUpRight, MoreHorizontal,
 } from "lucide-react"
 import { useI18n } from "@/lib/i18n"
 import { LANG_OPTIONS } from "@/lib/i18n-dict"
+import { useModules } from "@/lib/module-context"
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
@@ -44,6 +45,7 @@ type Props = { logoUrl?: string | null; companyName?: string | null }
 
 export function AppBar({ logoUrl, companyName }: Props) {
   const { data: session } = useSession()
+  const shop = (useModules().business ?? "garage") !== "garage"
   const path = usePathname()
   const { lang, setLang, t } = useI18n()
 
@@ -433,7 +435,7 @@ export function AppBar({ logoUrl, companyName }: Props) {
 
           <button type="button" className="vx-search-trigger" onClick={openSearch} aria-label="Search">
             <Search size={17} aria-hidden="true" />
-            <span>{t("search.placeholder")}</span>
+            <span>{t(shop ? "search.placeholderShop" : "search.placeholder")}</span>
             <kbd className="g-header-kbd">⌘K</kbd>
           </button>
         </div>
@@ -578,6 +580,12 @@ export function AppBar({ logoUrl, companyName }: Props) {
                     <Building2 size={15} /> {t("user.companySettings")}
                   </Link>
                   <div className="g-topbar-user-sep" />
+                  {/* Development only: opens Ondi's test account chooser. */}
+                  {process.env.NODE_ENV !== "production" && (
+                    <button type="button" className="g-topbar-user-item" role="menuitem" onClick={() => signIn("ondi", { callbackUrl: "/dashboard" }, { prompt: "login" })}>
+                      <Users size={15} /> Switch test account
+                    </button>
+                  )}
                   <button type="button" className="g-topbar-user-item g-topbar-user-signout" role="menuitem" onClick={() => signOut({ callbackUrl: "/login" })}>
                     <LogOut size={15} /> {t("user.signOut")}
                   </button>

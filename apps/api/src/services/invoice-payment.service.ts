@@ -1,3 +1,4 @@
+import { mirrorInvoicePayment } from './gulax-marketplace-books.service.js';
 import { sql, type Transaction } from 'kysely';
 import type { Database } from '../db/client.js';
 import { GLService } from './gl.service.js';
@@ -172,6 +173,7 @@ export async function recordInvoicePayment(
 
   await enqueueAccountingSync(trx, tenantId, 'INVOICE', invoiceId);
   await enqueueAccountingSync(trx, tenantId, 'INVOICE_PAYMENT', payment.id);
+  await mirrorInvoicePayment(trx, tenantId, invoiceId);
 
   return { outcome: 'recorded', received: totalPaid, status: newStatus, credit_issued: excessAmount, paymentId: payment.id, event };
 }

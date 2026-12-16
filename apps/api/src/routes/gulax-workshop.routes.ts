@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sql } from 'kysely';
-import { withTenant } from '../db/client.js';
-import { requireEntitlement } from '../middleware/entitlement.js';
+import { dbPlatform, withTenant } from '../db/client.js';
+import { addonBilledForToday, addonChargeToday, addonCurrenciesOf, addonPriceFor } from '../services/subscription-billing.service.js';
+import { hasActiveAddonGrant, requireEntitlement } from '../middleware/entitlement.js';
 import { requireRole } from '../middleware/rbac.js';
 import { defaultTaxCode } from '../services/tax-code.service.js';
 import { checkLocationLimit } from '../lib/plan-limits.js';
@@ -145,6 +146,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
   // ── Workspace settings ─────────────────────────────────────────────────
   server.get('/settings', async (request) => {
     const tenantId = request.user.tenant_id;
+    const [yard, wash] = await Promise.all([hasActiveAddonGrant(tenantId, 'gulax.yard'), hasActiveAddonGrant(tenantId, 'gulax.wash')]);
     const [row, taxCode] = await withTenant(tenantId, trx => Promise.all([
       trx.selectFrom('gulax_workspace_settings').select(['modules', 'prefs', 'branding', 'updated_at']).where('tenant_id', '=', tenantId).executeTakeFirst(),
       defaultTaxCode(trx, tenantId, 'SALES'),
@@ -152,7 +154,8 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     return {
       // The rate estimates and invoices apply (the workspace's default sales tax code), so quick quotes match them.
       sales_tax: taxCode ? { code: taxCode.code, rate: Number(taxCode.rate) } : null,
-      modules: { ...SETTINGS_DEFAULTS.modules, ...asObj(row?.modules) },
+      // yard and wash aren't stored switches: each is on while its paid add-on is (see /addons/:key).
+      modules: { ...SETTINGS_DEFAULTS.modules, ...asObj(row?.modules), yard, wash },
       prefs: { ...SETTINGS_DEFAULTS.prefs, ...asObj(row?.prefs) },
       branding: { ...SETTINGS_DEFAULTS.branding, ...asObj(row?.branding) },
       updated_at: row?.updated_at ?? null,
@@ -166,6 +169,7 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
       throw new HttpError(400, 'That accent is too dark for button text. Pick a lighter accent (contrast with dark ink must be at least 4.5:1).');
     }
     const tenantId = request.user.tenant_id;
+    const [yard, wash] = await Promise.all([hasActiveAddonGrant(tenantId, 'gulax.yard'), hasActiveAddonGrant(tenantId, 'gulax.wash')]);
     return withTenant(tenantId, async trx => {
       const cur = await trx.selectFrom('gulax_workspace_settings').select(['modules', 'prefs', 'branding'])
         .where('tenant_id', '=', tenantId).forUpdate().executeTakeFirst();
@@ -179,9 +183,41 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         .onConflict(oc => oc.column('tenant_id').doUpdateSet({ ...next, updated_by: request.user.sub, updated_at: sql`now()` }))
         .execute();
       return {
-        modules: { ...SETTINGS_DEFAULTS.modules, ...JSON.parse(next.modules) },
+        modules: { ...SETTINGS_DEFAULTS.modules, ...JSON.parse(next.modules), yard, wash },
         prefs: { ...SETTINGS_DEFAULTS.prefs, ...JSON.parse(next.prefs) },
         branding: { ...SETTINGS_DEFAULTS.branding, ...JSON.parse(next.branding) },
+      };
+    });
+  });
+
+  /**
+   * The Yard & Parking (yard) or Wash Bays (wash) add-on for this workspace: on or off, what it costs, what
+   * switching it on would charge today, and what is still open in it. Switching goes through /v1/addons/gulax-<key>.
+   */
+  server.get('/addons/:key', async (request) => {
+    const { key } = z.object({ key: z.enum(['yard', 'wash']) }).parse(request.params);
+    const tenantId = request.user.tenant_id;
+    const code = `gulax-${key}`;
+    const addon = await dbPlatform.selectFrom('package_addons').selectAll().where('code', '=', code).executeTakeFirst();
+    if (!addon) throw new HttpError(404, 'This add-on is not available');
+    return withTenant(tenantId, async trx => {
+      const [mine, currencies, tenant, billed, open] = await Promise.all([
+        trx.selectFrom('tenant_addons').select(['status', 'complimentary']).where('tenant_id', '=', tenantId).where('addon_code', '=', code).executeTakeFirst(),
+        addonCurrenciesOf(trx, tenantId),
+        trx.selectFrom('tenants').select('billing_cycle').where('id', '=', tenantId).executeTakeFirst(),
+        addonBilledForToday(trx, tenantId, addon.name),
+        key === 'yard'
+          ? sql<{ n: number }>`select count(*)::int as n from gulax_visits where tenant_id = ${tenantId} and status in ('on_site', 'ready_collection')`.execute(trx)
+          : sql<{ n: number }>`select count(*)::int as n from gulax_wash_bookings where tenant_id = ${tenantId} and status in ('booked', 'in_progress') and upper(slot) > now()`.execute(trx),
+      ]);
+      const price = addonPriceFor(addon, currencies);
+      return {
+        key, on: mine?.status === 'active' && addon.is_active, available: addon.is_active, free: mine?.status === 'active' && mine.complimentary,
+        monthly_price: price.monthly, annual_price: price.annual, currency: price.currency, billing_cycle: tenant?.billing_cycle ?? 'monthly',
+        charge_today: billed ? 0 : addonChargeToday(price), already_billed: billed,
+        /** Vehicles still in the yard, or washes still to do. */
+        open: open.rows[0].n,
+        can_manage: ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER'].includes(String(request.user.role)),
       };
     });
   });
@@ -439,6 +475,32 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     return { branch };
   });
 
+  /** What each branch works on. A branch with no rows works on everything the workspace does. */
+  server.get('/branches/industries', async (request) => {
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const rows = (await sql<{ location_id: string; industry_key: string }>`select location_id, industry_key from gulax_location_industries where tenant_id = ${tenantId}::uuid order by industry_key`.execute(trx)).rows;
+      const industries: Record<string, string[]> = {};
+      for (const r of rows) (industries[r.location_id] ??= []).push(r.industry_key);
+      return { industries };
+    });
+  });
+
+  server.put('/branches/:id/industries', { preHandler: requireRole('MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN') }, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const keys = [...new Set(z.object({ industries: z.array(z.string().trim().min(1).max(80)).max(60) }).parse(request.body).industries)];
+    const tenantId = request.user.tenant_id;
+    return withTenant(tenantId, async trx => {
+      const branch = await trx.selectFrom('locations').select('id').where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+      if (!branch) throw new HttpError(404, 'Branch not found');
+      const known = (await sql<{ industry_key: string }>`select industry_key from gulax_workspace_industries where tenant_id = ${tenantId}::uuid and is_enabled`.execute(trx)).rows.map(r => r.industry_key);
+      if (keys.some(k => !known.includes(k))) throw new HttpError(400, 'Turn that industry on for the business first');
+      await sql`delete from gulax_location_industries where tenant_id = ${tenantId}::uuid and location_id = ${id}::uuid`.execute(trx);
+      for (const k of keys) await sql`insert into gulax_location_industries (tenant_id, location_id, industry_key) values (${tenantId}::uuid, ${id}::uuid, ${k})`.execute(trx);
+      return { location_id: id, industries: keys };
+    });
+  });
+
   server.patch('/branches/:id', { preHandler: requireRole('MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN') }, async (request) => {
     const { id } = idParams.parse(request.params);
     const body = z.object({
@@ -495,11 +557,13 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
         work_inv as (
           select w.invoice_id from finance_industry_work w
           where w.tenant_id = ${tenantId} and w.industry = 'automotive' and w.invoice_id is not null
+          union
+          select o.invoice_id from gulax_store_orders o where o.tenant_id = ${tenantId} and o.invoice_id is not null and ${shopSale(tenantId, 'o.invoice_id')}
         ),
         rev as (
-          select (p.payment_date)::date as day, sum(p.amount)::float8 as revenue
+          select coalesce(p.payment_date, (p.created_at at time zone ${q.tz})::date) as day, sum(p.amount)::float8 as revenue
           from invoice_payments p join work_inv wi on wi.invoice_id = p.invoice_id
-          where p.tenant_id = ${tenantId} and p.payment_date >= (now() at time zone ${q.tz})::date - ${q.days}::int
+          where p.tenant_id = ${tenantId} and coalesce(p.payment_date, (p.created_at at time zone ${q.tz})::date) >= (now() at time zone ${q.tz})::date - ${q.days}::int
           group by 1
         ),
         done as (
@@ -1086,6 +1150,10 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
     }));
   }
 
+  /** A parts seller or dealer has no work orders: its counter and marketplace orders are its invoices. A garage's shop sales stay in the shop. */
+  const shopSale = (tenantId: string, invoiceId: string) => sql<boolean>`(exists (select 1 from gulax_business_profiles b where b.tenant_id = ${tenantId} and b.business_type in ('parts', 'dealer'))
+    and exists (select 1 from gulax_store_orders so where so.tenant_id = ${tenantId} and so.invoice_id = ${sql.ref(invoiceId)}))`;
+
   function workshopInvoices(trx: any, tenantId: string) {
     return trx.selectFrom('sales_invoices as i')
       .leftJoin('finance_industry_work as w', (join: any) => join.onRef('w.id', '=', 'i.industry_work_id').on('w.tenant_id', '=', tenantId))
@@ -1097,11 +1165,11 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
       .select([
         'i.id', 'i.invoice_number', 'i.status', 'i.currency', 'i.exchange_rate', 'i.received', 'i.bill_date', 'i.due_date',
         'i.notes', 'i.created_at', 'i.customer_id', 'i.tra_status', 'i.tra_rctvnum', 'i.tra_qr_url',
-        sql<string | null>`coalesce(w.reference, hc.contract_number)`.as('work_reference'), 'hc.id as hire_contract_id', 'j.id as job_card_id', 'v.id as vehicle_id', 'v.registration', 'v.make', 'v.model',
-        'c.name as customer_name', 'c.email as customer_email', 'c.phone as customer_phone',
+        sql<string | null>`coalesce(w.reference, hc.contract_number, (select so.order_number from gulax_store_orders so where so.tenant_id = ${tenantId} and so.invoice_id = i.id limit 1))`.as('work_reference'), 'hc.id as hire_contract_id', 'j.id as job_card_id', 'v.id as vehicle_id', 'v.registration', 'v.make', 'v.model',
+        sql<string | null>`coalesce(c.name, i.client_name)`.as('customer_name'), 'c.email as customer_email', 'c.phone as customer_phone',
       ])
       .where('i.tenant_id', '=', tenantId)
-      .where((eb: any) => eb.or([eb('w.industry', '=', 'automotive'), eb('hc.id', 'is not', null)]));
+      .where((eb: any) => eb.or([eb('w.industry', '=', 'automotive'), eb('hc.id', 'is not', null), shopSale(tenantId, 'i.id')]));
   }
 
   server.get('/invoices', async (request) => {

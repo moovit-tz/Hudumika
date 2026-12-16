@@ -1,7 +1,9 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
+import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { checkAppUsageLimit, isFreeCustomsCalculatorRoute } from '../lib/usage.js';
 import { isLicensedForApp } from '../lib/app-license.js';
+import { businessRouteRefusal } from '../services/gulax-business.service.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -85,6 +87,17 @@ export async function additionalProductGrant(tenantId: string, featureKey: strin
     .where('pf.feature_key', '=', featureKey)
     .executeTakeFirst();
   return !!grant;
+}
+
+/**
+ * Does a live Gulax bundle grant this feature? Only a workspace in the billing sandbox can hold one
+ * (migration 1047), and it grants the apps copied at activation, until the period paid for ends.
+ */
+export async function hasOfferGrant(tenantId: string, featureKey: string): Promise<boolean> {
+  const r = await sql`select 1 from gulax_tenant_offer_subscriptions s join gulax_offer_sandbox_workspaces w on w.tenant_id = s.tenant_id
+    where s.tenant_id = ${tenantId}::uuid and s.status in ('trial', 'active', 'grace') and (s.ends_at is null or s.ends_at > now())
+      and s.price_snapshot -> 'apps' @> to_jsonb(${featureKey}::text) limit 1`.execute(dbPlatform);
+  return r.rows.length > 0;
 }
 
 export async function hasActiveAddonGrant(tenantId: string, featureKey: string): Promise<boolean> {
@@ -178,7 +191,9 @@ async function checkEntitlement(
   const addonGrant = grant ? null : await hasActiveAddonGrant(user.tenant_id, featureKey);
   const productGrant = grant || addonGrant ? null : await additionalProductGrant(user.tenant_id, featureKey);
 
-  if (!grant && !addonGrant && !productGrant) {
+  const offerGrant = grant || addonGrant || productGrant ? null : await hasOfferGrant(user.tenant_id, featureKey);
+
+  if (!grant && !addonGrant && !productGrant && !offerGrant) {
     if (allowFreeCalculator && ['ADMIN', 'TENANT_ADMIN', 'MANAGER', 'SENIOR', 'JUNIOR', 'OFFICER'].includes(user.role)) {
       request.freeCalculatorAccess = true;
       return null;
@@ -261,7 +276,8 @@ export async function tenantHasEntitlement(tenantId: string, featureKey: string)
   if (grant) return true;
 
   if (await hasActiveAddonGrant(tenantId, featureKey)) return true;
-  return additionalProductGrant(tenantId, featureKey);
+  if (await additionalProductGrant(tenantId, featureKey)) return true;
+  return hasOfferGrant(tenantId, featureKey);
 }
 
 export function requireEntitlement(featureKey: string, options?: { freeCalculatorRoutes: true }) {
@@ -273,6 +289,10 @@ export function requireEntitlement(featureKey: string, options?: { freeCalculato
       && isFreeCustomsCalculatorRoute(request.method, request.routeOptions.url ?? '');
     const failure = await checkEntitlement(request, featureKey, freeCalculator);
     if (failure) return reply.status(failure.status).send(failure.body);
+    if (featureKey === 'gulax' || featureKey.startsWith('gulax.')) {
+      const refusal = await businessRouteRefusal(request);
+      if (refusal) return reply.status(403).send({ error: refusal, code: 'WRONG_BUSINESS_TYPE' });
+    }
   };
 }
 

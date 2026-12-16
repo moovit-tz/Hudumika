@@ -1,3 +1,5 @@
+import type { Transaction } from 'kysely';
+import type { Database } from '../db/client.js';
 import { emitDomainEvent } from '../services/domain-events.service.js';
 import { sql } from 'kysely';
 import { PayrollSalaryError, salaryForPeriod } from '../services/payroll-salary.service.js';
@@ -19,6 +21,7 @@ import { z } from 'zod';
  */
 import type { FastifyInstance } from 'fastify';
 import { withTenant } from '../db/client.js';
+import { TZ_JURISDICTION, TZ_EFFECTIVE_FROM, loadTanzaniaPayrollRates } from '../services/payroll-statutory-tz.service.js';
 import { requireRole } from '../middleware/rbac.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { requireUuidParams } from '../middleware/uuid-params.js';
@@ -97,7 +100,7 @@ export async function payrollRoutes(fastify: FastifyInstance) {
   fastify.get('/policy', { preHandler: requireRole(...PAYROLL_ROLES) }, async req => withTenant(req.user.tenant_id, async trx => {
     const row = await trx.selectFrom('tenant_settings').select('settings').where('tenant_id', '=', req.user.tenant_id).executeTakeFirst();
     const settings = typeof row?.settings === 'string' ? JSON.parse(row.settings) : row?.settings || {};
-    return { salary_basis: settings['payroll-policy']?.salary_basis || 'calendar_days', time_policy: readHrTimePolicy(settings), separate_approver_required: true, currency: 'TZS', supported_pay_frequencies: ['MONTHLY','ANNUAL'] };
+    return { salary_basis: settings['payroll-policy']?.salary_basis || 'calendar_days', time_policy: readHrTimePolicy(settings), separate_approver_required: 'when_available', currency: 'TZS', supported_pay_frequencies: ['MONTHLY','ANNUAL'] };
   }));
   fastify.patch('/policy', { preHandler: requireRole('SUPER_ADMIN','ADMIN','TENANT_ADMIN') }, async (req, reply) => {
     const body = z.object({ salary_basis: z.enum(['calendar_days','period_end']).optional(), time_policy: z.object({
@@ -112,7 +115,7 @@ export async function payrollRoutes(fastify: FastifyInstance) {
       const timePolicy = body.time_policy
         ? hrTimePolicySchema.parse({ version: previousTimePolicy.version + 1, ...body.time_policy })
         : previousTimePolicy;
-      const payrollPolicy = { ...(settings['payroll-policy'] || {}), ...(body.salary_basis ? { salary_basis: body.salary_basis } : {}), separate_approver_required: true };
+      const payrollPolicy = { ...(settings['payroll-policy'] || {}), ...(body.salary_basis ? { salary_basis: body.salary_basis } : {}), separate_approver_required: 'when_available' };
       const updatedSettings = { ...settings, 'payroll-policy': payrollPolicy, 'hr-time-policy': timePolicy };
       await trx.insertInto('tenant_settings').values({ tenant_id: req.user.tenant_id, settings: JSON.stringify(updatedSettings) })
         .onConflict(oc => oc.column('tenant_id').doUpdateSet({settings: JSON.stringify(updatedSettings)})).execute();
@@ -147,6 +150,19 @@ export async function payrollRoutes(fastify: FastifyInstance) {
         // arrays that read as "nothing is owed".
         configured: resident.length > 0 && schemes.length > 0,
       };
+    });
+  });
+
+  // Until this, rates reached a workspace only through a script run by hand, so an owner setting up
+  // payroll was told to seed them and had no way to.
+  fastify.post('/settings/load-rates', { preHandler: requireRole('SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN') }, async (req) => {
+    const user = req.user;
+    z.object({ jurisdiction: z.literal(TZ_JURISDICTION).default(TZ_JURISDICTION) }).parse(req.body ?? {});
+    return withTenant(user.tenant_id, async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`payroll-rates:${user.tenant_id}`}, 0))`.execute(trx);
+      const added = await loadTanzaniaPayrollRates(trx, user.tenant_id);
+      if (added) await trx.insertInto('hr_activity_log').values({ tenant_id: user.tenant_id, user_id: user.sub, module: 'Payroll', action: `Loaded Tanzania statutory rates in force from ${TZ_EFFECTIVE_FROM}` }).execute();
+      return { added, effective_from: TZ_EFFECTIVE_FROM };
     });
   });
 
@@ -266,6 +282,13 @@ export async function payrollRoutes(fastify: FastifyInstance) {
     });
   });
 
+  /** Who besides the people who prepared this run may approve it. Nobody means they may approve it themselves. */
+  const otherApprovers = (trx: Transaction<Database>, tenantId: string, run: { created_by: string | null; calculated_by: string | null }) =>
+    trx.selectFrom('users').select(['id', 'name']).where('tenant_id', '=', tenantId).where('active', '=', true)
+      .where('role', 'in', ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'OWNER', 'FINANCE'] as any[])
+      .where('id', 'not in', [run.created_by, run.calculated_by].filter((x): x is string => !!x).concat('00000000-0000-0000-0000-000000000000'))
+      .orderBy('name').execute();
+
   // ── Runs ────────────────────────────────────────────────────────────────
 
   fastify.get('/runs', { preHandler: requireRole(...PAYROLL_ROLES) }, async (req) => {
@@ -360,7 +383,7 @@ export async function payrollRoutes(fastify: FastifyInstance) {
       // like a successful payroll and be entirely wrong.
       if (bandsResident.length === 0) {
         return reply.status(409).send({
-          error: `No income tax bands are configured for ${run.jurisdiction} as at ${onDate}. Seed the statutory rates before running payroll.`,
+          error: `No income tax bands are configured for ${run.jurisdiction} as at ${onDate}. An admin can add them in Payroll ▸ Statutory rates.`,
         });
       }
 
@@ -368,7 +391,9 @@ export async function payrollRoutes(fastify: FastifyInstance) {
 
       const staff = await trx.selectFrom('users')
         .select(['id', 'name', 'email', 'basic_salary', 'pay_currency', 'tax_residency'])
-        .where('tenant_id', '=', user.tenant_id).where('active', '=', true).where('role', '!=', 'CUSTOMER')
+        .where('tenant_id', '=', user.tenant_id).where('active', '=', true)
+        // A customer, and the person who looks after a customer's fleet in Gulax, aren't on the payroll.
+        .where('role', 'not in', ['CUSTOMER', 'FLEET_REP'] as any)
         .orderBy('name').forUpdate().execute();
 
       const histories = staff.length ? await trx.selectFrom('hr_compensations').selectAll()
@@ -541,6 +566,7 @@ export async function payrollRoutes(fastify: FastifyInstance) {
       return {
         run,
         payslips,
+        other_approvers: (await otherApprovers(trx, user.tenant_id, run)).map(u => u.name),
         // Spelled out because a single "employer contributions" figure that
         // includes income tax overstates the cost of employing people by the
         // whole tax bill. These three are different questions.
@@ -569,7 +595,11 @@ export async function payrollRoutes(fastify: FastifyInstance) {
         return reply.status(409).send({ error: `A ${run.status.toLowerCase()} run has no figures to approve — calculate it first` });
       }
       if (!run.calculated_by) return reply.status(409).send({error:'Recalculate this older run to record its calculator before approval.'});
-      if (run.created_by === user.sub || run.calculated_by === user.sub) return reply.status(403).send({ error: 'A different authorised approver must approve this run.', code: 'PAYROLL_SEPARATE_APPROVER_REQUIRED' });
+      // Someone else approves whenever someone else can. A person running the business alone may approve their own run.
+      const selfApproved = run.created_by === user.sub || run.calculated_by === user.sub;
+      if (selfApproved && (await otherApprovers(trx, user.tenant_id, run)).length) {
+        return reply.status(403).send({ error: 'A different authorised approver must approve this run.', code: 'PAYROLL_SEPARATE_APPROVER_REQUIRED' });
+      }
       const count = await trx.selectFrom('payroll_payslips').select(trx.fn.countAll().as('n'))
         .where('run_id', '=', id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
       if (Number(count?.n ?? 0) === 0) {
@@ -580,9 +610,10 @@ export async function payrollRoutes(fastify: FastifyInstance) {
         status: 'APPROVED', approved_by: user.sub, approved_at: new Date(), updated_at: new Date(),
       } as any).where('id', '=', id).where('tenant_id', '=', user.tenant_id)
         .returningAll().executeTakeFirstOrThrow();
+      if (selfApproved) await trx.insertInto('hr_activity_log').values({ tenant_id: user.tenant_id, user_id: user.sub, module: 'Payroll', action: `Approved ${run.name}, which they also prepared (nobody else could approve it)` }).execute();
       await emitDomainEvent(trx, user.tenant_id, {
         type: 'payroll.run_approved', sourceApp: 'nexushr', entityType: 'payroll_run', entityId: id, actorId: user.sub,
-        payload: { amount: Number(approvedRun.total_gross ?? 0), total: Number(approvedRun.total_net ?? 0), count: Number(count?.n ?? 0) },
+        payload: { amount: Number(approvedRun.total_gross ?? 0), total: Number(approvedRun.total_net ?? 0), count: Number(count?.n ?? 0), self_approved: selfApproved },
       }).catch(err => console.error('[Payroll] approved emit failed:', err?.message));
       return approvedRun;
     });

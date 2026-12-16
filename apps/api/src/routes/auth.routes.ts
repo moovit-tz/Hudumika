@@ -1,6 +1,7 @@
 import { loginEmail } from '../lib/login-email.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { sql } from 'kysely';
 import { issueTokens, issueTwoFaSetupToken, durationSeconds } from '../services/token.service.js';
 import crypto from 'crypto';
 import { withTenant, dbPlatform } from '../db/client.js';
@@ -877,8 +878,11 @@ export async function authRoutes(fastify: FastifyInstance) {
       .selectFrom('users')
       .selectAll()
       .where('tenant_id', '=', tenant_id)
-      .where('role', '=', 'TENANT_ADMIN')
+      // A Gulax workspace's top user is an OWNER; an admin is still preferred where there is one.
+      .where('role', 'in', ['TENANT_ADMIN', 'OWNER'] as any)
       .where('active', '=', true)
+      .orderBy(sql`role = 'TENANT_ADMIN'`, 'desc')
+      .orderBy('created_at')
       .executeTakeFirst();
 
     if (!target) {

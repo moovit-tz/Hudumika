@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { readSessionToken } from "@/lib/hudumika/session-token"
+import { businessCanOpen, businessHome } from "@/lib/business"
+import { isPortalRole, PORTAL_HOME, portalCanOpen } from "@/lib/workspaces"
 
 /**
  * The single place the Ondi token is refreshed (lib/auth.ts's jwt callback
@@ -25,6 +27,12 @@ export default auth(async (req) => {
   const before = await readSessionToken(req.headers)
   if (before?.expiresAt && req.auth.expiresAt && before.expiresAt !== req.auth.expiresAt) {
     return NextResponse.redirect(req.nextUrl, 307)
+  }
+  // A shop can't open a lender's or insurer's desk, and the other way round. Platform support may look at either.
+  const { business, role } = req.auth.user
+  if (isPortalRole(role) && req.nextUrl.pathname.startsWith("/dashboard") && !portalCanOpen(req.nextUrl.pathname)) return NextResponse.redirect(new URL(PORTAL_HOME, req.nextUrl.origin))
+  if (business && role !== "super_admin" && req.nextUrl.pathname.startsWith("/dashboard") && !businessCanOpen(business, req.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL(businessHome(business), req.nextUrl.origin))
   }
 })
 

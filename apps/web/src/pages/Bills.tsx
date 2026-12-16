@@ -116,6 +116,7 @@ const CAT_CFG: Record<BillCat, { label: string; color: string }> = {
   INSURANCE:    { label: 'Insurance',      color: 'var(--purple)' },
   PROFESSIONAL: { label: 'Professional',   color: 'var(--teal)'   },
   UTILITIES:    { label: 'Utilities',      color: 'var(--ink2)'   },
+  STOCK:        { label: 'Stock received', color: 'var(--ink2)'   },
   OTHER:        { label: 'Other',          color: 'var(--ink3)'   },
 };
 

@@ -13,6 +13,7 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hou
 export function BookingPortal({
   token,
   branchName,
+  takes,
   services,
   lanes,
   parkingSpaces,
@@ -20,12 +21,13 @@ export function BookingPortal({
 }: {
   token: string
   branchName: string
+  takes: { wash: boolean; parking: boolean }
   services: Service[]
   lanes: Space[]
   parkingSpaces: Space[]
   tariff: Tariff
 }) {
-  const [mode, setMode] = useState<"wash" | "parking">("wash")
+  const [mode, setMode] = useState<"wash" | "parking">(takes.wash ? "wash" : "parking")
   const [svcId, setSvcId] = useState(services[0]?.id ?? "")
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [slots, setSlots] = useState<Slot[]>([])
@@ -155,7 +157,7 @@ export function BookingPortal({
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <div className="g-card" style={{ padding: 8, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+      {takes.wash && takes.parking && <div className="g-card" style={{ padding: 8, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
         <button
           type="button"
           className={`g-btn ${mode === "wash" ? "g-btn-primary" : "g-btn-ghost"}`}
@@ -170,7 +172,7 @@ export function BookingPortal({
         >
           <Car size={15} /> Yard Parking
         </button>
-      </div>
+      </div>}
 
       {error && (
         <div className="g-alert" role="alert" style={{ background: "var(--st-red-bg)", color: "var(--st-red)" }}>

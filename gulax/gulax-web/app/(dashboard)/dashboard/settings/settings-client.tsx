@@ -20,6 +20,8 @@ import { Glyph } from "@/components/ui/glyph"
 import { applyFont, applySkin, HEADING_FONT_OPTIONS, setDeviceFont, setDeviceSkin, type HeadingFont } from "@/lib/skin"
 import { NumberInput } from "@/components/ui/number-input"
 import { SettingsArt } from "./settings-art"
+import { useModules } from "@/lib/module-context"
+import { AddonSwitch } from "@/components/yard-addon/yard-addon"
 import "./settings.css"
 
 type Company = {
@@ -263,6 +265,7 @@ function FaviconUpload({ currentUrl, onUploaded }: { currentUrl: string; onUploa
 
 export function SettingsClient({ company, meta: initialMeta, branding: initialBranding, hudumikaUrl, canEdit }: { company: Company; meta: Meta; branding: Branding; hudumikaUrl: string; canEdit: boolean }) {
   const router = useRouter()
+  const addonOn = useModules()
   const [active, setActive] = useState("company")
   // Deep link: /dashboard/settings?section=cameras (the GMS CCTV rail links here).
   useEffect(() => {
@@ -569,6 +572,25 @@ export function SettingsClient({ company, meta: initialMeta, branding: initialBr
                   </div>
                 )
               })}
+              {([
+                ["yard", "Yard & Parking", "CarFront", "Bay map, check-ins and parking charges.", "/dashboard/yard", "Open Yard"],
+                ["wash", "Wash Bays", "Droplets", "Wash lanes, bookings and prepaid packages.", "/dashboard/yard/wash", "Open Wash Bays"],
+              ] as const).map(([key, name, icon, desc, href, open]) => (
+                <div key={key} className={`stm-card${addonOn[key] ? " is-on" : ""}`}>
+                  <div className="stm-top">
+                    <span className="stm-ic"><Glyph name={icon} size={22} /></span>
+                    <div className="stm-text">
+                      <div className="stm-name">{name}</div>
+                      <div className="stm-desc">{desc} A paid add-on: you see the price before it changes.</div>
+                    </div>
+                    {canEdit && <AddonSwitch addon={key} on={addonOn[key]} />}
+                  </div>
+                  <div className="stm-foot">
+                    <span className="stm-state">{addonOn[key] ? "On" : "Off"}</span>
+                    {addonOn[key] && <a href={href} className="stm-link">{open} →</a>}
+                  </div>
+                </div>
+              ))}
               <div className="stm-card is-on">
                 <div className="stm-top">
                   <span className="stm-ic"><Glyph name="Layers" size={22} /></span>

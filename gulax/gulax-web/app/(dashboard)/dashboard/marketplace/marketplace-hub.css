@@ -1,0 +1,46 @@
+/* Marketplace hub. The card, tabs, tables and pager come from components/market/desk.css; only what is special here is below. */
+html .mkh-search:not(#\#) { width: min(260px, 40vw); height: 34px; margin: 0; }
+.mkh-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.mkh .mkh-card { height: 208px; }
+.mkh-thumb { flex-shrink: 0; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.mkh-meta { font-size: 12px; color: var(--g-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkh-acts { margin-top: auto; display: flex; align-items: center; gap: 6px; }
+.mkh-pill { display: inline-block; max-width: 100%; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; color: var(--g-text-muted); background: color-mix(in srgb, var(--g-text) 8%, transparent); }
+.mkh-pill.is-brand { color: var(--g-text); background: color-mix(in srgb, var(--g-brand) 20%, transparent); }
+
+.mkh-link { display: block; width: 100%; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mkh-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.mkh-link:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 3px; border-radius: 6px; }
+html .isx-table.mkh-table th.num:not(#\#) { text-align: right !important; }
+.isx-table.mkh-table .num { width: 130px; }
+.isx-table.mkh-table .isx-col-act { width: 150px; }
+.isx-table.mkh-orders th:first-child { width: auto; }
+.isx-table.mkh-orders th:nth-child(2) { width: 174px; }
+.isx-table.mkh-orders th:nth-child(3) { width: 118px; }
+.isx-table.mkh-orders th:nth-child(4) { width: 128px; }
+.isx-table.mkh-orders .num { width: 116px; }
+.isx-table.mkh-orders .isx-col-act { width: 142px; }
+
+.mkh-who { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mkh-who .isx-two strong { font-size: 16px; }
+.mkh-lines { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.mkh-lines > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 13.5px; color: var(--g-text); border-bottom: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); }
+.mkh-lines > div:last-child { border-bottom: 0; }
+.mkh-lines > div > .isx-two { flex: 1; }
+.mkh-lines b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mkh-lines .is-total { font-weight: 800; }
+html .mkh-qty:not(#\#) { width: 72px; height: 34px; margin: 0; text-align: center; }
+html .mkh-price:not(#\#) { width: 130px; height: 36px; margin: 0; }
+.mkh-count { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; align-items: center; gap: 10px; }
+.mkh-count.is-head { font-size: 11.5px; font-weight: 700; color: var(--g-text-muted); }
+html .mkh-count .g-input:not(#\#) { margin: 0; height: 38px; text-align: center; }
+.mkh-foot-acts { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+@media (max-width: 900px) { .mkh-table .mkh-wide { display: none; } }
+@media (max-width: 720px) {
+  .mkh-table th:nth-child(2), .mkh-table td:nth-child(2) { display: none; }
+  .isx-table.mkh-table .num, .isx-table.mkh-orders .num { width: 104px; white-space: normal; }
+  .isx-table.mkh-table .isx-col-act, .isx-table.mkh-orders .isx-col-act { width: 112px; }
+  .mkh-table th:first-child, .mkh-table td:first-child { width: auto; }
+}

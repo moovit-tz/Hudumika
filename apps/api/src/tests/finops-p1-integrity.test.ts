@@ -8,7 +8,7 @@ import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { withTenant, dbPlatform } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
-import { getApp, createTestTenant, authHeaders, type TestTenant } from './helpers.js';
+import { getApp, createTestTenant, authHeaders, sendTwiceTogether, type TestTenant } from './helpers.js';
 
 let tenant: TestTenant;
 let other: TestTenant;
@@ -694,9 +694,7 @@ describe('P1 #8: POS keyless duplicate guard', () => {
       headers: { ...authHeaders(tenant.token), 'idempotency-key': key },
       payload: { amount: 500, method: 'cash' },
     });
-    const [first, second] = await Promise.all([pay(), pay()]);
-    expect(first.statusCode, first.body).toBeLessThan(300);
-    expect(second.statusCode, second.body).toBeLessThan(300);
+    expect((await sendTwiceTogether(pay)).statusCode).toBeLessThan(300);
 
     const payments = await withTenant(tenant.tenantId, (trx) =>
       trx.selectFrom('invoice_payments')

@@ -59,6 +59,16 @@ export function PayrollSettingsModal({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<Record<string, Partial<Scheme>>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
 
+  const [loadingRates, setLoadingRates] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  async function loadRates() {
+    setLoadingRates(true);
+    try { await apiFetch('/v1/payroll/settings/load-rates', { method: 'POST', body: '{}' }); setReload(n => n + 1); }
+    catch (e: any) { showAlert(e?.message || 'Could not add the rates'); }
+    finally { setLoadingRates(false); }
+  }
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -86,7 +96,7 @@ export function PayrollSettingsModal({ onClose }: { onClose: () => void }) {
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [reload]);
 
   const value = <K extends keyof Scheme>(s: Scheme, k: K): Scheme[K] =>
     (draft[s.id]?.[k] ?? s[k]) as Scheme[K];
@@ -165,7 +175,7 @@ export function PayrollSettingsModal({ onClose }: { onClose: () => void }) {
             setPolicyError(''); try { const saved = await apiFetch('/v1/payroll/policy',{method:'PATCH',body:JSON.stringify({salary_basis:value})}); setSalaryBasis(saved.salary_basis); }
             catch(error) {setPolicyError(error instanceof Error ? error.message : 'Could not save payroll policy');}
           }}><SelectTrigger id="payroll-salary-basis"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="calendar_days">Prorate changes by calendar days</SelectItem><SelectItem value="period_end">Salary in force at period end</SelectItem></SelectContent></Select>
-          <p style={{fontSize:12,color:'var(--ink3)'}}>Approval requires a different authorised approver from the run creator and calculator. This payroll supports TZS monthly or annual compensation; unsupported currencies and pay cycles are blocked before calculation.</p>
+          <p style={{fontSize:12,color:'var(--ink3)'}}>Someone other than the person who prepared a run must approve it. If nobody else can, they may approve it themselves. This payroll supports TZS monthly or annual compensation; unsupported currencies and pay cycles are blocked before calculation.</p>
           {policyError && <Banner variant="error">{policyError}</Banner>}
         </section>}
         {!loading && <section style={{marginTop:18,padding:14,border:'1px solid var(--border)',borderRadius:'var(--r)',display:'grid',gap:12}}>
@@ -192,8 +202,11 @@ export function PayrollSettingsModal({ onClose }: { onClose: () => void }) {
         ) : !configured ? (
           <div style={{ marginTop: 16 }}>
             <Banner variant="warning">
-              This workspace has no statutory rates configured, so payroll can't compute PAYE or contributions. The {jurisdiction} statutory set is seeded from a migration — if it's missing, run <code>db:migrate</code> or seed it before the first payroll run.
+              Payroll needs the PAYE bands and the contribution rates before the first run. Add Tanzania's published rates, then check them here: you can change a contribution rate at any time.
             </Banner>
+            {canConfigure
+              ? <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><Button type="button" onClick={loadRates} disabled={loadingRates}>{loadingRates ? 'Adding…' : 'Add Tanzania rates'}</Button></div>
+              : <p style={{ fontSize: 12.5, color: 'var(--ink3)', marginTop: 12 }}>Ask a workspace admin to add them.</p>}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 22, marginTop: 16 }}>

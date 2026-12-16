@@ -2,13 +2,11 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import Link from "next/link"
-import {
-  Car, Users, Receipt, Plus, Wrench, Kanban, AlertTriangle, Clock,
-  Package, MapPin, ChevronDown, ChevronLeft, ChevronRight, Search,
-  Gauge, Fuel, Settings, Video, ArrowUpRight, ShieldAlert, Calendar,
-} from "lucide-react"
+import { Car, Plus, Wrench, AlertTriangle, Clock, Package, MapPin, ChevronDown, ChevronLeft, ChevronRight, Search, Gauge, Fuel, Settings, Video, ArrowUpRight, ShieldAlert, Calendar, Droplets, BarChart3 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { CctvRail } from "./_cctv-rail"
+import { useModules } from "@/lib/module-context"
+import { AddonButton, AddonSwitch } from "@/components/yard-addon/yard-addon"
 import "./gms-cockpit.css"
 
 type Location = { id: string; name: string; isDefault: boolean; address: string | null }
@@ -119,7 +117,7 @@ export function GmsDashboard({
   abos: AbosSummary
 }) {
   const [now, setNow] = useState(new Date())
-  const [viewMode, setViewMode] = useState<"cockpit" | "cctv">("cockpit")
+  const [viewMode, setViewMode] = useState<"cockpit" | "fleet" | "week" | "cctv">("cockpit")
   const [locations, setLocations] = useState<Location[]>([])
   const [activeLocId, setActiveLocId] = useState<string | null>(null)
   const [locOpen, setLocOpen] = useState(false)
@@ -162,7 +160,7 @@ export function GmsDashboard({
       window.removeEventListener("resize", measureFleet)
       window.removeEventListener("resize", measureQueue)
     }
-  }, [opsTab])
+  }, [opsTab, viewMode])
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000)
@@ -222,6 +220,7 @@ export function GmsDashboard({
   }
 
   const activeLoc = locations.find((l) => l.id === activeLocId)
+  const modules = useModules()
   const isAdmin = ["owner", "super_admin", "admin"].includes(role)
   const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
 
@@ -280,7 +279,7 @@ export function GmsDashboard({
   const utilizationSegs = Math.min(24, Math.round((inBay / totalVeh) * 24))
 
   return (
-    <main className={`gms-wrap gmsc-shell${viewMode === "cctv" ? " is-cctv" : ""}`}>
+    <main className={`gms-wrap gmsc-shell${viewMode === "cctv" ? " is-cctv" : ""}`} data-view={viewMode}>
       {/* ── Top Control & Navigation Bar ────────────────────────────────── */}
       <header className="gmsc-topbar">
         <div className="gmsc-top-left">
@@ -331,40 +330,26 @@ export function GmsDashboard({
           </span>
 
           <div className="gmsc-mode-pills" role="tablist" aria-label="Workshop view mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "cockpit"}
-              className={`gmsc-mode-btn${viewMode === "cockpit" ? " is-active" : ""}`}
-              onClick={() => setViewMode("cockpit")}
-            >
-              <Wrench size={14} /> Cockpit
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "cctv"}
-              className={`gmsc-mode-btn${viewMode === "cctv" ? " is-active" : ""}`}
-              onClick={() => setViewMode("cctv")}
-            >
-              <Video size={14} /> Live CCTV (3)
-            </button>
+            {/* Vehicles and This week are columns on a wide screen, so their tabs only show where the columns don't fit. */}
+            {([["fleet", "Vehicles", Car, " is-phone"], ["cockpit", "Workshop", Wrench, ""], ["week", "This week", BarChart3, " is-narrow"], ["cctv", "Cameras", Video, ""]] as const).map(([v, l, Icon, cls]) => (
+              <button key={v} type="button" role="tab" aria-selected={viewMode === v} className={`gmsc-mode-btn${cls}${viewMode === v ? " is-active" : ""}`} onClick={() => setViewMode(v)}>
+                <Icon size={14} /> {l}
+              </button>
+            ))}
           </div>
         </div>
 
         <div className="gmsc-top-right">
-          <Link href="/dashboard/jobcards" className="g-btn g-btn-outline g-btn-sm">
-            <Kanban size={14} /> Job cards
-          </Link>
-          <Link href="/dashboard/yard" className="g-btn g-btn-outline g-btn-sm">
-            <Car size={14} /> Yard &amp; Wash
-          </Link>
-          <Link href="/dashboard/customers" className="g-btn g-btn-outline g-btn-sm">
-            <Users size={14} /> Customers
-          </Link>
-          <Link href="/dashboard/invoices" className="g-btn g-btn-outline g-btn-sm">
-            <Receipt size={14} /> Invoices
-          </Link>
+          {([["yard", "/dashboard/yard", "Yard & Parking", Car], ["wash", "/dashboard/yard/wash", "Wash Bays", Droplets]] as const).map(([key, href, label, Icon]) => (modules[key] || isAdmin) && (
+            <span key={key} className="yad-pair">
+              {modules[key] ? (
+                <Link href={href} className="g-btn g-btn-outline g-btn-sm"><Icon size={14} /> {label}</Link>
+              ) : (
+                <AddonButton addon={key} className="g-btn g-btn-outline g-btn-sm"><Icon size={14} /> {label} <span className="yad-off-tag">Off</span></AddonButton>
+              )}
+              {isAdmin && <AddonSwitch addon={key} on={modules[key]} />}
+            </span>
+          ))}
           <Link href="/dashboard/jobcards/new" className="g-btn g-btn-primary g-btn-sm">
             <Plus size={14} /> New Job Card
           </Link>
@@ -444,7 +429,7 @@ export function GmsDashboard({
                       <button
                         type="button"
                         className="gmsc-vi-hit"
-                        onClick={() => { setSelectedVehicleId(v.id); setRecentPage(1) }}
+                        onClick={() => { setSelectedVehicleId(v.id); setRecentPage(1); setViewMode("cockpit") }}
                         aria-pressed={selected}
                         aria-label={`Select ${v.plate}`}
                       />
@@ -739,7 +724,7 @@ export function GmsDashboard({
 
               <div className="gmsc-fleet-head">
                 <h3 className="gmsc-panel-title">Bay utilization · {inBay}/{stats?.totalVehicles ?? vehicles.length}</h3>
-                <Link href="/dashboard/yard" className="gmsc-subhead-link">Yard &amp; Bays</Link>
+                {modules.yard && <Link href="/dashboard/yard" className="gmsc-subhead-link">Yard &amp; Parking</Link>}
               </div>
               <div className="gmsc-seg-bar" aria-hidden="true">
                 {Array.from({ length: 24 }, (_, idx) => (

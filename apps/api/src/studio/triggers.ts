@@ -416,8 +416,8 @@ export const TRIGGERS: TriggerDef[] = [
   {
     id: 'payroll.run_approved', kind: 'DOMAIN_EVENT', app: 'nexushr',
     label: 'Payroll run approved', description: 'A payroll run was approved for payment.',
-    entityType: 'payroll_run', payloadSchema: z.object({ amount: z.number(), total: z.number(), count: z.number() }).passthrough(),
-    samplePayload: { amount: 25000000, total: 19800000, count: 42 },
+    entityType: 'payroll_run', payloadSchema: z.object({ amount: z.number(), total: z.number(), count: z.number(), self_approved: z.boolean() }).passthrough(),
+    samplePayload: { amount: 25000000, total: 19800000, count: 42, self_approved: false },
   },
   {
     id: 'petti.withdrawal_approved', kind: 'DOMAIN_EVENT', app: 'petti',

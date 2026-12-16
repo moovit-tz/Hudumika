@@ -1,22 +1,27 @@
 import "./yard.css"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { MapPin } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { listBranches } from "@/lib/data/branches"
 import { getBoard, getSpaces, getTariffs, getWashServices } from "@/lib/data/yard"
+import { AddonGate, addonsOn } from "@/components/yard-addon/addon-gate"
 import { YardBoard } from "./yard-board"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
-  title: "Yard & wash",
-  description: "Yard & wash management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  title: "Yard & Parking",
+  description: "Yard bays, vehicles on site and parking charges.",
   index: false,
 })
 
 export default async function YardPage({ searchParams }: { searchParams: Promise<{ branch?: string; plate?: string; vehicleId?: string; jobId?: string }> }) {
   const { branch, plate, vehicleId, jobId } = await searchParams
+  const on = await addonsOn()
+  if (!on.yard && on.wash) redirect(`/dashboard/yard/wash${branch ? `?branch=${encodeURIComponent(branch)}` : ""}`)
+  if (!on.yard) return <AddonGate needs={["yard", "wash"]}>{null}</AddonGate>
   const session = await auth()
   const isManager = !!session && can(session.user.role, "manage:settings")
   const branches = await listBranches()
@@ -25,7 +30,7 @@ export default async function YardPage({ searchParams }: { searchParams: Promise
   if (!current) {
     return (
       <>
-        <Header title="Yard & wash" />
+        <Header title="Yard & Parking" />
         <main className="g-main">
           <div className="g-card g-empty">
             <span className="g-empty-icon"><MapPin size={22} /></span>
@@ -42,12 +47,12 @@ export default async function YardPage({ searchParams }: { searchParams: Promise
     getBoard(current.id),
     getSpaces(current.id),
     getTariffs(current.id).catch(() => []),
-    getWashServices(current.id).catch(() => []),
+    on.wash ? getWashServices(current.id).catch(() => []) : [],
   ])
 
   return (
     <>
-      <Header title="Yard & wash" />
+      <Header title="Yard & Parking" />
       <main className="g-main">
         <YardBoard
           key={current.id}

@@ -55,7 +55,7 @@ export const BILLING_MODULES: BillingModuleSpec[] = [
     key: "gms",
     label: "Garage & Service Ops",
     shortLabel: "GMS Core",
-    desc: "Job cards, bookings, yard & wash bays, digital service cards & invoicing",
+    desc: "Job cards, bookings, digital service cards & invoicing",
     href: "/dashboard/jobcards",
     tone: "brand",
   },

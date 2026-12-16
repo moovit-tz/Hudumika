@@ -1,6 +1,7 @@
 import type { Transaction } from 'kysely';
 import type { Database, PackagesTable } from '../db/client.js';
 import { applyScheduledCurrencyChange } from './subscription-currency-change.service.js';
+import { offerInvoiceLines } from './gulax-offers.service.js';
 
 /**
  * Subscription invoicing: the period invoice (plan + seats + add-ons)
@@ -17,6 +18,9 @@ import { applyScheduledCurrencyChange } from './subscription-currency-change.ser
  *    invoice for the days remaining (inclusive of today), and joins the
  *    period invoice from the next month. So nothing is ever billed twice or
  *    skipped, whichever order the purchase and the month's invoice happen in.
+ *  - An invoice holds one currency. Add-ons priced in the workspace's own
+ *    currency when its plan is in another go on a separate 'addons' invoice
+ *    for the same period (migration 1043).
  *  - Cancelling an add-on stops future invoices; it does not refund the
  *    month already billed.
  *  - Invoice numbers are MAX-based, not COUNT-based, so a deleted or
@@ -125,7 +129,7 @@ export function prorationFactor(now: Date, cycle: BillingCycle = 'monthly', anni
   return (totalDays - daysElapsed) / totalDays;
 }
 
-async function nextInvoiceNumber(trx: Trx, tenantId: string, periodKey: string): Promise<string> {
+export async function nextInvoiceNumber(trx: Trx, tenantId: string, periodKey: string): Promise<string> {
   const prefix = `SUB-${periodKey}-`;
   const rows = await trx.selectFrom('subscription_invoices').select('invoice_number')
     .where('tenant_id', '=', tenantId).where('invoice_number', 'like', `${prefix}%`).execute();
@@ -141,7 +145,7 @@ function statusFor(amount: number, due: Date, now: Date): 'paid' | 'overdue' | '
 
 /** Billable seats: active users minus CUSTOMER-role (portal) and API keys.
  *  Per the brief: "do not charge customer portal users or machine identities." */
-async function billableSeats(trx: Trx, tenantId: string): Promise<number> {
+export async function billableSeats(trx: Trx, tenantId: string): Promise<number> {
   const row = await trx.selectFrom('users').select(({ fn }) => fn.countAll<number>().as('c'))
     .where('tenant_id', '=', tenantId).where('active', '=', true)
     .where('role', '!=', 'CUSTOMER')
@@ -164,6 +168,48 @@ export function buildPriceSnapshot(pkg: any, cycle: BillingCycle): PriceSnapshot
     extra_seat_threshold: pkg.extra_seat_threshold ?? null,
     snapshot_at: new Date().toISOString(),
   };
+}
+
+/** An add-on's price in the first of these currencies it is priced in, else its US dollar price. */
+export function addonPriceFor(addon: { monthly_price: number; annual_price: number; local_prices?: unknown }, currencies: string | string[]) {
+  const local = (typeof addon.local_prices === 'string' ? JSON.parse(addon.local_prices) : addon.local_prices ?? {}) as Record<string, { monthly: number; annual: number }>;
+  for (const currency of [currencies].flat()) {
+    const p = currency === 'USD' ? undefined : local[currency];
+    if (p) return { monthly: Number(p.monthly), annual: Number(p.annual), currency };
+  }
+  return { monthly: Number(addon.monthly_price), annual: Number(addon.annual_price ?? 0), currency: 'USD' };
+}
+
+const COUNTRY_CURRENCY: Record<string, string> = { TZ: 'TZS', KE: 'KES', UG: 'UGX', RW: 'RWF' };
+/**
+ * The currencies to price a workspace's add-ons in, best first: its country's, then its plan's. A
+ * Tanzanian workspace pays shillings even on a dollar plan; one with no country set counts as Tanzanian.
+ */
+export async function addonCurrenciesOf(trx: Trx, tenantId: string): Promise<string[]> {
+  const r = await trx.selectFrom('tenants').leftJoin('packages', 'packages.code', 'tenants.plan').select(['tenants.country', 'packages.currency'] as any)
+    .where('tenants.id', '=', tenantId).executeTakeFirst() as { country?: string | null; currency?: string | null } | undefined;
+  const country = (r?.country ?? '').trim().toUpperCase();
+  const local = country ? COUNTRY_CURRENCY[country] : 'TZS';
+  return [...(local ? [local] : []), r?.currency ?? 'USD'];
+}
+
+/** What one unit of an add-on costs for the rest of this month. Shillings have no cents. */
+export function addonChargeToday(price: { monthly: number; currency: string }, now = new Date()): number {
+  const n = price.monthly * prorationFactor(now);
+  return price.currency === 'USD' ? round2(n) : Math.round(n);
+}
+
+/** Is this add-on already on an invoice covering today? Then switching it back on must not charge again. */
+export async function addonBilledForToday(trx: Trx, tenantId: string, addonName: string, now = new Date()): Promise<boolean> {
+  const today = iso(now);
+  const rows = await trx.selectFrom('subscription_invoices').select('line_items' as any)
+    .where('tenant_id', '=', tenantId).where('kind', 'in', ['period', 'proration', 'addons'] as any)
+    .where('status', '!=', 'cancelled' as any)
+    .where('period_start', '<=', today as any).where('period_end', '>=', today as any).execute() as { line_items: unknown }[];
+  return rows.some(r => {
+    const lines = (typeof r.line_items === 'string' ? JSON.parse(r.line_items) : r.line_items ?? []) as InvoiceLine[];
+    return lines.some(l => l.kind !== 'plan' && (l.description === addonName || l.description.startsWith(`${addonName} — `)));
+  });
 }
 
 /** Ensures the period invoice for the current billing period exists; returns it and whether it was just created. */
@@ -196,9 +242,10 @@ export async function generatePeriodInvoice(trx: Trx, tenantId: string, now = ne
 
   const addonRows = await trx.selectFrom('tenant_addons')
     .innerJoin('package_addons', 'package_addons.code', 'tenant_addons.addon_code')
-    .select(['package_addons.code', 'package_addons.name', 'package_addons.monthly_price', 'package_addons.annual_price', 'tenant_addons.quantity'])
+    .select(['package_addons.code', 'package_addons.name', 'package_addons.monthly_price', 'package_addons.annual_price', 'package_addons.local_prices', 'tenant_addons.quantity'])
     .where('tenant_addons.tenant_id', '=', tenantId)
     .where('tenant_addons.status', '=', 'active')
+    .where('tenant_addons.complimentary', '=', false)
     .where('tenant_addons.started_at', '<', start)
     .execute();
 
@@ -213,9 +260,25 @@ export async function generatePeriodInvoice(trx: Trx, tenantId: string, now = ne
     ? 'Hudumika Workspace — included'
     : `${plan} plan — ${seats} seat${seats === 1 ? '' : 's'} / ${periodLabel}`;
   const lines: InvoiceLine[] = [{ description: planLabel, quantity: 1, unit_price: planAmount, amount: planAmount, kind: 'plan' }];
+  // Add-ons priced in the workspace's own currency when the plan is in another: they get their own invoice below.
+  const otherCurrency = new Map<string, InvoiceLine[]>();
+  const currencies = await addonCurrenciesOf(trx, tenantId);
   for (const a of addonRows) {
-    const unit = cycle === 'annual' ? Number(a.annual_price ?? 0) : Number(a.monthly_price);
-    lines.push({ description: `${a.name}${a.quantity > 1 ? ` × ${a.quantity}` : ''}`, quantity: a.quantity, unit_price: unit, amount: round2(unit * a.quantity), kind: 'addon' });
+    const price = addonPriceFor(a, currencies);
+    const unit = cycle === 'annual' ? price.annual : price.monthly;
+    let target = lines;
+    if (price.currency !== currency && price.currency !== 'USD') {
+      target = otherCurrency.get(price.currency) ?? [];
+      otherCurrency.set(price.currency, target);
+    }
+    target.push({ description: `${a.name}${a.quantity > 1 ? ` × ${a.quantity}` : ''}`, quantity: a.quantity, unit_price: unit, amount: round2(unit * a.quantity), kind: 'addon' });
+  }
+
+  // Gulax bundles: only a workspace in the billing sandbox has any (migration 1047).
+  const offers = await offerInvoiceLines(trx, tenantId, { start, key }, cycle);
+  for (const [cur, { lines: offerLines }] of offers.byCurrency) {
+    if (cur === currency) lines.push(...offerLines);
+    else otherCurrency.set(cur, [...(otherCurrency.get(cur) ?? []), ...offerLines]);
   }
 
   // Additional product subscriptions (migration 683) beyond the tenant's
@@ -258,19 +321,32 @@ export async function generatePeriodInvoice(trx: Trx, tenantId: string, now = ne
     status: statusFor(amount, due, now), kind: 'period', line_items: JSON.stringify(lines),
     billing_cycle: cycle, price_snapshot: JSON.stringify(snapshot),
   } as any).returningAll().executeTakeFirstOrThrow();
+  await offers.billed(currency, invoice.id);
+  for (const [cur, addonLines] of otherCurrency) {
+    const total = round2(addonLines.reduce((s, l) => s + l.amount, 0));
+    if (total <= 0) continue;
+    const extra = await trx.insertInto('subscription_invoices').values({
+      tenant_id: tenantId, invoice_number: await nextInvoiceNumber(trx, tenantId, key), plan_code: plan, seats,
+      currency: cur, amount: total, addons_amount: total,
+      period_start: iso(start), period_end: iso(end), due_date: iso(due),
+      status: statusFor(total, due, now), kind: 'addons', line_items: JSON.stringify(addonLines), billing_cycle: cycle,
+    } as any).returning('id').executeTakeFirstOrThrow();
+    await offers.billed(cur, extra.id);
+  }
   return { invoice, created: true };
 }
 
 /** A proration invoice for `quantity` units of an add-on bought at `now`. Null when there is nothing to charge. */
 export async function createProrationInvoice(trx: Trx, tenantId: string, addonCode: string, quantity: number, now = new Date()) {
-  const addon = await trx.selectFrom('package_addons').select(['code', 'name', 'monthly_price']).where('code', '=', addonCode).executeTakeFirst();
+  const addon = await trx.selectFrom('package_addons').select(['code', 'name', 'monthly_price', 'annual_price', 'local_prices']).where('code', '=', addonCode).executeTakeFirst();
   if (!addon || Number(addon.monthly_price) <= 0 || quantity < 1) return null;
   const tenant = await trx.selectFrom('tenants').select('plan').where('id', '=', tenantId).executeTakeFirst();
   if (!tenant) return null;
 
+  const price = addonPriceFor(addon, await addonCurrenciesOf(trx, tenantId));
   const { start, end, key } = periodBounds(now);
   const factor = prorationFactor(now);
-  const unit = round2(Number(addon.monthly_price) * factor);
+  const unit = addonChargeToday(price, now);
   const amount = round2(unit * quantity);
   if (amount <= 0) return null;
   const daysLeft = Math.round(factor * end.getUTCDate());
@@ -283,7 +359,7 @@ export async function createProrationInvoice(trx: Trx, tenantId: string, addonCo
   // Due immediately — an add-on purchased today is paid for today.
   return trx.insertInto('subscription_invoices').values({
     tenant_id: tenantId, invoice_number: await nextInvoiceNumber(trx, tenantId, key), plan_code: tenant.plan,
-    seats: Number(seatRow?.c ?? 1), currency: 'USD', amount, addons_amount: amount,
+    seats: Number(seatRow?.c ?? 1), currency: price.currency, amount, addons_amount: amount,
     period_start: iso(start), period_end: iso(end), due_date: iso(now),
     status: 'due', kind: 'proration', line_items: JSON.stringify([line]),
   } as any).returningAll().executeTakeFirstOrThrow();

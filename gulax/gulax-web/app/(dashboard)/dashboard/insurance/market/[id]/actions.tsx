@@ -111,13 +111,13 @@ export function RespondToInsurer({ shareId }: { shareId: string }) {
   )
 }
 
-export function AcceptQuote({ quote }: { quote: { id: string; version: number; total_payable: number; currency: string } }) {
+export function AcceptQuote({ quote, own }: { own: boolean; quote: { id: string; version: number; total_payable: number; currency: string } }) {
   return (
-    <Action label={`Customer accepts v${quote.version}`} icon={<Check size={15} />} variant="primary" submitLabel="Record acceptance"
-      hint={`The customer accepts version ${quote.version}, ${formatCurrency(quote.total_payable, quote.currency)}, on these exact terms.`}
-      run={f => im("POST", `quotes/${quote.id}/accept`, { version: quote.version, customer_confirmed: f.get("confirmed") === "on", collector: str(f, "collector"), request_key: key() })}>
-      <Select label="Who collects the premium" name="collector" options={[["insurer", "The insurer collects directly"], ["distributor", "We collect and remit (if the insurer allows)"]]} />
-      <label style={{ display: "flex", gap: 8 }}><input type="checkbox" name="confirmed" required /> The customer has read the cover, exclusions and excess and accepts this version.</label>
+    <Action label={own ? "Accept" : "Customer accepts"} icon={<Check size={15} />} variant="primary" submitLabel={own ? "Accept this quote" : "Record acceptance"}
+      hint={`${own ? "You accept" : "The customer accepts"} version ${quote.version}, ${formatCurrency(quote.total_payable, quote.currency)}, on these exact terms.`}
+      run={f => im("POST", `quotes/${quote.id}/accept`, { version: quote.version, customer_confirmed: f.get("confirmed") === "on", collector: own ? "insurer" : str(f, "collector"), request_key: key() })}>
+      {!own && <Select label="Who collects the premium" name="collector" options={[["insurer", "The insurer collects directly"], ["distributor", "We collect and remit (if the insurer allows)"]]} />}
+      <label style={{ display: "flex", gap: 8 }}><input type="checkbox" name="confirmed" required /> {own ? "I have" : "The customer has"} read the cover, exclusions and the first part of a claim {own ? "I pay, and I accept" : "they pay, and accepts"} this version.</label>
     </Action>
   )
 }

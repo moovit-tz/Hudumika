@@ -9,6 +9,7 @@
  * as popups over the card. Every action calls the same routes the old rail did.
  */
 import { JobYard } from "./job-yard"
+import { useModules } from "@/lib/module-context"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -203,6 +204,8 @@ export function JobCardWorkspace(p: WorkspaceProps) {
     router.refresh()
   }
 
+  const { yard: yardOn } = useModules()
+
   // ── Paging ──
   const workPages = Math.max(1, Math.ceil(items.length / per))
   const wp = Math.min(workPage, workPages - 1)
@@ -223,7 +226,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
     { id: "work", label: "Work items", icon: <Wrench size={14} />, count: items.length },
     { id: "parts", label: "Parts issued", icon: <Package size={14} />, count: liveParts },
     { id: "inspection", label: "Inspection", icon: <ClipboardCheck size={14} /> },
-    { id: "yard", label: "Yard", icon: <ParkingSquare size={14} /> },
+    ...(yardOn ? [{ id: "yard" as const, label: "Yard", icon: <ParkingSquare size={14} /> }] : []),
     { id: "notes", label: "Notes", icon: <StickyNote size={14} /> },
   ]
 
@@ -527,7 +530,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
           </div>
         )}
 
-        {tab === "yard" && <JobYard jobId={job.id} plate={v?.plate} vehicleId={v?.id} closed={closed} invoiced={!!invoice} onToast={setToast} />}
+        {tab === "yard" && yardOn && <JobYard jobId={job.id} plate={v?.plate} vehicleId={v?.id} closed={closed} invoiced={!!invoice} onToast={setToast} />}
 
         {tab === "notes" && (
           <div className="jcx-notes">

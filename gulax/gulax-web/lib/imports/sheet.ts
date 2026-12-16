@@ -51,19 +51,19 @@ function cellText(c: ExcelJS.Cell): string {
   return c.text ?? ""
 }
 
-function shape(name: string, grid: string[][]): ParsedSheet {
+function shape(name: string, grid: string[][], max: number): ParsedSheet {
   const trimmed = grid.map(r => r.slice(0, MAX_COLS).map(v => String(v ?? "").trim()))
   const nonEmpty = trimmed.filter(r => r.some(v => v !== ""))
   const [head = [], ...body] = nonEmpty
   const width = Math.max(head.length, ...body.slice(0, 50).map(r => r.length))
   const headers = Array.from({ length: width }, (_, i) => head[i] || `Column ${i + 1}`)
-  return { name, headers, rows: body.slice(0, IMPORT_MAX_ROWS).map(r => headers.map((_, i) => r[i] ?? "")), total: body.length, truncated: body.length > IMPORT_MAX_ROWS }
+  return { name, headers, rows: body.slice(0, max).map(r => headers.map((_, i) => r[i] ?? "")), total: body.length, truncated: body.length > max }
 }
 
-export async function readSpreadsheet(fileName: string, bytes: ArrayBuffer): Promise<ParsedSheet[]> {
+export async function readSpreadsheet(fileName: string, bytes: ArrayBuffer, max = IMPORT_MAX_ROWS): Promise<ParsedSheet[]> {
   const lower = fileName.toLowerCase()
   if (lower.endsWith(".csv") || lower.endsWith(".txt") || lower.endsWith(".tsv")) {
-    return [shape(fileName.replace(/\.[^.]+$/, ""), parseCsv(new TextDecoder("utf-8").decode(bytes)))]
+    return [shape(fileName.replace(/\.[^.]+$/, ""), parseCsv(new TextDecoder("utf-8").decode(bytes)), max)]
   }
   if (lower.endsWith(".xls")) throw Object.assign(new Error("Old .xls files can't be read. In Excel choose Save As › Excel Workbook (.xlsx) or CSV, then upload that."), { status: 400 })
   if (!lower.endsWith(".xlsx") && !lower.endsWith(".xlsm")) throw Object.assign(new Error("Upload a .xlsx or .csv file."), { status: 400 })
@@ -75,12 +75,12 @@ export async function readSpreadsheet(fileName: string, bytes: ArrayBuffer): Pro
     if (ws.state && ws.state !== "visible") return
     const grid: string[][] = []
     ws.eachRow({ includeEmpty: false }, row => {
-      if (grid.length > IMPORT_MAX_ROWS + 5) return
+      if (grid.length > max + 5) return
       const out: string[] = []
       row.eachCell({ includeEmpty: true }, (c, col) => { if (col <= MAX_COLS) out[col - 1] = cellText(c) })
       grid.push(Array.from(out, v => v ?? ""))
     })
-    const s = shape(ws.name, grid)
+    const s = shape(ws.name, grid, max)
     if (s.headers.length) sheets.push(s)
   })
   if (!sheets.length) throw Object.assign(new Error("This workbook has no rows to import."), { status: 400 })

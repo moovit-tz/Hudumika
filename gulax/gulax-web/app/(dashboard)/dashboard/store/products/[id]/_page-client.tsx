@@ -26,6 +26,7 @@ import { useCurrency } from "@/lib/currency-context"
 import type { StoreProduct } from "@/lib/data/store"
 import { equipmentType } from "@/lib/equipment-types"
 import { productFields } from "@/lib/product-fields"
+import { PublishMarketplaceButton } from "./_publish-marketplace-btn"
 import "./product-detail.css"
 
 export type RelatedItem = {
@@ -81,6 +82,7 @@ export default function StoreProductClient({
   currency: initialCurrency,
   buyerName,
   supplierName,
+  mode = "store",
 }: {
   initialProduct: StoreProduct
   initialCategories: Category[]
@@ -88,7 +90,11 @@ export default function StoreProductClient({
   currency: string
   buyerName: string
   supplierName: string | null
+  mode?: "store" | "marketplace"
 }) {
+  const isMarketplace = mode === "marketplace"
+  const backHref = isMarketplace ? "/dashboard/marketplace" : "/dashboard/store/products"
+  const relatedBaseHref = isMarketplace ? "/dashboard/marketplace" : "/dashboard/store/products"
   const router = useRouter()
   const { add, cart, count, total } = useCart()
   const { currency: ctxCurrency, format } = useCurrency()
@@ -368,7 +374,7 @@ export default function StoreProductClient({
         <section className="g-card spd" aria-label={form.name || "Product"}>
           {/* ── Unified Header Band ─────────────────────────────────── */}
           <header className="spd-head">
-            <Link href="/dashboard/store/products" className="spd-back" aria-label="All products">
+            <Link href={backHref} className="spd-back" aria-label={isMarketplace ? "Back to marketplace" : "All products"}>
               <ArrowLeft size={16} />
             </Link>
             <div className="spd-id">
@@ -404,23 +410,28 @@ export default function StoreProductClient({
                 <Search size={14} aria-hidden="true" />
                 <span>Search</span>
               </button>
-              <button
-                type="button"
-                className="g-btn g-btn-outline g-btn-sm spd-tool-btn"
-                onClick={() => { setSaveError(""); setEditTab("overview"); setEditOpen(true) }}
-              >
-                <Pencil size={14} />
-                <span>Edit</span>
-              </button>
-              <button
-                type="button"
-                className="g-btn g-btn-ghost g-btn-sm spd-del spd-tool-btn"
-                onClick={() => setConfirmDelete(true)}
-                aria-label="Delete product"
-                title="Archive / delete product"
-              >
-                <Trash2 size={14} />
-              </button>
+              {!isMarketplace && (
+                <>
+                  <PublishMarketplaceButton productId={initialProduct.id} productName={form.name || initialProduct.name} />
+                  <button
+                    type="button"
+                    className="g-btn g-btn-outline g-btn-sm spd-tool-btn"
+                    onClick={() => { setSaveError(""); setEditTab("overview"); setEditOpen(true) }}
+                  >
+                    <Pencil size={14} />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="g-btn g-btn-ghost g-btn-sm spd-del spd-tool-btn"
+                    onClick={() => setConfirmDelete(true)}
+                    aria-label="Delete product"
+                    title="Archive / delete product"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
             </div>
           </header>
 
@@ -459,7 +470,7 @@ export default function StoreProductClient({
                         {freeStock !== null ? `In Stock · ${freeStock} ${form.unit}` : isProduct ? "Available" : "Service"}
                       </span>
                     )}
-                    {margin !== null && <span className="spd-chip">Margin {margin}%</span>}
+                    {!isMarketplace && margin !== null && <span className="spd-chip">Margin {margin}%</span>}
                   </div>
 
                   {form.shortDesc.trim() && <p className="spd-shortdesc">{form.shortDesc.trim()}</p>}
@@ -477,7 +488,7 @@ export default function StoreProductClient({
                       <span className="spd-old-price">{format(compareNum)}</span>
                     )}
                     {savings > 0 && <span className="spd-savings">Save {format(savings)}</span>}
-                    {costNum !== null && (
+                    {!isMarketplace && costNum !== null && (
                       <span className="spd-cost-note">Cost: {format(costNum)}</span>
                     )}
                   </div>
@@ -531,13 +542,15 @@ export default function StoreProductClient({
                     <div className="spd-gallery-bar">
                       <div className="spd-gallery-head">
                         <span><ImageIcon size={12} aria-hidden="true" /> More images ({allImages.length})</span>
-                        <button
-                          type="button"
-                          className="spd-gallery-manage"
-                          onClick={() => { setSaveError(""); setEditTab("photos"); setEditOpen(true) }}
-                        >
-                          Manage photos
-                        </button>
+                        {!isMarketplace && (
+                          <button
+                            type="button"
+                            className="spd-gallery-manage"
+                            onClick={() => { setSaveError(""); setEditTab("photos"); setEditOpen(true) }}
+                          >
+                            Manage photos
+                          </button>
+                        )}
                       </div>
                       <div className="spd-thumbs">
                         {allImages.slice(0, 6).map((img, i) => (
@@ -583,9 +596,9 @@ export default function StoreProductClient({
                       <div><dt>Available</dt><dd>{freeStock !== null ? `${freeStock} ${form.unit}` : "Not tracked"}</dd></div>
                       <div><dt>On Hand</dt><dd>{onHandNum !== null ? `${onHandNum} ${form.unit}` : "—"}</dd></div>
                       <div><dt>Held</dt><dd>{heldUnits > 0 ? `${heldUnits} ${form.unit}` : "0"}</dd></div>
-                      <div><dt>Low Alert</dt><dd>{minStockNum} {form.unit}</dd></div>
-                      <div><dt>Unit Cost</dt><dd>{costNum !== null ? format(costNum) : "—"}</dd></div>
-                      <div><dt>Margin</dt><dd>{margin !== null ? `${margin}%` : "—"}</dd></div>
+                      {!isMarketplace && <div><dt>Low Alert</dt><dd>{minStockNum} {form.unit}</dd></div>}
+                      {!isMarketplace && <div><dt>Unit Cost</dt><dd>{costNum !== null ? format(costNum) : "—"}</dd></div>}
+                      {!isMarketplace && <div><dt>Margin</dt><dd>{margin !== null ? `${margin}%` : "—"}</dd></div>}
                     </dl>
                   </div>
                 </section>
@@ -645,12 +658,12 @@ export default function StoreProductClient({
                 <div className="spd-rel-empty">
                   <Package size={26} aria-hidden="true" />
                   <span>No other products in this store yet.</span>
-                  <Link href="/dashboard/store/products" className="g-btn g-btn-outline g-btn-sm">Browse all products</Link>
+                  <Link href={backHref} className="g-btn g-btn-outline g-btn-sm">Browse all products</Link>
                 </div>
               ) : (
                 <div className="spd-rel-list">
                   {visibleRelated.map((r) => (
-                    <Link key={r.id} href={`/dashboard/store/products/${r.id}`} className="spd-rel-card">
+                    <Link key={r.id} href={`${relatedBaseHref}/${r.id}`} className="spd-rel-card">
                       <div className={`spd-rel-thumb${r.thumbnail ? " has-img" : ""}`}>
                         {r.thumbnail ? (
                           // eslint-disable-next-line @next/next/no-img-element

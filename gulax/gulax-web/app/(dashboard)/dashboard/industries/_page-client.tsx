@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
 import {
-  Check, ChevronLeft, ChevronRight, Info, Layers, Plus, Search, ShieldCheck, Star, Tag, X,
+  Check, ChevronLeft, ChevronRight, Info, Layers, MapPin, Plus, Search, ShieldCheck, Star, Tag, X,
 } from "lucide-react"
+import { BranchIndustries } from "./_branch-industries"
 import "./industries.css"
 
 interface BuiltInIndustry {
@@ -135,7 +136,7 @@ export default function IndustriesOnboardingPage() {
   const [msg, setMsg] = useState("")
   const [err, setErr] = useState("")
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading")
-  const [tab, setTab] = useState<"industries" | "payments">("industries")
+  const [tab, setTab] = useState<"industries" | "payments" | "branches">("industries")
   const [filter, setFilter] = useState<"all" | "enabled" | "available">("all")
   const [query, setQuery] = useState("")
   const [indPage, setIndPage] = useState(0)
@@ -432,6 +433,9 @@ export default function IndustriesOnboardingPage() {
               <button type="button" role="tab" aria-selected={tab === "payments"} className={tab === "payments" ? "is-on" : ""} onClick={() => setTab("payments")}>
                 <ShieldCheck size={15} /> Payment destinations <span className="ind-count">{destinations.length}</span>
               </button>
+              <button type="button" role="tab" aria-selected={tab === "branches"} className={tab === "branches" ? "is-on" : ""} onClick={() => setTab("branches")}>
+                <MapPin size={15} /> By branch
+              </button>
             </div>
             <div className="ind-head-acts">
               {tab === "industries" ? (
@@ -446,7 +450,7 @@ export default function IndustriesOnboardingPage() {
                     <Plus size={14} /> <span className="ind-btn-txt">Custom industry</span>
                   </button>
                 </>
-              ) : (
+              ) : tab === "payments" && (
                 <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={() => setShowDest(true)} disabled={loadState !== "ready"}>
                   <Plus size={14} /> <span className="ind-btn-txt">Add destination</span>
                 </button>
@@ -454,7 +458,7 @@ export default function IndustriesOnboardingPage() {
             </div>
           </div>
 
-          {tab === "industries" ? (
+          {tab === "branches" ? <BranchIndustries industries={combinedIndustries.filter(i => i.is_enabled)} /> : tab === "industries" ? (
             <>
               <div className="ind-toolbar">
                 <div className="ind-seg" role="radiogroup" aria-label="Show industries">

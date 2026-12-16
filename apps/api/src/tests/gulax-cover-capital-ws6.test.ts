@@ -5,7 +5,7 @@ import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
 import { INSURANCE_CONSENT_VERSION } from '../routes/gulax-insurance-market.routes.js';
 import { CONSENT_TEXT_VERSION } from '../routes/gulax-finance-market.routes.js';
-import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
+import { createTestTenant, registerGulaxBusiness, getApp, authHeaders, type TestTenant } from './helpers.js';
 
 describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconciliation', () => {
   let dealer: TestTenant;
@@ -38,6 +38,7 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
       createTestTenant(),
     ]);
     platform = await createTestTenant('SUPER_ADMIN');
+    await registerGulaxBusiness(dealer.tenantId, 'dealer');
 
     for (const t of [dealer, insurer, lenderA, lenderB]) {
       await withTenant(t.tenantId, async (trx) => {
@@ -300,7 +301,9 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
         tenant_id: dealer.tenantId, customer_id: customer, registration: 'T990WS6', make: 'Toyota', model: 'Hilux', year: 2023,
       } as any).returning('id').executeTakeFirstOrThrow(),
     )).id;
-    const jc = await call('POST', '/v1/gulax/job-cards', { vehicle_id: vehId, customer_id: customer, reported_fault: 'Accident repair' }, dealer);
+    // A dealer workspace has no job cards; platform support books this repair so the claim's money can be followed.
+    const support = { ...dealer, token: (await dealer.addUser('SUPER_ADMIN')).token } as TestTenant;
+    const jc = await call('POST', '/v1/gulax/job-cards', { vehicle_id: vehId, customer_id: customer, reported_fault: 'Accident repair' }, support);
     expect(jc.statusCode).toBe(201);
     await call('POST', `${I}/claims/${claimId}/repair`, { job_card_id: jc.json().id }, dealer);
 
@@ -317,8 +320,8 @@ describe('Workstream 6: Cover & Capital Marketplaces Deep Flows & Ledger Reconci
     expect(Number(interimPay.json().remaining)).toBeCloseTo(750_000, 2);
 
     // Workshop bills job card (add line + bill with approve_open_lines) -> invoice
-    await call('POST', `/v1/gulax/job-cards/${jc.json().id}/lines`, { type: 'part', description: 'Suspension assembly & labour', quantity: 1, unit_price: 1_500_000 }, dealer);
-    const billRes = await call('POST', `/v1/gulax/job-cards/${jc.json().id}/bill`, { approve_open_lines: true }, dealer);
+    await call('POST', `/v1/gulax/job-cards/${jc.json().id}/lines`, { type: 'part', description: 'Suspension assembly & labour', quantity: 1, unit_price: 1_500_000 }, support);
+    const billRes = await call('POST', `/v1/gulax/job-cards/${jc.json().id}/bill`, { approve_open_lines: true }, support);
     expect(billRes.statusCode, billRes.body).toBe(201);
     const repInvId = billRes.json().invoice?.id ?? billRes.json().id;
     const linkInv = await call('POST', `${I}/claims/${claimId}/invoice`, { invoice_id: repInvId }, dealer);

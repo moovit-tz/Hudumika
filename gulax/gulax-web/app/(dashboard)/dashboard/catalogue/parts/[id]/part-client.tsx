@@ -31,8 +31,8 @@ type Data = {
 }
 type Tab = "fitment" | "stock" | "provenance" | "photos"
 
-const ROW_H = 60
-const HEAD_H = 40
+const ROW_H = 62
+const HEAD_H = 52
 
 function useFitRows() {
   const [el, setEl] = useState<HTMLDivElement | null>(null)

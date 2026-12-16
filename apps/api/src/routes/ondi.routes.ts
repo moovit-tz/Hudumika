@@ -142,6 +142,9 @@ export async function ondiRoutes(fastify: FastifyInstance) {
       if (target?.role === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
         return reply.status(403).send({ error: "Only a SUPER_ADMIN can change a SUPER_ADMIN's role" });
       }
+      if ((target?.role as string) === 'OWNER' && user.role !== 'SUPER_ADMIN') {
+        return reply.status(403).send({ error: "The workspace owner's role can't be changed here." });
+      }
       const updated = await trx.updateTable('users').set({ role, updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', user.tenant_id)
         .returning(['id', 'name', 'email', 'role'])
@@ -168,6 +171,11 @@ export async function ondiRoutes(fastify: FastifyInstance) {
     const { id } = req.params as { id: string };
     const { active } = z.object({ active: z.boolean() }).parse(req.body);
     return withTenant(user.tenant_id, async (trx) => {
+      if (!active && user.role !== 'SUPER_ADMIN') {
+        const target = await trx.selectFrom('users').select('role')
+          .where('id', '=', id).where('tenant_id', '=', user.tenant_id).executeTakeFirst();
+        if ((target?.role as string) === 'OWNER') throw Object.assign(new Error("The workspace owner's account can't be deactivated here."), { statusCode: 403 });
+      }
       const updated = await trx.updateTable('users').set({ active, updated_at: new Date() })
         .where('id', '=', id).where('tenant_id', '=', user.tenant_id)
         .returning(['id', 'name', 'active'])

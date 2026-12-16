@@ -10,7 +10,7 @@ export type IsoSlabInput = {
 const TONE_GLOW: Record<IsoSlabInput["tone"], string> = {
   brand: "#ff9900",
   emerald: "#3f434b",
-  indigo: "#818cf8",
+  indigo: "#8fa6bd",
   amber: "#f59e0b",
 }
 

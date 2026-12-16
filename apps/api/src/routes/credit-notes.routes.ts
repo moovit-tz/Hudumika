@@ -7,8 +7,8 @@ import { requireRole } from '../middleware/rbac.js';
 import { requireAnyEntitlement } from '../middleware/entitlement.js';
 import { GLService } from '../services/gl.service.js';
 import { isTaxCodeUserError, resolveTaxCode } from '../services/tax-code.service.js';
-import { invoiceGrandTotal, invoiceNetAndTax } from './invoices.routes.js';
-import { getNextDocNumber, getNextCustomerDocNumber } from '../lib/doc-numbering.js';
+import { invoiceGrandTotal } from './invoices.routes.js';
+import { issueCreditNote, recomputeInvoiceStatus } from '../services/credit-note.service.js';
 
 const lineSchema = z.object({
   description: z.string().max(5000).optional(),
@@ -30,36 +30,6 @@ const createSchema = z.object({
   notes: z.string().max(5000).optional(),
   items: z.array(lineSchema).min(1),
 });
-
-async function recomputeInvoiceStatus(trx: any, tenantId: string, invoiceId: string) {
-  const inv = await trx.selectFrom('sales_invoices')
-    .select(['id', 'received', 'currency', 'exchange_rate'])
-    .where('id', '=', invoiceId).where('tenant_id', '=', tenantId)
-    .forUpdate().executeTakeFirst();
-  if (!inv) return;
-
-  const lines = await trx.selectFrom('sales_invoice_lines').selectAll().where('invoice_id', '=', invoiceId).execute();
-  const grandTotal = invoiceGrandTotal(lines, inv.currency, Number(inv.exchange_rate) || 1);
-  const totalPaid = Number(inv.received) || 0;
-
-  const creditResult = await sql<{ credited: string }>`
-    SELECT coalesce(round(sum(cl.rate * cl.qty * (1 + coalesce(cl.tax_pct, 0) / 100)), 2), 0) credited
-    FROM credit_note_lines cl JOIN credit_notes cn ON cn.id = cl.credit_note_id
-    WHERE cn.original_invoice_id = ${invoiceId}::uuid AND cn.status = 'POSTED' AND cn.tenant_id = ${tenantId}
-  `.execute(trx);
-  const totalCredited = Number(creditResult.rows[0]?.credited) || 0;
-
-  const effectiveTotal = Math.max(0, grandTotal - totalCredited);
-  let newStatus: string;
-  if (effectiveTotal <= 0 && totalCredited > 0) newStatus = 'Credited';
-  else if (totalPaid <= 0) newStatus = 'Unpaid';
-  else if (totalPaid >= effectiveTotal) newStatus = 'Paid';
-  else newStatus = 'Partial';
-
-  await trx.updateTable('sales_invoices')
-    .set({ status: newStatus, updated_at: new Date() })
-    .where('id', '=', invoiceId).where('tenant_id', '=', tenantId).execute();
-}
 
 /**
  * Credit notes — a new document (credit_notes/credit_note_lines), not a
@@ -268,7 +238,7 @@ export async function creditNoteRoutes(fastify: FastifyInstance) {
       }));
 
       const grandTotal = invoiceGrandTotal(lines, currency, exchangeRate);
-      const { net, tax } = invoiceNetAndTax(lines, currency, exchangeRate);
+
 
       // Enforce cumulative creditable limit: total of all non-void credit notes
       // against this invoice must not exceed the invoice's grand total.
@@ -293,61 +263,10 @@ export async function creditNoteRoutes(fastify: FastifyInstance) {
         }
       }
 
-      const creditNoteNumber = (body.customer_id
-          ? await getNextCustomerDocNumber(trx, user.tenant_id, body.customer_id, 'credit_note')
-          : null)
-        || await getNextDocNumber(trx, user.tenant_id, 'credit_note');
-
-      const cn = await trx.insertInto('credit_notes').values({
-        tenant_id: user.tenant_id,
-        credit_note_number: creditNoteNumber,
-        original_invoice_id: body.original_invoice_id || null,
-        customer_id: body.customer_id || null,
-        client_name: body.client_name || null,
-        currency,
-        exchange_rate: exchangeRate,
-        credit_date: body.credit_date || new Date().toISOString().slice(0, 10),
-        reason: body.reason || null,
-        status: 'POSTED',
-        notes: body.notes || null,
-        created_by: user.sub,
-      }).returningAll().executeTakeFirstOrThrow();
-
-      await trx.insertInto('credit_note_lines').values(lines.map(l => ({ ...l, credit_note_id: cn.id }))).execute();
-
-      if (grandTotal > 0) {
-        const cnFxMeta = { currency, exchangeRate };
-        const tsCn = await trx.selectFrom('tenant_settings').select('settings').where('tenant_id', '=', user.tenant_id).executeTakeFirst();
-        const sCn = tsCn ? (typeof tsCn.settings === 'string' ? JSON.parse(tsCn.settings) : tsCn.settings) : {};
-        const reportingCcyCn = (sCn?.company?.currency || 'TZS').toUpperCase();
-        const needsCnConversion = currency.toUpperCase() !== reportingCcyCn && exchangeRate !== 1 && exchangeRate > 0;
-        const glCnGrand = needsCnConversion ? Math.round(grandTotal * exchangeRate * 100) / 100 : grandTotal;
-        const glCnNet   = needsCnConversion ? Math.round(net * exchangeRate * 100) / 100 : net;
-        const glCnTax   = needsCnConversion ? Math.round(tax * exchangeRate * 100) / 100 : tax;
-
-        await GLService.post(user.tenant_id, {
-          entryDate: cn.credit_date ?? new Date().toISOString().slice(0, 10),
-          description: `Credit note: ${cn.credit_note_number}`,
-          reference: cn.credit_note_number,
-          sourceModule: 'AR',
-          sourceId: cn.id,
-          createdBy: user.sub,
-          lines: [
-            { accountCode: '4000', debit: glCnNet, credit: 0, description: 'Revenue reversed', ...cnFxMeta },
-            ...(glCnTax > 0 ? [{ accountCode: '2200', debit: glCnTax, credit: 0, description: 'VAT output reversed', ...cnFxMeta }] : []),
-            { accountCode: '1100', debit: 0, credit: glCnGrand, description: 'Accounts receivable reduced', ...cnFxMeta },
-          ],
-        }, trx);
-      }
-
-      if (body.original_invoice_id) {
-        await trx.insertInto('invoice_activity_log').values({
-          tenant_id: user.tenant_id, invoice_id: body.original_invoice_id, actor_id: user.sub, actor_name: user.name || user.email,
-          action: 'credit_note_issued', detail: `Credit note ${cn.credit_note_number} issued for ${grandTotal} ${currency}${body.reason ? `: ${body.reason}` : ''}`,
-        }).execute();
-        // Recompute source invoice status after credit
-        await recomputeInvoiceStatus(trx, user.tenant_id, body.original_invoice_id);
-      }
+      const cn = await issueCreditNote(trx, user.tenant_id, {
+        invoiceId: body.original_invoice_id, customerId: body.customer_id, clientName: body.client_name, currency, exchangeRate,
+        creditDate: body.credit_date, reason: body.reason, notes: body.notes, lines, actorId: user.sub, actorName: user.name || user.email,
+      });
 
       return cn;
     });

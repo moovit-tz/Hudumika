@@ -6,3 +6,5 @@ a.ec-stat-card.ec-stat-link:focus-visible { outline: 2px solid var(--g-brand); o
 .ec-stat-link:hover .ec-stat-go, .ec-stat-link:focus-visible .ec-stat-go { opacity: 1; transform: none; color: var(--g-brand); }
 @media (hover: none) { .ec-stat-link .ec-stat-go { opacity: .7; transform: none; } }
 @media (prefers-reduced-motion: reduce) { a.ec-stat-card.ec-stat-link, .ec-stat-link .ec-stat-go { transition: none; } a.ec-stat-card.ec-stat-link:hover { transform: none; } }
+/* The overview is 9px taller than a tablet otherwise. */
+@media (max-width: 1180px) { html .g-main:has(> .ec-stats-grid):not(#\#) { padding-bottom: 4px !important; } .g-main:has(> .ec-stats-grid) .ec-stats-grid { margin-bottom: 8px; } }

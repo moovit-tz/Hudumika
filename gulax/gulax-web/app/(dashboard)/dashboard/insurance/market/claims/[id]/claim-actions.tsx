@@ -42,8 +42,9 @@ export function Assess({ id, claimed }: { id: string; claimed: number }) {
 export function DecideClaim({ id, assessed }: { id: string; assessed: number | null }) {
   return (
     <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <Action label="Authorise repair" icon={<Check size={15} />} variant="primary" submitLabel="Authorise" hint="The excess is worked out from the policy; the workshop is told it may start."
-        run={f => im("POST", `claims/${id}/decide`, { decision: "authorised", approved_amount: numOf(f, "amount"), authorisation_ref: str(f, "ref") })}>
+      <Action label="Authorise claim" icon={<Check size={15} />} variant="primary" submitLabel="Authorise" hint="Choose repair settlement for workshop jobs, or cash settlement for direct business/theft losses."
+        run={f => im("POST", `claims/${id}/decide`, { decision: "authorised", approved_amount: numOf(f, "amount"), authorisation_ref: str(f, "ref"), settlement_basis: str(f, "basis") })}>
+        <Select label="Settlement basis" name="basis" options={[["repair", "Workshop repair & invoice"], ["cash", "Direct cash settlement"]]} />
         <Field label="Approved amount" name="amount" type="number" step="0.01" min={0.01} defaultValue={assessed ?? undefined} required />
         <Field label="Authorisation reference" name="ref" required minLength={3} maxLength={100} />
       </Action>

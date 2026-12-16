@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { apiFetch } from '../lib/api.js';
 import type { SafeUser, OnboardingCompleteResponse, JoinRequestSubmitResponse, FederatedSignupTicket } from '@hudumika/types';
 import { resetEnabledAppsCache } from './useEnabledApps.js';
@@ -79,6 +79,15 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 /**
+ * OWNER is the person who owns the workspace. The API already lets an owner act as TENANT_ADMIN
+ * (middleware/auth.ts), and every screen here names TENANT_ADMIN as a workspace's highest role, so
+ * the same is done once, where the user is handed out. Without it an owner saw the employee's view
+ * of payroll, expenses and settings.
+ */
+const ownerAsTenantAdmin = <T extends { role?: unknown } | null>(u: T): T =>
+  u && (u.role as string) === 'OWNER' ? { ...u, role: 'TENANT_ADMIN' } : u;
+
+/**
  * Refresh the signed-in user from the server.
  *
  * Merged onto the stored copy rather than replacing it, so a field the identity
@@ -129,7 +138,8 @@ async function hydrateIdentityFromServer(setUser: (u: any) => void): Promise<voi
  * below runs as before. Without it (the Vite app) nothing changes.
  */
 export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: SafeUser | null }> = ({ children, initialUser }) => {
-  const [user, setUser] = useState<SafeUser | null>(initialUser ?? null);
+  const [storedIdentity, setUser] = useState<SafeUser | null>(initialUser ?? null);
+  const user = useMemo(() => ownerAsTenantAdmin(storedIdentity), [storedIdentity]);
   const [loading, setLoading] = useState(!initialUser);
 
   const isImpersonating = !!user?.impersonated_by;
@@ -182,7 +192,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: S
     // when the workspace's own language should already be in place.
     hydrateIdentityFromServer(setUser);
     reportClientHints();
-    return res.user;
+    return ownerAsTenantAdmin(res.user);
   };
 
   // Mirrors verifyMagicLink's own requires_2fa handling — /auth/login

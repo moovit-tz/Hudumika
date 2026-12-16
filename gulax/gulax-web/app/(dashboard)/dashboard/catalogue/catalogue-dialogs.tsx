@@ -4,20 +4,20 @@
 
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { Boxes, Layers, Trash2, X, type LucideIcon } from "lucide-react"
+import { Boxes, CircleAlert, Layers, Trash2, X, type LucideIcon } from "lucide-react"
 import { NumberInput } from "@/components/ui/number-input"
 import type { CatalogModel, CatalogPart } from "@/lib/data/catalog"
 import { CLASSES, TIER_BADGE, cap } from "./_shared"
 
-async function send(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<string | null> {
+export async function send(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<string | null> {
   const r = await fetch(`/api/catalog/${path}`, { method, ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) }).catch(() => null)
   if (!r) return "Couldn't reach Gulax. Check your connection and try again."
   if (r.ok) return null
   const d = await r.json().catch(() => ({}))
-  return d.error ?? "Something went wrong. Try again."
+  return (d.details?.[0]?.message ? `${d.error}: ${d.details[0].message}` : d.error) ?? "Something went wrong. Try again."
 }
 
-function Dialog({ title, Icon, submit, danger, wide, onClose, onSubmit, children }: {
+export function Dialog({ title, Icon, submit, danger, wide, onClose, onSubmit, children }: {
   title: string; Icon: LucideIcon; submit: string; danger?: boolean; wide?: boolean; onClose: () => void
   onSubmit: (f: FormData) => Promise<string | null>; children: React.ReactNode
 }) {
@@ -46,17 +46,17 @@ function Dialog({ title, Icon, submit, danger, wide, onClose, onSubmit, children
         <div className="g-modal-body">{children}{error && <div className="ctl-dlg-err" role="alert">{error}</div>}</div>
         <div className="g-modal-footer">
           <button type="button" className="g-btn g-btn-ghost g-btn-sm" disabled={busy} onClick={onClose} autoFocus={danger}>Cancel</button>
-          <button className={`g-btn g-btn-sm ${danger ? "g-btn-danger" : "g-btn-primary"}`} disabled={busy}>{busy ? (danger ? "Deleting…" : "Saving…") : submit}</button>
+          <button className={`g-btn g-btn-sm ${danger ? "g-btn-danger" : "g-btn-primary"}`} disabled={busy}>{busy ? (danger ? "Working…" : "Saving…") : submit}</button>
         </div>
       </form>
     </div>, document.body)
 }
 
-const F = ({ label, span, children }: { label: string; span?: 2; children: React.ReactNode }) => (
-  <label className={`ctl-f${span ? ` is-${span}` : ""}`}><span className="g-label">{label}</span>{children}</label>
+export const F = ({ label, span, wide, children }: { label: string; span?: 2; wide?: boolean; children: React.ReactNode }) => (
+  <label className={`ctl-f${span ? ` is-${span}` : ""}${wide ? " csp-full" : ""}`}><span className="g-label">{label}</span>{children}</label>
 )
-const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null
-const num = (f: FormData, k: string) => { const t = str(f, k); return t === null ? null : Number(t) }
+export const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null
+export const num = (f: FormData, k: string) => { const t = str(f, k); return t === null ? null : Number(t) }
 const ClassSelect = ({ value }: { value: string }) => (
   <select name="asset_class" className="g-select" defaultValue={value}>{CLASSES.map(c => <option key={c} value={c}>{cap(c)}</option>)}</select>
 )
@@ -132,6 +132,17 @@ export function PartDialog({ row, onClose, onSaved }: { row: CatalogPart | null;
           <label><input type="checkbox" name="lot" defaultChecked={row?.lot_controlled} /> Lot</label>
         </fieldset>
       </div>
+    </Dialog>
+  )
+}
+
+/** A yes/no popup for anything that removes or reverses something. `run` returns an error to show, or null. */
+export function ConfirmDialog({ title, submit, run, onDone, onClose, children }: {
+  title: string; submit: string; run: () => Promise<string | null>; onDone: () => void; onClose: () => void; children: React.ReactNode
+}) {
+  return (
+    <Dialog danger title={title} Icon={CircleAlert} submit={submit} onClose={onClose} onSubmit={async () => { const err = await run(); if (!err) onDone(); return err }}>
+      <p className="ctl-dlg-p">{children}</p>
     </Dialog>
   )
 }

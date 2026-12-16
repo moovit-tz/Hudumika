@@ -143,10 +143,10 @@ html .ysu-table.g-table:not(#\#) { width: 100%; table-layout: fixed; }
 html .ysu-table:not(#\#) th { height: 40px; padding: 0 10px; font-size: 11.5px; }
 html .ysu-table:not(#\#) td { height: 52px; padding: 0 10px; font-size: 13px; vertical-align: middle; }
 .ysu-table th:nth-child(1) { width: 84px; }
-.ysu-table th:nth-child(6) { width: 190px; }
+.ysu-table th:nth-child(6) { width: 216px; }
 .ysu-code { font-weight: 700; }
 .ysu-trunc, .ysu-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ysu-acts { display: flex; justify-content: flex-end; gap: 4px; }
+.ysu-acts { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
 .ysu-pill {
   display: inline-flex;
   align-items: center;
@@ -315,7 +315,7 @@ html .ysu-table:not(#\#) td { height: 52px; padding: 0 10px; font-size: 13px; ve
   .ysu-split > .ysu-hist { border-left: 0; border-top: 1px solid var(--g-border); max-height: 42%; }
   .ysu-tab-l { display: none; }
   .ysu-c-type { display: none; }
-  .ysu-table th:nth-child(6) { width: 168px; }
+  .ysu-table th:nth-child(6) { width: 190px; }
 }
 @media (max-width: 560px) {
   .ysu-back { display: none; }

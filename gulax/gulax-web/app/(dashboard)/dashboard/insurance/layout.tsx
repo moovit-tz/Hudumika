@@ -9,7 +9,7 @@ export default async function InsuranceLayout({ children }: { children: React.Re
   if (!session) redirect("/login")
 
   let enabled = true
-  try { enabled = (await getSettings()).modules.insurance } catch { /* Hudumika unreachable: don't hide the module */ }
+  try { enabled = session.user.business === "insurance" || (await getSettings()).modules.insurance } catch { /* Hudumika unreachable: don't hide the module */ }
 
   if (!enabled) {
     return (

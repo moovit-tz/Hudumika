@@ -82,6 +82,11 @@ import { gulaxSpecialistRoutes } from './routes/gulax-specialist.routes.js';
 import { gulaxSharingRoutes, gulaxShareLinkRoutes } from './routes/gulax-sharing.routes.js';
 import { gulaxFinanceMarketRoutes, gulaxFinanceProviderAdminRoutes } from './routes/gulax-finance-market.routes.js';
 import { gulaxInsuranceMarketRoutes, gulaxInsuranceProviderAdminRoutes } from './routes/gulax-insurance-market.routes.js';
+import { gulaxEcosystemRoutes, gulaxOffersAdminRoutes } from './routes/gulax-ecosystem.routes.js';
+import { gulaxPlatformAdminRoutes } from './routes/gulax-platform-admin.routes.js';
+import { gulaxIntegrationsRoutes } from './routes/gulax-integrations.routes.js';
+import { gulaxBusinessAppsRoutes } from './routes/gulax-business-apps.routes.js';
+import { gulaxMarketplaceRoutes } from './routes/gulax-marketplace.routes.js';
 import { gulaxAngaRoutes } from './routes/gulax-anga.routes.js';
 import { gulaxAngaQuotesRoutes } from './routes/gulax-anga-quotes.routes.js';
 import { gulaxAngaAogRoutes } from './routes/gulax-anga-aog.routes.js';
@@ -711,8 +716,14 @@ export async function registerApp() {
     await server.register(gulaxSharingRoutes, { prefix: '/v1/gulax/sharing' });
     await server.register(gulaxFinanceMarketRoutes, { prefix: '/v1/gulax/finance-market' });
     await server.register(gulaxFinanceProviderAdminRoutes, { prefix: '/v1/platform/gulax-finance' });
+    await server.register(gulaxOffersAdminRoutes, { prefix: '/v1/platform/gulax-offers' });
     await server.register(gulaxInsuranceMarketRoutes, { prefix: '/v1/gulax/insurance-market' });
     await server.register(gulaxInsuranceProviderAdminRoutes, { prefix: '/v1/platform/gulax-insurance' });
+    await server.register(gulaxPlatformAdminRoutes, { prefix: '/v1/gulax/platform-admin' });
+    await server.register(gulaxEcosystemRoutes, { prefix: '/v1/gulax/ecosystem' });
+    await server.register(gulaxIntegrationsRoutes, { prefix: '/v1/gulax/integrations' });
+    await server.register(gulaxBusinessAppsRoutes, { prefix: '/v1/gulax/business-apps' });
+    await server.register(gulaxMarketplaceRoutes, { prefix: '/v1/gulax/marketplace' });
     // Public: shared passports and contractor job links (token-scoped). See gulax-sharing.routes.ts.
     await server.register(gulaxShareLinkRoutes, { prefix: '/v1/gulax-share' });
     // Public: the supplier's private link (no login; token-scoped). See gulax-supplier-portal.routes.ts.

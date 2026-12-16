@@ -21,6 +21,7 @@ import { useFinanceConfiguration } from '../hooks/useFinanceConfiguration.js';
 import { useFinanceCapabilities } from '../hooks/useFinanceCapabilities.js';
 import { cn } from '../lib/utils.js';
 import { financeCatalogOptions, financeCatalogProfile, financeIndustryName, type FinanceIndustryKey } from '@hudumika/types';
+import { isAppEnabled, useEnabledApps } from '../hooks/useEnabledApps.js';
 import './FinanceExpenseNew.css';
 
 const CATS: Record<string, string> = {
@@ -76,6 +77,8 @@ export const FinanceExpenseNew: React.FC = () => {
   const [date, setDate] = useFinanceDraft('date',new Date().toISOString().split('T')[0]);
   const [category, setCategory] = useFinanceDraft('category','__none__');
   const [shipmentId, setShipmentId] = useFinanceDraft('shipmentId','');
+  const enabledApps = useEnabledApps();
+  const hasShipments = enabledApps !== null && isAppEnabled('clearos', enabledApps);
   const showShipment = industries.includes('logistics') || !!shipmentId;
   const [clientId, setClientId] = useFinanceDraft('clientId','');
   const [supplierItem, setSupplierItem] = useFinanceDraft<PickerItem | null>('supplierItem',null);
@@ -89,10 +92,13 @@ export const FinanceExpenseNew: React.FC = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!showShipment || !hasShipments) return;
     apiFetch('/v1/shipments')
       .then((res: any) => setShipments(res?.data ?? res ?? []))
       .catch(() => {});
+  }, [showShipment, hasShipments]);
 
+  useEffect(() => {
     apiFetch('/v1/customers')
       .then((res: any) => setCustomers(res?.data ?? res ?? []))
       .catch(() => {});
@@ -265,7 +271,7 @@ export const FinanceExpenseNew: React.FC = () => {
               <label className="expense-field-label">Description <span className="req">*</span></label>
               <Input
                 required value={name} onChange={e => setName(e.target.value)}
-                placeholder="e.g. Forklift hire, port storage, agency fee" aria-label="Description" />
+                placeholder="e.g. Shop rent, electricity, forklift hire" aria-label="Description" />
             </div>
             <div className="expense-field">
               <label className="expense-field-label">Amount ({currency}) <span className="req">*</span></label>

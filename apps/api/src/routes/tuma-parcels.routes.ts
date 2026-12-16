@@ -5,6 +5,7 @@ import { sql, type Transaction } from 'kysely';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { GLService } from '../services/gl.service.js';
 import { NotificationService } from '../services/notification.service.js';
+import { createParcel } from '../services/tuma-parcel.service.js';
 
 /** The clerk who booked a parcel in hears when it reaches the other end. */
 async function notifyParcelCreator(trx: any, tenantId: string, actorId: string, parcel: any, title: string, type: string): Promise<void> {
@@ -155,47 +156,7 @@ export async function tumaParcelsRoutes(fastify: FastifyInstance) {
         if (!shipment) throw { statusCode: 422, message: 'Linked shipment not found for this tenant.' };
       }
 
-      const [{ count }] = await trx.selectFrom('tuma_parcels')
-        .where('tenant_id', '=', request.user.tenant_id)
-        .select(sql<number>`count(*)::int`.as('count'))
-        .execute();
-      const parcelNumber = `PCL-${String(count + 1).padStart(6, '0')}`;
-
-      const [parcel] = await trx.insertInto('tuma_parcels')
-        .values({
-          tenant_id: request.user.tenant_id,
-          parcel_number: parcelNumber,
-          name: body.name,
-          description: body.description,
-          weight: body.weight ?? null,
-          value: body.value ?? null,
-          price: body.price ?? null,
-          units: body.units,
-          sender_name: body.sender_name,
-          sender_phone: body.sender_phone,
-          recipient_name: body.recipient_name,
-          recipient_phone: body.recipient_phone,
-          origin_office_id: body.origin_office_id,
-          dest_office_id: body.dest_office_id,
-          vehicle_id: body.vehicle_id,
-          parcel_type_id: body.parcel_type_id,
-          travel_date: body.travel_date ? new Date(body.travel_date) : null,
-          shipment_case_id: body.shipment_case_id ?? null,
-          created_by: request.user.sub,
-          status: 'RECEIVED',
-        })
-        .returningAll()
-        .execute();
-
-      await trx.insertInto('tuma_parcel_tracking')
-        .values({
-          tenant_id: request.user.tenant_id,
-          parcel_id: parcel.id,
-          status: 'RECEIVED',
-          description: 'Parcel received at origin office',
-          actor_id: request.user.sub,
-        })
-        .execute();
+      const parcel = await createParcel(trx, request.user.tenant_id, request.user.sub, body);
 
       reply.status(201);
       return parcel;

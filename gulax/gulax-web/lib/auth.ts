@@ -1,6 +1,7 @@
 import NextAuth from "next-auth"
 import type { JWT } from "next-auth/jwt"
 import type { UserRole } from "@/lib/permissions"
+import { isBusinessType, type BusinessType } from "@/lib/business"
 
 /**
  * Gulax signs in with Ondi only, and keeps no user or company records of its
@@ -17,12 +18,15 @@ type OndiProfile = { sub: string; tenant_id: string; role: string; name?: string
 export const ONDI_SCOPES = "openid profile email gulax.read gulax.write gulax.delete gulax.export customers.read customers.write customers.delete suppliers.read suppliers.write suppliers.delete invoices.write"
 
 /**
- * Hudumika role → Gulax role (lib/permissions.ts). Roles with no workshop
- * meaning (CUSTOMER, ORG, GUEST) get null and are refused at sign-in.
+ * Hudumika role → Gulax role (lib/permissions.ts).
+ * Platform SUPER_ADMIN stays distinct from tenant owner so platform support and
+ * tenant ownership are separate authorities. ORG and GUEST have no Gulax
+ * workspace role and are refused at sign-in; CUSTOMER is mapped to "customer".
  */
 export function gulaxRoleFor(hudumikaRole: string | undefined): UserRole | null {
   switch ((hudumikaRole ?? "").toUpperCase()) {
     case "SUPER_ADMIN":
+      return "super_admin"
     case "TENANT_ADMIN":
     case "ADMIN":
     case "OWNER":
@@ -60,11 +64,11 @@ export function gulaxRoleFor(hudumikaRole: string | undefined): UserRole | null 
 const apiBase = () => (process.env.HUDUMIKA_API_URL ?? "http://127.0.0.1:3001").replace(/\/+$/, "")
 
 /** The workspace (tenant) shown in the shell, read once at sign-in. */
-async function fetchWorkspace(accessToken: string): Promise<{ ok: true; name: string; slug: string; logoUrl: string | null } | { ok: false; status: number }> {
+async function fetchWorkspace(accessToken: string): Promise<{ ok: true; name: string; slug: string; logoUrl: string | null; business?: BusinessType } | { ok: false; status: number }> {
   const res = await fetch(`${apiBase()}/v1/gulax/me`, { headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store" })
   if (!res.ok) return { ok: false, status: res.status }
-  const body = (await res.json()) as { tenant: { name: string; slug: string; logo_url: string | null } | null }
-  return { ok: true, name: body.tenant?.name ?? "", slug: body.tenant?.slug ?? "", logoUrl: body.tenant?.logo_url ?? null }
+  const body = (await res.json()) as { tenant: { name: string; slug: string; logo_url: string | null } | null; business?: { type: string } }
+  return { ok: true, name: body.tenant?.name ?? "", slug: body.tenant?.slug ?? "", logoUrl: body.tenant?.logo_url ?? null, business: isBusinessType(body.business?.type) ? body.business.type : undefined }
 }
 
 let tokenEndpoint: Promise<string> | null = null
@@ -139,7 +143,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!ws.ok) return `/access-denied?reason=${ws.status === 403 ? "not-enabled" : "unavailable"}`
       return true
     },
-    async jwt({ token, account, profile }) {
+    async jwt({ token, account, profile, trigger }) {
       if (account && profile) {
         const p = profile as OndiProfile
         token.sub = p.sub
@@ -153,12 +157,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.companyName = ws?.ok ? ws.name : ""
         token.companySlug = ws?.ok ? ws.slug : ""
         token.companyLogo = ws?.ok ? ws.logoUrl : null
+        token.business = ws?.ok ? ws.business : undefined
         return token
       }
       // Refresh five minutes early: proxy.ts then bounces the request once, and
       // the page's API calls go out with a token that has time left.
-      if (token.expiresAt && Date.now() / 1000 < token.expiresAt - 300) return token
-      return refresh(token)
+      const fresh = token.expiresAt && Date.now() / 1000 < token.expiresAt - 300 ? token : await refresh(token)
+      // Sessions from before business types, setup just finished, or a renewed token: ask Hudumika again.
+      if (!fresh.error && fresh.accessToken && (!fresh.business || trigger === "update" || fresh !== token)) {
+        const ws = await fetchWorkspace(fresh.accessToken).catch(() => null)
+        if (ws?.ok && ws.business) fresh.business = ws.business
+      }
+      return fresh
     },
     session({ session, token }) {
       session.user.id = token.sub!
@@ -167,6 +177,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.companyName = (token.companyName as string) ?? ""
       session.user.companySlug = (token.companySlug as string) ?? ""
       session.user.companyLogo = (token.companyLogo as string | null) ?? null
+      session.user.business = token.business
       session.error = token.error
       // Not secret: lets proxy.ts notice that this request refreshed the token.
       session.expiresAt = token.expiresAt

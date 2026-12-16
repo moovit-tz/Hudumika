@@ -10,7 +10,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   if (!session) redirect("/login")
 
   let enabled = true
-  try { enabled = (await getSettings()).modules.marketplace } catch { /* Hudumika unreachable: don't hide the module */ }
+  try { enabled = session.user.business === "finance" || (await getSettings()).modules.marketplace } catch { /* Hudumika unreachable: don't hide the module */ }
 
   if (!enabled) {
     return (

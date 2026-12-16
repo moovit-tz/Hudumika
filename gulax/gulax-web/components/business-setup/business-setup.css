@@ -1,0 +1,20 @@
+/* First-time setup popup. Theme tokens only. */
+html .g-modal.bset:not(#\#) { width: min(720px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+.bset-head { flex-shrink: 0; padding: 20px 22px 4px; }
+.bset-head h2 { margin: 0; font-size: 20px; font-weight: 800; color: var(--g-text); }
+.bset-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--g-text-muted); }
+.bset-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 22px 18px; }
+.bset-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bset-type { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 0; border-radius: 14px; text-align: left; font: inherit; color: var(--g-text); cursor: pointer; background: var(--sk-raise-bg, transparent); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.bset-type svg { flex-shrink: 0; margin-top: 2px; color: var(--g-text-muted); }
+.bset-type strong, .bset-type small { display: block; }
+.bset-type strong { font-size: 14.5px; }
+.bset-type small { margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--g-text-muted); }
+.bset-type.is-on, .bset-ind.is-on { box-shadow: inset 0 0 0 2px var(--g-brand); }
+.bset-type.is-on svg { color: var(--g-brand); }
+.bset-type:focus-visible, .bset-ind:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+.bset-inds { display: flex; flex-wrap: wrap; gap: 8px; }
+.bset-ind { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 12px; font: inherit; font-size: 13.5px; font-weight: 650; color: var(--g-text); cursor: pointer; background: color-mix(in srgb, var(--g-text) 6%, transparent); }
+.bset-ind small { font-size: 11.5px; color: var(--g-text-muted); }
+.bset-err { margin: 12px 0 0; font-size: 13px; color: var(--st-red, #b02840); }
+@media (max-width: 640px) { .bset-types { grid-template-columns: minmax(0, 1fr); gap: 8px; } .bset-type { padding: 11px 12px; } }

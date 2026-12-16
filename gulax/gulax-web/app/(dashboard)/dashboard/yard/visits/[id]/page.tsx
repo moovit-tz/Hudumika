@@ -9,7 +9,7 @@ import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
   title: "Visit",
-  description: "Visit management for Gulax Yard zones, parking slots, and hourly wash bays.",
+  description: "A vehicle's visit to the yard.",
   index: false,
 })
 

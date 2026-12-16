@@ -517,6 +517,7 @@ html .ind-modal:not(#\#) { max-width: 520px; display: flex; flex-direction: colu
 .ind-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--g-text); }
 
 /* ── iPad / phone ────────────────────────────────────────────────────────── */
+@media (max-width: 1360px) { .ind-head { flex-wrap: wrap; } .ind-tabs { flex-shrink: 0; } }
 @media (max-width: 900px) {
   .ind-default-lbl { display: none; }
   .ind-default { max-width: 160px; }

@@ -4,7 +4,7 @@ import { withTenant } from '../db/client.js';
 import { registerSubscriber } from '../services/domain-events.service.js';
 import { generateDueBills, generateDueInvoices } from '../services/recurring-documents.service.js';
 import { GLService } from '../services/gl.service.js';
-import { getApp, createTestTenant, authHeaders, type TestTenant } from './helpers.js';
+import { getApp, createTestTenant, authHeaders, sendTwiceTogether, type TestTenant } from './helpers.js';
 let tenant: TestTenant;
 const delivered: string[] = [];
 registerSubscriber('invoice.payment_recorded', async (tenantId, event) => { if (tenantId === tenant?.tenantId && event.entityId) delivered.push(event.entityId); });
@@ -25,13 +25,18 @@ async function invoice() {
   return id;
  });
 }
-async function pay(id:string,key:string,amount=100) {
- const app=await getApp();return app.inject({method:'POST',url:`/v1/invoices/${id}/payment`,headers:{...authHeaders(tenant.token),'idempotency-key':key},payload:{amount,method:'Bank Transfer'}});
+async function pay(id:string,key:string,amount=100,token=tenant.token) {
+ const app=await getApp();return app.inject({method:'POST',url:`/v1/invoices/${id}/payment`,headers:{...authHeaders(token),'idempotency-key':key},payload:{amount,method:'Bank Transfer'}});
 }
 it('concurrent redelivery records one payment and rejects changed amounts',async()=>{
- const id=await invoice();const key=crypto.randomUUID();const results=await Promise.all([pay(id,key),pay(id,key)]);
- expect(results.map(r=>r.statusCode)).toEqual([200,200]);
- expect((await pay(id,key,101)).statusCode).toBe(409);
+ const id=await invoice();const key=crypto.randomUUID();
+ expect((await sendTwiceTogether(()=>pay(id,key))).statusCode).toBe(200);
+ // The same person reusing the key for another amount is stopped by the platform guard. A colleague
+ // gets past that guard, which is per person, and is stopped by the payment's own key.
+ expect((await pay(id,key,101)).statusCode).toBe(422);
+ const colleague=await tenant.addUser('FINANCE');
+ expect((await pay(id,key,101,colleague.token)).statusCode).toBe(409);
+ expect((await pay(id,key,100,colleague.token)).statusCode).toBe(200);
  const rows=await withTenant(tenant.tenantId,trx=>trx.selectFrom('invoice_payments').selectAll().where('tenant_id','=',tenant.tenantId).where('invoice_id','=',id).execute());
  expect(rows).toHaveLength(1);
  expect(delivered.filter(entityId => entityId === id)).toHaveLength(1);
@@ -53,8 +58,9 @@ it('supplier payment retries are deduplicated and posting failure is atomic',asy
   const result=await sql<{id:string}>`insert into supplier_bills (tenant_id,bill_number,status,currency,total,created_by) values (${tenant.tenantId},${crypto.randomUUID()},'POSTED','TZS',1000,${tenant.userId}) returning id`.execute(trx);return result.rows[0].id;
  });
  const payment=async(id:string,key:string)=>app.inject({method:'POST',url:`/v1/bills/${id}/payment`,headers:{...authHeaders(tenant.token),'idempotency-key':key},payload:{amount:100,currency:'TZS',method:'Bank Transfer'}});
- const id=await create();const key=crypto.randomUUID();const results=await Promise.all([payment(id,key),payment(id,key)]);
- expect(results.map(r=>r.statusCode)).toEqual([200,200]);
+ const id=await create();const key=crypto.randomUUID();
+ expect((await sendTwiceTogether(()=>payment(id,key))).statusCode).toBe(200);
+ expect(await withTenant(tenant.tenantId,trx=>trx.selectFrom('bill_payments').select('id').where('tenant_id','=',tenant.tenantId).where('bill_id','=',id).execute())).toHaveLength(1);
  expect((await app.inject({method:'POST',url:`/v1/bills/${id}/payment`,headers:authHeaders(tenant.token),payload:{amount:901,currency:'TZS'}})).statusCode).toBe(409);
  expect((await app.inject({method:'POST',url:`/v1/bills/${id}/payment`,headers:authHeaders(tenant.token),payload:{amount:100,currency:'USD'}})).statusCode).toBe(400);
  const failedId=await create();const original=GLService.post;
@@ -107,13 +113,17 @@ it('distinct concurrent payments retain both amounts and reject draft documents'
 },120000);
 it('retry identity includes date and note and rejects invalid dates',async()=>{
  const app=await getApp();const id=await invoice();const key=crypto.randomUUID();
- const submit=(payload:Record<string,unknown>)=>app.inject({method:'POST',url:`/v1/invoices/${id}/payment`,headers:{...authHeaders(tenant.token),'idempotency-key':key},payload});
+ const colleague=await tenant.addUser('FINANCE');
+ const submit=(payload:Record<string,unknown>,token=tenant.token)=>app.inject({method:'POST',url:`/v1/invoices/${id}/payment`,headers:{...authHeaders(token),'idempotency-key':key},payload});
  const body={amount:100,method:'Bank Transfer',payment_date:'2026-10-08',note:'Receipt A'};
  expect((await submit(body)).statusCode).toBe(200);
  expect((await submit(body)).statusCode).toBe(200);
- expect((await submit({...body,note:'Receipt B'})).statusCode).toBe(409);
- expect((await submit({...body,payment_date:'2026-10-07'})).statusCode).toBe(409);
- expect((await submit({...body,payment_date:'invalid'})).statusCode).toBe(400);
+ // The platform guard refuses a changed request from the same person; the payment's own key refuses it from anyone else.
+ for(const changed of [{...body,note:'Receipt B'},{...body,payment_date:'2026-10-07'}]) {
+  expect((await submit(changed)).statusCode).toBe(422);
+  expect((await submit(changed,colleague.token)).statusCode).toBe(409);
+ }
+ expect((await submit({...body,payment_date:'invalid'},colleague.token)).statusCode).toBe(400);
 },120000);
 
 it('receivables batching preserves invoice totals and protects Finance aggregates',async()=>{

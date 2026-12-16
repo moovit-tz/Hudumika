@@ -15,6 +15,7 @@ import {
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
 import { Action, Field, Select, str, numOf, todayIso } from "@/components/market/action-form"
 import { useCurrency } from "@/lib/currency-context"
+import { useModules } from "@/lib/module-context"
 import type { Space } from "@/lib/data/yard"
 import "./yard-setup.css"
 
@@ -30,9 +31,6 @@ const sizeLabel = (v: string) => SIZES.find(s => s[0] === v)?.[1] ?? v
 const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 const isBlocked = (s: Space) => !!s.blocked_reason || !s.active
 
-const ROW_H = 52
-const HEAD_H = 40
-
 async function api(path: string, body: unknown, method = "POST") {
   const r = await fetch(`/api/yard/${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   const d = await r.json().catch(() => ({})) as { error?: string; details?: { message?: string }[] }
@@ -44,12 +42,24 @@ async function api(path: string, body: unknown, method = "POST") {
 function useBox() {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
   const ref = useCallback((n: HTMLDivElement | null) => setEl(n), [])
-  const [size, setSize] = useState({ w: 0, h: 0 })
+  const [size, setSize] = useState({ w: 0, h: 0, rows: 8 })
   useEffect(() => {
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setSize({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }))
-    ro.observe(el)
-    return () => ro.disconnect()
+    const fit = () => {
+      const cs = getComputedStyle(el), px = (v: string) => parseFloat(v) || 0
+      const w = Math.floor(el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)), h = Math.floor(el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom))
+      // Row height and spacing differ between the two skins, so read them off the drawn rows.
+      const row = el.querySelector("tbody tr"), next = row?.nextElementSibling
+      const top = el.getBoundingClientRect().top, r = row?.getBoundingClientRect()
+      const pitch = !r ? 0 : next ? next.getBoundingClientRect().top - r.top : r.height + 8
+      setSize(old => {
+        const rows = r && pitch > 0 ? Math.max(1, Math.floor((top + h - r.top + (pitch - r.height)) / pitch)) : old.rows
+        return old.w === w && old.h === h && old.rows === rows ? old : { w, h, rows }
+      })
+    }
+    const ro = new ResizeObserver(fit), mo = new MutationObserver(fit)
+    ro.observe(el); mo.observe(el, { childList: true, subtree: true })
+    return () => { ro.disconnect(); mo.disconnect() }
   }, [el])
   return { ref, ...size }
 }
@@ -91,6 +101,11 @@ function YardArt() {
 export function YardSetup({ branchId, branchName, spaces, tariffs, services }: { branchId: string; branchName: string; spaces: Space[]; tariffs: Tariff[]; services: Service[] }) {
   const router = useRouter()
   const { format } = useCurrency()
+  // Each add-on sets up its own part: bays and the tariff for Yard & Parking, lanes and services for Wash Bays.
+  const on = useModules()
+  const washOnly = on.wash && !on.yard
+  const types = TYPES.filter(([v]) => v === "wash_lane" ? on.wash : on.yard)
+  const thing = washOnly ? "lane" : "space"
   const [tab, setTab] = useState<Tab>("spaces")
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   const done = (text: string) => setNote({ ok: true, text })
@@ -120,7 +135,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
       && (status === "all" || (status === "blocked" ? isBlocked(s) : status === "occupied" ? !isBlocked(s) && !!s.occupant : !isBlocked(s) && !s.occupant))
       && (!t || [s.code, s.zone, s.occupant ?? "", typeLabel(s.space_type)].some(x => x.toLowerCase().includes(t))))
   }, [spaces, q, zone, status])
-  const spRows = spBox.h ? Math.max(1, Math.floor((spBox.h - HEAD_H) / ROW_H)) : 8
+  const spRows = spBox.rows
   const spPages = Math.max(1, Math.ceil(shown.length / spRows))
   const spP = Math.min(spPage, spPages - 1)
   const spSlice = shown.slice(spP * spRows, spP * spRows + spRows)
@@ -156,7 +171,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
       try { await api("spaces", { branch_id: branchId, zone: z, code, space_type: str(f, "space_type"), size_class: str(f, "size_class") }) }
       catch (e) { if (i > 0) router.refresh(); throw new Error(`${i ? `Added ${i}; stopped at ${code}: ` : ""}${(e as Error).message}`) }
     }
-    done(`Added ${n} space${n > 1 ? "s" : ""}`)
+    done(`Added ${n} ${thing}${n > 1 ? "s" : ""}`)
   }
 
   const tariffForm = (
@@ -177,7 +192,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
             <Field label="Overnight fee" name="overnight_fee" type="number" min="0" defaultValue={current ? Number(current.overnight_fee) : 0} />
             <Field label="Overnight after" name="overnight_cutoff" type="time" defaultValue={current?.overnight_cutoff.slice(0, 5) ?? "22:00"} />
             <Field label="Lost ticket fee" name="lost_ticket_fee" type="number" min="0" defaultValue={current ? Number(current.lost_ticket_fee) : 0} />
-            <label className="ysu-check"><input type="checkbox" name="charge_during_service" /> Also charge while in workshop, inspection or wash</label>
+            <label className="ysu-check"><input type="checkbox" name="charge_during_service" /> Also charge while in workshop{on.wash ? ", inspection or wash" : " or inspection"}</label>
           </div>) },
       ]}
       run={f => api("tariffs", {
@@ -207,17 +222,17 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
   )
 
   const TABS: { id: Tab; label: string; icon: React.ReactNode; n?: number }[] = [
-    { id: "spaces", label: "Spaces", icon: <ParkingSquare size={15} />, n: spaces.length },
-    { id: "tariff", label: "Parking tariff", icon: <Receipt size={15} /> },
-    { id: "wash", label: "Wash services", icon: <Droplets size={15} />, n: services.length },
+    { id: "spaces", label: washOnly ? "Wash lanes" : "Spaces", icon: <ParkingSquare size={15} />, n: spaces.length },
+    ...(on.yard ? [{ id: "tariff" as const, label: "Parking tariff", icon: <Receipt size={15} /> }] : []),
+    ...(on.wash ? [{ id: "wash" as const, label: "Wash services", icon: <Droplets size={15} />, n: services.length }] : []),
   ]
 
   return (
-    <section className="g-card ysu" aria-label={`Yard setup for ${branchName}`}>
+    <section className="g-card ysu" aria-label={`${washOnly ? "Wash" : "Yard"} setup for ${branchName}`}>
       <header className="ysu-head">
-        <Link href={`/dashboard/yard?branch=${branchId}`} className="g-btn g-btn-ghost g-btn-sm ysu-back"><ArrowLeft size={15} /> Yard</Link>
+        <Link href={`/dashboard/yard${washOnly ? "/wash" : ""}?branch=${branchId}`} className="g-btn g-btn-ghost g-btn-sm ysu-back"><ArrowLeft size={15} /> {washOnly ? "Wash Bays" : "Yard"}</Link>
         <div className="ysu-title">
-          <h2>Yard setup</h2>
+          <h2>{washOnly ? "Wash setup" : "Yard setup"}</h2>
           <span>{branchName}</span>
         </div>
         <div className="ysu-tabs" role="tablist" aria-label="Setup sections">
@@ -230,12 +245,12 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
         <div className="ysu-head-act">
           {note && <span className={`ysu-note${note.ok ? "" : " is-bad"}`} role="status">{note.text}</span>}
           {tab === "spaces" && (
-            <Action modal size="sm" variant="primary" icon={<Plus size={14} />} label="Add spaces" submitLabel="Add spaces"
-              hint="Codes count up from the first one: P01 with 5 makes P01–P05." run={addSpaces}>
+            <Action modal size="sm" variant="primary" icon={<Plus size={14} />} label={`Add ${thing}s`} submitLabel={`Add ${thing}s`}
+              hint={washOnly ? "Codes count up from the first one: W1 with 3 makes W1–W3." : "Codes count up from the first one: P01 with 5 makes P01–P05."} run={addSpaces}>
               <div className="afm-grid">
-                <Field label="Zone" name="zone" placeholder="e.g. Front yard" list="ysu-zones" required />
-                <Field label="First code" name="code" placeholder="e.g. P01" required style={{ textTransform: "uppercase" }} />
-                <Select label="Type" name="space_type" options={TYPES} defaultValue="parking" />
+                <Field label="Zone" name="zone" placeholder={washOnly ? "e.g. Wash area" : "e.g. Front yard"} list="ysu-zones" required />
+                <Field label="First code" name="code" placeholder={washOnly ? "e.g. W1" : "e.g. P01"} required style={{ textTransform: "uppercase" }} />
+                <Select label="Type" name="space_type" options={types} defaultValue={types[0]?.[0]} />
                 <Select label="Takes up to" name="size_class" options={SIZES} defaultValue="large" />
                 <Field label="How many" name="count" type="number" step="1" min="1" max="50" defaultValue={1} required />
               </div>
@@ -266,7 +281,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
             </div>
             <div className="ysu-table-box" ref={spBox.ref}>
               {spaces.length === 0 ? (
-                <div className="ysu-empty"><YardArt /><strong>No spaces yet</strong><span>Add the bays, wash lanes and holding areas of this branch to start parking vehicles.</span></div>
+                <div className="ysu-empty"><YardArt /><strong>No {thing}s yet</strong><span>{washOnly ? "Add the lanes you wash vehicles on to start taking bookings." : "Add the bays and holding areas of this branch to start parking vehicles."}</span></div>
               ) : shown.length === 0 ? (
                 <div className="ysu-empty"><strong>Nothing matches</strong><span>Try another zone, status or search.</span></div>
               ) : (
@@ -304,7 +319,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
                 </table>
               )}
             </div>
-            <Pager page={spP} pages={spPages} total={shown.length} from={shown.length ? spP * spRows + 1 : 0} to={Math.min(shown.length, spP * spRows + spRows)} onPage={setSpPage} noun="spaces" />
+            <Pager page={spP} pages={spPages} total={shown.length} from={shown.length ? spP * spRows + 1 : 0} to={Math.min(shown.length, spP * spRows + spRows)} onPage={setSpPage} noun={`${thing}s`} />
           </div>
           <aside className="ysu-side" aria-label="Space summary">
             <div className="ysu-figs">
@@ -313,7 +328,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
               <div><strong>{counts.blocked}</strong><span>Blocked</span></div>
             </div>
             <div className="ysu-types">
-              {byType.length === 0 && <span className="ysu-muted">Spaces you add show here by type.</span>}
+              {byType.length === 0 && <span className="ysu-muted">What you add shows here by type.</span>}
               {byType.map(t => (
                 <div key={t.v} className="ysu-type">
                   <span className="ysu-type-l">{t.l}<em>{t.used}/{t.total}</em></span>
@@ -324,7 +339,7 @@ export function YardSetup({ branchId, branchName, spaces, tariffs, services }: {
                 </div>
               ))}
             </div>
-            {spaces.length > 0 && <div className="ysu-side-art"><YardArt /><span>{zones.length} zone{zones.length === 1 ? "" : "s"} · {spaces.length} space{spaces.length === 1 ? "" : "s"}</span></div>}
+            {spaces.length > 0 && <div className="ysu-side-art"><YardArt /><span>{zones.length} zone{zones.length === 1 ? "" : "s"} · {spaces.length} {thing}{spaces.length === 1 ? "" : "s"}</span></div>}
           </aside>
         </div>
       )}

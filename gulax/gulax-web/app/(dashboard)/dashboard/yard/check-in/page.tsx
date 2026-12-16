@@ -8,7 +8,7 @@ import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
   title: "Yard Check-In",
-  description: "Check a vehicle into a yard slot or wash bay queue with tariff assignment.",
+  description: "Check a vehicle into a yard bay with tariff assignment.",
   index: false,
 })
 
@@ -17,7 +17,7 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
   const current = (await listBranches()).find(b => b.id === branch)
   if (!current) notFound()
   return <><Header title="Vehicle check-in" /><main className="g-main">
-    <Link className="g-btn g-btn-ghost" href={`/dashboard/yard?branch=${current.id}`}>← Yard &amp; wash · {current.name}</Link>
+    <Link className="g-btn g-btn-ghost" href={`/dashboard/yard?branch=${current.id}`}>← Yard · {current.name}</Link>
     <CheckIn branchId={current.id} spaces={await getSpaces(current.id)} />
   </main></>
 }

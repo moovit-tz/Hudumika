@@ -1667,9 +1667,9 @@ function AddonsSection() {
                   {addon.purchased && <span style={{ padding: '1px 8px', borderRadius: 'var(--badge-radius)', background: 'var(--green-l)', color: 'var(--green)', fontSize: 10, fontWeight: 700 }}>Active</span>}
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: addon.color ?? 'var(--ink)', marginTop: 2 }}>
-                  ${addon.monthlyPrice}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>/mo</span>
+                  {fmtPlanPrice(addon.price ?? addon.monthlyPrice, addon.currency ?? 'USD')}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>/mo</span>
                 </div>
-                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>≈ {tzsEquivalent(addon.monthlyPrice)}/mo</div>
+                {(addon.currency ?? 'USD') === 'USD' && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>≈ {tzsEquivalent(addon.monthlyPrice)}/mo</div>}
               </div>
             </div>
             <p style={{ fontSize: 12, color: 'var(--ink2)', margin: 0, lineHeight: 1.5, flex: 1 }}>{addon.description}</p>

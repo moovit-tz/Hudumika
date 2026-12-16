@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { requireRole } from '../middleware/rbac.js';
 import type { Addon } from '@hudumika/types';
-import { createProrationInvoice } from '../services/subscription-billing.service.js';
+import { addonBilledForToday, addonCurrenciesOf, addonPriceFor, createProrationInvoice } from '../services/subscription-billing.service.js';
 
 // Same MGMT convention billing.routes.ts uses for anything that changes what
 // a tenant is charged for — a regular member can browse the catalog (GET /)
@@ -32,7 +32,8 @@ const addonPatchSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-function toAddon(r: any, activeCompanies?: number, purchased?: boolean): Addon {
+function toAddon(r: any, activeCompanies?: number, purchased?: boolean, currencies?: string[]): Addon {
+  const price = currencies ? addonPriceFor(r, currencies) : null;
   return {
     id: r.id,
     code: r.code,
@@ -46,6 +47,8 @@ function toAddon(r: any, activeCompanies?: number, purchased?: boolean): Addon {
     sortOrder: r.sort_order,
     ...(activeCompanies !== undefined ? { activeCompanies } : {}),
     ...(purchased !== undefined ? { purchased } : {}),
+    // What this workspace would pay, in its own currency where the add-on is priced in it.
+    ...(price ? { price: price.monthly, currency: price.currency } : {}),
   };
 }
 
@@ -76,18 +79,19 @@ export async function addonsRoutes(fastify: FastifyInstance) {
     // Which of these does the requesting user's own tenant currently hold —
     // every caller needs this (Subscription ▸ Plans' purchase UI), not just
     // the SuperAdmin catalog-management view.
-    const mine = await withTenant(user.tenant_id, (trx) =>
-      trx.selectFrom('tenant_addons').select('addon_code')
+    const { mine, currencies } = await withTenant(user.tenant_id, async (trx) => ({
+      mine: await trx.selectFrom('tenant_addons').select('addon_code')
         .where('tenant_id', '=', user.tenant_id)
         .where('status', '=', 'active')
-        .execute()
-    );
+        .execute(),
+      currencies: await addonCurrenciesOf(trx, user.tenant_id),
+    }));
     const purchasedCodes = new Set(mine.map(m => m.addon_code));
 
     // The real "X active companies" count only matters to the SuperAdmin
     // catalog view — an ordinary tenant browsing add-ons to buy has no
     // reason to see how many other tenants bought each one.
-    if (!isSuperAdmin) return { data: rows.map(r => toAddon(r, undefined, purchasedCodes.has(r.code))) };
+    if (!isSuperAdmin) return { data: rows.map(r => toAddon(r, undefined, purchasedCodes.has(r.code), currencies)) };
 
     const counts = await dbPlatform.selectFrom('tenant_addons')
       .select(['addon_code', ({ fn }) => fn.countAll<number>().as('count')])
@@ -96,7 +100,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
       .execute();
     const countByCode = new Map(counts.map(c => [c.addon_code, Number(c.count)]));
 
-    return { data: rows.map(r => toAddon(r, countByCode.get(r.code) ?? 0, purchasedCodes.has(r.code))) };
+    return { data: rows.map(r => toAddon(r, countByCode.get(r.code) ?? 0, purchasedCodes.has(r.code), currencies)) };
   });
 
   /**
@@ -113,7 +117,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const user = request.user!;
       const { code } = request.params;
-      const addon = await dbPlatform.selectFrom('package_addons').select(['id', 'storage_bytes'])
+      const addon = await dbPlatform.selectFrom('package_addons').select(['id', 'name', 'storage_bytes'])
         .where('code', '=', code).where('is_active', '=', true).executeTakeFirst();
       if (!addon) return reply.status(404).send({ error: 'Add-on not found' });
 
@@ -125,7 +129,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
 
       return withTenant(user.tenant_id, async (trx) => {
         const existing = await trx.selectFrom('tenant_addons').select(['id', 'status', 'quantity'])
-          .where('tenant_id', '=', user.tenant_id).where('addon_code', '=', code).executeTakeFirst();
+          .where('tenant_id', '=', user.tenant_id).where('addon_code', '=', code).forUpdate().executeTakeFirst();
 
         // Units newly bought by this call — what the proration invoice covers.
         let unitsBought = quantity;
@@ -136,7 +140,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
             .where('id', '=', existing.id).returningAll().executeTakeFirstOrThrow();
         } else if (existing) {
           row = await trx.updateTable('tenant_addons')
-            .set({ status: 'active', quantity, started_at: new Date(), cancelled_at: null, updated_at: new Date() })
+            .set({ status: 'active', quantity, complimentary: false, started_at: new Date(), cancelled_at: null, updated_at: new Date() })
             .where('id', '=', existing.id).returningAll().executeTakeFirstOrThrow();
         } else {
           reply.status(201);
@@ -145,8 +149,10 @@ export async function addonsRoutes(fastify: FastifyInstance) {
             .returningAll().executeTakeFirstOrThrow();
         }
 
-        // Charge the rest of this month now; the full price joins next month's invoice.
-        const proration = await createProrationInvoice(trx, user.tenant_id, code, unitsBought);
+        // Charge the rest of this month now; the full price joins next month's invoice. An on/off
+        // add-on already invoiced for today (switched off, then on again) isn't charged twice.
+        const paid = !isStorage && await addonBilledForToday(trx, user.tenant_id, addon.name);
+        const proration = paid ? null : await createProrationInvoice(trx, user.tenant_id, code, unitsBought);
         return { ...row, proration_invoice: proration };
       });
     }
@@ -161,7 +167,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
       const { code } = request.params;
       return withTenant(user.tenant_id, async (trx) => {
         const row = await trx.updateTable('tenant_addons')
-          .set({ status: 'cancelled', cancelled_at: new Date(), updated_at: new Date() })
+          .set({ status: 'cancelled', complimentary: false, cancelled_at: new Date(), updated_at: new Date() })
           .where('tenant_id', '=', user.tenant_id).where('addon_code', '=', code).where('status', '=', 'active')
           .returningAll().executeTakeFirst();
         if (!row) return reply.status(404).send({ error: 'This add-on is not active on your subscription.' });

@@ -1,6 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { withTenant } from '../db/client.js';
+import { z } from 'zod';
 import { requireEntitlement } from '../middleware/entitlement.js';
+import { requireRole } from '../middleware/rbac.js';
+import { BUSINESS_TYPES, BusinessTypeError, businessProfile, declareBusiness, hasTraded } from '../services/gulax-business.service.js';
 
 export async function gulaxRoutes(server: FastifyInstance) {
   // Was missing entirely — every Gulax route (this file and gulax-crud)
@@ -29,12 +32,26 @@ export async function gulaxRoutes(server: FastifyInstance) {
         .where('tenant_id', '=', request.user.tenant_id)
         .where('id', '=', request.user.sub)
         .executeTakeFirst();
+      const business = await businessProfile(trx, request.user.tenant_id);
       return {
+        // needs_setup: nobody has said what this business does and it has no records yet.
+        business: { ...business, needs_setup: !business.declared && !await hasTraded(trx, request.user.tenant_id) },
         user: user ? { ...user, email: request.user.email ?? null } : null,
         // A logo still stored inline (pre-938) is megabytes of base64: never ship it.
         tenant: tenant ? { ...tenant, logo_url: tenant.logo_url?.startsWith('data:') ? null : tenant.logo_url } : null,
       };
     });
+  });
+
+  /** First-time setup: what kind of business this workspace is. Chosen once (gulax-business.service.ts). */
+  server.post('/business', { preHandler: requireRole('MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN') }, async (request, reply) => {
+    const { business_type } = z.object({ business_type: z.enum(BUSINESS_TYPES) }).parse(request.body);
+    try {
+      return { business: await withTenant(request.user.tenant_id, trx => declareBusiness(trx, request.user.tenant_id, business_type, request.user.sub)) };
+    } catch (e) {
+      if (e instanceof BusinessTypeError) return reply.status(e.statusCode).send({ error: e.message });
+      throw e;
+    }
   });
 
   // GET /estimates lives in gulax-crud.routes.ts (filters, vehicle and customer, revisions).

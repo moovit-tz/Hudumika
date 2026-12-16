@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useModules } from "@/lib/module-context"
 import {
   MapPin, Droplets, Car, Truck, Bike, Clock, ExternalLink, Copy, Check,
   Share2, MoveRight, Plus, Settings2, Calendar, AlertTriangle, ArrowUpRight,
@@ -92,6 +93,8 @@ export function YardBoard({
 }) {
   const router = useRouter()
   const { format } = useCurrency()
+  // Wash Bays is its own add-on: without it the yard shows parking only.
+  const { wash: washOn } = useModules()
 
   const zones = useMemo(() => {
     const z = Array.from(new Set(spaces.map(s => s.zone).filter(Boolean)))
@@ -233,7 +236,7 @@ export function YardBoard({
 
   // Hourly wash slots loader (step_minutes=60)
   useEffect(() => {
-    if (!washSvcId) return
+    if (!washSvcId || !washOn) return
     let gone = false
     fetch(`/api/yard/wash/slots?branch_id=${branchId}&service_id=${washSvcId}&date=${washDate}&step_minutes=60`)
       .then(r => (r.ok ? r.json() : null))
@@ -246,7 +249,7 @@ export function YardBoard({
       })
       .catch(() => {})
     return () => { gone = true }
-  }, [branchId, washSvcId, washDate])
+  }, [branchId, washSvcId, washDate, washOn])
 
   const filteredSpaces = useMemo(() => {
     const order = ["small", "medium", "large", "heavy"]
@@ -403,7 +406,7 @@ export function YardBoard({
     const res = await fetch("/api/yard/booking-links", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ branch_id: branchId, label: `${branchName} · Wash & Yard Booking` }),
+      body: JSON.stringify({ branch_id: branchId, label: `${branchName} · ${washOn ? "Parking & Wash" : "Parking"} Booking` }),
     })
     const d = await res.json().catch(() => ({}))
     setSharingBusy(false)
@@ -453,9 +456,9 @@ export function YardBoard({
               <Share2 size={14} /> {sharingBusy ? "Generating…" : "Customer Booking Link"}
             </button>
           )}
-          <Link href={`/dashboard/yard/wash?branch=${branchId}`} className="g-btn g-btn-outline g-btn-sm">
-            <Droplets size={14} /> Wash Scheduler
-          </Link>
+          {washOn && <Link href={`/dashboard/yard/wash?branch=${branchId}`} className="g-btn g-btn-outline g-btn-sm">
+            <Droplets size={14} /> Wash Bays
+          </Link>}
           {isManager && (
             <Link href={`/dashboard/yard/setup?branch=${branchId}`} className="g-btn g-btn-outline g-btn-sm">
               <Settings2 size={14} /> Setup
@@ -470,8 +473,8 @@ export function YardBoard({
       {bookingUrl && (
         <div className="g-card yp-share-banner">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Droplets size={15} />
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Customer self-booking link (hourly wash bays &amp; parking):</span>
+            <Share2 size={15} />
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Customer booking link ({washOn ? "parking and washes" : "parking"}):</span>
           </div>
           <code className="yp-share-url">{bookingUrl}</code>
           <div style={{ display: "flex", gap: 8 }}>
@@ -527,13 +530,13 @@ export function YardBoard({
               >
                 On site ({board.on_site.length})
               </button>
-              <button
+              {washOn && <button
                 type="button"
                 className={`yp-view-pill${viewMode === "wash" ? " is-active" : ""}`}
                 onClick={() => setViewMode("wash")}
               >
                 Washes ({board.washes_today.length})
-              </button>
+              </button>}
             </div>
           </div>
 
@@ -695,19 +698,19 @@ export function YardBoard({
                   <span>{avgHours}</span>
                   <Clock size={14} />
                 </div>
-                <span className="yp-mini-sub">Avg stay · {board.washes_today.length} washes</span>
+                <span className="yp-mini-sub">Avg stay{washOn ? ` · ${board.washes_today.length} washes` : ""}</span>
               </div>
             </div>
           </section>
 
-          <section className="g-card yp-book-card" aria-label="Assign location or book wash">
+          <section className="g-card yp-book-card" aria-label={washOn ? "Assign location or book wash" : "Assign location"}>
             <div className="yp-card-head">
               <h2 className="yp-card-title" style={{ fontSize: 15 }}>
                 {bookTab === "assign" ? "Assign Location or Reserve" : "Book Wash Bay (Hourly)"}
               </h2>
             </div>
 
-            <div className="yp-mode-tabs" role="tablist">
+            {washOn && <div className="yp-mode-tabs" role="tablist">
               <button
                 type="button"
                 className={`yp-mode-tab${bookTab === "assign" ? " is-active" : ""}`}
@@ -722,7 +725,7 @@ export function YardBoard({
               >
                 <Droplets size={14} /> Wash (Hourly)
               </button>
-            </div>
+            </div>}
 
             <div className="yp-field-box">
               <label className="yp-field-lbl" htmlFor="yp-plate">Vehicle Plate</label>
@@ -792,7 +795,7 @@ export function YardBoard({
                       ))}
                       <option value="">Don&apos;t link to a job card</option>
                     </select>
-                    <span className="yp-field-hint">{linkJobId ? "Parking and washes for this visit bill with the job card." : "Parking and washes bill on their own when the car leaves."}</span>
+                    <span className="yp-field-hint">{linkJobId ? `Parking${washOn ? " and washes" : ""} for this visit bill${washOn ? "" : "s"} with the job card.` : `Parking${washOn ? " and washes bill on their own" : " bills on its own"} when the car leaves.`}</span>
                   </div>
                 )}
                 <div className="yp-form-grid-2">
@@ -1012,9 +1015,9 @@ export function YardBoard({
               <small>{activeVisit?.customer_phone ?? activeVisit?.driver_phone ?? "—"}</small>
             </div>
             <div className="yp-parked-kv">
-              <span>Job &amp; Washes Due</span>
+              <span>{washOn ? "Job & Washes Due" : "Job Due"}</span>
               <strong>{activeVisit ? format((activeVisit.job_due ?? 0) + (activeVisit.washes_due ?? 0)) : "—"}</strong>
-              <small>{activeVisit?.job_reference ? `${activeVisit.job_reference} + Washes` : "Direct visit"}</small>
+              <small>{activeVisit?.job_reference ? `${activeVisit.job_reference}${washOn ? " + Washes" : ""}` : "Direct visit"}</small>
             </div>
             <div className="yp-parked-kv">
               <span>Next Action</span>
@@ -1033,9 +1036,9 @@ export function YardBoard({
             <div className="yp-parked-btns">
               {activeVisit ? (
                 <>
-                  <Link href={`/dashboard/yard/wash?branch=${branchId}&visit=${activeVisit.id}&reg=${encodeURIComponent(activeVisit.registration)}`} className="g-btn g-btn-outline g-btn-sm">
+                  {washOn && <Link href={`/dashboard/yard/wash?branch=${branchId}&visit=${activeVisit.id}`} className="g-btn g-btn-outline g-btn-sm">
                     <Droplets size={13} /> Wash
-                  </Link>
+                  </Link>}
                   <Link href={`/dashboard/yard/visits/${activeVisit.id}`} className="g-btn g-btn-primary g-btn-sm">
                     Manage Visit <ArrowUpRight size={13} />
                   </Link>

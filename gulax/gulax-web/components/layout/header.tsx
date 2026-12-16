@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { ChevronRight, Home, Search } from "lucide-react"
 import { useModules } from "@/lib/module-context"
 import { useSession } from "next-auth/react"
-import { workspaceHref, workspaceFor } from "@/lib/workspaces"
+import { isPortalRole, workspaceHref, workspaceFor } from "@/lib/workspaces"
 import { useI18n } from "@/lib/i18n"
 
 export type PageBannerProps = {
@@ -89,7 +89,8 @@ export function PageCrumbs({ current, className = "" }: { current: string; class
   const { t } = useI18n()
   const { data: session } = useSession()
   const role = session?.user?.role ?? "mechanic"
-  const context = workspaceFor(path, useModules(), role)
+  const modules = useModules()
+  const context = workspaceFor(path, modules, role)
   const wsId = context === "anga" ? "gms" : context
 
   return (
@@ -99,7 +100,7 @@ export function PageCrumbs({ current, className = "" }: { current: string; class
         <span>Gulax</span>
       </Link>
       <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
-      <Link href={workspaceHref(wsId, role)} className="vx-crumb-link">{t(`ws.${wsId}`)}</Link>
+      <Link href={workspaceHref(wsId, role, modules.business)} className="vx-crumb-link">{t(`ws.${wsId}`)}</Link>
       <ChevronRight size={12} className="vx-crumb-sep" aria-hidden="true" />
       <span className="vx-crumb-current" aria-current="page">{current}</span>
     </nav>
@@ -107,6 +108,7 @@ export function PageCrumbs({ current, className = "" }: { current: string; class
 }
 
 export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBannerProps) {
+  const role = useSession().data?.user?.role ?? ""
   const [lead, accent] = splitTitle(title)
   const bannerRef = useRef<HTMLElement>(null)
   useDockedActionsCentred(bannerRef)
@@ -128,7 +130,7 @@ export function PageBanner({ title, crumb, badge, actions, hideSearch }: PageBan
       </div>
 
       <div className="vx-page-banner-actions">
-        {!hideSearch && (
+        {!hideSearch && !isPortalRole(role) && (
           <button
             type="button"
             className="vx-banner-search-btn"

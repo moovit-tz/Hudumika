@@ -44,7 +44,7 @@ html .stg .st-nav:not(#\#) {
 }
 html .stg .st-nav-head:not(#\#) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
 html .stg .st-nav-btn:not(#\#) { flex: 1 1 0; min-height: 40px; max-height: 60px; margin: 0 !important; padding: 6px 10px !important; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
-html .stg .st-nav-btn.active:not(#\#) { background: var(--sk-raise-bg, var(--g-card-bg)) !important; border-color: transparent !important; box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)), inset 3px 0 0 var(--g-brand) !important; }
+html .stg .st-nav-btn.active:not(#\#) { background: var(--sk-raise-bg, var(--g-card-bg)) !important; border-color: transparent !important; box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)) !important; }
 html .stg .st-nav-icon:not(#\#) { width: 32px !important; height: 32px !important; flex-shrink: 0; display: grid; place-items: center; background: var(--sk-chip, color-mix(in srgb, var(--g-text) 7%, transparent)) !important; color: var(--g-text-muted) !important; box-shadow: none !important; }
 html .stg .st-nav-icon.active:not(#\#) { background: var(--g-brand) !important; color: #1a1204 !important; }
 html .stg .st-nav-text:not(#\#) { min-width: 0; flex: 1; }
@@ -148,7 +148,7 @@ html .stg .st-save-bar:not(#\#) { margin-top: 12px; padding-top: 12px; border-to
   min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px;
   background: var(--sk-raise-bg, var(--g-white)); box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border));
 }
-.stm-card.is-on { box-shadow: var(--sk-raise, none), inset 0 0 0 1.5px var(--g-brand); }
+.stm-card.is-on { box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
 .stm-top { display: flex; align-items: flex-start; gap: 12px; }
 .stm-ic {
   flex-shrink: 0; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: var(--g-text-muted);

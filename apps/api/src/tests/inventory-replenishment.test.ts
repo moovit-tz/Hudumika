@@ -4,7 +4,7 @@ import { withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
 import { computeVatReturn } from '../services/vat-return.service.js';
 import { InventoryService } from '../services/inventory.service.js';
-import { authHeaders, createTestTenant, getApp } from './helpers.js';
+import { authHeaders, sendTwiceTogether, createTestTenant, getApp } from './helpers.js';
 
 describe('Inventory replenishment', () => {
   it('counts outstanding sent and partial orders in base units and flags unknown conversions', async () => {
@@ -111,11 +111,14 @@ describe('Inventory replenishment', () => {
       });
       expect((await receipt('duplicate-lines', [receiptLine, receiptLine])).statusCode).toBe(400);
       expect((await receipt('missing-batch', [{ ...receiptLine, batch_no: '' }])).statusCode).toBe(400);
-      for (const result of await Promise.all([receipt('partial'), receipt('partial')])) {
-        expect(result.statusCode, result.body).toBe(200);
-        expect(result.json()).toMatchObject({ status: 'PARTIAL', movements_posted: 1 });
-      }
-      expect((await receipt('partial', [{ ...receiptLine, received_qty: 1 }])).statusCode).toBe(409);
+      const partial = await sendTwiceTogether(() => receipt('partial'));
+      expect(partial.statusCode, partial.body).toBe(200);
+      expect(partial.json()).toMatchObject({ status: 'PARTIAL', movements_posted: 1 });
+      // The platform guard stops the same person; the receipt's own key stops a colleague.
+      const changed = [{ ...receiptLine, received_qty: 1 }];
+      expect((await receipt('partial', changed)).statusCode).toBe(422);
+      const colleague = await tenant.addUser('ADMIN');
+      expect((await app.inject({ method: 'POST', url: `${url}/receive`, headers: { ...authHeaders(colleague.token), 'idempotency-key': 'partial' }, payload: { lines: changed } })).statusCode).toBe(409);
       const prematureEdit = await app.inject({ method: 'PATCH', url, headers, payload: { lines: [line] } });
       expect(prematureEdit.statusCode).toBe(409);
 

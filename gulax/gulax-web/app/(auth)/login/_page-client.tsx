@@ -47,6 +47,20 @@ export default function LoginPage() {
           Sign in with Ondi
         </button>
 
+        {/* Development only: Ondi normally continues as whoever is signed in
+            to Hudumika. prompt=login makes it ask for an email and password
+            instead, or pick a demo account (apps/web OndiTestLogin.tsx). */}
+        {process.env.NODE_ENV !== "production" && (
+          <button
+            type="button"
+            onClick={() => signIn("ondi", { callbackUrl: "/dashboard" }, { prompt: "login" })}
+            className="g-btn g-btn-outline g-btn-lg"
+            style={{ width: "100%", justifyContent: "center", marginTop: 10 }}
+          >
+            Test accounts
+          </button>
+        )}
+
         <p style={{ textAlign: "center", marginTop: 24, fontSize: 14, color: "var(--g-text-muted)" }}>
           New to Gulax?{" "}
           <Link href="/register" style={{ color: "var(--g-brand-text)", fontWeight: 600 }}>Create account</Link>

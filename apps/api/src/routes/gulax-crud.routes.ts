@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { withTenant } from '../db/client.js';
-import { sql } from 'kysely';
+import { withTenant, type Database } from '../db/client.js';
+import { sql, type Transaction } from 'kysely';
 import { requireEntitlement } from '../middleware/entitlement.js';
 import { InventoryService } from '../services/inventory.service.js';
 import { prepareIndustryBilling, attachIndustryInvoice, assertInvoicedForDelivery } from '../services/finance-industry-work.service.js';
@@ -109,6 +109,115 @@ const WARRANTY_TRANSITIONS: Record<string, string[]> = {
   settled:            [],
   withdrawn:          [],
 };
+
+const OPEN_STAGES = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check'];
+export const issueSchema = z.object({
+  product_id: z.string().min(1).max(64).optional(),
+  item_id: z.string().uuid().optional(),
+  location_id: z.string().uuid().optional(),
+  quantity: z.number().positive().max(1e6),
+  uom: z.string().trim().min(1).max(30).optional(),
+  batch_no: z.string().trim().max(100).optional(),
+  unit_price: z.number().finite().min(0).max(1e12).optional(),
+  notes: z.string().max(1000).optional(),
+  request_key: z.string().trim().min(8).max(120).optional(),
+}).refine(b => b.product_id || b.item_id, 'Choose the part to issue');
+
+async function issueRow(trx: any, tenantId: string, id: string) {
+  return trx.selectFrom('gulax_job_part_issues as g')
+    .innerJoin('inventory_items as ii', 'ii.id', 'g.inventory_item_id')
+    .leftJoin('products as p', (join: any) => join.onRef('p.id', '=', 'g.product_id').on('p.tenant_id', '=', tenantId))
+    .selectAll('g').select(['ii.name as item_name', 'ii.sku', 'p.code as part_number', 'p.name as product_name'])
+    .where('g.tenant_id', '=', tenantId).where('g.id', '=', id).executeTakeFirstOrThrow();
+}
+
+/** Takes a part off the shelf and puts it on an open job card as a billable line. Also used when a marketplace order is fitted. */
+export async function issuePartToJob(trx: Transaction<Database>, tenantId: string, user: { sub: string; role?: unknown }, jobCardId: string, body: z.infer<typeof issueSchema>, meta: z.infer<typeof lineMetaSchema> = {}) {
+  const isManager = ['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(user.role));
+  if (body.unit_price !== undefined && !isManager) throw { statusCode: 403, message: 'Only a manager can change a part price' };
+
+
+  if (body.request_key) {
+    const prior = await trx.selectFrom('gulax_job_part_issues').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
+    if (prior) { return { issue: await issueRow(trx, tenantId, prior.id), replayed: true }; }
+  }
+  const jobCard = await trx.selectFrom('finance_job_cards as j')
+    .innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
+    .select(['j.id', 'j.work_id', 'j.status', 'j.vehicle_id', 'w.reference', 'w.invoice_id'])
+    .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('j.id', '=', jobCardId)
+    .forUpdate('j').executeTakeFirst();
+  if (!jobCard) throw { statusCode: 404, message: 'Job card not found' };
+  if (!OPEN_STAGES.includes(jobCard.status) || jobCard.invoice_id) throw { statusCode: 409, message: 'Parts can only be issued to an open, unbilled job card' };
+
+  // Resolve product ↔ inventory item (same tenant on both sides).
+  const product = body.product_id
+    ? await trx.selectFrom('products').select(['id', 'code', 'name', 'unit', 'sale_price', 'track_inventory'])
+        .where('tenant_id', '=', tenantId).where('id', '=', body.product_id).executeTakeFirst()
+    : null;
+  if (body.product_id && !product) throw { statusCode: 404, message: 'Part not found in this workspace' };
+  if (product && !product.track_inventory) throw { statusCode: 409, message: 'This part is not stock-tracked; add it as a job line instead' };
+  const item = await trx.selectFrom('inventory_items').select(['id', 'name', 'base_uom', 'product_id'])
+    .where('tenant_id', '=', tenantId)
+    .$call(q => body.item_id ? q.where('id', '=', body.item_id) : q.where('product_id', '=', product!.id))
+    .executeTakeFirst();
+  if (!item) throw { statusCode: 409, message: 'This part has no stock record yet; receive stock first' };
+  const linkedProduct = product ?? (item.product_id
+    ? await trx.selectFrom('products').select(['id', 'code', 'name', 'unit', 'sale_price', 'track_inventory']).where('tenant_id', '=', tenantId).where('id', '=', item.product_id).executeTakeFirst()
+    : null);
+
+  // Location: the one given, else the location holding the most of it.
+  let locationId = body.location_id ?? null;
+  if (locationId) {
+    const loc = await trx.selectFrom('inventory_locations').select('id').where('tenant_id', '=', tenantId).where('id', '=', locationId).executeTakeFirst();
+    if (!loc) throw { statusCode: 404, message: 'Stock location not found' };
+  } else {
+    // Only shelves stock can be taken from: not a transit or quarantine location.
+    const best = await trx.selectFrom('inventory_stock_levels as s').innerJoin('inventory_locations as l', join => join.onRef('l.id', '=', 's.location_id').on('l.tenant_id', '=', tenantId))
+      .select(['s.location_id', sql<number>`sum(s.qty_on_hand)::float8`.as('q')])
+      .where('s.tenant_id', '=', tenantId).where('s.item_id', '=', item.id).where('l.is_pickable', '=', true)
+      .groupBy('s.location_id').orderBy(sql`sum(s.qty_on_hand)`, 'desc').executeTakeFirst();
+    if (!best || Number(best.q) <= 0) throw { statusCode: 409, message: `No ${item.name} in stock` };
+    locationId = best.location_id;
+  }
+
+  const uom = body.uom ?? item.base_uom;
+  // No batch named: the earliest-expiring eligible one (never expired, never on hold).
+  let batchNo: string | null = body.batch_no ?? null;
+  if (!batchNo) {
+    const baseQty = await InventoryService.toBaseQty(trx, tenantId, item.id, item.base_uom, body.quantity, uom);
+    const picked = await InventoryService.pickIssueBatch(trx, tenantId, item.id, locationId!, baseQty);
+    if (picked === null) throw { statusCode: 409, message: `Insufficient stock of ${item.name} that can be fitted (some may be expired or on hold)` };
+    batchNo = picked || null;
+  }
+  const movement = await InventoryService.recordMovement(trx, tenantId, {
+    actorId: user.sub, movementType: 'issue', itemId: item.id, fromLocationId: locationId,
+    enteredQty: body.quantity, enteredUom: uom, batchNo,
+    reference: `Job card ${jobCard.reference}`, workId: jobCard.work_id,
+  });
+  // Cost of what left the shelf: the movement's, else the item's average cost, else the product's buy price.
+  const moved = await trx.selectFrom('inventory_movements').select(['unit_cost']).where('tenant_id', '=', tenantId).where('id', '=', movement.id as any).executeTakeFirstOrThrow();
+  const avg = await trx.selectFrom('inventory_items').select(['avg_cost']).where('tenant_id', '=', tenantId).where('id', '=', item.id).executeTakeFirst();
+  const purchase = linkedProduct ? await trx.selectFrom('products').select('purchase_price').where('tenant_id', '=', tenantId).where('id', '=', linkedProduct.id).executeTakeFirst() : null;
+  const unitCost = moved.unit_cost != null ? Number(moved.unit_cost) : avg?.avg_cost != null ? Number(avg.avg_cost) : purchase ? Number(purchase.purchase_price) : null;
+  const unitPrice = body.unit_price ?? Number(linkedProduct?.sale_price ?? 0);
+
+  const line = await trx.insertInto('finance_industry_work_lines').values({
+    tenant_id: tenantId, work_id: jobCard.work_id, kind: 'material',
+    description: `${linkedProduct?.name ?? item.name}${linkedProduct?.code ? ` (${linkedProduct.code})` : ''}`,
+    quantity: String(body.quantity), unit: uom, rate: String(unitPrice), cost_rate: String(unitCost ?? 0),
+    billable: true, approved: false, work_date: new Date(), created_by: user.sub,
+  } as any).returning('id').executeTakeFirstOrThrow();
+  const lineMeta = await applyLineMeta(trx, tenantId, jobCard.id, line.id, meta);
+
+  const issue = await trx.insertInto('gulax_job_part_issues').values({
+    tenant_id: tenantId, job_card_id: jobCard.id, work_id: jobCard.work_id, product_id: linkedProduct?.id ?? null,
+    inventory_item_id: item.id, location_id: locationId!, quantity: body.quantity, uom, batch_no: batchNo,
+    unit_price: unitPrice, unit_cost: unitCost, issue_movement_id: movement.id as any, work_line_id: line.id,
+    request_key: body.request_key ?? null, notes: body.notes ?? null, created_by: user.sub,
+  }).returning('id').executeTakeFirstOrThrow();
+
+  return { issue: await issueRow(trx, tenantId, issue.id), replayed: false, charge_to: lineMeta?.charge_to ?? 'customer', component_id: lineMeta?.component_id ?? null };
+}
 
 export async function gulaxCrudRoutes(fastify: FastifyInstance) {
   // Was missing entirely — see the matching fix/comment in gulax.routes.ts.
@@ -1070,118 +1179,13 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
 
   // An issue = stock out + a billable material line + the link row (migration
   // 946), in one transaction. request_key replays return the first issue.
-  const OPEN_STAGES = ['received', 'diagnosing', 'awaiting_parts', 'in_progress', 'quality_check'];
-  const issueSchema = z.object({
-    product_id: z.string().min(1).max(64).optional(),
-    item_id: z.string().uuid().optional(),
-    location_id: z.string().uuid().optional(),
-    quantity: z.number().positive().max(1e6),
-    uom: z.string().trim().min(1).max(30).optional(),
-    batch_no: z.string().trim().max(100).optional(),
-    unit_price: z.number().finite().min(0).max(1e12).optional(),
-    notes: z.string().max(1000).optional(),
-    request_key: z.string().trim().min(8).max(120).optional(),
-  }).refine(b => b.product_id || b.item_id, 'Choose the part to issue');
-
-  async function issueRow(trx: any, tenantId: string, id: string) {
-    return trx.selectFrom('gulax_job_part_issues as g')
-      .innerJoin('inventory_items as ii', 'ii.id', 'g.inventory_item_id')
-      .leftJoin('products as p', (join: any) => join.onRef('p.id', '=', 'g.product_id').on('p.tenant_id', '=', tenantId))
-      .selectAll('g').select(['ii.name as item_name', 'ii.sku', 'p.code as part_number', 'p.name as product_name'])
-      .where('g.tenant_id', '=', tenantId).where('g.id', '=', id).executeTakeFirstOrThrow();
-  }
-
   fastify.post('/job-cards/:jobCardId/issue-part', async (request, reply) => {
     const { jobCardId } = z.object({ jobCardId: z.string().uuid() }).parse(request.params);
     const body = issueSchema.parse(request.body);
     const meta = lineMetaSchema.parse(request.body ?? {});
-    const tenantId = request.user.tenant_id;
-    const isManager = ['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'].includes(String(request.user.role));
-    if (body.unit_price !== undefined && !isManager) throw { statusCode: 403, message: 'Only a manager can change a part price' };
-
-    return withTenant(tenantId, async (trx) => {
-      if (body.request_key) {
-        const prior = await trx.selectFrom('gulax_job_part_issues').select('id').where('tenant_id', '=', tenantId).where('request_key', '=', body.request_key).executeTakeFirst();
-        if (prior) { reply.status(200); return { issue: await issueRow(trx, tenantId, prior.id), replayed: true }; }
-      }
-      const jobCard = await trx.selectFrom('finance_job_cards as j')
-        .innerJoin('finance_industry_work as w', 'w.id', 'j.work_id')
-        .select(['j.id', 'j.work_id', 'j.status', 'j.vehicle_id', 'w.reference', 'w.invoice_id'])
-        .where('j.tenant_id', '=', tenantId).where('w.tenant_id', '=', tenantId).where('j.id', '=', jobCardId)
-        .forUpdate('j').executeTakeFirst();
-      if (!jobCard) throw { statusCode: 404, message: 'Job card not found' };
-      if (!OPEN_STAGES.includes(jobCard.status) || jobCard.invoice_id) throw { statusCode: 409, message: 'Parts can only be issued to an open, unbilled job card' };
-
-      // Resolve product ↔ inventory item (same tenant on both sides).
-      const product = body.product_id
-        ? await trx.selectFrom('products').select(['id', 'code', 'name', 'unit', 'sale_price', 'track_inventory'])
-            .where('tenant_id', '=', tenantId).where('id', '=', body.product_id).executeTakeFirst()
-        : null;
-      if (body.product_id && !product) throw { statusCode: 404, message: 'Part not found in this workspace' };
-      if (product && !product.track_inventory) throw { statusCode: 409, message: 'This part is not stock-tracked; add it as a job line instead' };
-      const item = await trx.selectFrom('inventory_items').select(['id', 'name', 'base_uom', 'product_id'])
-        .where('tenant_id', '=', tenantId)
-        .$call(q => body.item_id ? q.where('id', '=', body.item_id) : q.where('product_id', '=', product!.id))
-        .executeTakeFirst();
-      if (!item) throw { statusCode: 409, message: 'This part has no stock record yet; receive stock first' };
-      const linkedProduct = product ?? (item.product_id
-        ? await trx.selectFrom('products').select(['id', 'code', 'name', 'unit', 'sale_price', 'track_inventory']).where('tenant_id', '=', tenantId).where('id', '=', item.product_id).executeTakeFirst()
-        : null);
-
-      // Location: the one given, else the location holding the most of it.
-      let locationId = body.location_id ?? null;
-      if (locationId) {
-        const loc = await trx.selectFrom('inventory_locations').select('id').where('tenant_id', '=', tenantId).where('id', '=', locationId).executeTakeFirst();
-        if (!loc) throw { statusCode: 404, message: 'Stock location not found' };
-      } else {
-        // Only shelves stock can be taken from: not a transit or quarantine location.
-        const best = await trx.selectFrom('inventory_stock_levels as s').innerJoin('inventory_locations as l', join => join.onRef('l.id', '=', 's.location_id').on('l.tenant_id', '=', tenantId))
-          .select(['s.location_id', sql<number>`sum(s.qty_on_hand)::float8`.as('q')])
-          .where('s.tenant_id', '=', tenantId).where('s.item_id', '=', item.id).where('l.is_pickable', '=', true)
-          .groupBy('s.location_id').orderBy(sql`sum(s.qty_on_hand)`, 'desc').executeTakeFirst();
-        if (!best || Number(best.q) <= 0) throw { statusCode: 409, message: `No ${item.name} in stock` };
-        locationId = best.location_id;
-      }
-
-      const uom = body.uom ?? item.base_uom;
-      // No batch named: the earliest-expiring eligible one (never expired, never on hold).
-      let batchNo: string | null = body.batch_no ?? null;
-      if (!batchNo) {
-        const baseQty = await InventoryService.toBaseQty(trx, tenantId, item.id, item.base_uom, body.quantity, uom);
-        const picked = await InventoryService.pickIssueBatch(trx, tenantId, item.id, locationId!, baseQty);
-        if (picked === null) throw { statusCode: 409, message: `Insufficient stock of ${item.name} that can be fitted (some may be expired or on hold)` };
-        batchNo = picked || null;
-      }
-      const movement = await InventoryService.recordMovement(trx, tenantId, {
-        actorId: request.user.sub, movementType: 'issue', itemId: item.id, fromLocationId: locationId,
-        enteredQty: body.quantity, enteredUom: uom, batchNo,
-        reference: `Job card ${jobCard.reference}`, workId: jobCard.work_id,
-      });
-      // Cost of what left the shelf: the movement's, else the item's average cost, else the product's buy price.
-      const moved = await trx.selectFrom('inventory_movements').select(['unit_cost']).where('tenant_id', '=', tenantId).where('id', '=', movement.id as any).executeTakeFirstOrThrow();
-      const avg = await trx.selectFrom('inventory_items').select(['avg_cost']).where('tenant_id', '=', tenantId).where('id', '=', item.id).executeTakeFirst();
-      const purchase = linkedProduct ? await trx.selectFrom('products').select('purchase_price').where('tenant_id', '=', tenantId).where('id', '=', linkedProduct.id).executeTakeFirst() : null;
-      const unitCost = moved.unit_cost != null ? Number(moved.unit_cost) : avg?.avg_cost != null ? Number(avg.avg_cost) : purchase ? Number(purchase.purchase_price) : null;
-      const unitPrice = body.unit_price ?? Number(linkedProduct?.sale_price ?? 0);
-
-      const line = await trx.insertInto('finance_industry_work_lines').values({
-        tenant_id: tenantId, work_id: jobCard.work_id, kind: 'material',
-        description: `${linkedProduct?.name ?? item.name}${linkedProduct?.code ? ` (${linkedProduct.code})` : ''}`,
-        quantity: String(body.quantity), unit: uom, rate: String(unitPrice), cost_rate: String(unitCost ?? 0),
-        billable: true, approved: false, work_date: new Date(), created_by: request.user.sub,
-      } as any).returning('id').executeTakeFirstOrThrow();
-      const lineMeta = await applyLineMeta(trx, tenantId, jobCard.id, line.id, meta);
-
-      const issue = await trx.insertInto('gulax_job_part_issues').values({
-        tenant_id: tenantId, job_card_id: jobCard.id, work_id: jobCard.work_id, product_id: linkedProduct?.id ?? null,
-        inventory_item_id: item.id, location_id: locationId!, quantity: body.quantity, uom, batch_no: batchNo,
-        unit_price: unitPrice, unit_cost: unitCost, issue_movement_id: movement.id as any, work_line_id: line.id,
-        request_key: body.request_key ?? null, notes: body.notes ?? null, created_by: request.user.sub,
-      }).returning('id').executeTakeFirstOrThrow();
-
-      reply.status(201);
-      return { issue: await issueRow(trx, tenantId, issue.id), replayed: false, charge_to: lineMeta?.charge_to ?? 'customer', component_id: lineMeta?.component_id ?? null };
-    });
+    const out = await withTenant(request.user.tenant_id, trx => issuePartToJob(trx, request.user.tenant_id, request.user, jobCardId, body, meta));
+    reply.status(out.replayed ? 200 : 201);
+    return out;
   });
 
   /** Return an issued part to stock; its not-yet-invoiced line is removed. */

@@ -1,0 +1,139 @@
+/* ==========================================================================
+   Catalogue sub-pages (model, coverage, imports). They use the part page's
+   card frame (cpd-) and the catalogue's rows, toast and popups (ctl-); only
+   what neither has lives here. Theme colours only. csp- prefix.
+   ========================================================================== */
+
+/* Tabs with an action beside them */
+.csp-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 8px 16px 0; border-bottom: 1px solid var(--g-border); }
+.csp-bar .cpd-tabs { flex: 1 1 auto; min-width: 0; padding: 0; border-bottom: 0; }
+.csp-bar > .g-btn, .csp-bar > .cpd-back { flex-shrink: 0; margin-bottom: 6px; }
+.cpd-tabs > button:focus-visible { outline: 2px solid var(--g-brand); outline-offset: -3px; border-radius: 8px; }
+
+.csp-avatar { overflow: hidden; color: var(--g-brand); }
+.csp-avatar img { width: 100%; height: 100%; object-fit: cover; }
+html .csp-badge:not(#\#) { text-transform: none; letter-spacing: 0; }
+html .csp-del:not(#\#):hover { color: var(--st-red); }
+.csp-pad { padding: 14px 16px; }
+
+/* Tables. The first column takes what's left. A row is 54px plus the theme's 8px gap: the 62 the pages count on. */
+html .cpd-table:is(.csp-fit, .csp-cov) tbody tr:not(#\#) { height: 54px; }
+html .cpd-table:is(.csp-fit, .csp-cov) tbody td:not(#\#) { height: 54px; padding-top: 4px !important; padding-bottom: 4px !important; box-sizing: border-box; }
+html .cpd-table:is(.csp-fit, .csp-cov) :is(th, td):first-child:not(#\#) { width: auto; }
+.cpd-table:is(.csp-fit, .csp-cov) :is(th, td):nth-child(n+2) { width: auto; }
+html .cpd-table .s-pn:nth-child(n) { width: 150px; }
+html .cpd-table .s-app:nth-child(n) { width: 18%; }
+html .cpd-table .s-ev:nth-child(n) { width: 24%; }
+html .cpd-table .s-price:nth-child(n) { width: 130px; }
+html .cpd-table .s-acts:nth-child(n) { width: 100px; }
+html .cpd-table .s-n:nth-child(n) { width: 100px; }
+html .cpd-table .s-yrs:nth-child(n) { width: 140px; }
+html .cpd-table .s-share:nth-child(n) { width: 22%; }
+html .cpd-table :is(.s-price, .s-n):not(#\#), html .cpd-table td.csp-num:not(#\#) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html .csp-cov :is(.s-yrs, .s-share):not(#\#), html .csp-cov td.csp-num + td:not(.csp-num):not(#\#), html .csp-cov td:has(.csp-share):not(#\#) { padding-left: 28px !important; }
+
+.csp-share { display: flex; align-items: center; gap: 10px; }
+.csp-share i { flex: 1 1 auto; max-width: 140px; height: 6px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--g-text) 9%, transparent); }
+.csp-share b { display: block; height: 100%; border-radius: 99px; background: var(--g-brand); }
+.csp-share > span { min-width: 38px; color: var(--g-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+html .csp-still:not(#\#) { cursor: default; box-shadow: var(--sk-raise, inset 0 0 0 1px var(--g-border)); }
+.csp-stats { padding-bottom: 4px; }
+
+/* Photos: fixed-height tiles so a whole number of rows fits */
+.csp-photos { display: grid; gap: 12px; align-content: start; }
+.csp-photos figure { position: relative; margin: 0; height: 214px; display: flex; flex-direction: column; gap: 6px; }
+.csp-photos img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: cover; border-radius: 12px; background: color-mix(in srgb, var(--g-text) 6%, transparent); }
+.csp-photos figcaption { flex-shrink: 0; font-size: 12px; color: var(--g-text); }
+.csp-photos figcaption :is(span, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csp-photos figcaption small { font-size: 11px; color: var(--g-text-muted); }
+.csp-photos a { color: inherit; }
+.csp-photos button {
+  position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; cursor: pointer;
+  color: #fff; background: rgba(0, 0, 0, 0.55);
+}
+.csp-photos button:is(:hover, :focus-visible) { background: var(--st-red); outline: 0; }
+
+/* Details: two columns of facts */
+.csp-facts { margin: 0; padding: 8px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.csp-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 42px; border-bottom: 1px solid color-mix(in srgb, var(--g-text) 8%, transparent); font-size: 13.5px; }
+.csp-facts dt { flex-shrink: 0; font-weight: 600; color: var(--g-text-muted); }
+.csp-facts dd { margin: 0; min-width: 0; font-weight: 700; color: var(--g-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csp-facts a { color: inherit; }
+
+/* Fitment popup */
+.csp-picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--g-brand) 9%, transparent); }
+.csp-find { display: grid; gap: 8px; }
+.csp-find .ctl-search { max-width: none; }
+.csp-results { min-height: 100px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+.csp-results p { grid-column: 1 / -1; margin: 0; padding: 8px 2px; font-size: 13px; color: var(--g-text-muted); }
+.csp-results button {
+  min-width: 0; height: 46px; padding: 0 12px; display: flex; flex-direction: column; justify-content: center; text-align: left; border: 0; border-radius: 10px; font: inherit;
+  color: var(--g-text); background: color-mix(in srgb, var(--g-text) 5%, transparent); cursor: pointer;
+}
+.csp-results button:is(:hover, :focus-visible) { outline: 0; box-shadow: inset 0 0 0 1.5px var(--g-brand); }
+.csp-results :is(strong, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csp-results strong { font-size: 13px; }
+.csp-results small { font-size: 11.5px; color: var(--g-text-muted); }
+.csp-full { grid-column: 1 / -1; }
+.csp-seg { align-self: flex-start; }
+
+/* Imports */
+.csp-steps { flex-shrink: 0; padding: 14px 16px 0; }
+.csp-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; overflow: hidden; }
+.csp-file { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; }
+.csp-left { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.csp-left .imx-drop { flex: 1 1 auto; max-height: 380px; }
+.csp-left .ctl-seg > button { flex: 1; justify-content: center; }
+.csp-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--g-text-muted); }
+.csp-form { align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.csp-us { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; align-items: center; }
+.csp-us .ctl-empty { height: auto; }
+.csp-foot-btns { display: flex; align-items: center; gap: 8px; }
+.csp-hist .imx-row { height: 56px; }
+.csp-stage .imx-list { gap: 4px; }
+
+@media (max-width: 900px) {
+  .csp-file, .csp-us { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 14px; }
+  .csp-results { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .csp-results button:nth-child(n+4) { display: none; }
+  html .cpd-table .s-share:nth-child(n) { width: 30%; }
+}
+@media (max-width: 640px) {
+  .csp-bar { padding: 4px 12px 0; gap: 6px; }
+  /* Actions keep their names for screen readers but show only the icon. */
+  .csp-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html .csp-bar > .g-btn:not(#\#) { gap: 0; padding: 0; width: 38px; min-width: 38px; height: 36px; justify-content: center; }
+  .csp-bar .cpd-tabs { scrollbar-width: none; gap: 0; }
+  .csp-bar .cpd-tabs > button { padding: 0 7px; font-size: 13px; }
+  /* The page title already says the model's name. */
+  .cpd-head:has(.csp-avatar) h2 { display: none; }
+  .cpd-head:has(.csp-avatar) { flex-wrap: nowrap; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .cpd-head:has(.csp-avatar) .cpd-actions { width: auto; flex-wrap: nowrap; gap: 4px; }
+  html .cpd-head:has(.csp-avatar) .cpd-actions .g-btn:not(#\#) { gap: 0; padding: 0; width: 38px; min-width: 38px; height: 38px; justify-content: center; }
+  html .cpd-table.csp-fit tbody td:not(#\#) { padding-top: 0 !important; padding-bottom: 0 !important; }
+  .csp-fit .cpd-two small { line-height: 1.3; }
+  .csp-fit .cpd-two strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 1.15; }
+  .csp-left { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  .csp-left .ctl-seg { grid-column: 1 / -1; }
+  .csp-left .imx-drop { align-self: stretch; padding: 4px 8px; gap: 2px; }
+  .csp-left .imx-drop strong { font-size: 13px; line-height: 1.2; }
+  .csp-left .imx-drop > :not(strong, input, .imx-drop-ic) { font-size: 11px; line-height: 1.2; }
+  html :is(.csp-bar, .cpd-actions, .csp-left) .g-btn svg:not(#\#) { flex: none; width: 16px; height: 16px; }
+  .csp-left .imx-drop-ic { display: none; }
+  html .csp-left > div > .g-btn:not(#\#) { max-width: 104px; white-space: normal; text-align: left; }
+  .csp-bar .cpd-count { display: none; }
+  .csp-facts { grid-template-columns: minmax(0, 1fr); }
+  .csp-facts > div { min-height: 33px; font-size: 13px; }
+  .csp-stage { padding: 10px 12px; gap: 8px; }
+  .csp-steps { padding: 10px 12px 0; }
+  .csp-hint { display: none; }
+  .csp-us .ctl-empty-ic { display: none; }
+  .csp-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html .cpd-table .s-price:nth-child(n) { width: 104px; }
+  html .cpd-table .s-acts:nth-child(n) { width: 80px; }
+  html .cpd-table .s-n:nth-child(n) { width: 74px; }
+  html .cpd-table .s-share:nth-child(n) { width: 38%; }
+  html .cpd-table:is(.csp-fit, .csp-cov) :is(tbody td, thead th):not(#\#) { padding-left: 4px !important; padding-right: 4px !important; }
+  html .csp-cov :is(.s-yrs, .s-share):not(#\#), html .csp-cov td.csp-num + td:not(.csp-num):not(#\#), html .csp-cov td:has(.csp-share):not(#\#) { padding-left: 14px !important; }
+}

@@ -386,7 +386,7 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
       const images = await sql<any>`select id, url, view_type, depicts_exact_item, source, rights, attribution, source_url, license_url from gulax_media_assets
         where tenant_id = ${tenantId} and entity_type = 'model' and entity_id = ${id} order by created_at`.execute(trx);
       const fitment = await sql<any>`select f.id as fitment_id, f.fits, f.engine_code, f.year_from, f.year_to, f.serial_from, f.serial_to, f.evidence_note, f.evidence_source, f.revision,
-          p.id, p.sku, p.oem_pn, p.name, p.brand, p.category, p.list_price, p.currency, p.provenance_tier, p.superseded_by_id, p.product_id
+          p.id, p.sku, p.oem_pn, p.name, p.brand, p.category, p.list_price, p.currency, p.provenance_tier, p.provenance_issuer, p.asset_class, p.superseded_by_id, p.product_id
         from gulax_part_fitment f join gulax_parts_catalog p on p.id = f.part_id and p.tenant_id = f.tenant_id
         where f.tenant_id = ${tenantId} and f.model_catalog_id = ${id} order by f.fits desc, p.category, p.name limit 1000`.execute(trx);
       return { model: m.rows[0], images: images.rows, compatible: fitment.rows.filter((r: any) => r.fits), incompatible: fitment.rows.filter((r: any) => !r.fits) };
@@ -582,6 +582,67 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
     });
   });
 
+  // ── Which part fits which model, kept by hand ────────────────────────
+  const fitBody = z.object({
+    engine_code: text(120), year_from: z.number().int().min(1885).max(new Date().getFullYear() + 2).nullish(), year_to: z.number().int().min(1885).max(new Date().getFullYear() + 2).nullish(),
+    serial_from: text(120), serial_to: text(120), fits: z.boolean().default(true),
+    evidence_note: z.string().trim().min(3, 'Say how you know').max(1000),
+  });
+  const fitCols = (b: z.infer<typeof fitBody>) => {
+    if (b.year_from && b.year_to && b.year_to < b.year_from) throw new HttpError(400, 'Last year is before First year');
+    return { engine_code: b.engine_code || null, year_from: b.year_from ?? null, year_to: b.year_to ?? null, serial_from: b.serial_from || null, serial_to: b.serial_to || null, fits: b.fits, evidence_note: b.evidence_note };
+  };
+  const FIT_EXISTS = 'This part is already listed for this model with the same years, engine and serial range';
+
+  server.post('/fitment', async (request, reply) => {
+    const { part_id, model_id, ...rest } = fitBody.extend({ part_id: uuid, model_id: uuid }).parse(request.body);
+    const tenantId = T(request);
+    const row = await unique(FIT_EXISTS, () => withTenant(tenantId, async trx => {
+      // Both ends must be this workspace's own records: a foreign key alone doesn't check the tenant.
+      const own = await sql`select 1 from gulax_parts_catalog p, gulax_model_catalog m where p.tenant_id = ${tenantId} and p.id = ${part_id} and m.tenant_id = ${tenantId} and m.id = ${model_id}`.execute(trx);
+      if (!own.rows.length) throw new HttpError(404, 'That part or model is no longer in the catalogue');
+      return trx.insertInto('gulax_part_fitment' as any).values({ tenant_id: tenantId, part_id, model_catalog_id: model_id, ...fitCols(rest), evidence_source: 'Added by hand' } as any)
+        .returning('id' as any).executeTakeFirstOrThrow();
+    }));
+    return reply.status(201).send(row);
+  });
+
+  server.patch('/fitment/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const cols = fitCols(fitBody.parse(request.body));
+    const tenantId = T(request);
+    const row = await unique(FIT_EXISTS, () => withTenant(tenantId, trx => trx.updateTable('gulax_part_fitment' as any)
+      .set({ ...cols, revision: sql`revision + 1` } as any).where('tenant_id' as any, '=', tenantId).where('id' as any, '=', id).returning('id' as any).executeTakeFirst()));
+    if (!row) throw new HttpError(404, 'That fitment is no longer recorded');
+    return row;
+  });
+
+  server.delete('/fitment/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    const r = await withTenant(tenantId, trx => sql`delete from gulax_part_fitment where tenant_id = ${tenantId} and id = ${id} returning id`.execute(trx));
+    if (!r.rows.length) throw new HttpError(404, 'That fitment is no longer recorded');
+    return { ok: true };
+  });
+
+  /** Catalogue photos only: pictures of assets and diagrams belong to their own pages. */
+  server.delete('/media/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    const r = await withTenant(tenantId, trx => sql`delete from gulax_media_assets where tenant_id = ${tenantId} and id = ${id} and entity_type in ('model', 'part') returning id`.execute(trx));
+    if (!r.rows.length) throw new HttpError(404, 'That photo is already gone');
+    return { ok: true };
+  });
+
+  /** Throw away a checked file that was never applied. An applied one is undone instead. */
+  server.delete('/imports/:id', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const tenantId = T(request);
+    const r = await withTenant(tenantId, trx => sql`delete from gulax_catalog_imports where tenant_id = ${tenantId} and id = ${id} and status = 'preview' returning id`.execute(trx));
+    if (!r.rows.length) throw new HttpError(409, 'Only an import that was never applied can be discarded');
+    return { ok: true };
+  });
+
   /** Measured coverage: what the catalogue holds, by class, manufacturer, market and year span, and how much has photos and fitment. */
   server.get('/coverage', async (request) => {
     const tenantId = T(request);
@@ -595,7 +656,7 @@ export async function gulaxCatalogRoutes(server: FastifyInstance) {
         sql<any>`select market, count(*)::int as models from gulax_model_catalog where tenant_id = ${tenantId} group by 1 order by 2 desc`.execute(trx),
         sql<any>`select y as year, count(*)::int as models from gulax_model_catalog m, generate_series(coalesce(m.prod_year_from, 0), coalesce(m.prod_year_to, m.prod_year_from, 0)) y
           where m.tenant_id = ${tenantId} and m.prod_year_from is not null group by 1 order by 1`.execute(trx),
-        sql<any>`select asset_class, count(*)::int as parts, count(*) filter (where provenance_tier = 'verified_genuine')::int as verified_genuine,
+        sql<any>`select asset_class, count(*)::int as parts, count(*) filter (where provenance_tier = 'verified_genuine' and nullif(provenance_issuer, '') is not null)::int as verified_genuine,
             count(*) filter (where exists (select 1 from gulax_media_assets a where a.tenant_id = p.tenant_id and a.entity_type = 'part' and a.entity_id = p.id))::int as with_images,
             count(*) filter (where exists (select 1 from gulax_part_fitment f where f.tenant_id = p.tenant_id and f.part_id = p.id))::int as with_fitment,
             count(*) filter (where product_id is not null)::int as stocked

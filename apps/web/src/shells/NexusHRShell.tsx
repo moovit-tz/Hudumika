@@ -1,3 +1,4 @@
+import type { UserRole } from '@hudumika/types';
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from '../lib/router.js';
 import { lazyPage } from '../lib/lazyPage.js';
@@ -73,6 +74,8 @@ const PLATFORM_PATHS = new Set([
 // groups.manage permission override, not the broader MGMT_ROLES (which also
 // includes MANAGER) most other routes in this shell use.
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN'] as const;
+/** The API's own PAYROLL_ROLES (payroll.routes.ts): finance prepares payroll, a manager may not see it. */
+const PAYROLL_ROLES: UserRole[] = [...ADMIN_ROLES, 'FINANCE'];
 
 function buildNav(isSuperAdmin: boolean, canCases: boolean, canDocuments: boolean): SidebarSection[] {
   const sections: SidebarSection[] = [
@@ -272,7 +275,7 @@ export function NexusHRShell() {
               <Route path="overtime"          element={<RequireRoles roles={MGMT_ROLES}><OvertimePage /></RequireRoles>} />
               <Route path="holidays"          element={<RequireRoles roles={MGMT_ROLES}><HolidaysPage /></RequireRoles>} />
               <Route path="designations"      element={<RequireRoles roles={MGMT_ROLES}><DesignationsPage /></RequireRoles>} />
-              <Route path="payroll"           element={<RequireRoles roles={MGMT_ROLES}><PayrollPage /></RequireRoles>} />
+              <Route path="payroll"           element={<RequireRoles roles={PAYROLL_ROLES}><PayrollPage /></RequireRoles>} />
               <Route path="my-payslips"       element={<MyPayslipsPage />} />
               <Route path="announcements"     element={<RequireRoles roles={MGMT_ROLES}><AnnouncementsPage /></RequireRoles>} />
               {/* Everyone, not just MGMT_ROLES — a survey is only worth

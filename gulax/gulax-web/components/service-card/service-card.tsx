@@ -16,7 +16,7 @@
  *  - template_snapshot.checklist            → [{ item, result: "checked" | "changed" }]
  */
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight, Gauge, Plus, Printer, ShieldCheck, Wrench, X } from "lucide-react"
 import { NumberInput } from "@/components/ui/number-input"
@@ -143,7 +143,7 @@ export function printServiceCard(card: ServiceCardData, asset?: ServiceCardAsset
   @page { size: A4 landscape; margin: 12mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; background: #fff; }
-  .card { border: 1px solid #d1d5db; border-top: 5px solid #f97316; border-radius: 14px; overflow: hidden; max-width: 960px; margin: 0 auto; }
+  .card { border: 1px solid #d1d5db; border-radius: 14px; overflow: hidden; max-width: 960px; margin: 0 auto; }
   .top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px dashed #d1d5db; }
   .top h1 { margin: 0; font-size: 20px; font-weight: 800; }
   .top .sub { font-size: 13px; color: #4b5563; margin-top: 3px; }
@@ -230,7 +230,23 @@ export function printServiceCard(card: ServiceCardData, asset?: ServiceCardAsset
   w.document.close()
 }
 
-export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCardAsset | null) {
+function cardBaseFilename(card: ServiceCardData, asset?: ServiceCardAsset | null): string {
+  const safePlate = (asset?.registration_or_hull ?? "").replace(/[^A-Z0-9]+/gi, "")
+  return `Service-Card-${card.card_number}${safePlate ? `-${safePlate}` : ""}`
+}
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function renderServiceCardCanvas(card: ServiceCardData, asset?: ServiceCardAsset | null): HTMLCanvasElement | null {
   const W = 1200
   const H = 740
   const scale = 2
@@ -238,7 +254,7 @@ export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCar
   canvas.width = W * scale
   canvas.height = H * scale
   const ctx = canvas.getContext("2d")
-  if (!ctx) return
+  if (!ctx) return null
   ctx.scale(scale, scale)
 
   const unit = unitShort(card.meter_unit)
@@ -287,21 +303,13 @@ export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCar
   ctx.fillStyle = "#f3f4f6"
   ctx.fillRect(0, 0, W, H)
 
-  // Card frame
+  // Card frame (clean neutral border, no top accent stripe)
   rr(24, 24, W - 48, H - 48, 18)
   ctx.fillStyle = "#ffffff"
   ctx.fill()
   ctx.strokeStyle = "#d1d5db"
   ctx.lineWidth = 1.5
   ctx.stroke()
-
-  // Brand top stripe
-  ctx.save()
-  rr(24, 24, W - 48, H - 48, 18)
-  ctx.clip()
-  ctx.fillStyle = "#f97316"
-  ctx.fillRect(24, 24, W - 48, 7)
-  ctx.restore()
 
   // Header
   ctx.fillStyle = "#6b7280"
@@ -485,8 +493,13 @@ export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCar
   ctx.fillText(`Signed off ${fmtDay(card.signed_off_at ?? card.service_date)}`, W - 54, H - 46)
   ctx.textAlign = "left"
 
-  const safePlate = (asset?.registration_or_hull ?? "").replace(/[^A-Z0-9]+/gi, "")
-  const filename = `Service-Card-${card.card_number}${safePlate ? `-${safePlate}` : ""}.png`
+  return canvas
+}
+
+export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCardAsset | null) {
+  const canvas = renderServiceCardCanvas(card, asset)
+  if (!canvas) return
+  const filename = `${cardBaseFilename(card, asset)}.png`
   const url = canvas.toDataURL("image/png")
   const a = document.createElement("a")
   a.href = url
@@ -494,6 +507,292 @@ export function downloadServiceCardPng(card: ServiceCardData, asset?: ServiceCar
   document.body.appendChild(a)
   a.click()
   a.remove()
+}
+
+/** Build a single-page landscape A4 PDF 1.4 wrapping the high-DPI card image (zero external deps). */
+export function downloadServiceCardPdf(card: ServiceCardData, asset?: ServiceCardAsset | null) {
+  const canvas = renderServiceCardCanvas(card, asset)
+  if (!canvas) return
+  const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.95)
+  const b64 = jpegDataUrl.split(",")[1]
+  if (!b64) return
+  const binStr = atob(b64)
+  const imgBytes = new Uint8Array(binStr.length)
+  for (let i = 0; i < binStr.length; i++) imgBytes[i] = binStr.charCodeAt(i)
+
+  const imgW = canvas.width
+  const imgH = canvas.height
+  // Landscape A4 in points (841.89 x 595.28)
+  const pageW = 841.89
+  const pageH = 595.28
+  const margin = 24
+  const availW = pageW - margin * 2
+  const availH = pageH - margin * 2
+  const ratio = Math.min(availW / imgW, availH / imgH)
+  const drawW = imgW * ratio
+  const drawH = imgH * ratio
+  const drawX = (pageW - drawW) / 2
+  const drawY = (pageH - drawH) / 2
+
+  const enc = new TextEncoder()
+  const parts: Uint8Array[] = []
+  const offsets: number[] = [0]
+  let byteLen = 0
+  const push = (chunk: string | Uint8Array) => {
+    const bytes = typeof chunk === "string" ? enc.encode(chunk) : chunk
+    parts.push(bytes)
+    byteLen += bytes.length
+  }
+
+  push("%PDF-1.4\n%\xFF\xFF\xFF\xFF\n")
+
+  // 1: Catalog
+  offsets.push(byteLen)
+  push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+
+  // 2: Pages
+  offsets.push(byteLen)
+  push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
+
+  // 3: Page
+  offsets.push(byteLen)
+  push(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`)
+
+  // 4: Image XObject (DCTDecode JPEG)
+  offsets.push(byteLen)
+  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`)
+  push(imgBytes)
+  push("\nendstream\nendobj\n")
+
+  // 5: Page Content Stream
+  const content = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(2)} cm\n/Im0 Do\nQ\n`
+  const contentBytes = enc.encode(content)
+  offsets.push(byteLen)
+  push(`5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n`)
+  push(contentBytes)
+  push("endstream\nendobj\n")
+
+  const xrefPos = byteLen
+  push(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`)
+  for (let i = 1; i < offsets.length; i++) {
+    push(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`)
+  }
+  push(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`)
+
+  const pdfBlob = new Blob(parts as BlobPart[], { type: "application/pdf" })
+  triggerBlobDownload(pdfBlob, `${cardBaseFilename(card, asset)}.pdf`)
+}
+
+/** Export a clean Excel-native XML spreadsheet (.xls) with all card details, checklist & parts. */
+export function downloadServiceCardExcel(card: ServiceCardData, asset?: ServiceCardAsset | null) {
+  const unit = unitShort(card.meter_unit)
+  const at = num(card.meter_reading)
+  const next = cardNextDue(card)
+  const checklist = cardChecklist(card)
+  const done = (card.components_serviced ?? []).filter(x => x?.status === "completed").map(x => x.name ?? "")
+  const parts = (card.parts_fitted ?? []).filter(p => p?.name)
+  const deferred = (card.deferred_work ?? []).filter(d => d?.title || d?.reason)
+  const techRaw = (card.template_snapshot as { technician_name?: unknown } | null)?.technician_name
+  const tech = typeof techRaw === "string" && techRaw.trim() ? techRaw : (card.signed_off_name ?? "Technician")
+  const ownerName = resolveOwnerName(card, asset)
+
+  const x = (v: unknown) => escHtml(String(v ?? ""))
+  const row = (cells: Array<{ v: unknown; style?: string }>) =>
+    `<Row>${cells.map(c => `<Cell${c.style ? ` ss:StyleID="${c.style}"` : ""}><Data ss:Type="String">${x(c.v)}</Data></Cell>`).join("")}</Row>`
+
+  const rows: string[] = [
+    row([{ v: "DIGITAL SERVICE CARD", style: "title" }, { v: card.card_number, style: "title" }, { v: "Signed", style: "ok" }]),
+    row([{ v: "" }]),
+    row([{ v: "Field", style: "hdr" }, { v: "Value", style: "hdr" }, { v: "Details", style: "hdr" }]),
+    row([{ v: "Vehicle Owner" }, { v: ownerName }, { v: asset?.owner_phone ?? "" }]),
+    row([{ v: "Vehicle / Asset" }, { v: asset?.name ?? "Vehicle" }, { v: [asset?.registration_or_hull, asset?.permanent_code, asset?.serial_or_vin].filter(Boolean).join(" · ") }]),
+    row([{ v: "Workshop / Garage" }, { v: card.provider_name }, { v: `Serviced by ${tech}` }]),
+    row([{ v: "Service Date" }, { v: fmtDay(card.service_date) }, { v: `Signed off ${fmtDay(card.signed_off_at ?? card.service_date)}` }]),
+    row([{ v: "Serviced At" }, { v: `${fmtNum(at)} ${unit}` }, { v: "" }]),
+    row([{ v: "Next Service Due" }, { v: next?.meter != null ? `${fmtNum(next.meter)} ${unitShort(next.unit)}` : "Not set" }, { v: next?.at ? `or ${fmtDay(next.at)}` : "" }]),
+  ]
+
+  if (done.length > 0) {
+    rows.push(row([{ v: "Work Completed" }, { v: done.join(" · ") }, { v: "" }]))
+  }
+  if (card.findings) {
+    rows.push(row([{ v: "Technician Notes & Findings" }, { v: card.findings }, { v: "" }]))
+  }
+  if (deferred.length > 0) {
+    rows.push(row([{ v: "Follow-Up Recommended" }, { v: deferred.map(d => `${d.title ?? ""}${d.reason ? ` (${d.reason})` : ""}`).join(" · ") }, { v: "" }]))
+  }
+
+  if (checklist.length > 0) {
+    rows.push(row([{ v: "" }]))
+    rows.push(row([{ v: "MULTI-POINT CHECKLIST", style: "hdr" }, { v: "Result", style: "hdr" }, { v: "", style: "hdr" }]))
+    for (const r of checklist) {
+      rows.push(row([{ v: r.item }, { v: r.result === "changed" ? "Changed" : "Checked" }, { v: "" }]))
+    }
+  }
+
+  if (parts.length > 0) {
+    rows.push(row([{ v: "" }]))
+    rows.push(row([{ v: "PARTS & FLUIDS FITTED", style: "hdr" }, { v: "Part Number", style: "hdr" }, { v: "Quantity", style: "hdr" }]))
+    for (const p of parts) {
+      rows.push(row([{ v: p.name ?? "" }, { v: p.part_number ?? "" }, { v: p.quantity ?? 1 }]))
+    }
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Calibri" ss:Size="11"/></Style>
+    <Style ss:ID="title"><Font ss:FontName="Calibri" ss:Size="13" ss:Bold="1"/></Style>
+    <Style ss:ID="hdr"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1"/><Interior ss:Color="#F3F4F6" ss:Pattern="Solid"/></Style>
+    <Style ss:ID="ok"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#15803D"/><Interior ss:Color="#DCFCE7" ss:Pattern="Solid"/></Style>
+  </Styles>
+  <Worksheet ss:Name="Service Card">
+    <Table>
+      <Column ss:Width="170"/>
+      <Column ss:Width="260"/>
+      <Column ss:Width="240"/>
+      ${rows.join("\n      ")}
+    </Table>
+  </Worksheet>
+</Workbook>`
+
+  const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" })
+  triggerBlobDownload(blob, `${cardBaseFilename(card, asset)}.xls`)
+}
+
+/* ── Export Dropdown Button (PNG / PDF / Excel) ──────────────────────────── */
+
+function IconChevronDown({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  )
+}
+function IconImage({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+    </svg>
+  )
+}
+function IconFileText({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+    </svg>
+  )
+}
+function IconSheet({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /><path d="M9 3v18" />
+    </svg>
+  )
+}
+
+function ExportMenuButton({
+  card,
+  asset,
+  onDownload,
+}: {
+  card: ServiceCardData
+  asset?: ServiceCardAsset | null
+  onDownload?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number; openUp: boolean } | null>(null)
+  const btnRef = useRef<HTMLButtonElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (btnRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }
+    const onScroll = () => setOpen(false)
+    window.addEventListener("mousedown", onDown)
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("resize", onScroll)
+    return () => {
+      window.removeEventListener("mousedown", onDown)
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("resize", onScroll)
+    }
+  }, [open])
+
+  function toggle() {
+    if (open) { setOpen(false); return }
+    const rect = btnRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const menuW = 200
+    const menuH = 128
+    const openUp = rect.bottom + menuH + 12 > window.innerHeight && rect.top > menuH + 12
+    const left = Math.max(12, Math.min(rect.right - menuW, window.innerWidth - menuW - 12))
+    const top = openUp ? rect.top - menuH - 6 : rect.bottom + 6
+    setPos({ top, left, openUp })
+    setOpen(true)
+  }
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        className="g-btn g-btn-outline g-btn-sm"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={toggle}
+      >
+        <IconDownload size={13} /> Export <IconChevronDown size={11} />
+      </button>
+      {open && pos && createPortal(
+        <div
+          ref={menuRef}
+          className="svc-export-menu"
+          role="menu"
+          aria-label="Export service card"
+          style={{ top: pos.top, left: pos.left }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="svc-export-opt"
+            onClick={() => { setOpen(false); if (onDownload) onDownload(); else downloadServiceCardPng(card, asset) }}
+          >
+            <span><IconImage size={14} /> PNG Image</span>
+            <small>.png</small>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="svc-export-opt"
+            onClick={() => { setOpen(false); downloadServiceCardPdf(card, asset) }}
+          >
+            <span><IconFileText size={14} /> PDF Document</span>
+            <small>.pdf</small>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="svc-export-opt"
+            onClick={() => { setOpen(false); downloadServiceCardExcel(card, asset) }}
+          >
+            <span><IconSheet size={14} /> Excel Sheet</span>
+            <small>.xls</small>
+          </button>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
 }
 
 /* ── Full-screen Card Viewer Modal ───────────────────────────────────────── */
@@ -521,11 +820,9 @@ export function ServiceCardViewerModal({
             <ShieldCheck size={16} /> Digital Service Card · <code>{card.card_number}</code>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => downloadServiceCardPng(card, asset)}>
-              <IconDownload size={13} /> Download PNG
-            </button>
+            <ExportMenuButton card={card} asset={asset} />
             <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={() => printServiceCard(card, asset)}>
-              <Printer size={13} /> Print card
+              <Printer size={13} /> Print
             </button>
             <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={onClose} aria-label="Close"><X size={15} /></button>
           </div>
@@ -580,10 +877,6 @@ export function ServiceCardSheet({
   const handleView = () => {
     if (onView) onView()
     else setViewerOpen(true)
-  }
-  const handleDownload = () => {
-    if (onDownload) onDownload()
-    else downloadServiceCardPng(card, asset)
   }
   const handlePrint = () => {
     if (onPrint) onPrint()
@@ -717,9 +1010,7 @@ export function ServiceCardSheet({
             <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={handleView}>
               <IconEye size={13} /> View card
             </button>
-            <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={handleDownload}>
-              <IconDownload size={13} /> Download
-            </button>
+            <ExportMenuButton card={card} asset={asset} onDownload={onDownload} />
             <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={handlePrint}>
               <Printer size={13} /> Print
             </button>

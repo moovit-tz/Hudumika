@@ -1,31 +1,24 @@
 import { redirect } from "next/navigation"
 import { auth } from "@/lib/auth"
 import { Header } from "@/components/layout/header"
-import { ManagedInHudumika, hudumikaWebUrl } from "@/components/ui/managed-in-hudumika"
+import { hudumikaWebUrl } from "@/components/ui/managed-in-hudumika"
 import { buildPageMetadata } from "@/lib/seo"
+import { PlatformClient } from "./platform-client"
 
 export const metadata = buildPageMetadata({
-  title: "Platform admin",
-  description: "Cross-tenant workspace and plan administration handoff to the Hudumika staff console.",
+  title: "Platform",
+  description: "Gulax totals, workspaces and licence checks for platform staff.",
   index: false,
 })
 
-/**
- * The standalone app's cross-company "Super Admin" screen. Every workspace
- * is now a Hudumika tenant, and cross-tenant administration is Hudumika's
- * audited staff console, never a Gulax page.
- */
+/** Platform staff only. Signing in as a customer, plans and billing stay in Hudumika's audited console. */
 export default async function AdminPage() {
   const session = await auth()
   if (session?.user.role !== "super_admin") redirect("/dashboard")
   return (
     <>
-      <Header title="Platform admin" />
-      <main className="g-main">
-        <ManagedInHudumika title="Platform administration moved" href={`${hudumikaWebUrl()}/console`} action="Open the Hudumika staff console">
-          Workspaces, plans and cross-tenant support are handled in Hudumika&apos;s staff console, where every action is audited.
-        </ManagedInHudumika>
-      </main>
+      <Header title="Platform" />
+      <main className="g-main isx-main"><PlatformClient consoleUrl={`${hudumikaWebUrl()}/console`} /></main>
     </>
   )
 }

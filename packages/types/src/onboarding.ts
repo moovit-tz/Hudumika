@@ -65,6 +65,10 @@ export interface Addon {
   /** Does the requesting user's own tenant currently hold this add-on? Set on
    *  every GET /v1/addons response (SuperAdmin and tenant callers alike). */
   purchased?: boolean;
+  /** Monthly price for the requesting tenant, in `currency`: its plan's currency when the add-on
+   *  is priced in it, otherwise US dollars. */
+  price?: number;
+  currency?: string;
 }
 
 export type PaymentMethod = 'card' | 'mpesa';

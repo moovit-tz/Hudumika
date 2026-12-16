@@ -114,10 +114,9 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     "view:marketplace",
   ],
 
+  // Insurance and finance belong to the business; its customers only shop and follow their own jobs.
   customer: [
     "view:marketplace",
-    "view:insurance",
-    "view:finance",
   ],
 
   seller: [

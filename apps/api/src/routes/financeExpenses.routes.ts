@@ -118,6 +118,9 @@ type FinanceExpenseSource = 'finance' | 'fleet_vehicle' | 'fleet_fuel' | 'fleet_
 const EXPENSE_ACCOUNT: Record<string, string> = {
   PORT_CHARGES: '5000', CUSTOMS_DUTY: '5000', HANDLING: '5000', INSPECTION_FEE: '5000', AGENT_FEE: '5000',
   FREIGHT: '5001', TRANSPORT: '5002',
+  // The catalogue's everyday categories that have an account of their own (packages/types finance-catalog.ts).
+  Rent: '5101', 'Shop rent': '5101', 'Warehouse rent': '5101', Utilities: '5102', 'Software subscriptions': '5103',
+  'Parts purchases': '5000', 'Workshop consumables': '5000', 'Outsourced repairs': '5000', 'Delivery costs': '5002',
 };
 const CASH_ACCOUNT = '1010';      // Bank Account (TZS)
 const OTHER_REVENUE_ACCOUNT = '4500';

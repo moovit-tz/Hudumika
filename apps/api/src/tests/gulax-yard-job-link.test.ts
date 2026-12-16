@@ -20,6 +20,7 @@ beforeAll(async () => {
   a = await createTestTenant();
   await withTenant(a.tenantId, async trx => {
     await trx.insertInto('tenant_settings').values({ tenant_id: a.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
+    await trx.insertInto('tenant_addons').values(['gulax-yard', 'gulax-wash'].map(addon_code => ({ tenant_id: a.tenantId, addon_code, status: 'active' as const }))).execute();
     await GLService.seedChartOfAccounts(trx, a.tenantId);
     customer = (await trx.insertInto('customers').values({ tenant_id: a.tenantId, name: 'FIXTURE Fleet Ltd', phone: '+255700000077' } as any).returning('id').executeTakeFirstOrThrow()).id;
   });

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { DeskPager, useSize } from "@/components/market/desk"
 import Link from "next/link"
 import {
   Check,
@@ -67,7 +68,6 @@ export default function PlansPage({
 }) {
   const [annual, setAnnual] = useState(false)
   const activeSpec = resolvePlanSpec(currentPlan, allPlans)
-  const currentTitle = formatPlanName(currentPlan, activeSpec)
   const currencies = Array.from(new Set(allPlans.map(p => p.currency))).filter(Boolean)
   const [selectedCurrency, setSelectedCurrency] = useState<string>(
     () => activeSpec?.currency ?? plans[0]?.currency ?? currency,
@@ -76,18 +76,19 @@ export default function PlansPage({
     ? allPlans.filter(p => p.currency === selectedCurrency)
     : plans
 
+  // As many plans side by side as fit; the rest are a page away. Opens on the page with the plan in use.
+  const { ref, w } = useSize()
+  const per = w > 1000 ? Math.min(4, Math.max(3, visiblePlans.length)) : w > 520 ? 2 : 1
+  const pages = Math.max(1, Math.ceil(visiblePlans.length / per))
+  const [turned, setTurned] = useState<number | null>(null)
+  const inUse = visiblePlans.findIndex(p => p.slug === currentPlan)
+  const page = Math.min(turned ?? Math.max(0, Math.floor(inUse / per)), pages - 1)
+
   return (
-    <main className="g-main bl-chr-shell">
+    <main className="g-main bl-chr-shell is-fit">
       {/* ── Top Chromium Cycle Bar (fits cleanly without horizontal slide) ─── */}
       <section className="bl-chr-plans-bar" aria-label="Plan billing cycle and active tier">
-        <div>
-          <h2 className="bl-chr-panel-title" style={{ marginBottom: 2 }}>
-            Subscription Tiers{companyName ? ` · ${companyName}` : ""}
-          </h2>
-          <div style={{ fontSize: 12.5, color: "var(--chr-muted)" }}>
-            Current tier: <strong style={{ color: "var(--chr-ink)" }}>{currentTitle}</strong> · Multi-industry packs &amp; add-ons managed in Hudumika.
-          </div>
-        </div>
+        <h2 className="bl-chr-panel-title bl-plans-title">Choose a plan</h2>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           {currencies.length > 1 && (
@@ -127,11 +128,12 @@ export default function PlansPage({
 
       {/* ── Chromium Isometric Tier Matrix (no sliding comparison table) ────── */}
       <section
+        ref={ref}
         className="bl-chr-plans-grid"
+        style={{ gridTemplateColumns: `repeat(${per}, minmax(0, 1fr))` }}
         aria-label="Workspace plan options"
-        style={visiblePlans.length === 3 ? { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } : undefined}
       >
-        {visiblePlans.map(plan => {
+        {visiblePlans.slice(page * per, page * per + per).map(plan => {
           const Icon = PLAN_ICONS[plan.slug] ?? Zap
           const price = annual ? plan.annualPrice : plan.price
           const isCurrent = activeSpec?.id === plan.id || activeSpec?.slug === plan.slug
@@ -229,6 +231,7 @@ export default function PlansPage({
           )
         })}
       </section>
+      {pages > 1 && <DeskPager from={page * per + 1} to={Math.min(visiblePlans.length, page * per + per)} total={visiblePlans.length} page={page} pages={pages} setPage={setTurned} />}
     </main>
   )
 }

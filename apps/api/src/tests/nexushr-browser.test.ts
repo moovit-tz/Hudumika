@@ -87,7 +87,7 @@ it('switches from a task to an assigned shipment in an authenticated browser', a
     await page.getByRole('button', { name: 'Clock In' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.waitFor();
-    await dialog.getByRole('tab', { name: 'By Task' }).click();
+    await dialog.getByRole('button', { name: /^Workspace Tasks/ }).click();
     await dialog.getByRole('button', { name: new RegExp(task.name) }).click();
     const started = page.waitForResponse(r => r.url().includes('/time/start') && r.status() === 200);
     await dialog.getByRole('button', { name: 'Check In' }).click();
@@ -96,7 +96,7 @@ it('switches from a task to an assigned shipment in an authenticated browser', a
 
     await page.getByRole('button', { name: 'Click to switch task or check out' }).click();
     await dialog.waitFor();
-    await dialog.getByRole('tab', { name: 'By Shipment' }).click();
+    await dialog.getByRole('button', { name: /^ClearOS/ }).click();
     await dialog.getByRole('button', { name: new RegExp(`BROWSER-`) }).click();
     const switched = page.waitForResponse(r => r.url().includes('/time/start') && r.status() === 200);
     await dialog.getByRole('button', { name: 'Switch Work Item' }).click();

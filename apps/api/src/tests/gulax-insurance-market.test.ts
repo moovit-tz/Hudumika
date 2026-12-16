@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
 import { priceInsurance, claimExcess, cancellationRefund, INSURANCE_CONSENT_VERSION } from '../routes/gulax-insurance-market.routes.js';
-import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
+import { createTestTenant, registerGulaxBusiness, getApp, authHeaders, type TestTenant } from './helpers.js';
 
 // Brief §6: insurance marketplace from comparison through claims, cancellation and renewal, across
 // separate distributor, insurer and workshop workspaces. Disposable tenants, "FIXTURE" records, no real money.
@@ -29,6 +29,7 @@ async function balances(t: TestTenant) {
 beforeAll(async () => {
   [dealer, insA, insB, workshop, outsider] = await Promise.all([createTestTenant(), createTestTenant(), createTestTenant(), createTestTenant(), createTestTenant()]);
   platform = await createTestTenant('SUPER_ADMIN');
+  await registerGulaxBusiness(dealer.tenantId, 'dealer');
   for (const t of [dealer, insA, insB, workshop, outsider]) await withTenant(t.tenantId, async trx => {
     await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);
@@ -108,6 +109,7 @@ it('insurers appear only once verified, publish versioned cover and authorise di
   productA = products[insA.tenantId]; productB = products[insB.tenantId];
   // Before authorisation the dealer sees the products but may not quote them.
   const before = (await call('GET', `${M}/market?asset_class=car&sum_insured=40000000&currency=TZS&addons=pvt`)).json();
+  before.options = before.options.filter((o: any) => [productA, productB].includes(o.product_id));   // other insurers may be on the market too
   expect(before.options).toHaveLength(2);
   expect(before.options.every((o: any) => !o.eligible)).toBe(true);
   for (const t of [insA, insB]) expect((await call('POST', `${M}/distributors`, { distributor_workspace: await slugOf(dealer), role: 'agent', commission_pct: 10, may_collect_premium: true }, t)).statusCode).toBe(201);

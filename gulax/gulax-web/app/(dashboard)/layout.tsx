@@ -14,6 +14,9 @@ import { CustomSelectEnhancer } from "@/components/ui/custom-select-enhancer"
 import { SessionProvider } from "next-auth/react"
 import { CurrencyProvider } from "@/lib/currency-context"
 import { ModuleProvider } from "@/lib/module-context"
+import type { BusinessType } from "@/lib/business"
+import { BusinessSetup } from "@/components/business-setup/business-setup"
+import { can } from "@/lib/permissions"
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
@@ -30,7 +33,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let companyName: string | null = null
   let faviconUrl: string | null = null
   let currency = "TZS"
-  let modules = { marketplace: true, insurance: true, finance: true, anga: true }
+  let modules = { marketplace: true, insurance: true, finance: true, anga: true, yard: true, wash: true, business: (session.user.business ?? "garage") as BusinessType }
+  let needsSetup = false
 
   let branding: Awaited<ReturnType<typeof getSettings>>["branding"] = { accent: "#ff9900", cardRadius: 18, density: "comfortable" as "comfortable" | "compact" }
 
@@ -41,7 +45,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       logoUrl = ws.company.logoUrl
       currency = currencyFor(ws.company.country)
     }
-    modules = settings.modules
+    modules = { ...settings.modules, business: ws.business.type }
+    needsSetup = ws.business.needsSetup
     branding = settings.branding
   } catch { /* fall back to the Gulax defaults */ }
 
@@ -67,6 +72,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <LayoutShell>
             {children}
           </LayoutShell>
+          {needsSetup && can(session.user.role, "manage:settings") && <BusinessSetup />}
         </ModuleProvider>
       </CurrencyProvider>
       </LanguageProvider>

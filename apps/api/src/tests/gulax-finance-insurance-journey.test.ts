@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { GLService } from '../services/gl.service.js';
 import { INSURANCE_CONSENT_VERSION } from '../routes/gulax-insurance-market.routes.js';
-import { createTestTenant, getApp, authHeaders, type TestTenant } from './helpers.js';
+import { createTestTenant, registerGulaxBusiness, getApp, authHeaders, type TestTenant } from './helpers.js';
 
 // Brief §7 combined journey: select vehicle → compare lenders → conditional approval → obtain eligible
 // insurance → satisfy the lender → fund the dealer → hand over → policy, loan and service record visible.
@@ -20,6 +20,7 @@ const slugOf = async (t: TestTenant) => (await dbPlatform.selectFrom('tenants').
 beforeAll(async () => {
   [dealer, lender, insurer] = await Promise.all([createTestTenant(), createTestTenant(), createTestTenant()]);
   platform = await createTestTenant('SUPER_ADMIN');
+  await registerGulaxBusiness(dealer.tenantId, 'dealer');
   for (const t of [dealer, lender, insurer]) await withTenant(t.tenantId, async trx => {
     await trx.insertInto('tenant_settings').values({ tenant_id: t.tenantId, settings: JSON.stringify({ 'enabled-apps': { gulax: true }, company: { currency: 'TZS' } }) as any }).execute();
     await GLService.seedChartOfAccounts(trx, t.tenantId);

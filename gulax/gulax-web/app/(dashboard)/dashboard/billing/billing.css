@@ -689,11 +689,11 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
 
 .bl-chr-iso-cube.tone-brand { color: var(--chr-accent-ink); }
 .bl-chr-iso-cube.tone-emerald { color: #3f434b; }
-.bl-chr-iso-cube.tone-indigo { color: #6366f1; }
+.bl-chr-iso-cube.tone-indigo { color: #4b6584; }
 .bl-chr-iso-cube.tone-amber { color: #d97706; }
 .bl-chr-iso-cube.tone-sky { color: #0284c7; }
 [data-theme="dark"] .bl-chr-iso-cube.tone-emerald { color: #e4e1da; }
-[data-theme="dark"] .bl-chr-iso-cube.tone-indigo { color: #a5b4fc; }
+[data-theme="dark"] .bl-chr-iso-cube.tone-indigo { color: #a9bccf; }
 [data-theme="dark"] .bl-chr-iso-cube.tone-amber { color: #fbbf24; }
 [data-theme="dark"] .bl-chr-iso-cube.tone-sky { color: #38bdf8; }
 
@@ -1023,3 +1023,20 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
     transform: none;
   }
 }
+
+/* Overview fits one screen: the plan card takes the height that is left. */
+.g-layout:has(.bl-chr-shell.is-fit) { height: 100dvh; min-height: 0 !important; }
+html .bl-chr-shell.is-fit:not(#\#) { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.is-fit > .bl-chr-hero { flex: 1 1 auto; min-height: 0; }
+.is-fit .bl-chr-hero-left { justify-content: center; gap: 18px; }
+.is-fit .bl-chr-hero-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.is-fit > .bl-chr-panel { flex-shrink: 0; }
+.bl-chr-spec-grid.is-row { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.is-row .bl-chr-spec-cell { text-decoration: none; min-height: 52px; }
+.is-row .bl-chr-spec-cell:focus-visible { outline: 2px solid var(--g-brand); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .is-fit .bl-chr-hero-copy { display: none; }
+  .bl-chr-spec-grid.is-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.is-fit > .bl-chr-plans-grid { flex: 1 1 auto; min-height: 0; align-items: start; }
+@media (max-width: 760px) { .bl-chr-sync-chip, .bl-plans-title { display: none; } .is-fit .bl-feature-item:nth-child(n+4) { display: none; } }

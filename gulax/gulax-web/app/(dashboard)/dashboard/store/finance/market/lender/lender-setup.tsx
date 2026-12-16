@@ -1,144 +1,104 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { Save, Plus, UserPlus } from "lucide-react"
+import { Archive, EyeOff, Globe, Plus, Save, Upload, UserPlus } from "lucide-react"
+import { Action, Field, Select, numOf, optional, str } from "@/components/market/action-form"
+import { ASSET_LABEL, opts } from "@/components/market/options"
 import { fm } from "../_call"
-import { NumberInput } from "@/components/ui/number-input"
-
-const label = (s: string) => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())
-const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim()
-const opt = (f: FormData, k: string) => str(f, k) || undefined
-const num = (f: FormData, k: string) => (str(f, k) === "" ? undefined : Number(str(f, k)))
-
-function useSubmit(run: (f: FormData) => Promise<unknown>, after?: () => void) {
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); setBusy(true); setError("")
-    const form = e.currentTarget
-    try { await run(new FormData(form)); after?.(); router.refresh() } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
-  }
-  return { busy, error, onSubmit }
-}
-const Err = ({ error }: { error: string }) => (error ? <span role="alert" style={{ color: "var(--st-red)" }}>{error}</span> : null)
-const Field = ({ label, ...p }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
-  <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">{label}</span>{p.type === "number" ? <NumberInput className="g-input" {...(({ type: _t, value, defaultValue, ...r }) => ({ ...r, value: value as string | number | undefined, defaultValue: defaultValue as string | number | undefined }))(p)} /> : <input className="g-input" {...p} />}</label>
-)
-const grid = { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" } as const
 
 type P = { display_name: string; kind: string; licence_ref: string | null; contact_email: string | null; contact_phone: string | null } | null
+const KINDS: [string, string][] = [["bank", "Bank"], ["microfinance", "Microfinance"], ["sacco", "SACCO"], ["leasing", "Leasing company"], ["dealer_finance", "Dealer giving its own credit"], ["other", "Other"]]
+const DOCS: Record<string, string> = { national_id: "National ID", driving_licence: "Driving licence", payslip: "Payslip", bank_statement: "Bank statement", proforma_invoice: "Proforma invoice", guarantor_id: "Guarantor's ID", insurance_certificate: "Insurance certificate", deposit_receipt: "Deposit receipt" }
 
-export function ProviderForm({ provider }: { provider: P }) {
-  const { busy, error, onSubmit } = useSubmit(f => fm("PUT", "provider", {
-    display_name: str(f, "display_name"), kind: str(f, "kind"), licence_ref: opt(f, "licence_ref"), contact_email: opt(f, "contact_email"), contact_phone: opt(f, "contact_phone"),
-  }))
+export function ProviderForm({ provider, dealer }: { provider: P; dealer?: boolean }) {
   return (
-    <form onSubmit={onSubmit} style={{ display: "grid", gap: 12 }}>
-      <div style={grid}>
-        <Field label="Name dealers see" name="display_name" required minLength={2} maxLength={200} defaultValue={provider?.display_name ?? ""} />
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Kind of lender</span>
-          <select name="kind" className="g-input" defaultValue={provider?.kind ?? "bank"}>{["bank", "microfinance", "sacco", "leasing", "dealer_finance", "other"].map(k => <option key={k} value={k}>{label(k)}</option>)}</select></label>
-        <Field label="Licence number" name="licence_ref" maxLength={120} defaultValue={provider?.licence_ref ?? ""} />
-        <Field label="Contact email" name="contact_email" type="email" defaultValue={provider?.contact_email ?? ""} />
-        <Field label="Contact phone" name="contact_phone" maxLength={40} defaultValue={provider?.contact_phone ?? ""} />
+    <Action modal size="sm" label={provider ? "Edit profile" : "Set up profile"} icon={<Save size={15} />} variant={provider ? "outline" : "primary"} submitLabel="Save"
+      hint="A new or changed licence goes to the platform to be checked before borrowers can see you."
+      run={f => fm("PUT", "provider", { display_name: str(f, "name"), kind: str(f, "kind"), licence_ref: optional(f, "licence"), contact_email: optional(f, "email"), contact_phone: optional(f, "phone") })}>
+      <Field label="Name borrowers see" name="name" required minLength={2} maxLength={200} defaultValue={provider?.display_name} />
+      <Select label="Kind of lender" name="kind" defaultValue={provider?.kind ?? (dealer ? "dealer_finance" : "bank")} options={dealer ? KINDS.filter(([k]) => k === "dealer_finance") : KINDS} />
+      <Field label="Licence number" name="licence" maxLength={120} defaultValue={provider?.licence_ref ?? undefined} />
+      <div className="afm-grid">
+        <Field label="Contact email" name="email" type="email" defaultValue={provider?.contact_email ?? undefined} />
+        <Field label="Contact phone" name="phone" maxLength={40} defaultValue={provider?.contact_phone ?? undefined} />
       </div>
-      <p className="g-td-sm" style={{ margin: 0 }}>Changing the licence number sends the profile back to the platform for verification and takes you out of the marketplace until then.</p>
-      <Err error={error} />
-      <div><button className="g-btn g-btn-primary" disabled={busy}><Save size={15} /> {provider ? "Save profile" : "Create profile"}</button></div>
-    </form>
+    </Action>
   )
 }
 
-export function PublishToggle({ published, verified }: { published: boolean; verified: boolean }) {
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const flip = async () => { setBusy(true); setError(""); try { await fm("POST", "provider/publish", { publish: !published }); router.refresh() } catch (e) { setError((e as Error).message) } finally { setBusy(false) } }
-  return (
-    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-      <button type="button" className={`g-btn ${published ? "g-btn-outline" : "g-btn-primary"}`} disabled={busy || (!published && !verified)} onClick={flip}>
-        {published ? "Hide from the marketplace" : "Show in the marketplace"}</button>
-      {!verified && !published && <span className="g-td-sm">Available once the platform has verified your licence.</span>}
-      <Err error={error} />
-    </div>
-  )
+export function PublishToggle({ published }: { published: boolean }) {
+  return published
+    ? <Action modal size="sm" label="Hide from marketplace" icon={<EyeOff size={15} />} variant="ghost" submitLabel="Hide" hint="Borrowers stop seeing your loans. Applications you already have are not affected." run={() => fm("POST", "provider/publish", { publish: false })} />
+    : <Action modal size="sm" label="Show in marketplace" icon={<Globe size={15} />} variant="primary" submitLabel="Show" hint="Every business on Gulax can see your published loans and apply." run={() => fm("POST", "provider/publish", { publish: true })} />
 }
 
 export function ProductAction({ id, action }: { id: string; action: "publish" | "withdraw" }) {
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  return (
-    <span style={{ display: "grid", gap: 4 }}>
-      <button type="button" className={`g-btn g-btn-sm ${action === "publish" ? "g-btn-primary" : "g-btn-ghost"}`} disabled={busy}
-        onClick={async () => { setBusy(true); setError(""); try { await fm("POST", `products/${id}/${action}`, {}); router.refresh() } catch (e) { setError((e as Error).message) } finally { setBusy(false) } }}>
-        {action === "publish" ? "Publish" : "Withdraw"}</button>
-      <Err error={error} />
-    </span>
-  )
+  return action === "publish"
+    ? <Action modal size="sm" label="Publish" icon={<Upload size={14} />} submitLabel="Publish" hint="Borrowers can apply from now on. An earlier version with the same short code is withdrawn." run={() => fm("POST", `products/${id}/publish`, {})} />
+    : <Action modal size="sm" label="Withdraw" icon={<Archive size={14} />} variant="ghost" submitLabel="Withdraw" hint="Stops new applications. The ones you have carry on." run={() => fm("POST", `products/${id}/withdraw`, {})} />
 }
 
-export function NewProduct({ assetClasses, docKinds }: { assetClasses: string[]; docKinds: string[] }) {
-  const [open, setOpen] = useState(false)
-  const { busy, error, onSubmit } = useSubmit(f => fm("POST", "products", {
-    product_key: str(f, "product_key"), name: str(f, "name"), currency: str(f, "currency"), min_amount: num(f, "min_amount"), max_amount: num(f, "max_amount"),
-    min_term_months: num(f, "min_term"), max_term_months: num(f, "max_term"), rate_pct: num(f, "rate_pct"), rate_method: str(f, "rate_method"),
-    arrangement_fee_pct: num(f, "fee_pct") ?? 0, arrangement_fee_fixed: num(f, "fee_fixed") ?? 0, frequency: str(f, "frequency"), min_deposit_pct: num(f, "min_deposit_pct") ?? 0,
-    max_balloon_pct: num(f, "max_balloon_pct") ?? 0, asset_classes: f.getAll("asset_classes").map(String), insurance_required: f.get("insurance_required") === "on",
-    guarantor_over: num(f, "guarantor_over"), required_documents: f.getAll("required_documents").map(String),
-  }), () => setOpen(false))
-  if (!open) return <button type="button" className="g-btn g-btn-outline" onClick={() => setOpen(true)}><Plus size={15} /> New product or version</button>
+export function NewProduct() {
   return (
-    <form onSubmit={onSubmit} className="g-card" style={{ padding: 16, display: "grid", gap: 12 }}>
-      <strong>New product (saved as a draft; publish it to offer it)</strong>
-      <div style={grid}>
-        <Field label="Key (same key = new version)" name="product_key" required pattern="[a-z0-9-]{3,60}" placeholder="used-cars" />
-        <Field label="Name" name="name" required minLength={3} maxLength={200} placeholder="Used car loan" />
-        <Field label="Currency" name="currency" required defaultValue="TZS" pattern="[A-Za-z]{3}" maxLength={3} />
-        <Field label="Smallest loan" name="min_amount" type="number" required min="1" step="any" />
-        <Field label="Largest loan" name="max_amount" type="number" required min="1" step="any" />
-        <Field label="Shortest term (months)" name="min_term" type="number" required min="1" max="360" step="1" defaultValue={6} />
-        <Field label="Longest term (months)" name="max_term" type="number" required min="1" max="360" step="1" defaultValue={60} />
-        <Field label="Rate % a year" name="rate_pct" type="number" required min="0" max="200" step="any" />
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Rate method</span>
-          <select name="rate_method" className="g-input" defaultValue="reducing_balance"><option value="reducing_balance">Reducing balance</option><option value="flat">Flat</option></select></label>
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Repayments</span>
-          <select name="frequency" className="g-input" defaultValue="monthly"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label>
-        <Field label="Arrangement fee %" name="fee_pct" type="number" min="0" max="20" step="any" defaultValue={0} />
-        <Field label="Arrangement fee (fixed)" name="fee_fixed" type="number" min="0" step="any" defaultValue={0} />
-        <Field label="Minimum deposit %" name="min_deposit_pct" type="number" min="0" max="90" step="any" defaultValue={10} />
-        <Field label="Largest balloon %" name="max_balloon_pct" type="number" min="0" max="80" step="any" defaultValue={0} />
-        <Field label="Guarantor needed above" name="guarantor_over" type="number" min="1" step="any" />
-      </div>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="g-label">Finances</legend>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{assetClasses.map(a => <label key={a} style={{ display: "flex", gap: 6 }}><input type="checkbox" name="asset_classes" value={a} defaultChecked={a === "car"} />{label(a)}</label>)}</div></fieldset>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="g-label">Documents you need</legend>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{docKinds.map(k => <label key={k} style={{ display: "flex", gap: 6 }}><input type="checkbox" name="required_documents" value={k} defaultChecked={k === "national_id"} />{label(k)}</label>)}</div></fieldset>
-      <label style={{ display: "flex", gap: 8 }}><input type="checkbox" name="insurance_required" defaultChecked /> Comprehensive insurance naming you is required before payout</label>
-      <Err error={error} />
-      <span style={{ display: "flex", gap: 8 }}>
-        <button className="g-btn g-btn-primary" disabled={busy}><Save size={15} /> Save draft</button>
-        <button type="button" className="g-btn g-btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-      </span>
-    </form>
+    <Action size="sm" label="New loan product" icon={<Plus size={15} />} variant="primary" submitLabel="Save as draft" hint="Saved as a draft until you publish it. Reusing a short code makes a new version."
+      run={f => {
+        const classes = Object.keys(ASSET_LABEL).filter(c => f.get(`class_${c}`) === "on")
+        if (!classes.length) throw new Error("Choose at least one thing this loan can pay for")
+        return fm("POST", "products", {
+          product_key: str(f, "key"), name: str(f, "name"), currency: str(f, "currency").toUpperCase(), min_amount: numOf(f, "min"), max_amount: numOf(f, "max"), min_term_months: numOf(f, "min_term"), max_term_months: numOf(f, "max_term"),
+          rate_pct: numOf(f, "rate"), rate_method: str(f, "method"), frequency: str(f, "frequency"), arrangement_fee_pct: numOf(f, "fee_pct") || 0, arrangement_fee_fixed: numOf(f, "fee") || 0,
+          min_deposit_pct: numOf(f, "deposit") || 0, max_balloon_pct: numOf(f, "balloon") || 0, guarantor_over: numOf(f, "guarantor") || undefined, insurance_required: f.get("insurance") === "on",
+          asset_classes: classes, required_documents: Object.keys(DOCS).filter(d => f.get(`doc_${d}`) === "on"),
+        })
+      }}
+      steps={[
+        { label: "The loan", content: <>
+          <div className="afm-grid">
+            <Field label="Name" name="name" required minLength={3} maxLength={200} placeholder="Shop stock loan" />
+            <Field label="Short code (small letters, numbers, dashes)" name="key" required pattern="[a-z0-9-]{3,60}" placeholder="shop-stock" />
+            <Field label="Currency" name="currency" required defaultValue="TZS" pattern="[A-Za-z]{3}" maxLength={3} />
+          </div>
+          <fieldset className="afm-checks"><legend className="g-label">What it can pay for</legend>
+            {opts(ASSET_LABEL).map(([c, l]) => <label key={c} className="afm-check"><input type="checkbox" name={`class_${c}`} /> {l}</label>)}
+          </fieldset>
+        </> },
+        { label: "Terms", content: (
+          <div className="afm-grid">
+            <Field label="Smallest loan" name="min" type="number" required min={1} />
+            <Field label="Largest loan" name="max" type="number" required min={1} />
+            <Field label="Shortest (months)" name="min_term" type="number" required min={1} max={360} step={1} defaultValue={3} />
+            <Field label="Longest (months)" name="max_term" type="number" required min={1} max={360} step={1} defaultValue={24} />
+            <Field label="Interest % a year" name="rate" type="number" required min={0} max={200} step="any" />
+            <Select label="Interest is charged on" name="method" options={[["reducing_balance", "What is still owed"], ["flat", "The full loan (flat)"]]} />
+            <Select label="Repaid" name="frequency" options={[["monthly", "Every month"], ["weekly", "Every week"]]} />
+            <Field label="Fee %" name="fee_pct" type="number" min={0} max={20} step="any" defaultValue={0} />
+            <Field label="Fixed fee" name="fee" type="number" min={0} step="any" defaultValue={0} />
+          </div>
+        ) },
+        { label: "What you ask for", content: <>
+          <div className="afm-grid">
+            <Field label="Smallest deposit %" name="deposit" type="number" min={0} max={90} step="any" defaultValue={0} />
+            <Field label="Largest final payment %" name="balloon" type="number" min={0} max={80} step="any" defaultValue={0} />
+            <Field label="Guarantor needed above" name="guarantor" type="number" min={1} />
+          </div>
+          <fieldset className="afm-checks"><legend className="g-label">Papers the borrower sends</legend>
+            {opts(DOCS).map(([d, l]) => <label key={d} className="afm-check"><input type="checkbox" name={`doc_${d}`} defaultChecked={d === "national_id"} /> {l}</label>)}
+          </fieldset>
+          <label className="mkt-consent"><input type="checkbox" name="insurance" /><span>The item must be insured in your name before you pay out</span></label>
+        </> },
+      ]} />
   )
 }
 
 export function AuthoriseDealer() {
-  const { busy, error, onSubmit } = useSubmit(f => fm("POST", "dealers", { dealer_workspace: str(f, "dealer_workspace"), currency: str(f, "currency"), max_amount: num(f, "max_amount"), status: str(f, "status") }))
   return (
-    <form onSubmit={onSubmit} style={{ display: "grid", gap: 12 }}>
-      <div style={grid}>
-        <Field label="Dealer's workspace address" name="dealer_workspace" required minLength={2} maxLength={100} placeholder="the dealer gives you this" />
+    <Action modal size="sm" label="Add a dealer" icon={<UserPlus size={15} />} variant="primary" submitLabel="Save" hint="A dealer sends you its customers' purchases. Businesses borrowing for themselves need no permission."
+      run={f => fm("POST", "dealers", { dealer_workspace: str(f, "slug"), currency: str(f, "currency").toUpperCase(), max_amount: numOf(f, "max") || undefined, status: str(f, "status") })}>
+      <Field label="Dealer's workspace address" name="slug" required minLength={2} maxLength={100} placeholder="The dealer gives you this" />
+      <div className="afm-grid">
         <Field label="Currency" name="currency" required defaultValue="TZS" pattern="[A-Za-z]{3}" maxLength={3} />
-        <Field label="Largest application (blank: no limit)" name="max_amount" type="number" min="1" step="any" />
-        <label className="g-form-group" style={{ margin: 0 }}><span className="g-label">Status</span>
-          <select name="status" className="g-input" defaultValue="active"><option value="active">Active</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option></select></label>
+        <Field label="Largest application (blank: no limit)" name="max" type="number" min={1} />
+        <Select label="Status" name="status" options={[["active", "Active"], ["suspended", "Suspended"], ["revoked", "Removed"]]} />
       </div>
-      <Err error={error} />
-      <div><button className="g-btn g-btn-outline" disabled={busy}><UserPlus size={15} /> Save authorisation</button></div>
-    </form>
+    </Action>
   )
 }

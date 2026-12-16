@@ -3,9 +3,13 @@ import { z } from 'zod';
 import { sql, type Transaction } from 'kysely';
 import { dbPlatform, withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
+import { assertCapability } from '../services/gulax-capability.service.js';
+import { businessProfile } from '../services/gulax-business.service.js';
+import { nextNumber } from '../services/gulax-numbering.service.js';
 import { scheduleSummary } from '../lib/loan-schedule.js';
 import { createLoan, disburseLoan } from '../services/industry-domains.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
+import { buildSalesSummary } from '../services/gulax-sales-summary.service.js';
 
 /**
  * Vehicle financing marketplace, /v1/gulax/finance-market (brief §7, migration 990).
@@ -21,14 +25,17 @@ import { recordInvoicePayment } from '../services/invoice-payment.service.js';
 type Trx = Transaction<Database>;
 const MANAGE = ['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'];
 const isManager = (r: FastifyRequest) => MANAGE.includes(String(r.user.role));
-const canDecideCredit = (r: FastifyRequest) => [...MANAGE, 'FINANCE'].includes(String(r.user.role));
+const canDecideCredit = (r: FastifyRequest) => [...MANAGE, 'FINANCE', 'LENDER'].includes(String(r.user.role));
+/** Sales figures are the owner's business: managers and finance make, share and withdraw them. */
+const canShareSales = (r: FastifyRequest) => [...MANAGE, 'FINANCE'].includes(String(r.user.role));
 const uuid = z.string().uuid();
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d => !Number.isNaN(Date.parse(d)), 'Give a real date');
 const T = (r: FastifyRequest) => r.user.tenant_id;
 class HttpError extends Error { constructor(public statusCode: number, message: string) { super(message); } }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const n = (v: unknown) => (v == null ? null : Number(v));
 const ASSET_CLASSES = ['car', 'motorcycle', 'three_wheeler', 'truck', 'bus', 'trailer', 'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'compressor', 'premises', 'tools', 'workshop', 'inventory', 'other'] as const;
-const FACILITY_KINDS = ['asset_purchase', 'equipment', 'repair', 'merchant_inventory', 'supplier_invoice'] as const;
+const FACILITY_KINDS = ['asset_purchase', 'equipment', 'repair', 'merchant_inventory', 'supplier_invoice', 'working_capital'] as const;
 const DOC_KINDS = ['national_id', 'driving_licence', 'payslip', 'bank_statement', 'proforma_invoice', 'guarantor_id', 'insurance_certificate', 'deposit_receipt', 'other'] as const;
 export const CONSENT_TEXT_VERSION = 'gulax-finance-consent-2026-12';
 
@@ -45,13 +52,6 @@ async function event(trx: Trx, a: { id: string; origin_tenant_id: string }, prov
   detail: Record<string, unknown>, nextActor: 'dealer' | 'lender' | 'customer' | null, requestKey: string | null = null) {
   await trx.insertInto('gulax_finance_events' as any).values({ application_id: a.id, origin_tenant_id: a.origin_tenant_id, provider_tenant_id: providerTenantId,
     actor_tenant_id: actorTenant, actor_id: actor, kind, detail: JSON.stringify(detail), next_actor: nextActor, request_key: requestKey }).execute();
-}
-
-async function nextNumber(trx: Trx, table: string, column: string, scopeCol: string, scope: string, prefix: string) {
-  await sql`select pg_advisory_xact_lock(hashtext(${`${table}:${scope}`}))`.execute(trx);
-  const r = await sql<{ n: number }>`select coalesce(max(substring(${sql.ref(column)} from ${prefix.length + 2}::int)::int), 0) + 1 as n
-    from ${sql.table(table)} where ${sql.ref(scopeCol)} = ${scope} and ${sql.ref(column)} ~ ${`^${prefix}-[0-9]+$`}`.execute(trx);
-  return `${prefix}-${String(r.rows[0].n).padStart(5, '0')}`;
 }
 
 /** Offer arithmetic from the same schedule the lender's ledger will use. */
@@ -255,11 +255,13 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
   server.get('/market', async (request, reply) => {
     try {
       const q = z.object({ asset_class: z.enum(ASSET_CLASSES), cash_price: z.coerce.number().positive(), deposit: z.coerce.number().min(0), term_months: z.coerce.number().int().min(1).max(360),
-        currency: z.string().length(3).toUpperCase() }).parse(request.query);
+        currency: z.string().length(3).toUpperCase(), buying_for: z.enum(['business', 'customer']).optional() }).parse(request.query);
       if (q.deposit >= q.cash_price) throw new HttpError(400, 'The deposit must be less than the price');
       const tenantId = T(request);
       const amount = r2(q.cash_price - q.deposit);
       return await withTenant(tenantId, async trx => {
+        // Any business may borrow for itself. Only a dealer sending a customer's purchase needs the lender's authorisation.
+        const forCustomer = (q.buying_for ?? ((await businessProfile(trx, tenantId)).type === 'dealer' ? 'customer' : 'business')) === 'customer';
         const rows = (await sql<any>`select p.*, v.display_name as lender_name, v.kind as lender_kind, d.status as dealer_status, d.max_amount as dealer_limit
           from gulax_finance_products p
           join gulax_finance_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
@@ -274,7 +276,8 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
             if (amount < Number(p.min_amount) || amount > Number(p.max_amount)) reasons.push(`lends ${Number(p.min_amount).toLocaleString()}–${Number(p.max_amount).toLocaleString()}`);
             if (q.term_months < p.min_term_months || q.term_months > p.max_term_months) reasons.push(`terms of ${p.min_term_months}–${p.max_term_months} months`);
             if ((q.deposit / q.cash_price) * 100 + 1e-9 < Number(p.min_deposit_pct)) reasons.push(`needs at least ${Number(p.min_deposit_pct)}% deposit`);
-            if (p.dealer_status !== 'active') reasons.push('your workspace is not an authorised dealer for this lender');
+            if (!forCustomer) { /* open to every business */ }
+            else if (p.dealer_status !== 'active') reasons.push('your workspace is not an authorised dealer for this lender');
             else if (p.dealer_limit != null && amount > Number(p.dealer_limit)) reasons.push(`above your dealer limit of ${Number(p.dealer_limit).toLocaleString()}`);
             const eligible = reasons.length === 0;
             const price = priceOffer({ amount, term_months: q.term_months, rate_pct: Number(p.rate_pct), rate_method: p.rate_method, frequency: p.frequency, balloon: 0,
@@ -289,23 +292,90 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
     } catch (e) { return send(reply, e); }
   });
 
-  // ── Dealer: applications ────────────────────────────────────────────────────
+  /** The public shelf: every published product from a verified lender, for any Gulax business to browse. */
+  server.get('/market/products', async (request, reply) => {
+    try {
+      const q = z.object({ q: z.string().trim().max(80).optional(), kind: z.string().max(30).optional(), asset_class: z.enum(ASSET_CLASSES).optional(),
+        sort: z.enum(['rate', 'amount', 'newest']).default('rate'),
+        // What the business needs: products that can do it come first, the rest stay visible after them.
+        amount: z.coerce.number().positive().optional(), months: z.coerce.number().int().min(1).max(360).optional(), page: z.coerce.number().int().min(1).default(1), page_size: z.coerce.number().int().min(1).max(50).default(6) }).parse(request.query);
+      return await withTenant(T(request), async trx => {
+        const rows = (await sql<any>`select p.id, p.product_key, p.version, p.name, p.currency, p.min_amount, p.max_amount, p.min_term_months, p.max_term_months, p.rate_pct, p.rate_method, p.frequency,
+            p.arrangement_fee_pct, p.arrangement_fee_fixed, p.min_deposit_pct, p.asset_classes, p.insurance_required, p.guarantor_over, p.required_documents,
+            v.display_name as lender, v.kind as lender_kind, v.licence_ref, v.contact_phone, v.contact_email, count(*) over()::int as total
+          from gulax_finance_products p
+          join gulax_finance_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
+          where p.status = 'published'
+            ${q.q ? sql`and (p.name ilike ${'%' + q.q + '%'} or v.display_name ilike ${'%' + q.q + '%'})` : sql``}
+            ${q.kind ? sql`and v.kind = ${q.kind}` : sql``} ${q.asset_class ? sql`and ${q.asset_class} = any(p.asset_classes)` : sql``}
+          order by (${q.amount ?? null}::numeric is null or ${q.amount ?? null}::numeric between p.min_amount and p.max_amount)
+              and (${q.months ?? null}::int is null or ${q.months ?? null}::int between p.min_term_months and p.max_term_months) desc,
+            ${q.sort === 'amount' ? sql`p.max_amount desc` : q.sort === 'newest' ? sql`p.published_at desc` : sql`p.rate_pct`}, p.id
+          limit ${q.page_size} offset ${(q.page - 1) * q.page_size}`.execute(trx)).rows;
+        return { products: rows.map(({ total: _t, ...r }: any) => r), total: rows[0]?.total ?? 0, page: q.page, page_size: q.page_size };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
+  // ── Dealer & Business Borrower: applications ───────────────────────────────
   server.post('/applications', async (request, reply) => {
     try {
-      const b = z.object({ customer_id: uuid, asset_id: uuid.optional(), vehicle_description: z.string().trim().min(3).max(300), vehicle_identifier: z.string().trim().max(80).optional(),
-        asset_class: z.enum(ASSET_CLASSES), facility_kind: z.enum(FACILITY_KINDS).default('asset_purchase'),
-        job_card_id: uuid.optional(), source_invoice_id: uuid.optional(),
-        currency: z.string().length(3).toUpperCase(), cash_price: z.number().positive(), deposit: z.number().min(0),
-        requested_term_months: z.number().int().min(1).max(360), applicant_id_number: z.string().trim().max(60).optional(), monthly_income: z.number().positive().optional(),
-        employment: z.string().trim().max(200).optional(), guarantor_name: z.string().trim().max(200).optional(), guarantor_phone: z.string().trim().max(40).optional(),
-        request_key: z.string().uuid() }).parse(request.body);
+      const b = z.object({
+        applicant_type: z.enum(['customer', 'tenant_business']).default('customer'),
+        customer_id: uuid.optional(),
+        asset_id: uuid.optional(),
+        sales_summary_id: uuid.optional(),
+        vehicle_description: z.string().trim().min(3).max(300).optional(),
+        business_purpose: z.string().trim().min(3).max(300).optional(),
+        vehicle_identifier: z.string().trim().max(80).optional(),
+        asset_class: z.enum(ASSET_CLASSES),
+        facility_kind: z.enum(FACILITY_KINDS).default('asset_purchase'),
+        job_card_id: uuid.optional(),
+        source_invoice_id: uuid.optional(),
+        currency: z.string().length(3).toUpperCase(),
+        cash_price: z.number().positive(),
+        deposit: z.number().min(0),
+        requested_term_months: z.number().int().min(1).max(360),
+        applicant_id_number: z.string().trim().max(60).optional(),
+        monthly_income: z.number().positive().optional(),
+        employment: z.string().trim().max(200).optional(),
+        guarantor_name: z.string().trim().max(200).optional(),
+        guarantor_phone: z.string().trim().max(40).optional(),
+        request_key: z.string().uuid(),
+      }).parse(request.body);
+      if ((b.applicant_type === 'tenant_business' || b.sales_summary_id) && !canShareSales(request)) throw new HttpError(403, 'Borrowing for the business needs a manager or finance');
       if (b.deposit >= b.cash_price) throw new HttpError(400, 'The deposit must be less than the price');
+      const description = b.vehicle_description ?? b.business_purpose;
+      if (!description) throw new HttpError(400, 'Provide a vehicle description or business financing purpose');
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
+        await assertCapability(trx, tenantId, 'can_apply_finance');
         const again = await trx.selectFrom('gulax_finance_applications' as any).select(['id', 'application_number', 'facility_kind']).where('origin_tenant_id', '=', tenantId).where('request_key', '=', b.request_key).executeTakeFirst() as any;
         if (again) return { ...again, replayed: true };
-        const c = await trx.selectFrom('customers').select(['id', 'name', 'phone', 'email']).where('tenant_id', '=', tenantId).where('id', '=', b.customer_id).executeTakeFirst();
-        if (!c) throw new HttpError(404, 'Customer not found');
+
+        let customerId: string | null = null;
+        let applicantName = '';
+        let applicantPhone: string | null = null;
+        let applicantEmail: string | null = null;
+
+        if (b.applicant_type === 'tenant_business') {
+          const tRow = (await sql<{ name: string }>`select name from tenants where id = ${tenantId}::uuid`.execute(trx)).rows[0];
+          applicantName = tRow?.name ?? 'Tenant Business';
+          applicantEmail = request.user.email ?? null;
+        } else {
+          if (!b.customer_id) throw new HttpError(400, 'customer_id is required for customer applications');
+          const c = await trx.selectFrom('customers').select(['id', 'name', 'phone', 'email']).where('tenant_id', '=', tenantId).where('id', '=', b.customer_id).executeTakeFirst();
+          if (!c) throw new HttpError(404, 'Customer not found');
+          customerId = c.id;
+          applicantName = c.name;
+          applicantPhone = (c as any).phone ?? null;
+          applicantEmail = (c as any).email ?? null;
+        }
+
+        if (b.sales_summary_id) {
+          const sum = (await sql<any>`select id from gulax_finance_sales_summaries where tenant_id = ${tenantId}::uuid and id = ${b.sales_summary_id}::uuid`.execute(trx)).rows[0];
+          if (!sum) throw new HttpError(404, 'Verified sales summary not found in your workspace');
+        }
         if (b.asset_id) {
           const asset = (await sql<any>`select id from gulax_assets where tenant_id = ${tenantId} and id = ${b.asset_id}`.execute(trx)).rows[0];
           if (!asset) throw new HttpError(404, 'Asset not found');
@@ -317,18 +387,29 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
         if (b.source_invoice_id) {
           const si = (await sql<any>`select id from sales_invoices where tenant_id = ${tenantId} and id = ${b.source_invoice_id}`.execute(trx)).rows[0];
           if (!si) throw new HttpError(404, 'Source invoice not found in your workspace');
+          // Prevent repeat financing of the same invoice
+          const dupInv = (await sql<any>`
+            select id from gulax_finance_applications
+            where origin_tenant_id = ${tenantId}::uuid and source_invoice_id = ${b.source_invoice_id}::uuid
+              and status not in ('withdrawn', 'expired', 'declined')
+            limit 1
+          `.execute(trx)).rows[0];
+          if (dupInv) throw new HttpError(409, 'This invoice already has an active financing application');
         }
         const number = await nextNumber(trx, 'gulax_finance_applications', 'application_number', 'origin_tenant_id', tenantId, 'FA');
-        const a = await trx.insertInto('gulax_finance_applications' as any).values({ origin_tenant_id: tenantId, application_number: number, customer_id: c.id, applicant_name: c.name,
-          applicant_phone: (c as any).phone ?? null, applicant_email: (c as any).email ?? null, applicant_id_number: b.applicant_id_number ?? null, asset_id: b.asset_id ?? null,
-          vehicle_description: b.vehicle_description, vehicle_identifier: b.vehicle_identifier ?? null, asset_class: b.asset_class,
+        const a = await trx.insertInto('gulax_finance_applications' as any).values({
+          origin_tenant_id: tenantId, application_number: number, applicant_type: b.applicant_type,
+          customer_id: customerId, sales_summary_id: b.sales_summary_id ?? null,
+          applicant_name: applicantName, applicant_phone: applicantPhone, applicant_email: applicantEmail,
+          applicant_id_number: b.applicant_id_number ?? null, asset_id: b.asset_id ?? null,
+          vehicle_description: description, vehicle_identifier: b.vehicle_identifier ?? null, asset_class: b.asset_class,
           facility_kind: b.facility_kind, job_card_id: b.job_card_id ?? null, source_invoice_id: b.source_invoice_id ?? null,
           seller_tenant_id: tenantId, currency: b.currency,
           cash_price: b.cash_price, deposit: b.deposit, requested_amount: r2(b.cash_price - b.deposit), requested_term_months: b.requested_term_months, monthly_income: b.monthly_income ?? null,
-          employment: b.employment ?? null, guarantor_name: b.guarantor_name ?? null, guarantor_phone: b.guarantor_phone ?? null, request_key: b.request_key, created_by: request.user.sub })
-          .returning(['id', 'application_number', 'origin_tenant_id', 'facility_kind']).executeTakeFirstOrThrow() as any;
-        await event(trx, a, null, tenantId, request.user.sub, 'application_drafted', { vehicle: b.vehicle_description, facility_kind: b.facility_kind }, 'customer');
-        return { id: a.id, application_number: a.application_number, facility_kind: a.facility_kind, replayed: false };
+          employment: b.employment ?? null, guarantor_name: b.guarantor_name ?? null, guarantor_phone: b.guarantor_phone ?? null, request_key: b.request_key, created_by: request.user.sub,
+        }).returning(['id', 'application_number', 'origin_tenant_id', 'facility_kind', 'applicant_type']).executeTakeFirstOrThrow() as any;
+        await event(trx, a, null, tenantId, request.user.sub, 'application_drafted', { vehicle: description, facility_kind: b.facility_kind, applicant_type: b.applicant_type }, 'customer');
+        return { id: a.id, application_number: a.application_number, facility_kind: a.facility_kind, applicant_type: a.applicant_type, replayed: false };
       });
       reply.status(out.replayed ? 200 : 201);
       return out;
@@ -364,6 +445,7 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const a = await loadApp(trx, tenantId, id, 'origin');
         if (a.status !== 'draft' && a.status !== 'submitted') throw new HttpError(409, `This application is ${a.status}`);
+        if ((a.applicant_type === 'tenant_business' || a.sales_summary_id) && !canShareSales(request)) throw new HttpError(403, 'Borrowing for the business needs a manager or finance');
         const created: string[] = [];
         for (const l of b.lenders) {
           const p = (await sql<any>`select p.*, d.status as dealer_status, d.max_amount as dealer_limit from gulax_finance_products p
@@ -371,11 +453,20 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
             left join gulax_finance_dealer_auths d on d.provider_tenant_id = p.provider_tenant_id and d.dealer_tenant_id = ${tenantId}
             where p.id = ${l.product_id} and p.status = 'published'`.execute(trx)).rows[0];
           if (!p) throw new HttpError(404, 'That lending product is not available');
-          if (p.dealer_status !== 'active') throw new HttpError(403, 'Your workspace is not an authorised dealer for that lender');
-          if (p.dealer_limit != null && Number(a.requested_amount) > Number(p.dealer_limit)) throw new HttpError(409, 'Above your dealer limit with that lender');
-          if (!p.asset_classes.includes(a.asset_class) || p.currency !== a.currency) throw new HttpError(409, 'That product does not finance this vehicle');
+          const isDirectBusiness = a.applicant_type === 'tenant_business';
+          if (!isDirectBusiness && p.dealer_status !== 'active') throw new HttpError(403, 'Your workspace is not an authorised dealer for that lender');
+          if (!isDirectBusiness && p.dealer_limit != null && Number(a.requested_amount) > Number(p.dealer_limit)) throw new HttpError(409, 'Above your dealer limit with that lender');
+          if (!p.asset_classes.includes(a.asset_class) || p.currency !== a.currency) throw new HttpError(409, 'That product does not finance this facility');
           const share = await trx.insertInto('gulax_finance_shares' as any).values({ application_id: id, origin_tenant_id: tenantId, provider_tenant_id: p.provider_tenant_id,
             product_id: p.id, document_kinds: l.document_kinds }).onConflict(oc => oc.columns(['application_id', 'provider_tenant_id']).doNothing()).returning(['id']).executeTakeFirst() as any;
+          if (a.sales_summary_id) {
+            await sql`
+              insert into gulax_finance_sales_summary_grants (summary_id, applicant_tenant_id, provider_tenant_id, purpose, consent_version, granted_by, expires_at)
+              values (${a.sales_summary_id}::uuid, ${tenantId}::uuid, ${p.provider_tenant_id}::uuid, 'working_capital_underwriting', ${CONSENT_TEXT_VERSION}, ${request.user.sub}::uuid, now() + interval '30 days')
+              on conflict (summary_id, provider_tenant_id) do update set consent_version = excluded.consent_version, granted_by = excluded.granted_by, granted_at = now(),
+                revoked_at = null, revoked_by = null, expires_at = excluded.expires_at
+            `.execute(trx);
+          }
           if (share) { created.push(share.id); await event(trx, a, p.provider_tenant_id, tenantId, request.user.sub, 'sent_to_lender', { product: p.name, documents: l.document_kinds }, 'lender'); }
         }
         await trx.updateTable('gulax_finance_applications' as any).set({ status: 'submitted', consent_text_version: b.consent.text_version, consent_given_at: new Date(),
@@ -502,6 +593,7 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
         conditions: z.array(z.string().trim().min(3).max(300)).max(20).default([]) }).parse(request.body ?? {});
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
+        await assertCapability(trx, tenantId, 'can_underwrite_finance');
         const s = await loadShareForLender(trx, tenantId, id);
         if (['declined', 'withdrawn', 'expired'].includes(s.status)) throw new HttpError(409, `This application is ${s.status}`);
         const a = await loadApp(trx, tenantId, s.application_id);
@@ -902,6 +994,130 @@ export async function gulaxFinanceMarketRoutes(server: FastifyInstance) {
         await trx.updateTable('gulax_finance_agreements' as any).set({ stage: 'released', released_at: new Date(), release_evidence: b.evidence, paid_off_at: g.paid_off_at ?? new Date(), updated_at: new Date() }).where('id', '=', id).execute();
         await event(trx, { id: g.application_id, origin_tenant_id: g.origin_tenant_id }, tenantId, tenantId, request.user.sub, 'collateral_released', { evidence: b.evidence }, null);
         return { stage: 'released' };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
+  // ── Sales-backed borrowing: verified reconciled sales summaries & consent ──
+  server.post('/sales-summaries', async (request, reply) => {
+    try {
+      if (!canShareSales(request)) throw new HttpError(403, 'Sales summaries need a manager or finance');
+      const b = z.object({ period_start: isoDay, period_end: isoDay, currency: z.string().length(3).toUpperCase().default('TZS') }).parse(request.body);
+      if (b.period_end < b.period_start) throw new HttpError(400, 'The period must end on or after its first day');
+      if (b.period_end > new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10)) throw new HttpError(400, 'The period can\'t end in the future');
+      if (Date.parse(b.period_end) - Date.parse(b.period_start) > 1100 * 86_400_000) throw new HttpError(400, 'Choose a period of three years or less');
+      const tenantId = T(request);
+      const summary = await withTenant(tenantId, async trx => {
+        const x = await buildSalesSummary(trx, tenantId, { from: b.period_start, to: b.period_end, currency: b.currency });
+        return (await sql<any>`
+          insert into gulax_finance_sales_summaries (
+            tenant_id, generated_by, period_start, period_end, currency,
+            gross_sales, net_settled_sales, refunds_total, reversals_total, discounts_total,
+            outstanding_receivables, verified_order_count, excluded_deposits_total, excluded_unverified_total,
+            channel_breakdown, monthly_trend, data_gaps, methodology_notes, immutable_hash
+          ) values (
+            ${tenantId}::uuid, ${request.user.sub}::uuid, ${x.period_start}::date, ${x.period_end}::date, ${x.currency},
+            ${x.gross_sales}, ${x.net_settled_sales}, ${x.refunds_total}, ${x.reversals_total}, ${x.discounts_total},
+            ${x.outstanding_receivables}, ${x.verified_order_count}, ${x.excluded_deposits_total}, ${x.excluded_unverified_total},
+            ${JSON.stringify(x.channel_breakdown)}::jsonb, ${JSON.stringify(x.monthly_trend)}::jsonb, ${JSON.stringify(x.data_gaps)}::jsonb,
+            ${x.methodology_notes}, ${x.immutable_hash}
+          ) returning *`.execute(trx)).rows[0];
+      });
+      reply.status(201);
+      return { summary };
+    } catch (e) { return send(reply, e); }
+  });
+
+  server.get('/sales-summaries', async (request, reply) => {
+    try {
+      if (!canShareSales(request)) throw new HttpError(403, 'Sales summaries need a manager or finance');
+      const tenantId = T(request);
+      return await withTenant(tenantId, async trx => {
+        const summaries = (await sql<any>`
+          select s.*,
+            coalesce((
+              select json_agg(g order by g.granted_at desc)
+              from gulax_finance_sales_summary_grants g
+              where g.summary_id = s.id and g.applicant_tenant_id = s.tenant_id
+            ), '[]'::json) as grants
+          from gulax_finance_sales_summaries s
+          where s.tenant_id = ${tenantId}::uuid
+          order by s.created_at desc limit 50
+        `.execute(trx)).rows;
+        return { summaries };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
+  server.post('/sales-summaries/:id/share', async (request, reply) => {
+    try {
+      if (!canShareSales(request)) throw new HttpError(403, 'Sharing sales figures needs a manager or finance');
+      const { id } = z.object({ id: uuid }).parse(request.params);
+      const b = z.object({
+        provider_tenant_id: uuid,
+        consent: z.object({ text_version: z.literal(CONSENT_TEXT_VERSION), agreed: z.literal(true) }),
+        purpose: z.string().trim().min(3).max(160).default('working_capital_underwriting'),
+        expires_in_days: z.number().int().min(1).max(90).default(30),
+      }).parse(request.body);
+      const tenantId = T(request);
+      return await withTenant(tenantId, async trx => {
+        const sum = (await sql<any>`select id from gulax_finance_sales_summaries where id = ${id}::uuid and tenant_id = ${tenantId}::uuid`.execute(trx)).rows[0];
+        if (!sum) throw new HttpError(404, 'Sales summary not found');
+        const lender = (await sql<any>`select 1 from gulax_finance_providers where provider_tenant_id = ${b.provider_tenant_id}::uuid and status = 'published' and verification_status = 'verified'`.execute(trx)).rows[0];
+        if (!lender || b.provider_tenant_id === tenantId) throw new HttpError(404, 'That lender is not available');
+        const grant = (await sql<any>`
+          insert into gulax_finance_sales_summary_grants (summary_id, applicant_tenant_id, provider_tenant_id, purpose, consent_version, granted_by, expires_at)
+          values (${id}::uuid, ${tenantId}::uuid, ${b.provider_tenant_id}::uuid, ${b.purpose}, ${CONSENT_TEXT_VERSION}, ${request.user.sub}::uuid, now() + (${b.expires_in_days} || ' days')::interval)
+          on conflict (summary_id, provider_tenant_id) do update
+            set purpose = excluded.purpose, consent_version = excluded.consent_version, granted_by = excluded.granted_by, granted_at = now(),
+              revoked_at = null, revoked_by = null, expires_at = excluded.expires_at
+          returning *
+        `.execute(trx)).rows[0];
+        return { grant };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
+  server.post('/sales-summaries/:id/revoke', async (request, reply) => {
+    try {
+      if (!canShareSales(request)) throw new HttpError(403, 'Withdrawing consent needs a manager or finance');
+      const { id } = z.object({ id: uuid }).parse(request.params);
+      const b = z.object({ provider_tenant_id: uuid }).parse(request.body);
+      const tenantId = T(request);
+      return await withTenant(tenantId, async trx => {
+        const res = (await sql<any>`
+          update gulax_finance_sales_summary_grants
+          set revoked_at = now(), revoked_by = ${request.user.sub}::uuid
+          where summary_id = ${id}::uuid and applicant_tenant_id = ${tenantId}::uuid and provider_tenant_id = ${b.provider_tenant_id}::uuid
+          returning *
+        `.execute(trx)).rows[0];
+        if (!res) throw new HttpError(404, 'Share grant not found');
+        return { grant: res };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
+  server.get('/lender/sales-summaries/:id', async (request, reply) => {
+    try {
+      if (!canDecideCredit(request)) throw new HttpError(403, 'Credit review role required to inspect shared sales summaries');
+      const { id } = z.object({ id: uuid }).parse(request.params);
+      const tenantId = T(request);
+      return await withTenant(tenantId, async trx => {
+        const grant = (await sql<any>`
+          select * from gulax_finance_sales_summary_grants
+          where summary_id = ${id}::uuid and provider_tenant_id = ${tenantId}::uuid
+            and revoked_at is null and expires_at > now()
+          limit 1
+        `.execute(trx)).rows[0];
+        if (!grant) throw new HttpError(403, 'No active consent grant to inspect this sales summary');
+        await sql`
+          update gulax_finance_sales_summary_grants
+          set access_count = access_count + 1, last_accessed_at = now()
+          where id = ${grant.id}::uuid
+        `.execute(trx);
+        const summary = (await sql<any>`select * from gulax_finance_sales_summaries where id = ${id}::uuid`.execute(trx)).rows[0];
+        if (!summary) throw new HttpError(404, 'Sales summary not found');
+        return { summary, grant };
       });
     } catch (e) { return send(reply, e); }
   });

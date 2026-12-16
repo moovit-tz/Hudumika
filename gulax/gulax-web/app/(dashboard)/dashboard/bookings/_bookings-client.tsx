@@ -604,6 +604,8 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
   const [locType, setLocType] = useState<"branch" | "mobile_site">("branch")
   const [branchId, setBranchId] = useState("")
   const [mobileSite, setMobileSite] = useState("")
+  const [works, setWorks] = useState<Record<string, string[]>>({})
+  useEffect(() => { fetch("/api/locations/industries").then(r => r.ok ? r.json() : null).then(d => setWorks(d?.industries ?? {})).catch(() => {}) }, [])
   const [providerId, setProviderId] = useState("")
   const [slotStart, setSlotStart] = useState(defaultLocalDatetime)
   const [durationMins, setDurationMins] = useState("60")
@@ -636,7 +638,6 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
         if (!active) return
         if (!res.ok) { setErr(d.error || "Could not load customers"); return }
         setCtx(d)
-        setBranchId(prev => prev || d.branches?.[0]?.id || "")
       }).catch(() => {})
     }, custSearch ? 250 : 0)
     return () => { active = false; clearTimeout(t) }
@@ -644,6 +645,9 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
 
   const customer = ctx?.customers.find(c => c.id === customerId) ?? null
   const asset = ctx?.assets.find(a => a.id === assetId) ?? null
+  // A location set up for certain industries only takes those; one with none listed takes everything.
+  const branches = (ctx?.branches ?? []).filter(b => !asset || !works[b.id]?.length || works[b.id].includes(asset.industry_key))
+  const branch = branches.some(b => b.id === branchId) ? branchId : branches[0]?.id ?? ""
   const due = ctx?.due_items.find(i => i.id === serviceItemId) ?? null
   const duplicate = serviceItemId ? ctx?.open_bookings.find(b => b.primary_service_item_id === serviceItemId) ?? null : null
   const provider = ctx?.providers.find(p => p.id === providerId) ?? null
@@ -689,7 +693,7 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
         industry_key: asset?.industry_key ?? "cars", source_reminder_id: reminderId || null,
         primary_service_item_id: serviceItemId || null, requested_tasks: tasks, selected_service_ids: serviceIds,
         booking_channel: channel, service_location_type: locType,
-        branch_id: locType === "branch" ? (branchId || null) : null,
+        branch_id: locType === "branch" ? (branch || null) : null,
         mobile_site_address: locType === "mobile_site" ? mobileSite.trim() : null,
         preferred_date: start.toISOString(), slot_end_at: end.toISOString(),
         assigned_provider_id: providerId || null,
@@ -874,9 +878,9 @@ function NewBooking({ sp, onClose, onCreated }: { sp: { get(name: string): strin
           {locType === "branch" ? (
             <div className="g-form-group">
               <label className="g-label" htmlFor="bkx-branch">Branch</label>
-              <select id="bkx-branch" className="g-select" value={branchId} onChange={e => setBranchId(e.target.value)}>
-                <option value="">Main workshop</option>
-                {(ctx?.branches ?? []).map(br => <option key={br.id} value={br.id}>{br.name}</option>)}
+              <select id="bkx-branch" className="g-select" value={branch} onChange={e => setBranchId(e.target.value)}>
+                {branches.length === 0 && <option value="">Main workshop</option>}
+                {branches.map(br => <option key={br.id} value={br.id}>{br.name}</option>)}
               </select>
             </div>
           ) : (

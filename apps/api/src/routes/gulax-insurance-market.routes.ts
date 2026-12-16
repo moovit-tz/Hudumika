@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { sql, type Transaction } from 'kysely';
 import { dbPlatform, withTenant, type Database } from '../db/client.js';
 import { requireEntitlement } from '../middleware/entitlement.js';
+import { assertCapability } from '../services/gulax-capability.service.js';
+import { businessProfile } from '../services/gulax-business.service.js';
+import { nextNumber } from '../services/gulax-numbering.service.js';
 import { GLService } from '../services/gl.service.js';
 import { moneyAccount, createPolicy, fileClaim, adjudicateClaim } from '../services/industry-domains.service.js';
 import { recordInvoicePayment } from '../services/invoice-payment.service.js';
@@ -24,7 +27,9 @@ import { invoiceGrandTotal } from '../services/invoice-totals.js';
 type Trx = Transaction<Database>;
 const MANAGE = ['MANAGER', 'ADMIN', 'TENANT_ADMIN', 'SUPER_ADMIN'];
 const isManager = (r: FastifyRequest) => MANAGE.includes(String(r.user.role));
-const canUnderwrite = (r: FastifyRequest) => [...MANAGE, 'FINANCE'].includes(String(r.user.role));
+/** Committing the business itself to a policy, or recording its own claim money. */
+const canBindBusiness = (r: FastifyRequest) => [...MANAGE, 'FINANCE'].includes(String(r.user.role));
+const canUnderwrite = (r: FastifyRequest) => [...MANAGE, 'FINANCE', 'INSURER'].includes(String(r.user.role));
 const uuid = z.string().uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const T = (r: FastifyRequest) => r.user.tenant_id;
@@ -37,11 +42,12 @@ const addMonths = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z
 const ASSET_CLASSES = [
   'car', 'motorcycle', 'three_wheeler', 'truck', 'bus', 'trailer',
   'plant', 'generator', 'marine', 'aircraft', 'agricultural', 'compressor',
-  'premises', 'tools', 'workshop', 'custody', 'other',
+  'premises', 'tools', 'workshop', 'custody', 'inventory', 'other',
 ] as const;
 const COVER_LINES = [
   'motor', 'plant', 'marine', 'aviation', 'goods_in_transit',
-  'garage_premises', 'tools_equipment', 'garage_liability', 'customer_custody', 'other',
+  'garage_premises', 'tools_equipment', 'garage_liability', 'customer_custody',
+  'shop_stock', 'business_interruption', 'hired_equipment', 'other',
 ] as const;
 const COVER_TYPES = ['comprehensive', 'tpft', 'tpo', 'act_only'] as const;
 const DOC_KINDS = ['national_id', 'driving_licence', 'logbook', 'valuation_report', 'inspection_photos', 'proposal_form', 'police_abstract', 'damage_photos', 'repair_estimate',
@@ -64,13 +70,6 @@ async function event(trx: Trx, p: Parties, actorTenant: string, actor: string, k
   await trx.insertInto('gulax_ins_events' as any).values({ request_id: p.request_id ?? null, claim_id: p.claim_id ?? null, origin_tenant_id: p.origin_tenant_id,
     provider_tenant_id: p.provider_tenant_id ?? null, workshop_tenant_id: p.workshop_tenant_id ?? null, actor_tenant_id: actorTenant, actor_id: actor, kind,
     detail: JSON.stringify(detail), next_actor: next }).execute();
-}
-
-async function nextNumber(trx: Trx, table: string, column: string, scopeCol: string, scope: string, prefix: string) {
-  await sql`select pg_advisory_xact_lock(hashtext(${`${table}:${scope}`}))`.execute(trx);
-  const r = await sql<{ n: number }>`select coalesce(max(substring(${sql.ref(column)} from ${prefix.length + 2}::int)::int), 0) + 1 as n
-    from ${sql.table(table)} where ${sql.ref(scopeCol)} = ${scope} and ${sql.ref(column)} ~ ${`^${prefix}-[0-9]+$`}`.execute(trx);
-  return `${prefix}-${String(r.rows[0].n).padStart(5, '0')}`;
 }
 
 // ── Pricing ─────────────────────────────────────────────────────────────────
@@ -376,10 +375,12 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
   server.get('/market', async (request, reply) => {
     try {
       const q = z.object({ asset_class: z.enum(ASSET_CLASSES), sum_insured: z.coerce.number().positive(), currency: z.string().length(3).toUpperCase(),
-        cover_type: z.enum(COVER_TYPES).optional(), addons: z.string().optional() }).parse(request.query);
+        cover_type: z.enum(COVER_TYPES).optional(), addons: z.string().optional(), buying_for: z.enum(['business', 'customer']).optional() }).parse(request.query);
       const wanted = q.addons ? q.addons.split(',').filter(Boolean) : [];
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
+        // Any business may insure itself. Only arranging cover for a customer needs the insurer's authorisation.
+        const forCustomer = (q.buying_for ?? (['dealer', 'insurance'].includes((await businessProfile(trx, tenantId)).type) ? 'customer' : 'business')) === 'customer';
         const rows = (await sql<any>`select p.*, v.display_name as insurer_name, v.kind as insurer_kind, d.status as dist_status, d.commission_pct as dist_commission, d.may_collect_premium
           from gulax_ins_products p
           join gulax_ins_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
@@ -392,7 +393,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
           options: rows.map((p: any) => {
             const reasons: string[] = [];
             if (q.sum_insured < num(p.min_sum_insured) || q.sum_insured > num(p.max_sum_insured)) reasons.push(`covers sums insured of ${num(p.min_sum_insured).toLocaleString()}–${num(p.max_sum_insured).toLocaleString()}`);
-            if (p.dist_status !== 'active') reasons.push('your workspace is not authorised to distribute this insurer\'s products');
+            if (forCustomer && p.dist_status !== 'active') reasons.push('your workspace is not authorised to distribute this insurer\'s products');
             const usable = wanted.filter(k => p.addons.some((a: Addon) => a.key === k));
             const price = priceInsurance({ base_rate_pct: num(p.base_rate_pct), min_premium: num(p.min_premium), policy_fee: num(p.policy_fee), levy_pct: num(p.levy_pct), addons: p.addons }, q.sum_insured, usable);
             return { product_id: p.id, product_key: p.product_key, version: p.version, insurer: p.insurer_name, insurer_kind: p.insurer_kind, name: p.name, line: p.line,
@@ -406,20 +407,55 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
     } catch (e) { return send(reply, e); }
   });
 
-  // ── Distributor: quote requests ───────────────────────────────────────────
+  /** The public shelf: every published product from a verified insurer, for any Gulax business to browse. */
+  server.get('/market/products', async (request, reply) => {
+    try {
+      const q = z.object({ q: z.string().trim().max(80).optional(), cover_type: z.enum(COVER_TYPES).optional(), asset_class: z.enum(ASSET_CLASSES).optional(),
+        // Policies that can cover this value come first.
+        value: z.coerce.number().positive().optional(),
+        sort: z.enum(['rate', 'cover', 'newest']).default('rate'), page: z.coerce.number().int().min(1).default(1), page_size: z.coerce.number().int().min(1).max(50).default(6) }).parse(request.query);
+      return await withTenant(T(request), async trx => {
+        const rows = (await sql<any>`select p.*, v.display_name as insurer_name, v.kind as insurer_kind, v.licence_ref, v.contact_phone, v.contact_email, count(*) over()::int as total
+          from gulax_ins_products p
+          join gulax_ins_providers v on v.provider_tenant_id = p.provider_tenant_id and v.status = 'published' and v.verification_status = 'verified'
+          where p.status = 'published'
+            ${q.q ? sql`and (p.name ilike ${'%' + q.q + '%'} or v.display_name ilike ${'%' + q.q + '%'})` : sql``}
+            ${q.cover_type ? sql`and p.cover_type = ${q.cover_type}` : sql``} ${q.asset_class ? sql`and ${q.asset_class} = any(p.asset_classes)` : sql``}
+          order by (${q.value ?? null}::numeric is null or ${q.value ?? null}::numeric between p.min_sum_insured and p.max_sum_insured) desc,
+            ${q.sort === 'cover' ? sql`p.max_sum_insured desc` : q.sort === 'newest' ? sql`p.published_at desc` : sql`p.base_rate_pct`}, p.id
+          limit ${q.page_size} offset ${(q.page - 1) * q.page_size}`.execute(trx)).rows;
+        return { products: rows.map(productView).map(({ total: _t, created_by: _c, provider_tenant_id: _p, ...r }: any) => r), total: rows[0]?.total ?? 0, page: q.page, page_size: q.page_size };
+      });
+    } catch (e) { return send(reply, e); }
+  });
+
+  // ── Distributor & Direct Business Buyer: quote requests ───────────────────
   server.post('/requests', async (request, reply) => {
     try {
       const b = z.object({
-        source: z.enum(['storefront', 'asset', 'vehicle_sale', 'finance_application']), customer_id: uuid.optional(), finance_application_id: uuid.optional(),
-        vehicle_id: uuid.optional(), asset_class: z.enum(ASSET_CLASSES).optional(), asset_description: z.string().trim().min(3).max(300).optional(),
-        asset_identifier: z.string().trim().max(80).optional(), asset_year: z.number().int().min(1950).max(2100).optional(),
-        use_type: z.enum(['private', 'commercial', 'hire', 'psv', 'garage_operations', 'premises', 'custody']).default('private'), sum_insured: z.number().positive().optional(), currency: z.string().length(3).toUpperCase().optional(),
-        cover_type: z.enum(COVER_TYPES), cover_start: day, holder_id_number: z.string().trim().max(60).optional(), interested_party: z.string().trim().max(200).optional(),
+        source: z.enum(['storefront', 'asset', 'vehicle_sale', 'finance_application']).default('storefront'),
+        application_mode: z.enum(['distributor', 'direct_business']).default('distributor'),
+        customer_id: uuid.optional(),
+        finance_application_id: uuid.optional(),
+        vehicle_id: uuid.optional(),
+        asset_class: z.enum(ASSET_CLASSES).optional(),
+        asset_description: z.string().trim().min(3).max(300).optional(),
+        asset_identifier: z.string().trim().max(80).optional(),
+        asset_year: z.number().int().min(1950).max(2100).optional(),
+        use_type: z.enum(['private', 'commercial', 'hire', 'psv', 'garage_operations', 'premises', 'custody']).default('garage_operations'),
+        sum_insured: z.number().positive().optional(),
+        currency: z.string().length(3).toUpperCase().optional(),
+        cover_type: z.enum(COVER_TYPES).default('comprehensive'),
+        cover_start: day,
+        holder_id_number: z.string().trim().max(60).optional(),
+        interested_party: z.string().trim().max(200).optional(),
+        risk_details: z.record(z.string(), z.unknown()).default({}),
         request_key: z.string().uuid(),
       }).parse(request.body);
       if (b.cover_start < today()) throw new HttpError(400, 'Cover can\'t start in the past');
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
+        await assertCapability(trx, tenantId, 'can_buy_insurance');
         const replay = (await sql<any>`select * from gulax_ins_requests where origin_tenant_id = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (replay) return { request: replay, replayed: true };
         // Carry forward what this workspace already holds; never re-key it.
@@ -439,12 +475,24 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
           carry = { asset_description: [v.make, v.model, v.year].filter(Boolean).join(' ') || v.registration, asset_identifier: v.registration, asset_year: v.year, asset_id: v.id,
             customer_id: v.customer_id ?? undefined };
         }
-        const customerId = b.customer_id ?? carry.customer_id;
-        if (!customerId) throw new HttpError(400, 'Choose the customer');
-        const c = await trx.selectFrom('customers').select(['id', 'name', 'phone', 'email']).where('tenant_id', '=', tenantId).where('id', '=', customerId).executeTakeFirst() as any;
-        if (!c) throw new HttpError(404, 'Customer not found');
+        let customerId: string | null = b.customer_id ?? carry.customer_id ?? null;
+        let holderName = carry.holder_name ?? null;
+        let holderPhone = carry.holder_phone ?? null;
+        let holderEmail = carry.holder_email ?? null;
+        if (b.application_mode === 'direct_business') {
+          const tRow = (await sql<{ name: string }>`select name from tenants where id = ${tenantId}::uuid`.execute(trx)).rows[0];
+          holderName = holderName ?? tRow?.name ?? 'Business Policyholder';
+          holderEmail = holderEmail ?? request.user.email ?? null;
+        } else {
+          if (!customerId) throw new HttpError(400, 'Choose the customer');
+          const c = await trx.selectFrom('customers').select(['id', 'name', 'phone', 'email']).where('tenant_id', '=', tenantId).where('id', '=', customerId).executeTakeFirst() as any;
+          if (!c) throw new HttpError(404, 'Customer not found');
+          holderName = holderName ?? c.name;
+          holderPhone = holderPhone ?? c.phone ?? null;
+          holderEmail = holderEmail ?? c.email ?? null;
+        }
         const vals = {
-          holder_name: carry.holder_name ?? c.name, holder_phone: carry.holder_phone ?? c.phone ?? null, holder_email: carry.holder_email ?? c.email ?? null,
+          holder_name: holderName, holder_phone: holderPhone, holder_email: holderEmail,
           holder_id_number: b.holder_id_number ?? carry.holder_id_number ?? null, asset_id: carry.asset_id ?? null,
           asset_class: b.asset_class ?? carry.asset_class, asset_description: b.asset_description ?? carry.asset_description, asset_identifier: b.asset_identifier ?? carry.asset_identifier ?? null,
           asset_year: b.asset_year ?? carry.asset_year ?? null, sum_insured: b.sum_insured ?? carry.sum_insured, currency: b.currency ?? carry.currency,
@@ -452,13 +500,13 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
         };
         if (!vals.asset_class || !vals.asset_description || !vals.sum_insured || !vals.currency) throw new HttpError(400, 'Give the asset class, description, sum insured and currency');
         const number = await nextNumber(trx, 'gulax_ins_requests', 'request_number', 'origin_tenant_id', tenantId, 'IQ');
-        const row = (await sql<any>`insert into gulax_ins_requests (origin_tenant_id, request_number, source, customer_id, holder_name, holder_phone, holder_email, holder_id_number,
+        const row = (await sql<any>`insert into gulax_ins_requests (origin_tenant_id, request_number, source, application_mode, risk_details, customer_id, holder_name, holder_phone, holder_email, holder_id_number,
             asset_id, asset_class, asset_description, asset_identifier, asset_year, use_type, sum_insured, currency, cover_type, cover_start, finance_application_id, interested_party,
             request_key, created_by)
-          values (${tenantId}, ${number}, ${b.source}, ${customerId}, ${vals.holder_name}, ${vals.holder_phone}, ${vals.holder_email}, ${vals.holder_id_number}, ${vals.asset_id},
+          values (${tenantId}, ${number}, ${b.source}, ${b.application_mode}, ${JSON.stringify(b.risk_details)}::jsonb, ${customerId}, ${vals.holder_name}, ${vals.holder_phone}, ${vals.holder_email}, ${vals.holder_id_number}, ${vals.asset_id},
             ${vals.asset_class}, ${vals.asset_description}, ${vals.asset_identifier}, ${vals.asset_year}, ${b.use_type}, ${vals.sum_insured}, ${vals.currency}, ${b.cover_type},
             ${b.cover_start}, ${b.finance_application_id ?? null}, ${vals.interested_party}, ${b.request_key}, ${request.user.sub}) returning *`.execute(trx)).rows[0];
-        await event(trx, { request_id: row.id, origin_tenant_id: tenantId }, tenantId, request.user.sub, 'request_drafted', { source: b.source }, 'distributor');
+        await event(trx, { request_id: row.id, origin_tenant_id: tenantId }, tenantId, request.user.sub, 'request_drafted', { source: b.source, application_mode: b.application_mode }, 'distributor');
         return { request: row, replayed: false };
       });
       reply.status(out.replayed ? 200 : 201);
@@ -498,7 +546,8 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
             left join gulax_ins_distributors d on d.provider_tenant_id = p.provider_tenant_id and d.distributor_tenant_id = ${tenantId}
             where p.id = ${l.product_id} and p.status = 'published'`.execute(trx)).rows[0];
           if (!p) throw new HttpError(404, 'That insurance product is not available');
-          if (p.dist_status !== 'active') throw new HttpError(403, 'Your workspace is not authorised to distribute that insurer\'s products');
+          const isDirectBuyer = r.application_mode === 'direct_business';
+          if (!isDirectBuyer && p.dist_status !== 'active') throw new HttpError(403, 'Your workspace is not authorised to distribute that insurer\'s products');
           if (!p.asset_classes.includes(r.asset_class) || p.currency !== r.currency) throw new HttpError(409, 'That product does not cover this asset');
           if (num(r.sum_insured) < num(p.min_sum_insured) || num(r.sum_insured) > num(p.max_sum_insured)) throw new HttpError(409, 'The sum insured is outside that product\'s limits');
           const share = (await sql<any>`insert into gulax_ins_shares (request_id, origin_tenant_id, provider_tenant_id, product_id, document_kinds)
@@ -642,14 +691,17 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
         conditions: z.array(z.string().trim().min(3).max(300)).max(20).default([]), valid_days: z.number().int().min(1).max(90).optional() }).parse(request.body);
       const tenantId = T(request);
       const out = await withTenant(tenantId, async trx => {
+        await assertCapability(trx, tenantId, 'can_underwrite_insurance');
         const s = (await sql<any>`select * from gulax_ins_shares where id = ${id} and provider_tenant_id = ${tenantId} for update`.execute(trx)).rows[0];
         if (!s) throw new HttpError(404, 'Quote request not found');
         if (['declined', 'withdrawn', 'expired'].includes(s.status)) throw new HttpError(409, `This request is ${s.status}`);
         const r = await loadRequest(trx, tenantId, s.request_id);
         if (['withdrawn', 'expired'].includes(r.status)) throw new HttpError(409, `The distributor ${r.status} this request`);
         const p = productView((await sql<any>`select * from gulax_ins_products where id = ${s.product_id} and provider_tenant_id = ${tenantId}`.execute(trx)).rows[0]);
+        const isDirectBuyer = r.application_mode === 'direct_business';
         const d = (await sql<any>`select commission_pct from gulax_ins_distributors where provider_tenant_id = ${tenantId} and distributor_tenant_id = ${s.origin_tenant_id} and status = 'active'`.execute(trx)).rows[0];
-        if (!d) throw new HttpError(409, 'That workspace is no longer an authorised distributor');
+        if (!isDirectBuyer && !d) throw new HttpError(409, 'That workspace is no longer an authorised distributor');
+        const commissionPct = isDirectBuyer ? 0 : d.commission_pct;
         // The quote binds the coverage terms of the version that was shared, even if a newer one is published since.
         const price = priceInsurance({ base_rate_pct: b.base_rate_pct ?? num(p.base_rate_pct), min_premium: num(p.min_premium), policy_fee: num(p.policy_fee), levy_pct: num(p.levy_pct),
           addons: p.addons }, num(r.sum_insured), b.addons);
@@ -661,7 +713,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
             cover_end, base_premium, addons, addons_premium, levy, policy_fee, total_payable, excess_pct, excess_min, limits, exclusions, terms_text, commission_pct, conditions, valid_until, created_by)
           values (${id}, ${r.id}, ${s.origin_tenant_id}, ${tenantId}, ${p.id}, ${last + 1}, ${p.currency}, ${r.sum_insured}, ${p.cover_type}, ${coverStart},
             ${addMonths(coverStart, p.term_months)}, ${price.base_premium}, ${JSON.stringify(price.addons)}, ${price.addons_premium}, ${price.levy}, ${price.policy_fee}, ${price.total_payable},
-            ${p.excess_pct}, ${p.excess_min}, ${JSON.stringify(p.limits)}, ${p.exclusions}, ${p.terms_text}, ${d.commission_pct}, ${JSON.stringify(b.conditions)}, ${validUntil}, ${request.user.sub})
+            ${p.excess_pct}, ${p.excess_min}, ${JSON.stringify(p.limits)}, ${p.exclusions}, ${p.terms_text}, ${commissionPct}, ${JSON.stringify(b.conditions)}, ${validUntil}, ${request.user.sub})
           returning *`.execute(trx)).rows[0];
         await sql`update gulax_ins_shares set status = 'quoted', updated_at = now() where id = ${id}`.execute(trx);
         await event(trx, { request_id: r.id, origin_tenant_id: s.origin_tenant_id, provider_tenant_id: tenantId }, tenantId, request.user.sub, last ? 'quote_revised' : 'quoted',
@@ -703,6 +755,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
         const prior = (await sql<any>`select * from gulax_ins_bindings where request_id = ${peek.request_id} and quote_id = ${id} and stage = any(${LIVE_BINDING})`.execute(trx)).rows[0];
         if (prior) return { binding: prior, replayed: true };
         const r = await loadRequest(trx, tenantId, peek.request_id, 'origin');
+        if (r.application_mode === 'direct_business' && !canBindBusiness(request)) throw new HttpError(403, 'Buying cover for the business needs a manager or finance');
         if (!['submitted', 'accepted'].includes(r.status)) throw new HttpError(409, `This request is ${r.status}`);
         const live = (await sql<any>`select id from gulax_ins_bindings where request_id = ${r.id} and stage = any(${LIVE_BINDING})`.execute(trx)).rows[0];
         if (live) throw new HttpError(409, 'A quote has already been accepted for this request');
@@ -972,7 +1025,18 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
         const sent = (await sql<any>`select * from gulax_ins_money where id = ${id} and (origin_tenant_id = ${tenantId} or provider_tenant_id = ${tenantId})`.execute(trx)).rows[0];
         if (!sent) throw new HttpError(404, 'Payment not found');
         const g = await loadBinding(trx, tenantId, sent.binding_id, 'either');
-        const acct = await moneyAccount(trx, tenantId, b.account, 'The account the money went into');
+        const acct = await moneyAccount(trx, tenantId, b.account, 'The account the money went into or came from');
+        if (sent.kind === 'premium_received') {
+          // A business that bought its own cover puts the premium it paid in its own books.
+          const mode = (await sql<any>`select application_mode from gulax_ins_requests where id = ${g.request_id}`.execute(trx)).rows[0]?.application_mode;
+          if (mode !== 'direct_business' || g.origin_tenant_id !== tenantId) throw new HttpError(409, 'Only a business that bought its own cover records the premium it paid');
+          if (!canBindBusiness(request)) throw new HttpError(403, 'Recording the premium needs a manager or finance');
+          const m = await recordMoney(trx, tenantId, request.user.sub, { binding_id: g.id, origin_tenant_id: tenantId, provider_tenant_id: g.provider_tenant_id, kind: 'premium_paid',
+            amount: num(sent.amount), currency: sent.currency, account_code: acct, reference: b.reference, request_key: `ack-${sent.id}`, occurred_on: b.on, exchange_rate: b.exchange_rate,
+            description: `Insurance premium paid: ${g.binding_number}`,
+            legs: [{ code: '5740', debit: num(sent.amount), description: `Insurance ${g.binding_number}` }, { code: acct, credit: num(sent.amount), description: `Premium ${g.binding_number}` }] });
+          return { money: m.row, replayed: m.replayed };
+        }
         if (sent.kind === 'remittance_sent') {
           // The insurer's side of a distributor remittance: gross premium, less the commission the distributor kept.
           if (g.provider_tenant_id !== tenantId) throw new HttpError(403, 'Only the insurer acknowledges a remittance');
@@ -993,7 +1057,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
             legs: [{ code: acct, debit: num(sent.amount), description: `Commission ${g.binding_number}` }, { code: '4630', credit: num(sent.amount), description: `Commission ${g.binding_number}` }] });
           return { money: m.row, replayed: m.replayed };
         }
-        throw new HttpError(409, 'Only a remittance or a commission payment is acknowledged by the other side');
+        throw new HttpError(409, 'Only a premium, a remittance or a commission payment is recorded by the other side');
       });
     } catch (e) { return send(reply, e); }
   });
@@ -1217,7 +1281,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
   server.post('/bindings/:id/claims', async (request, reply) => {
     try {
       const { id } = z.object({ id: uuid }).parse(request.params);
-      const b = z.object({ incident_date: day, incident_type: z.enum(['collision', 'theft', 'fire', 'flood', 'glass', 'vandalism', 'third_party', 'other']), description: z.string().trim().min(10).max(4000),
+      const b = z.object({ incident_date: day, incident_type: z.enum(['collision', 'theft', 'fire', 'flood', 'glass', 'vandalism', 'third_party', 'storm', 'accidental_damage', 'equipment_breakdown', 'injury', 'business_interruption', 'other']), description: z.string().trim().min(10).max(4000),
         location: z.string().trim().max(200).optional(), police_ref: z.string().trim().max(100).optional(), claimed_amount: z.number().positive(),
         workshop_workspace: z.string().trim().min(2).max(100).optional(), request_key: z.string().uuid() }).parse(request.body);
       const tenantId = T(request);
@@ -1358,6 +1422,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
       if (!canUnderwrite(request)) throw new HttpError(403, 'Only claims staff can decide a claim');
       const { id } = z.object({ id: uuid }).parse(request.params);
       const b = z.object({ decision: z.enum(['authorised', 'denied']), approved_amount: z.number().positive().optional(), authorisation_ref: z.string().trim().min(3).max(100).optional(),
+        settlement_basis: z.enum(['repair', 'cash']).default('repair'),
         reason: z.string().trim().min(5).max(2000).optional() }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
@@ -1371,19 +1436,26 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
           await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'denied', { reason: b.reason }, 'distributor');
           return { status: 'denied' };
         }
-        if (!b.approved_amount || !b.authorisation_ref) throw new HttpError(400, 'Give the approved amount and the repair authorisation reference');
+        if (!b.approved_amount || !b.authorisation_ref) throw new HttpError(400, 'Give the approved amount and the authorisation reference');
         if (b.approved_amount > num(c.claimed_amount)) throw new HttpError(400, 'The approval can\'t exceed the amount claimed');
         const q = (await sql<any>`select qu.excess_pct, qu.excess_min from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0];
         const excess = claimExcess(b.approved_amount, num(q.excess_pct), num(q.excess_min));
         const payable = r2(b.approved_amount - excess);
+        const cash = b.settlement_basis === 'cash';
+        if (cash) {
+          if (payable <= 0) throw new HttpError(409, `The excess (${excess}) covers the whole approved amount; deny the claim instead`);
+          // Cash goes to the policyholder. A distributor's customer is not a workspace here, so it can't confirm receipt.
+          const mode = (await sql<any>`select r.application_mode from gulax_ins_bindings b join gulax_ins_requests r on r.id = b.request_id where b.id = ${c.binding_id}`.execute(trx)).rows[0]?.application_mode;
+          if (mode !== 'direct_business') throw new HttpError(409, 'Cash settlement is for a business that bought its own cover; this claim is settled through the repair');
+        }
         await adjudicateClaim(tenantId, request.user.sub, c.insurer_claim_id, 'approved', b.approved_amount).catch(e => { if (!/already adjudicated/i.test(String(e?.message))) throw e; });
         // The marketplace excess (percentage with a minimum) is the policy's own; record it in the book too.
         await sql`update finance_insurance_claims set deductible_applied = ${excess}, net_payable_amount = ${payable}, updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id}`.execute(trx);
-        await sql`update gulax_ins_claims set status = 'authorised', approved_amount = ${b.approved_amount}, excess_amount = ${excess}, insurer_payable = ${payable}, customer_payable = ${excess},
-          authorised_at = now(), authorisation_ref = ${b.authorisation_ref}, updated_at = now() where id = ${id}`.execute(trx);
-        await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, 'repair_authorised',
-          { approved_amount: b.approved_amount, excess, insurer_payable: payable, authorisation_ref: b.authorisation_ref }, 'workshop');
-        return { status: 'authorised', approved_amount: b.approved_amount, excess, insurer_payable: payable };
+        await sql`update gulax_ins_claims set status = 'authorised', approved_amount = ${b.approved_amount}, excess_amount = ${excess}, insurer_payable = ${payable}, customer_payable = ${cash ? 0 : excess},
+          settlement_basis = ${b.settlement_basis}, authorised_at = now(), authorisation_ref = ${b.authorisation_ref}, updated_at = now() where id = ${id}`.execute(trx);
+        await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, cash ? 'cash_settlement_authorised' : 'repair_authorised',
+          { approved_amount: b.approved_amount, excess, insurer_payable: payable, authorisation_ref: b.authorisation_ref }, cash ? 'insurer' : 'workshop');
+        return { status: 'authorised', settlement_basis: b.settlement_basis, approved_amount: b.approved_amount, excess, insurer_payable: payable };
       });
     } catch (e) { return send(reply, e); }
   });
@@ -1398,6 +1470,7 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
       return await withTenant(tenantId, async trx => {
         const c = await loadClaim(trx, tenantId, id, 'workshop');
         if (c.status === 'in_repair' && c.job_card_id === b.job_card_id) return { status: c.status, replayed: true };
+        if (c.settlement_basis === 'cash') throw new HttpError(409, 'This claim is settled in cash; there is no repair to link');
         if (c.status !== 'authorised') throw new HttpError(409, c.status === 'assessing' || c.status === 'reported' ? 'Wait for the insurer to authorise the repair' : `This claim is ${c.status}`);
         const jc = (await sql<any>`select id from finance_job_cards where tenant_id = ${tenantId} and id = ${b.job_card_id}`.execute(trx)).rows[0];
         if (!jc) throw new HttpError(404, 'Job card not found in your workshop');
@@ -1453,7 +1526,8 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
         const c = await loadClaim(trx, tenantId, id, 'insurer');
         const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (prior) return { money: prior, replayed: true };
-        const allowedStatuses = b.settlement_kind === 'interim' ? ['authorised', 'in_repair', 'invoiced'] : ['invoiced'];
+        const cash = c.settlement_basis === 'cash';
+        const allowedStatuses = cash ? ['authorised'] : b.settlement_kind === 'interim' ? ['authorised', 'in_repair', 'invoiced'] : ['invoiced'];
         if (!allowedStatuses.includes(c.status)) {
           throw new HttpError(409, b.settlement_kind === 'final' && c.status === 'in_repair' ? 'Wait for the workshop\'s invoice' : `This claim is ${c.status}`);
         }
@@ -1469,15 +1543,15 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
           kind: kindTag, amount, currency: ccy, account_code: from, reference: b.reference,
           request_key: b.request_key, occurred_on: b.paid_on, exchange_rate: b.exchange_rate,
           description: `Claim ${b.settlement_kind} payout: ${c.claim_ref}`,
-          legs: [{ code: '5730', debit: amount, description: `Claim ${c.claim_ref} (${b.settlement_kind})` }, { code: from, credit: amount, description: `Claim paid to workshop: ${c.claim_ref}` }],
+          legs: [{ code: '5730', debit: amount, description: `Claim ${c.claim_ref} (${b.settlement_kind})` }, { code: from, credit: amount, description: `Claim paid to ${cash ? 'policyholder' : 'workshop'}: ${c.claim_ref}` }],
         });
         const newPaidOut = r2(num(c.insurer_paid_out) + amount);
         await sql`update gulax_ins_claims set insurer_paid_out = ${newPaidOut}, updated_at = now() where id = ${id}`.execute(trx);
-        if (newPaidOut >= num(c.insurer_payable) - 0.005 && c.status === 'invoiced') {
+        if (newPaidOut >= num(c.insurer_payable) - 0.005 && (cash || c.status === 'invoiced')) {
           await sql`update finance_insurance_claims set status = 'settled', settlement_date = ${b.paid_on ?? today()}, updated_at = now() where tenant_id = ${tenantId} and id = ${c.insurer_claim_id}`.execute(trx);
         }
         await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: tenantId, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub, kindTag,
-          { amount, settlement_kind: b.settlement_kind, total_paid_out: newPaidOut, reference: b.reference, money_id: m.row.id }, 'workshop');
+          { amount, settlement_kind: b.settlement_kind, total_paid_out: newPaidOut, reference: b.reference, money_id: m.row.id }, cash ? 'customer' : 'workshop');
         return { money: m.row, settlement_kind: b.settlement_kind, insurer_paid_out: newPaidOut, remaining: r2(num(c.insurer_payable) - newPaidOut), replayed: m.replayed };
       });
     } catch (e) { return send(reply, e); }
@@ -1488,12 +1562,32 @@ export async function gulaxInsuranceMarketRoutes(server: FastifyInstance) {
     try {
       const { id } = z.object({ id: uuid }).parse(request.params);
       const b = z.object({ payer: z.enum(['insurer', 'customer']), amount: z.number().positive(), received_into: z.string().regex(/^\d{4}$/).optional(), reference: z.string().trim().min(3).max(100),
-        received_on: day.optional(), request_key: z.string().min(8).max(120) }).parse(request.body);
+        received_on: day.optional(), exchange_rate: z.number().positive().optional(), request_key: z.string().min(8).max(120) }).parse(request.body);
       const tenantId = T(request);
       return await withTenant(tenantId, async trx => {
-        const c = await loadClaim(trx, tenantId, id, 'workshop');
+        const c = await loadClaim(trx, tenantId, id, 'any');
+        if (tenantId !== (c.settlement_basis === 'cash' ? c.origin_tenant_id : c.workshop_tenant_id)) throw new HttpError(404, 'Claim not found');
         const prior = (await sql<any>`select * from gulax_ins_money where recorded_by_tenant = ${tenantId} and request_key = ${b.request_key}`.execute(trx)).rows[0];
         if (prior) return { money: prior, replayed: true, status: c.status };
+        if (c.settlement_basis === 'cash') {
+          if (!canBindBusiness(request)) throw new HttpError(403, 'Recording claim money needs a manager or finance');
+          if (b.payer !== 'insurer') throw new HttpError(409, 'Only the insurer pays on a cash settlement');
+          if (!['authorised', 'disputed'].includes(c.status)) throw new HttpError(409, `This claim is ${c.status}`);
+          const paid = r2(num(c.insurer_paid_out) - num(c.insurer_settled));
+          if (b.amount > paid + 0.005) throw new HttpError(409, `The insurer has recorded ${paid} paid and not yet confirmed`);
+          const acct = await moneyAccount(trx, tenantId, b.received_into, 'The account the payment went into');
+          const cur = (await sql<any>`select qu.currency from gulax_ins_bindings b join gulax_ins_quotes qu on qu.id = b.quote_id where b.id = ${c.binding_id}`.execute(trx)).rows[0].currency;
+          const m = await recordMoney(trx, tenantId, request.user.sub, { claim_id: id, binding_id: c.binding_id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id,
+            kind: 'claim_received', amount: b.amount, currency: cur, account_code: acct, reference: b.reference, request_key: b.request_key, occurred_on: b.received_on, exchange_rate: b.exchange_rate,
+            description: `Insurance claim received: ${c.claim_ref}`,
+            legs: [{ code: acct, debit: b.amount, description: `Claim ${c.claim_ref}` }, { code: '4640', credit: b.amount, description: `Claim ${c.claim_ref}` }] });
+          const received = r2(num(c.insurer_settled) + b.amount);
+          const done = received >= num(c.insurer_payable) - 0.005;
+          await sql`update gulax_ins_claims set insurer_settled = ${received}, status = ${done ? 'settled' : c.status}, updated_at = now() where id = ${id}`.execute(trx);
+          await event(trx, { claim_id: id, origin_tenant_id: c.origin_tenant_id, provider_tenant_id: c.provider_tenant_id, workshop_tenant_id: c.workshop_tenant_id }, tenantId, request.user.sub,
+            'insurer_payment_received', { amount: b.amount, reference: b.reference }, 'insurer');
+          return { money: m.row, status: done ? 'settled' : c.status };
+        }
         if (!['invoiced', 'disputed'].includes(c.status)) throw new HttpError(409, `This claim is ${c.status}`);
         const due = b.payer === 'insurer' ? r2(num(c.insurer_payable) - num(c.insurer_settled)) : r2(num(c.customer_payable) - num(c.customer_settled));
         if (b.amount > due + 0.005) throw new HttpError(409, `Only ${due} is due from the ${b.payer}`);

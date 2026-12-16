@@ -830,28 +830,31 @@ html[data-theme="dark"] .gmsc-status-pill.is-warn { color: #fbbf24; }
 html[data-theme="dark"] .gmsc-alert-badge.is-hot { color: #f87171; }
 
 /* ── Responsive ───────────────────────────────────────────────────────────── */
+.gmsc-mode-btn:is(.is-phone, .is-narrow) { display: none; }
+.gmsc-mini-row-title { display: block; }
 @media (max-width: 1180px) {
-  .gmsc-grid {
-    grid-template-columns: 260px minmax(0, 1fr);
-  }
-  .gmsc-right-col {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  /* One screen: two columns, and the week's figures behind their own tab. */
+  .g-layout:has(.gmsc-shell) { height: 100dvh; min-height: 0 !important; overflow: hidden; }
+  html .gmsc-shell:not(#\#) { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-bottom: 14px; }
+  .gmsc-mode-btn.is-narrow { display: inline-flex; }
+  .gmsc-grid { flex: 1; min-height: 0; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .gmsc-grid > * { min-height: 0; overflow: hidden; }
+  .gmsc-cctv-card { flex: 1; min-height: 0; overflow: auto; }
+  .gmsc-hero-stage { max-height: none; }
+  .gmsc-shell:not([data-view="week"]) .gmsc-right-col, .gmsc-shell[data-view="week"] :is(.gmsc-fleet-card, .gmsc-stage-card) { display: none; }
+  .gmsc-right-col { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); }
+  .gmsc-ops-card { grid-column: 1 / -1; }
 }
-
 @media (max-width: 820px) {
-  .gmsc-grid {
-    grid-template-columns: 1fr;
-  }
-  .gmsc-right-col {
-    grid-template-columns: 1fr;
-  }
-  .gmsc-big-metrics,
-  .gmsc-spec-strip {
-    grid-template-columns: 1fr;
-  }
+  .gmsc-mode-btn.is-phone { display: inline-flex; }
+  .gmsc-mode-btn { padding: 0 10px; font-size: 12px; white-space: nowrap; }
+  .gmsc-mode-pills { max-width: 100%; gap: 0; }
+  .gmsc-grid { grid-template-columns: minmax(0, 1fr); }
+  .gmsc-shell:not([data-view="fleet"]) .gmsc-fleet-card, .gmsc-shell[data-view="fleet"] .gmsc-stage-card { display: none; }
+  html .gmsc-shell :is(.gmsc-clock-pill, .gmsc-top-right .yad-pair):not(#\#) { display: none !important; }
+  .gmsc-mode-btn svg, .gmsc-spec-strip { display: none; }
+  .gmsc-right-col { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .gmsc-big-metric-val { font-size: 16px; }
 }
 
 /* Flat primary actions on the cockpit: the skins' keycap gradient and coloured glow are replaced
@@ -868,3 +871,7 @@ html .gmsc-shell :is(.g-btn-primary, .gmsc-mode-btn.is-active):not(#\#):hover {
 html .gmsc-shell :is(.g-btn-primary, .gmsc-mode-btn.is-active):not(#\#):active:not(:disabled) {
   box-shadow: none !important;
 }
+/* Long amounts take the room they need instead of being cut. */
+.gmsc-big-metrics { grid-template-columns: auto auto auto; justify-content: space-between; }
+.gmsc-big-metric-val { font-size: 20px; white-space: nowrap; }
+@media (max-width: 820px) { .gmsc-big-metric-val { font-size: 15px; } .gmsc-big-metric-label { font-size: 11px; } .gmsc-mode-btn { padding: 0 8px; } }

@@ -5,7 +5,7 @@ html .afm-modal .g-modal-header:not(#\#) { padding: 14px 18px; }
 .afm-form { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .afm-body { flex: 1 1 auto; min-height: 0; padding: 16px 18px; display: grid; gap: 12px; align-content: start; overflow: auto; }
 .afm-body.is-fixed { height: min(480px, calc(100dvh - 210px)); }
-.afm-step { display: grid; gap: 12px; align-content: start; }
+.afm-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .afm-step[hidden] { display: none; }
 .afm-hint { margin: 0; font-size: 12.5px; color: var(--g-text-muted); }
 .afm-err { padding: 9px 12px; border-radius: 10px; font-size: 13px; color: var(--st-red, #b02840); background: color-mix(in srgb, var(--st-red, #b02840) 10%, transparent); }

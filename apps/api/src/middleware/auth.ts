@@ -112,6 +112,15 @@ async function enforceMaintenanceGate(request: FastifyRequest, reply: FastifyRep
   return false;
 }
 
+/**
+ * OWNER is the person who owns the workspace. Route checks across the API name TENANT_ADMIN as a
+ * workspace's highest role, so an owner acts with it: same tenant, same limits, nothing wider.
+ * No API can assign OWNER (every role field is a closed list), so this can't be used to gain rights.
+ */
+function ownerActsAsTenantAdmin(request: FastifyRequest) {
+  if ((request.user?.role as string) === 'OWNER') request.user.role = 'TENANT_ADMIN' as JWTPayload['role'];
+}
+
 /** Blocks the request with 403 if this tenant has been suspended
  *  (tenants.active = false, set from SuperAdmin ▸ Companies). Login itself
  *  already refuses a suspended tenant's staff (auth.routes.ts POST /login),
@@ -303,6 +312,7 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
         iat: Number(claims.iat),
         exp: Number(claims.exp),
       };
+      ownerActsAsTenantAdmin(request);
       request.apiKeyScopes = null;
       if (await enforceTenantSuspension(request, reply)) return;
       if (await enforceIpAllowlist(request, reply)) return;
@@ -317,6 +327,7 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
     } catch (err) {
       return reply.status(401).send({ error: 'Unauthorized: Invalid or expired token' });
     }
+    ownerActsAsTenantAdmin(request);
 
     // Cookie-priority extraction (lib/cookies.ts's extractToken) means the
     // absence of an Authorization header is exactly the signal that this
