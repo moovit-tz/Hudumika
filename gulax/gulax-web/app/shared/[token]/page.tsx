@@ -5,6 +5,7 @@ import { ContractorReport } from "./contractor-report"
 import { JobReport, type ReportData } from "@/components/job-report"
 import { PrintButton } from "@/components/print-button"
 import type { Workflow } from "@/lib/job-workflow"
+import { unitWords } from "@/lib/units"
 
 import { buildPageMetadata } from "@/lib/seo"
 
@@ -24,9 +25,9 @@ type Passport = {
 }
 type SharedReport = {
   job_id: string; reference: string; status: string; priority: string | null; opened_at: string
-  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null }; customer_name: string | null
+  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null; industry?: string }; customer_name: string | null
   reported_fault: string | null; diagnosis: string | null; mileage_in: number | null; mileage_out: number | null; fuel_level: number | null
-  checkin_items: Record<string, boolean> | null; scratch_map: string | null; workflow: Workflow
+  checkin_items: Record<string, boolean> | null; scratch_map: string | null; workflow: Workflow; inspection?: Record<string, unknown>
   items: { id: string; type: string; description: string; quantity: number; unit_price?: number; total?: number }[]
   currency?: string; total?: number; costs_shown: boolean
 }
@@ -125,9 +126,9 @@ function PassportView({ p }: { p: Passport }) {
 function sharedToReport(r: SharedReport, workshop: string): ReportData {
   return {
     reference: r.reference, status: r.status, priority: r.priority, openedAt: r.opened_at, workshop,
-    vehicle: r.vehicle, customerName: r.customer_name, complaint: r.reported_fault, diagnosis: r.diagnosis,
+    vehicle: { ...r.vehicle, label: unitWords(r.vehicle.industry ?? "cars").One }, customerName: r.customer_name, complaint: r.reported_fault, diagnosis: r.diagnosis,
     mileageIn: r.mileage_in, mileageOut: r.mileage_out, fuelLevel: r.fuel_level, checkin: r.checkin_items, scratchMap: r.scratch_map,
-    workflow: r.workflow ?? {},
+    workflow: r.workflow ?? {}, inspection: r.inspection ?? null,
     items: r.items.map(i => ({ id: i.id, type: i.type, description: i.description, quantity: i.quantity, unitPrice: i.unit_price, total: i.total })),
     showPrices: r.costs_shown, currency: r.currency ?? null, total: r.total ?? null,
   }

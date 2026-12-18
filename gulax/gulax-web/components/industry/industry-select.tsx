@@ -67,9 +67,9 @@ export function IndustrySelect() {
   )
 }
 
-/** The industry of one record, shown only while several industries are listed together. */
-export function IndustryTag({ industry }: { industry: string | null | undefined }) {
+/** The industry of one record, shown only while several industries are listed together. `always`: the list ignores the selector. */
+export function IndustryTag({ industry, always }: { industry: string | null | undefined; always?: boolean }) {
   const { multi, active, name } = useIndustry()
-  if (!multi || active || !industry) return null
+  if (!multi || (active && !always) || !industry) return null
   return <span className="ind-tag">{name(industry)}</span>
 }

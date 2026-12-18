@@ -2,7 +2,6 @@ import Link from "next/link"
 import { TrendingUp } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { fleetTco, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
-import { activeIndustry } from "@/lib/data/industry"
 import { formatCurrency } from "@/lib/utils"
 import { buildPageMetadata } from "@/lib/seo"
 
@@ -14,7 +13,7 @@ export const metadata = buildPageMetadata({
 
 export default async function TcoReportPage({ searchParams }: { searchParams: Promise<{ class?: string }> }) {
   const sp = await searchParams
-  const { currency, rows } = await fleetTco({ asset_class: sp.class || undefined, industry: await activeIndustry() })
+  const { currency, rows } = await fleetTco({ asset_class: sp.class || undefined, industry: undefined })
   const money = (n: number) => formatCurrency(n, currency)
   const sorted = [...rows].sort((a, b) => b.tco.net_tco - a.tco.net_tco)
   const total = rows.reduce((s, r) => s + r.tco.net_tco, 0)

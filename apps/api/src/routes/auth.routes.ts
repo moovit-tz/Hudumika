@@ -1,3 +1,4 @@
+import { accountsForEmail, openTenantIds, pickLoginAccount, workspaceChoices } from '../lib/login-accounts.js';
 import { loginEmail } from '../lib/login-email.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -18,6 +19,7 @@ import { verifyCsrf } from '../middleware/csrf.js';
 import { recordAuthEvent } from '../lib/audit-chain.js';
 import { emitDomainEvent } from '../services/domain-events.service.js';
 import { getPlatformSecuritySettings, ipMatchesAllowlist } from '../lib/platform-settings.js';
+import { computedHolidays } from '../services/holiday-calendar.service.js';
 import type { LoginInput, CustomerOTPInput, CustomerVerifyInput, SafeUser, JWTPayload, OrgLoginInput, SafeOrgUser } from '@hudumika/types';
 
 // Customer OTPs stay in process memory only for short-lived authentication attempts.
@@ -31,6 +33,8 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(320),
   password: z.string().min(1).max(200),
   totp: z.string().max(20).optional(),
+  /** The workspace chosen when this email and password open accounts in several. */
+  tenant_id: z.string().uuid().optional(),
 });
 const acceptInviteSchema = z.object({
   token: z.string().min(1).max(500),
@@ -248,22 +252,48 @@ export async function authRoutes(fastify: FastifyInstance) {
   // ceiling an attacker gets 20 guesses/second against one account. Login and
   // OTP endpoints get their own much tighter per-IP ceiling on top of it.
   fastify.post('/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { email, password, totp } = loginSchema.parse(request.body) as LoginInput;
+    const { email, password, totp, tenant_id: chosenTenant } = loginSchema.parse(request.body) as LoginInput & { tenant_id?: string };
+    const ip = request.ip;
+    const userAgent = String(request.headers['user-agent'] || '');
 
-    // Pre-tenant: the tenant isn't known until this resolves — dbPlatform.
-    const user = await dbPlatform
-      .selectFrom('users')
-      .selectAll()
-      .where('email', '=', email)
-      .where('active', '=', true)
-      .executeTakeFirst();
-
-    if (!user) {
+    // Every active account for this email: the same address can belong to several workspaces.
+    // Pre-tenant: the tenant isn't known until this resolves — dbPlatform (lib/login-accounts.ts).
+    const all = await accountsForEmail(email);
+    const candidates = chosenTenant ? all.filter(u => u.tenant_id === chosenTenant) : all;
+    if (candidates.length === 0) {
       return reply.status(401).send({ error: 'Invalid email or password' });
     }
 
-    const ip = request.ip;
-    const userAgent = String(request.headers['user-agent'] || '');
+    // Locked accounts sit out; if every one is locked, say so.
+    const unlocked: typeof candidates = [];
+    let firstLock: { retryAfterMinutes?: number } | null = null;
+    for (const c of candidates) {
+      const lockout = await checkLoginLockout(c.tenant_id, c.id);
+      if (lockout.locked) firstLock ??= lockout; else unlocked.push(c);
+    }
+    if (unlocked.length === 0 && firstLock) {
+      return reply.status(429).send({
+        error: `Too many failed attempts. Try again in ${firstLock.retryAfterMinutes} minute(s).`,
+        code: 'ACCOUNT_LOCKED',
+        retry_after_minutes: firstLock.retryAfterMinutes,
+      });
+    }
+
+    // Node-native crypto check. A failure counts against every account it was tried on; a
+    // password that opens one account never counts against the others.
+    const matched = unlocked.filter(c => verifyPassword(password, c.password_hash));
+    if (matched.length === 0) {
+      for (const c of unlocked) await recordLogin(c.tenant_id, c.id, 'FAILED', ip, userAgent);
+      return reply.status(401).send({ error: 'Invalid email or password' });
+    }
+
+    // Proven: if the password opens accounts in more than one workspace, the person chooses.
+    const pick = pickLoginAccount(matched, chosenTenant, await openTenantIds(matched.map(m => m.tenant_id)));
+    if (pick.kind === 'none') return reply.status(401).send({ error: 'Invalid email or password' });
+    if (pick.kind === 'choose') {
+      return reply.status(200).send({ requires_workspace: true, workspaces: await workspaceChoices(pick.candidates) });
+    }
+    const user = pick.user;
 
     // SuperAdmin ▸ Settings ▸ Security & Sessions' IP allowlist, checked here
     // too (not just per-request in middleware/auth.ts) so a disallowed IP is
@@ -275,15 +305,6 @@ export async function authRoutes(fastify: FastifyInstance) {
         await recordLogin(user.tenant_id, user.id, 'FAILED', ip, userAgent);
         return reply.status(403).send({ error: 'Access from this network is not permitted.', code: 'IP_NOT_ALLOWED' });
       }
-    }
-
-    const lockout = await checkLoginLockout(user.tenant_id, user.id);
-    if (lockout.locked) {
-      return reply.status(429).send({
-        error: `Too many failed attempts. Try again in ${lockout.retryAfterMinutes} minute(s).`,
-        code: 'ACCOUNT_LOCKED',
-        retry_after_minutes: lockout.retryAfterMinutes,
-      });
     }
 
     /**
@@ -304,13 +325,6 @@ export async function authRoutes(fastify: FastifyInstance) {
       return reply.status(403).send({
         error: 'This is a seeded test account and cannot be used in production.',
       });
-    }
-
-    // Node-native crypto check for security without external binary packages
-    const isMatch = verifyPassword(password, user.password_hash);
-    if (!isMatch) {
-      await recordLogin(user.tenant_id, user.id, 'FAILED', ip, userAgent);
-      return reply.status(401).send({ error: 'Invalid email or password' });
     }
 
     // A suspended tenant's staff must not be able to sign in at all — checked
@@ -1330,6 +1344,259 @@ export async function authRoutes(fastify: FastifyInstance) {
       updated_at: updated.updated_at.toISOString(),
     };
     return { user: safeUser };
+  });
+
+  /**
+   * GET /auth/lockscreen-context
+   * Privacy-safe context for the locked workspace screen: public/company
+   * holidays, birthday/work-anniversary celebrations (first name only for
+   * colleagues), and company founding & project milestone counts.
+   */
+  fastify.get('/lockscreen-context', {
+    preHandler: [fastify.authenticate],
+  }, async (request, reply) => {
+    const actor = request.user;
+    if (!actor?.tenant_id) return reply.status(403).send({ error: 'Tenant session required' });
+
+    const COUNTRY_CODES: Record<string, string> = {
+      tanzania: 'TZ', kenya: 'KE', uganda: 'UG', rwanda: 'RW', burundi: 'BI',
+      zambia: 'ZM', malawi: 'MW', mozambique: 'MZ', ethiopia: 'ET',
+      'south africa': 'ZA', ghana: 'GH', nigeria: 'NG',
+      'united states': 'US', 'united kingdom': 'GB', 'united arab emirates': 'AE',
+    };
+    const FIXED_STATUTORY: Record<string, { md: string; name: string }[]> = {
+      TZ: [
+        { md: '01-01', name: "New Year's Day" },
+        { md: '01-12', name: 'Zanzibar Revolution Day' },
+        { md: '04-07', name: 'Karume Day' },
+        { md: '04-26', name: 'Union Day' },
+        { md: '05-01', name: "Workers' Day" },
+        { md: '07-07', name: 'Saba Saba Day' },
+        { md: '08-08', name: "Nane Nane (Farmers' Day)" },
+        { md: '10-14', name: 'Nyerere Day' },
+        { md: '12-09', name: 'Independence Day' },
+        { md: '12-25', name: 'Christmas Day' },
+        { md: '12-26', name: 'Boxing Day' },
+      ],
+      KE: [
+        { md: '01-01', name: "New Year's Day" },
+        { md: '05-01', name: 'Labour Day' },
+        { md: '06-01', name: 'Madaraka Day' },
+        { md: '10-10', name: 'Mazingira Day' },
+        { md: '10-20', name: 'Mashujaa Day' },
+        { md: '12-12', name: 'Jamhuri Day' },
+        { md: '12-25', name: 'Christmas Day' },
+        { md: '12-26', name: 'Boxing Day' },
+      ],
+      UG: [
+        { md: '01-01', name: "New Year's Day" },
+        { md: '01-26', name: 'NRM Liberation Day' },
+        { md: '03-08', name: "International Women's Day" },
+        { md: '05-01', name: 'Labour Day' },
+        { md: '06-03', name: 'Martyrs Day' },
+        { md: '06-09', name: 'National Heroes Day' },
+        { md: '10-09', name: 'Independence Day' },
+        { md: '12-25', name: 'Christmas Day' },
+        { md: '12-26', name: 'Boxing Day' },
+      ],
+      RW: [
+        { md: '01-01', name: "New Year's Day" },
+        { md: '02-01', name: 'National Heroes Day' },
+        { md: '04-07', name: 'Genocide against the Tutsi Memorial Day' },
+        { md: '05-01', name: 'Labour Day' },
+        { md: '07-01', name: 'Independence Day' },
+        { md: '07-04', name: 'Liberation Day' },
+        { md: '12-25', name: 'Christmas Day' },
+        { md: '12-26', name: 'Boxing Day' },
+      ],
+    };
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const toISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const parseProfile = (raw: unknown): Record<string, any> => {
+      if (!raw) return {};
+      if (typeof raw === 'string') {
+        try { return JSON.parse(raw) || {}; } catch { return {}; }
+      }
+      return typeof raw === 'object' ? (raw as Record<string, any>) : {};
+    };
+
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayISO = toISO(todayStart);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const rangeEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 45);
+    const fromISO = toISO(monthStart);
+    const toRangeISO = toISO(rangeEnd);
+
+    const daysUntilMD = (md: string): { days: number; nextISO: string } | null => {
+      const m = /^(\d{2})-(\d{2})$/.exec(md);
+      if (!m) return null;
+      const month = Number(m[1]) - 1;
+      const day = Number(m[2]);
+      let candidate = new Date(todayStart.getFullYear(), month, day);
+      if (candidate.getTime() < todayStart.getTime()) {
+        candidate = new Date(todayStart.getFullYear() + 1, month, day);
+      }
+      const days = Math.round((candidate.getTime() - todayStart.getTime()) / 86_400_000);
+      return { days, nextISO: toISO(candidate) };
+    };
+
+    return withTenant(actor.tenant_id, async (trx) => {
+      const [tenant, usersRows, dbHolidays, projectMilestones] = await Promise.all([
+        trx.selectFrom('tenants')
+          .select(['name', 'country', 'created_at'])
+          .where('id', '=', actor.tenant_id)
+          .executeTakeFirst(),
+        trx.selectFrom('users')
+          .select(['id', 'name', 'profile', 'created_at'])
+          .where('tenant_id', '=', actor.tenant_id)
+          .where('active', '=', true)
+          .execute(),
+        trx.selectFrom('hr_holidays')
+          .select(['date', 'name', 'local_name', 'category', 'is_working_day'])
+          .where('tenant_id', '=', actor.tenant_id)
+          .where('date', '>=', fromISO as any)
+          .where('date', '<=', toRangeISO as any)
+          .orderBy('date')
+          .execute()
+          .catch(() => []),
+        trx.selectFrom('milestones')
+          .select(['due_date', 'status'])
+          .where('tenant_id', '=', actor.tenant_id)
+          .where('due_date', '>=', todayISO as any)
+          .where('due_date', '<=', toRangeISO as any)
+          .execute()
+          .catch(() => []),
+      ]);
+
+      const meRow = usersRows.find(u => u.id === actor.sub);
+      const meProfile = parseProfile(meRow?.profile);
+      const rawCountry = String(meProfile.country || tenant?.country || 'Tanzania').trim();
+      const countryCode = /^[A-Za-z]{2}$/.test(rawCountry)
+        ? rawCountry.toUpperCase()
+        : (COUNTRY_CODES[rawCountry.toLowerCase()] ?? 'TZ');
+
+      // Merge DB hr_holidays with statutory + computed holidays across touched years.
+      const holidayMap = new Map<string, { date: string; name: string; category: string; isDayOff: boolean }>();
+      for (const h of dbHolidays) {
+        const rawDate: unknown = h.date;
+        const d = rawDate instanceof Date ? toISO(rawDate) : String(rawDate).slice(0, 10);
+        holidayMap.set(d, {
+          date: d,
+          name: h.name,
+          category: String(h.category || 'PUBLIC'),
+          isDayOff: !h.is_working_day,
+        });
+      }
+      const years = Array.from(new Set([monthStart.getFullYear(), rangeEnd.getFullYear()]));
+      for (const y of years) {
+        for (const f of FIXED_STATUTORY[countryCode] ?? FIXED_STATUTORY.TZ) {
+          const d = `${y}-${f.md}`;
+          if (d >= fromISO && d <= toRangeISO && !holidayMap.has(d)) {
+            holidayMap.set(d, { date: d, name: f.name, category: 'PUBLIC', isDayOff: true });
+          }
+        }
+        for (const c of computedHolidays(countryCode, y, { includeInternational: true })) {
+          if (c.date >= fromISO && c.date <= toRangeISO && !holidayMap.has(c.date)) {
+            holidayMap.set(c.date, { date: c.date, name: c.name, category: c.category, isDayOff: !c.isWorkingDay });
+          }
+        }
+      }
+      const holidays = Array.from(holidayMap.values())
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(h => {
+          const dt = new Date(`${h.date}T00:00:00`);
+          const daysUntil = Math.round((dt.getTime() - todayStart.getTime()) / 86_400_000);
+          return { ...h, daysUntil, isToday: h.date === todayISO };
+        });
+
+      // Celebrations: birthdays (self + colleague first names within 14d) & own work anniversary.
+      const celebrations: {
+        kind: 'birthday' | 'work_anniversary';
+        label: string;
+        date: string;
+        daysUntil: number;
+        isToday: boolean;
+        isSelf: boolean;
+      }[] = [];
+
+      for (const u of usersRows) {
+        const prof = parseProfile(u.profile);
+        const dob = typeof prof.date_of_birth === 'string' ? prof.date_of_birth.trim() : '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+          const hit = daysUntilMD(dob.slice(5, 10));
+          const isSelf = u.id === actor.sub;
+          if (hit && hit.days <= (isSelf ? 30 : 14)) {
+            const first = String(u.name || '').trim().split(/\s+/)[0] || 'Teammate';
+            celebrations.push({
+              kind: 'birthday',
+              label: isSelf ? 'Your birthday' : `${first}'s birthday`,
+              date: hit.nextISO,
+              daysUntil: hit.days,
+              isToday: hit.days === 0,
+              isSelf,
+            });
+          }
+        }
+      }
+
+      if (meRow?.created_at) {
+        const joined = new Date(meRow.created_at);
+        const md = `${pad(joined.getMonth() + 1)}-${pad(joined.getDate())}`;
+        const hit = daysUntilMD(md);
+        const nextYear = Number(hit?.nextISO.slice(0, 4) || todayStart.getFullYear());
+        const yearsWithTeam = nextYear - joined.getFullYear();
+        if (hit && yearsWithTeam >= 1 && hit.days <= 14) {
+          celebrations.push({
+            kind: 'work_anniversary',
+            label: `${yearsWithTeam}-year work anniversary`,
+            date: hit.nextISO,
+            daysUntil: hit.days,
+            isToday: hit.days === 0,
+            isSelf: true,
+          });
+        }
+      }
+      celebrations.sort((a, b) => a.daysUntil - b.daysUntil || Number(b.isSelf) - Number(a.isSelf));
+
+      // Company founding & project milestone summary (counts only, privacy-safe).
+      const foundedDate = tenant?.created_at ? new Date(tenant.created_at) : null;
+      const daysActive = foundedDate
+        ? Math.max(1, Math.floor((todayStart.getTime() - new Date(foundedDate.getFullYear(), foundedDate.getMonth(), foundedDate.getDate()).getTime()) / 86_400_000) + 1)
+        : 1;
+      const foundedMD = foundedDate ? `${pad(foundedDate.getMonth() + 1)}-${pad(foundedDate.getDate())}` : null;
+      const annivHit = foundedMD ? daysUntilMD(foundedMD) : null;
+      const yearsActive = foundedDate ? Math.max(0, todayStart.getFullYear() - foundedDate.getFullYear() - (annivHit && annivHit.days > 0 ? 1 : 0)) : 0;
+
+      const openMilestones = projectMilestones.filter(m => String(m.status || '') !== 'completed');
+      const dueThisWeek = openMilestones.filter(m => {
+        const rawDue: unknown = m.due_date;
+        const d = rawDue instanceof Date ? toISO(rawDue) : String(rawDue ?? '').slice(0, 10);
+        const dt = new Date(`${d}T00:00:00`);
+        const diff = Math.round((dt.getTime() - todayStart.getTime()) / 86_400_000);
+        return diff >= 0 && diff <= 7;
+      }).length;
+
+      return {
+        today: todayISO,
+        countryCode,
+        company: {
+          name: tenant?.name || 'Workspace',
+          foundedAt: foundedDate ? toISO(foundedDate) : null,
+          daysActive,
+          yearsActive,
+          anniversaryDaysUntil: annivHit?.days ?? null,
+          isAnniversaryToday: annivHit?.days === 0,
+        },
+        holidays,
+        celebrations: celebrations.slice(0, 5),
+        projectMilestones: {
+          upcomingCount: openMilestones.length,
+          dueThisWeekCount: dueThisWeek,
+        },
+      };
+    });
   });
 
   /**

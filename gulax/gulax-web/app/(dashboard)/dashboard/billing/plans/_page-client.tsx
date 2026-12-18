@@ -21,7 +21,8 @@ import {
   BILLING_MODULES,
   BILLING_PLANS,
   formatPlanName,
-  planHasModule,
+  planGulaxExtras,
+  planHasGulax,
   resolvePlanSpec,
   type BillingModuleSpec,
   type BillingPlanSpec,
@@ -178,23 +179,20 @@ export default function PlansPage({
               </div>
 
               <div className="bl-chr-plan-well">
-                {BILLING_MODULES.map(m => {
-                  const included = planHasModule(plan, m.key)
+                {planHasGulax(plan) ? BILLING_MODULES.map(m => {
                   const ModIcon = MODULE_ICONS[m.key]
                   return (
-                    <div key={m.key} className={`bl-chr-plan-mod-pill${included ? "" : " is-off"}`} title={m.label}>
+                    <div key={m.key} className="bl-chr-plan-mod-pill" title={m.label}>
                       <ModIcon size={11} />
                       <span>{m.shortLabel}</span>
-                      {included
-                        ? <Check size={11} className="bl-plan-mod-check" style={{ marginLeft: "auto" }} />
-                        : <X size={11} className="bl-plan-mod-x" style={{ marginLeft: "auto" }} />}
+                      <Check size={11} className="bl-plan-mod-check" style={{ marginLeft: "auto" }} />
                     </div>
                   )
-                })}
+                }) : <p className="bl-plan-nogulax"><X size={14} aria-hidden="true" /> Gulax isn&apos;t included in this plan</p>}
               </div>
 
               <ul className="bl-feature-list">
-                {plan.features.slice(0, 4).map(f => (
+                {[...planGulaxExtras(plan), ...plan.features].slice(0, 4).map(f => (
                   <li key={f} className="bl-feature-item">
                     <Check size={12} className="bl-feature-check" />
                     {f}

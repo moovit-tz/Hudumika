@@ -7,7 +7,9 @@
  * Print or "Save as PDF" from the browser produces the PDF. No staff names: the workflow never
  * stores who ticked a check.
  */
-import { CHECK_NAMES, type Evidence, type Workflow } from "@/lib/job-workflow"
+import { checkName, type Evidence, type Workflow } from "@/lib/job-workflow"
+import { workKind, workPlace } from "@/lib/industry-work"
+import { inspectionResults } from "@/lib/inspection-sheets"
 import "./job-report.css"
 
 export type ReportData = {
@@ -16,7 +18,7 @@ export type ReportData = {
   priority?: string | null
   openedAt: string
   workshop: string
-  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null; /** "Aircon unit", "Generator"… */ label?: string }
+  vehicle: { registration: string | null; make: string | null; model: string | null; year: number | null; /** "Aircon unit", "Generator"… */ label?: string; industry?: string | null }
   customerName: string | null
   complaint: string | null
   diagnosis: string | null
@@ -26,6 +28,8 @@ export type ReportData = {
   checkin: Record<string, boolean> | null
   scratchMap: string | null
   workflow: Workflow
+  /** The inspection sheet as saved (points, measurements), without the workflow. */
+  inspection?: Record<string, unknown> | null
   items: { id: string; type: string; description: string; quantity: number; unitPrice?: number; total?: number }[]
   showPrices: boolean
   currency?: string | null
@@ -81,6 +85,7 @@ export function JobReport({ data: r, fileUrl }: { data: ReportData; fileUrl: (fi
   const lineName = Object.fromEntries(r.items.map(i => [i.id, i.description]))
   const reachedIdx = Math.max(STAGES.findIndex(([k]) => k === r.status), 0)
   const evidence = wf.evidence ?? []
+  const found = inspectionResults(r.inspection ?? {})
   const vehicle = [r.vehicle.make, r.vehicle.model, r.vehicle.year].filter(Boolean).join(" ")
 
   return (
@@ -94,6 +99,7 @@ export function JobReport({ data: r, fileUrl }: { data: ReportData; fileUrl: (fi
         <dl className="jrp-facts">
           <div><dt>{r.vehicle.label ?? "Vehicle"}</dt><dd>{r.vehicle.registration ?? "—"}<small>{vehicle || ""}</small></dd></div>
           {r.customerName && <div><dt>Customer</dt><dd>{r.customerName}</dd></div>}
+          {wf.kind && <div><dt>Type of work</dt><dd>{workKind(r.vehicle.industry, wf.kind).label}<small>{workPlace(r.vehicle.industry, wf.kind, wf.place) === "site" ? "At the customer's place" : "In the workshop"}</small></dd></div>}
           <div><dt>Meter in / out</dt><dd>{r.mileageIn != null ? r.mileageIn.toLocaleString("en-GB") : "—"} / {r.mileageOut != null ? r.mileageOut.toLocaleString("en-GB") : "—"}</dd></div>
         </dl>
       </header>
@@ -124,7 +130,7 @@ export function JobReport({ data: r, fileUrl }: { data: ReportData; fileUrl: (fi
                 {ticks.length > 0 && (
                   <ul className="jrp-ticks">
                     {ticks.map(([id, at]) => (
-                      <li key={id}>✓ {id.startsWith("line:") ? `Done: ${lineName[id.slice(5)] ?? "work line"}` : CHECK_NAMES[`${key}.${id}`] ?? id}<span> · {when(at)}</span></li>
+                      <li key={id}>✓ {id.startsWith("line:") ? `Done: ${lineName[id.slice(5)] ?? "work line"}` : checkName(key, id, r.vehicle.industry)}<span> · {when(at)}</span></li>
                     ))}
                   </ul>
                 )}
@@ -135,6 +141,26 @@ export function JobReport({ data: r, fileUrl }: { data: ReportData; fileUrl: (fi
           })}
         </ol>
       </section>
+
+      {(found.total > 0 || found.readings.length > 0) && (
+        <section className="jrp-sec jrp-two">
+          <div>
+            <h2>Inspection</h2>
+            <p className="jrp-line">{found.ok} OK · {found.attention} need attention · {found.critical} critical</p>
+            {found.findings.length > 0 && (
+              <ul className="jrp-checkin">
+                {found.findings.map(f => <li key={f.item} className={f.status === "critical" ? "is-fail" : ""}>{f.status === "critical" ? "Critical" : "Attention"}: {f.item}</li>)}
+              </ul>
+            )}
+          </div>
+          {found.readings.length > 0 && (
+            <div>
+              <h2>Measurements</h2>
+              <ul className="jrp-checkin">{found.readings.map(([name, v]) => <li key={name}>{name}: <strong>{v}</strong></li>)}</ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="jrp-sec">
         <h2>Work</h2>

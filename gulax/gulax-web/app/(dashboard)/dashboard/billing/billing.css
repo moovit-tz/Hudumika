@@ -950,6 +950,8 @@ html[data-gulax-skin="atmosphere"][data-theme="dark"] .bl-chr-shell {
   font-size: 20px;
 }
 
+.bl-plan-nogulax { grid-column: 1 / -1; min-height: 57px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--chr-muted); }
+
 .bl-chr-plan-card .bl-feature-list {
   gap: 5px;
   margin-bottom: 14px;

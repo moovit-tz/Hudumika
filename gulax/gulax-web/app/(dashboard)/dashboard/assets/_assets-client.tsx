@@ -18,7 +18,26 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
+import { getCarLogo } from "@/lib/car-images"
 import type { AssetRow } from "@/lib/data/assets"
+
+function resolveAssetBrandLogo(a: AssetRow): string | null {
+  const mk = (a as AssetRow & { make?: string | null }).make
+  if (mk) {
+    const direct = getCarLogo(mk)
+    if (direct) return direct
+  }
+  const words = (a.name ?? "").trim().split(/\s+/)
+  if (words.length >= 2) {
+    const two = getCarLogo(`${words[0]} ${words[1]}`)
+    if (two) return two
+  }
+  if (words[0]) {
+    const one = getCarLogo(words[0])
+    if (one) return one
+  }
+  return null
+}
 
 const STATUS_META: Record<string, [string, string]> = {
   active: ["Active", "as-st is-active"],
@@ -248,10 +267,21 @@ export function AssetsClient({
                   const custodianSub = [a.branch, a.ministry_agency].filter(Boolean).join(" · ")
                   const plateOrSerial = a.registration_or_hull || a.serial_or_vin || "—"
 
+                  const brandLogo = resolveAssetBrandLogo(a)
+
                   return (
                     <Link key={a.id} href={`/dashboard/assets/${a.id}`} className="as-row-link">
-                      <span className="as-icon-tile" aria-hidden="true">
-                        <AssetIcon assetClass={a.asset_class} />
+                      <span
+                        className="as-icon-tile"
+                        aria-hidden="true"
+                        style={brandLogo ? { background: "rgba(255,255,255,0.94)", border: "1px solid rgba(15,23,42,0.1)", padding: 4 } : undefined}
+                      >
+                        {brandLogo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={brandLogo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                        ) : (
+                          <AssetIcon assetClass={a.asset_class} />
+                        )}
                       </span>
 
                       <div className="as-col-main">

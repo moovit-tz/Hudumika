@@ -18,6 +18,7 @@ import {
   ArrowLeft, ArrowRight, Battery, Bike, Box, Car, Check, Gauge, Plane, Save, ShieldCheck, Ship, Snowflake, Tractor, Truck, Wind, Zap, Anchor,
 } from "lucide-react"
 import { METER_NAME, equipmentType, type EquipmentType, type MeterUnit } from "@/lib/equipment-types"
+import { POPULAR_MAKES, POPULAR_MODELS } from "@/lib/car-data"
 import "./asset-wizard.css"
 
 type V = {
@@ -241,8 +242,18 @@ export function NewAssetForm({ branches, vehicles, customers, industries, presel
               )}
               {input("name", "Name", { placeholder: type.namePlaceholder, autoFocus: true })}
               {input("permanent_code", "Code (optional)", { placeholder: "Leave blank for AST-00001…" })}
-              {input("make", isRoad || type.key === "aviation" ? "Make" : "Make / brand", { placeholder: type.makePlaceholder })}
-              {input("model", "Model", { placeholder: type.modelPlaceholder })}
+              {input("make", isRoad || type.key === "aviation" ? "Make" : "Make / brand", { placeholder: type.makePlaceholder, list: isRoad ? "aw-makes-list" : undefined })}
+              {input("model", "Model", { placeholder: type.modelPlaceholder, list: isRoad && f.make ? "aw-models-list" : undefined })}
+              {isRoad && (
+                <>
+                  <datalist id="aw-makes-list">
+                    {POPULAR_MAKES.map((m) => <option key={m} value={m} />)}
+                  </datalist>
+                  <datalist id="aw-models-list">
+                    {(POPULAR_MODELS[f.make] ?? []).map((m) => <option key={m} value={m} />)}
+                  </datalist>
+                </>
+              )}
               {input("model_year", "Year (optional)", { inputMode: "numeric", placeholder: "e.g. 2019" })}
               {input("registration_or_hull", type.identifierLabel)}
               {input("serial_or_vin", type.secondIdentifierLabel ?? "Serial no. (optional)")}

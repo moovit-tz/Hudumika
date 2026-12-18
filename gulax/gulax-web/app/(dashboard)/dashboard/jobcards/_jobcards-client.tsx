@@ -7,7 +7,7 @@ import {
   X, ClipboardList, Plus, AlignLeft, User,
   ExternalLink, Clock, ChevronRight, ChevronLeft,
 } from "lucide-react"
-import { CAR_LOGO_MAP } from "@/lib/car-images"
+import { getCarLogo } from "@/lib/car-images"
 import { PageBanner } from "@/components/layout/header"
 import { JobCardActions } from "./job-card-list-actions"
 import { IndustryTag } from "@/components/industry/industry-select"
@@ -425,7 +425,7 @@ export function JobCardsClient({ jobs: initialJobs }: { jobs: JobItem[] }) {
               </thead>
               <tbody>
                 {pageItems.map(job => {
-                  const logo = job.make ? CAR_LOGO_MAP[job.make] : null
+                  const logo = job.make ? getCarLogo(job.make) : null
                   return (
                     <tr key={job.id}>
                       <td>

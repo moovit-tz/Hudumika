@@ -11,6 +11,10 @@ export interface ScopePermission {
   title: string;
   /** What the app can do, one sentence each. */
   details: string[];
+  /** The codes this line stands for: ticking the line grants all of them. */
+  scopes: string[];
+  /** Needed to sign in at all, so it can't be unticked. */
+  required?: boolean;
 }
 
 const IDENTITY: Record<string, string> = {
@@ -63,6 +67,8 @@ export function describeScopes(scopes: string[], descriptions: Record<string, st
       key: 'identity', icon: 'user',
       title: shared.length > 0 ? `See your ${shared.join(' and ')}` : 'Confirm it’s you',
       details: identity.map(s => IDENTITY[s]),
+      scopes: identity,
+      required: true,
     });
   }
 
@@ -75,7 +81,7 @@ export function describeScopes(scopes: string[], descriptions: Record<string, st
     if (RESOURCES[resource] && VERBS[operation] && scope.split('.').length === 2) {
       groups.set(resource, [...(groups.get(resource) ?? []), operation]);
     } else {
-      out.push({ key: scope, icon: RESOURCES[resource]?.icon ?? 'key', title: descriptions[scope] || scope, details: [] });
+      out.push({ key: scope, icon: RESOURCES[resource]?.icon ?? 'key', title: descriptions[scope] || scope, details: [], scopes: [scope] });
     }
   }
 
@@ -90,6 +96,7 @@ export function describeScopes(scopes: string[], descriptions: Record<string, st
         ...(r.covers ? [r.covers] : []),
         ...sorted.flatMap(op => (r.notes?.[op] ? [r.notes[op]] : [])),
       ],
+      scopes: sorted.map(op => `${resource}.${op}`),
     });
   }
   return out;

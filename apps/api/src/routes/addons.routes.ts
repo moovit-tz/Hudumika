@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { dbPlatform, withTenant } from '../db/client.js';
 import { requireRole } from '../middleware/rbac.js';
 import type { Addon } from '@hudumika/types';
-import { addonBilledForToday, addonCurrenciesOf, addonPriceFor, createProrationInvoice } from '../services/subscription-billing.service.js';
+import { addonBilledForToday, addonChargeToday, addonCurrenciesOf, addonPriceFor, billingCycleOf, createProrationInvoice } from '../services/subscription-billing.service.js';
 
 // Same MGMT convention billing.routes.ts uses for anything that changes what
 // a tenant is charged for — a regular member can browse the catalog (GET /)
@@ -32,8 +32,10 @@ const addonPatchSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-function toAddon(r: any, activeCompanies?: number, purchased?: boolean, currencies?: string[]): Addon {
-  const price = currencies ? addonPriceFor(r, currencies) : null;
+interface AddonTerms { currencies: string[]; cycle: 'monthly' | 'annual'; anniversary?: number; billed: Set<string> }
+
+function toAddon(r: any, activeCompanies?: number, purchased?: boolean, terms?: AddonTerms): Addon {
+  const price = terms ? addonPriceFor(r, terms.currencies) : null;
   return {
     id: r.id,
     code: r.code,
@@ -48,8 +50,20 @@ function toAddon(r: any, activeCompanies?: number, purchased?: boolean, currenci
     ...(activeCompanies !== undefined ? { activeCompanies } : {}),
     ...(purchased !== undefined ? { purchased } : {}),
     // What this workspace would pay, in its own currency where the add-on is priced in it.
-    ...(price ? { price: price.monthly, currency: price.currency } : {}),
+    ...(price && terms ? {
+      price: price.monthly, priceAnnual: price.annual, currency: price.currency, billingCycle: terms.cycle,
+      chargeToday: terms.billed.has(r.code) ? 0 : addonChargeToday(price, new Date(), terms.cycle, terms.anniversary),
+    } : {}),
   };
+}
+
+/** What buying each add-on would mean for this workspace: its currency, its own period, and what is already billed. */
+async function termsOf(trx: Parameters<typeof addonCurrenciesOf>[0], tenantId: string, addons: { code: string; name: string; storage_bytes: unknown }[]): Promise<AddonTerms> {
+  const period = await billingCycleOf(trx, tenantId);
+  const billed = new Set<string>();
+  // Extra storage is bought again and again, so it is never "already billed".
+  for (const a of addons) if (a.storage_bytes == null && await addonBilledForToday(trx, tenantId, a.name)) billed.add(a.code);
+  return { currencies: await addonCurrenciesOf(trx, tenantId), cycle: period?.cycle ?? 'monthly', anniversary: period?.anniversary, billed };
 }
 
 /**
@@ -79,19 +93,19 @@ export async function addonsRoutes(fastify: FastifyInstance) {
     // Which of these does the requesting user's own tenant currently hold —
     // every caller needs this (Subscription ▸ Plans' purchase UI), not just
     // the SuperAdmin catalog-management view.
-    const { mine, currencies } = await withTenant(user.tenant_id, async (trx) => ({
+    const { mine, terms } = await withTenant(user.tenant_id, async (trx) => ({
       mine: await trx.selectFrom('tenant_addons').select('addon_code')
         .where('tenant_id', '=', user.tenant_id)
         .where('status', '=', 'active')
         .execute(),
-      currencies: await addonCurrenciesOf(trx, user.tenant_id),
+      terms: await termsOf(trx, user.tenant_id, rows),
     }));
     const purchasedCodes = new Set(mine.map(m => m.addon_code));
 
     // The real "X active companies" count only matters to the SuperAdmin
     // catalog view — an ordinary tenant browsing add-ons to buy has no
     // reason to see how many other tenants bought each one.
-    if (!isSuperAdmin) return { data: rows.map(r => toAddon(r, undefined, purchasedCodes.has(r.code), currencies)) };
+    if (!isSuperAdmin) return { data: rows.map(r => toAddon(r, undefined, purchasedCodes.has(r.code), terms)) };
 
     const counts = await dbPlatform.selectFrom('tenant_addons')
       .select(['addon_code', ({ fn }) => fn.countAll<number>().as('count')])
@@ -100,7 +114,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
       .execute();
     const countByCode = new Map(counts.map(c => [c.addon_code, Number(c.count)]));
 
-    return { data: rows.map(r => toAddon(r, countByCode.get(r.code) ?? 0, purchasedCodes.has(r.code), currencies)) };
+    return { data: rows.map(r => toAddon(r, countByCode.get(r.code) ?? 0, purchasedCodes.has(r.code), terms)) };
   });
 
   /**
@@ -108,8 +122,8 @@ export async function addonsRoutes(fastify: FastifyInstance) {
    * add-on for their own tenant (upserts an active tenant_addons row). Same
    * "instant activation, no separate checkout step" convention Plans ▸ Change
    * Plan already uses (Subscription.tsx's handleSelectPlan PATCHing
-   * /v1/settings) — its cost is folded into the next generated subscription
-   * invoice (billing.routes.ts) rather than charged in this call.
+   * /v1/settings) — the days left in the current period are invoiced now,
+   * and the full price joins each period's invoice from the next one.
    */
   fastify.post<{ Params: { code: string }; Body: { quantity?: number } }>(
     '/:code/purchase',
@@ -149,7 +163,7 @@ export async function addonsRoutes(fastify: FastifyInstance) {
             .returningAll().executeTakeFirstOrThrow();
         }
 
-        // Charge the rest of this month now; the full price joins next month's invoice. An on/off
+        // Charge the rest of this month (or year) now; the full price joins the next period's invoice. An on/off
         // add-on already invoiced for today (switched off, then on again) isn't charged twice.
         const paid = !isStorage && await addonBilledForToday(trx, user.tenant_id, addon.name);
         const proration = paid ? null : await createProrationInvoice(trx, user.tenant_id, code, unitsBought);

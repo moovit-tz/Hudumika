@@ -81,12 +81,32 @@
 
 .ondi-consent-ask { min-width: 0; }
 .ondi-consent-ask h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; line-height: 1.4; }
-.ondi-consent-list { margin-bottom: 22px; }
-.ondi-consent-row { padding: 12px 0; border-bottom: 1px solid var(--border); }
-.ondi-consent-list > :last-child { border-bottom: 0; }
-.ondi-consent-line { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; font-weight: 500; line-height: 1.4; }
-.ondi-consent-line > svg { flex-shrink: 0; margin-top: 1px; color: var(--teal); }
-.ondi-consent-list p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.ondi-consent-ask h2 > span { color: var(--teal); }
+/* Google's pattern: what it allows on the left, a box to grant it on the right. */
+.ondi-consent-all {
+  display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 4px 2px;
+  border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 500;
+}
+.ondi-consent-all label { cursor: pointer; }
+.ondi-consent-list { list-style: none; margin: 0 0 22px; padding: 0; }
+.ondi-consent-perm {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) 24px; align-items: start; gap: 14px;
+  padding: 16px 2px; border-bottom: 1px solid var(--border);
+}
+.ondi-consent-perm > svg:first-child { margin-top: 1px; color: var(--teal); }
+.ondi-consent-perm-text { font-size: 14px; line-height: 1.5; }
+.ondi-consent-perm-text label { cursor: pointer; }
+.ondi-consent-more {
+  padding: 0; border: 0; background: none; color: var(--teal); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ondi-consent-more:hover { text-decoration: underline; }
+.ondi-consent-more:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+.ondi-consent-details { margin-top: 6px; }
+.ondi-consent-details p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.ondi-consent-required { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink2); }
+.ondi-consent-perm .ondi-consent-box { width: 20px; height: 20px; margin-top: 1px; justify-self: end; }
+.ondi-consent-all .ondi-consent-box { width: 20px; height: 20px; }
+.ondi-consent-lock { justify-self: end; margin-top: 2px; color: var(--ink3, var(--ink2)); }
 
 .ondi-consent-note { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 .ondi-consent-note a { color: var(--teal); font-weight: 600; }

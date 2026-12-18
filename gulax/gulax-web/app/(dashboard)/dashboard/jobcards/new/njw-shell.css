@@ -31,6 +31,7 @@ html .njw-shell:not(#\#) {
 
 /* ── Steps strip ──────────────────────────────────────────────────────────── */
 html .njw-shell .njw-stepper:not(#\#) {
+  grid-template-columns: repeat(var(--njw-steps, 4), minmax(0, 1fr)) !important;
   gap: 0 !important;
   border-bottom: 1px solid var(--g-border);
   flex-shrink: 0;
@@ -96,13 +97,14 @@ html .njw-shell .njw-nav:not(#\#) {
   background: color-mix(in srgb, var(--g-text) 3%, transparent);
 }
 
-/* ── Tablet: steps 2 × 2 ──────────────────────────────────────────────────── */
+/* ── Tablet: still one row; icon above its name ───────────────────────────── */
 @media (max-width: 960px) {
-  html .njw-shell .njw-step:nth-child(2n):not(#\#) {
-    border-right: 0 !important;
-  }
-  html .njw-shell .njw-step:nth-child(-n + 2):not(#\#) {
-    border-bottom: 1px solid var(--g-border) !important;
+  html .njw-shell .njw-step:not(#\#) {
+    min-height: 60px !important;
+    padding: 8px 6px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 5px !important;
   }
   html .njw-shell .njw-step-body:not(#\#) {
     padding: 20px !important;
@@ -233,7 +235,7 @@ html .njw-shell .njw-step-body:not(#\#) {
 /* ── Phones: slimmer chrome so the step body keeps most of the screen ─────── */
 @media (max-width: 640px) {
   html .njw-shell .njw-stepper:not(#\#) {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(var(--njw-steps, 4), minmax(0, 1fr)) !important;
   }
   html .njw-shell .njw-step:not(#\#) {
     min-height: 56px !important;
@@ -459,13 +461,41 @@ html .njw-shell .njw-step-body:not(#\#) {
 }
 
 /* ── What the job is for, and the equipment picker ────────────────────────── */
-.njw-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.njw-kind {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 999px;
-  border: 1px solid var(--g-border); background: transparent; color: var(--g-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+.njw-inds { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.njw-ind {
+  display: grid; grid-template-rows: 1fr auto; gap: 8px; min-height: 118px; padding: 14px 14px 12px; border-radius: 16px; cursor: pointer; touch-action: manipulation;
+  border: 1px solid var(--g-border); background: transparent; color: var(--g-text); font: inherit;
 }
-.njw-kind:hover { border-color: var(--g-brand); }
-.njw-kind.selected { border-color: var(--g-brand); background: var(--g-brand); color: #17130a; }
+.njw-ind:hover, .njw-ind:focus-visible { border-color: var(--g-brand); }
+.njw-ind.selected { border-color: var(--g-brand); box-shadow: inset 0 0 0 1px var(--g-brand); background: color-mix(in srgb, var(--g-brand) 10%, transparent); }
+.njw-ind-art { display: grid; place-items: center; min-height: 0; }
+.njw-ind-name { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+.njw-ind-name svg { flex: none; }
+.njw-job { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 28px; }
+.njw-job .njw-field { margin-bottom: 16px; }
+.njw-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px 8px 8px 14px; border: 1px solid var(--g-border); border-radius: 14px; }
+.njw-more + .njw-more { margin-top: 8px; }
+.njw-more > div { display: grid; gap: 2px; min-width: 0; }
+.njw-more strong { font-size: 13.5px; }
+.njw-more span { font-size: 12.5px; color: var(--g-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.njw-more .njw-make-change { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+html .njw-svc:not(#\#) { width: min(640px, calc(100vw - 24px)); max-width: none; }
+.njw-svc-search { display: block; margin-bottom: 12px; }
+html .njw-svc-search .g-input:not(#\#) { padding-left: 40px !important; width: 100%; }
+.njw-svc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.njw-svc-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border-radius: 12px; text-align: left; font: inherit; cursor: pointer;
+  border: 1px solid var(--g-border); background: transparent; color: var(--g-text);
+}
+.njw-svc-row.is-on { border-color: var(--g-brand); background: color-mix(in srgb, var(--g-brand) 10%, transparent); }
+.njw-svc-box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; border: 1px solid var(--g-border); }
+.njw-svc-row.is-on .njw-svc-box { background: var(--g-brand); border-color: var(--g-brand); color: #1a1204; }
+.njw-svc-price { flex: none; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.njw-svc-foot { justify-content: space-between !important; }
+.njw-svc-foot .njw-unit-pager { margin: 0; }
+.njw-ins { display: grid; gap: 14px; }
+html .njw-ins .njw-detail-grid:not(#\#) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.njw-ins .njw-field { margin: 0; min-width: 0; }
 .njw-units-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .njw-units-search { position: relative; flex: 1 1 260px; min-width: 0; }
 .njw-units-search > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--g-text-muted); pointer-events: none; }
@@ -496,3 +526,548 @@ html .njw-shell .njw-units-search .njw-input:not(#\#) { padding-left: 38px; }
 .njw-unit-meter { max-width: 320px; margin-top: 14px; }
 
 .njw-photo-icon { display: grid; place-items: center; width: 100%; margin-bottom: 10px; }
+
+@media (max-width: 960px) {
+  .njw-job { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .njw-inds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .njw-ind { min-height: 84px; padding: 8px 6px; gap: 4px; border-radius: 13px; }
+  .njw-ind-art svg { height: 30px; }
+  .njw-ind-name { font-size: 11.5px; text-align: center; }
+  .njw-ind-name svg { display: none; }
+  .njw-job .njw-field { margin-bottom: 12px; }
+  html .njw-ins .njw-detail-grid:not(#\#) { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* ── Condition: photo beside the checklist; one at a time on phones ─────────── */
+.njw-cond-switch, .njw-kind-row { display: none !important; }
+.njw-cond { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.njw-cond .njw-canvas { display: block; max-width: 100%; max-height: 46dvh; width: auto; height: auto; margin: 0 auto; }
+html .njw-shell .njw-cond .njw-photo-drop:not(#\#) { padding: 24px 16px !important; }
+html .njw-shell .njw-cond .njw-checkin-grid:not(#\#) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
+html .njw-shell .njw-cond .njw-check-item:not(#\#) { min-height: 40px !important; padding: 6px 10px !important; }
+html .njw-shell .njw-cond .njw-check-text:not(#\#) { font-size: 11.5px !important; }
+.njw-cond-check .njw-field { margin-bottom: 14px; }
+@media (max-width: 760px) {
+  .njw-cond-switch { display: flex !important; width: 100%; margin-bottom: 12px; }
+  .njw-cond-switch button { flex: 1; }
+  .njw-cond { grid-template-columns: minmax(0, 1fr); }
+  .njw-cond.is-photo .njw-cond-check, .njw-cond.is-check .njw-cond-photo { display: none; }
+}
+@media (max-width: 640px) {
+  .njw-job-kinds { display: none; }
+  .njw-kind-row { display: flex !important; margin-bottom: 8px; }
+  html .njw-shell .njw-desc:not(#\#) { min-height: 72px !important; height: 72px; }
+  html .njw-shell .njw-job .njw-priority-grid:not(#\#) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+  html .njw-shell .njw-job .njw-priority-tile:not(#\#) { min-height: 46px !important; padding: 4px !important; font-size: 10.5px !important; }
+  html .njw-shell .njw-step-hdr:not(#\#) { margin-bottom: 12px !important; gap: 12px !important; }
+}
+@media (max-width: 640px) {
+  /* The type of work comes first, as it does beside the form on wider screens. */
+  .njw-job > div:last-child { display: flex; flex-direction: column; }
+  .njw-kind-row { order: -1; }
+  html .njw-shell .njw-cond .njw-photo-drop:not(#\#) { padding: 14px 12px !important; }
+  html .njw-shell .njw-cond .njw-mode-tabs:not(#\#) { margin-bottom: 10px !important; }
+}
+
+/* The Atmosphere skin draws every checkbox; the check-in list's real boxes are hidden behind its own. */
+html .njw-shell input.njw-hidden:not(#\#) { display: none !important; }
+@media (max-width: 640px) {
+  html .njw-shell .njw-cond .njw-check-item:not(#\#) { gap: 8px !important; padding: 6px 8px !important; }
+  html .njw-shell .njw-cond .njw-check-text:not(#\#) { font-size: 10.5px !important; letter-spacing: 0.02em !important; }
+}
+
+/* ── Step 1 Redesigned Left Registry & Right Visual Brand Studio ──────────── */
+html .njw-shell .njw-step-body:not(#\#) {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 22px !important;
+  overflow: hidden;
+}
+
+html .njw-shell .njw-step-hdr:not(#\#) {
+  margin-bottom: 12px !important;
+}
+
+html .njw-shell .njw-step1-split:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+html .njw-shell .njw-step1-left:not(#\#) {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 0;
+}
+
+html .njw-shell .njw-plate-input:not(#\#) {
+  height: 54px;
+  font-size: 22px;
+}
+
+html .njw-shell .njw-lookup-btn:not(#\#) {
+  height: 54px;
+}
+
+.njw-reg-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 26%, var(--g-card, transparent));
+  overflow: hidden;
+}
+
+.njw-reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.njw-reg-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--g-text-muted);
+}
+
+.njw-mini-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.njw-pager-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  color: var(--g-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.njw-pager-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.njw-reg-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.njw-reg-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  color: var(--g-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.njw-reg-row:hover {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 8%, var(--g-card));
+}
+
+.njw-logo-plate {
+  width: 36px;
+  height: 30px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  flex-shrink: 0;
+}
+html[data-theme="dark"] .njw-logo-plate,
+html.dark .njw-logo-plate {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.njw-logo-plate img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.njw-logo-plate-init {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.njw-reg-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.njw-reg-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.njw-reg-plate {
+  padding: 1px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--g-border);
+  background: var(--g-hover);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--g-brand-text, var(--g-text));
+  flex-shrink: 0;
+}
+.njw-reg-car {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.njw-reg-sub {
+  font-size: 11px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.njw-reg-pick {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--g-brand-text, var(--g-brand));
+  flex-shrink: 0;
+}
+
+.njw-newplate-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--g-brand) 38%, var(--g-border));
+  background: color-mix(in srgb, var(--g-brand) 6%, var(--g-card));
+}
+.njw-newplate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.njw-newplate-desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--g-text-muted);
+}
+.njw-newplate-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.njw-cap-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: auto;
+}
+.njw-cap-pill {
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.njw-cap-pill strong {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--g-text);
+}
+.njw-cap-pill span {
+  font-size: 10.5px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html .njw-shell .njw-left-details:not(#\#) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+html .njw-shell .njw-left-details .njw-input:not(#\#),
+html .njw-shell .njw-left-details .njw-select:not(#\#) {
+  height: 38px !important;
+  min-height: 38px !important;
+  font-size: 12.5px;
+}
+
+.njw-ex-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.njw-ex-fact {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+}
+.njw-ex-fact dt {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--g-text-muted);
+}
+.njw-ex-fact dd {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html .njw-shell .njw-step1-right:not(#\#) {
+  min-height: 0;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow: hidden;
+}
+
+html .njw-shell .njw-lookup-head:not(#\#) {
+  padding-bottom: 8px;
+}
+
+.njw-brand-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.njw-region-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.njw-region-pill {
+  height: 28px;
+  padding: 0 7.5px;
+  border-radius: 7px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--g-text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.njw-region-pill:hover {
+  color: var(--g-text);
+  background: var(--g-hover);
+}
+.njw-region-pill.is-on {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 12%, var(--g-card));
+  color: var(--g-text);
+}
+
+.njw-brand-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.njw-brand-search-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.njw-brand-search-ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--g-text-muted);
+  pointer-events: none;
+}
+html .njw-shell .njw-brand-search-input:not(#\#) {
+  width: 100%;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 28px 0 30px !important;
+  font-size: 12px;
+  margin: 0 !important;
+}
+
+.njw-brand-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.njw-brand-tile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  color: var(--g-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.13s ease, background 0.13s ease;
+}
+.njw-brand-tile:hover {
+  border-color: color-mix(in srgb, var(--g-brand) 50%, var(--g-border));
+  background: var(--g-hover);
+}
+.njw-brand-tile.is-on {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 10%, var(--g-card));
+  box-shadow: 0 0 0 1px var(--g-brand);
+}
+.njw-brand-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.njw-brand-name {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.njw-brand-cnt {
+  font-size: 10px;
+  color: var(--g-text-muted);
+}
+
+.njw-selected-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+}
+.njw-selected-strip-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.njw-selected-body-svg {
+  width: 60px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.njw-selected-model-thumb {
+  width: 64px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--g-border);
+  flex-shrink: 0;
+}
+
+html .njw-shell .njw-step1-right .njw-car-hero:not(#\#) {
+  margin-bottom: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+html .njw-shell .njw-step1-right .njw-car-hero-img:not(#\#),
+html .njw-shell .njw-step1-right .njw-car-hero-fallback:not(#\#) {
+  flex: 1 1 auto;
+  min-height: 180px;
+  max-height: 260px;
+  height: auto;
+}
+
+.njw-model-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 960px) {
+  html .njw-shell .njw-step-body:not(#\#) {
+    overflow-y: auto;
+  }
+  html .njw-shell .njw-step1-split:not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .njw-brand-grid,
+  .njw-model-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+}

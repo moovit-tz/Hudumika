@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { errorResponse, hudumika } from "@/lib/hudumika/client"
 import { getJobCard } from "@/lib/data/job-cards"
-import { applyOp, type WorkflowOp } from "@/lib/job-workflow"
+import { applyOp, isWorkKind, type WorkflowOp } from "@/lib/job-workflow"
 import { mutateWorkflow, isUuid } from "@/lib/job-workflow-server"
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -21,6 +21,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const okId = (s: unknown) => typeof s === "string" && /^[a-z0-9_:-]{1,80}$/i.test(s)
   const valid = op && (
     (op.op === "check" && okStage(op.stage) && okId(op.id) && typeof op.done === "boolean") ||
+    (op.op === "work" && typeof op.kind === "string" && (op.place === "site" || op.place === "workshop")) ||
     (op.op === "parts_on_order" && typeof op.value === "boolean") ||
     (op.op === "note" && okStage(op.stage) && typeof op.text === "string" && op.text.trim().length > 0 && op.text.length <= 2000) ||
     (op.op === "delete_note" && typeof op.id === "string") ||
@@ -28,6 +29,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   )
   if (!valid) return NextResponse.json({ error: "That change isn't valid" }, { status: 400 })
   try {
+    if (op.op === "work" && !isWorkKind((await getJobCard(id))?.vehicle?.industry, op.kind)) return NextResponse.json({ error: "That type of work isn't one this industry does" }, { status: 400 })
     // Work that needs proof can't be ticked done until something is attached to it.
     const wf = await mutateWorkflow(id, current => {
       if (op.op === "check" && op.done && current.proof_required?.[op.id] && !(current.evidence ?? []).some(e => e.target === op.id)) {

@@ -2,7 +2,6 @@ import { Header } from "@/components/layout/header"
 import { auth } from "@/lib/auth"
 import { listHireRates } from "@/lib/data/hire"
 import { listAssets } from "@/lib/data/assets"
-import { activeIndustry } from "@/lib/data/industry"
 import { getCurrency } from "@/lib/get-currency"
 import { RatesView } from "./rates-view"
 import { buildPageMetadata } from "@/lib/seo"
@@ -18,7 +17,7 @@ export default async function HireRatesPage({ searchParams }: { searchParams: Pr
   const session = await auth()
   const role = session?.user.role
   const manager = role === "owner" || role === "admin" || role === "super_admin"
-  const industry = await activeIndustry()
+  const industry = undefined /* Not filtered by the industry selector: this list covers the whole business. */
   const [rates, assets, currency] = await Promise.all([listHireRates(undefined, industry), manager ? listAssets({ status: "active", industry }) : Promise.resolve([]), getCurrency()])
   return (
     <>

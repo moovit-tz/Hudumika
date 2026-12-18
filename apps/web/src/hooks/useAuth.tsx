@@ -7,6 +7,7 @@ import { hydrateCompanyFromServer, resetCompanyCache } from '../data/companyStor
 import { resetTasksCache } from '../data/calendarStore.js';
 import { applyTenantLocale } from '../lib/tenantLocale.js';
 import { clearIdleLockState } from '../lib/idleLockKeys.js';
+import { rememberAccount } from '../lib/knownAccounts.js';
 import { clearShipmentCache } from '../pages/clearanceData.js';
 
 // Session-cookie migration (security checklist #9): the access/refresh
@@ -51,11 +52,17 @@ function reportClientHints(): void {
       .catch(() => {});
   } catch { /* Client Hints unsupported or blocked — never affects auth */ }
 }
+/** The email and proof open accounts in several workspaces: the person picks one, then the same
+ *  sign-in is sent again with its tenant_id (api lib/login-accounts.ts). */
+export type WorkspaceChoice = { tenant_id: string; name: string };
+export type WorkspacePick = { requires_workspace: true; workspaces: WorkspaceChoice[] };
+const isWorkspacePick = (res: any): res is WorkspacePick => !!res && typeof res === 'object' && res.requires_workspace === true && Array.isArray(res.workspaces);
+
 
 interface AuthContextType {
   user: SafeUser | null;
   isImpersonating: boolean;
-  login: (email: string, password: string, totp?: string) => Promise<SafeUser | { requires_2fa: true } | { requires_2fa_setup: true; setup_token: string }>;
+  login: (email: string, password: string, totp?: string, tenantId?: string) => Promise<SafeUser | { requires_2fa: true } | { requires_2fa_setup: true; setup_token: string } | WorkspacePick>;
   requestOtpLogin: (phone: string) => Promise<{ success: boolean; message: string }>;
   requestMagicLink: (email: string) => Promise<{ ok: boolean; message: string }>;
   verifyOtpLogin: (phone: string, code: string) => Promise<SafeUser>;
@@ -64,9 +71,9 @@ interface AuthContextType {
   resumeSession: () => Promise<SafeUser | null>;
   requestPasskeyLoginOptions: (email: string) => Promise<any>;
   verifyPasskeyLogin: (email: string, response: any) => Promise<SafeUser>;
-  loginWithGoogle: (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string) => Promise<SafeUser | { join_request: JoinRequestSubmitResponse } | FederatedSignupTicket>;
-  loginWithMicrosoft: (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string) => Promise<SafeUser | { join_request: JoinRequestSubmitResponse } | FederatedSignupTicket>;
-  loginWithApple: (credential: string, name?: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string) => Promise<SafeUser | { join_request: JoinRequestSubmitResponse } | FederatedSignupTicket>;
+  loginWithGoogle: (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string, tenantId?: string) => Promise<SafeUser | { join_request: JoinRequestSubmitResponse } | FederatedSignupTicket | WorkspacePick>;
+  loginWithMicrosoft: (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string, tenantId?: string) => Promise<SafeUser | { join_request: JoinRequestSubmitResponse } | FederatedSignupTicket | WorkspacePick>;
+  loginWithApple: (credential: string, name?: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string, tenantId?: string) => Promise<SafeUser | { join_request: JoinRequestSubmitResponse } | FederatedSignupTicket | WorkspacePick>;
   completeOnboarding: (res: OnboardingCompleteResponse) => void;
   logout: () => void;
   impersonate: (tenantId: string) => Promise<void>;
@@ -126,6 +133,10 @@ async function hydrateIdentityFromServer(setUser: (u: any) => void): Promise<voi
       localStorage.setItem(KEYS.user, JSON.stringify(merged));
       return merged;
     });
+    // For "Choose an account" on the sign-in page. A staff member viewing as someone is not them.
+    let viewingAs = false;
+    try { viewingAs = !!JSON.parse(localStorage.getItem(KEYS.user) || 'null')?.impersonated_by; } catch { /* not viewing as */ }
+    if (!viewingAs) rememberAccount({ id: me.id, name: me.name, email: me.email, workspace: me.tenant?.name ?? null });
   } catch { /* keep the cached user */ }
 }
 
@@ -202,11 +213,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: S
   // function used to always call completeLogin() unconditionally, so an
   // account with 2FA enabled couldn't actually sign in here at all — the
   // response had no real user/tokens in it, just the 2FA flag.
-  const login = async (email: string, password: string, totp?: string) => {
+  const login = async (email: string, password: string, totp?: string, tenantId?: string) => {
     const res = await apiFetch('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, ...(totp ? { totp } : {}) }),
+      body: JSON.stringify({ email, password, ...(totp ? { totp } : {}), ...(tenantId ? { tenant_id: tenantId } : {}) }),
     });
+    if (isWorkspacePick(res)) return res;
     if (res.requires_2fa) return { requires_2fa: true as const };
     // SuperAdmin ▸ Settings ▸ Security & Sessions' "Required" 2FA policy —
     // the account authenticated correctly but has no authenticator enrolled
@@ -299,21 +311,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: S
   // backend queued one; every other caller (the plain Login page's Google
   // tab) never sends the flag and keeps getting a plain 404 on no match, so
   // its behavior is unchanged.
-  const loginWithGoogle = async (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string) => {
+  const loginWithGoogle = async (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string, tenantId?: string) => {
     const res = await apiFetch('/v1/ondi/auth/google/verify', {
       method: 'POST',
-      body: JSON.stringify({ credential, ...(allowJoinRequest ? { allowJoinRequest: true } : {}), ...(allowSignupTicket ? { allowSignupTicket: true } : {}), ...(inviteToken ? { inviteToken } : {}) }),
+      body: JSON.stringify({ credential, ...(allowJoinRequest ? { allowJoinRequest: true } : {}), ...(allowSignupTicket ? { allowSignupTicket: true } : {}), ...(inviteToken ? { inviteToken } : {}), ...(tenantId ? { tenant_id: tenantId } : {}) }),
     });
+    if (isWorkspacePick(res)) return res;
     if (res && typeof res === 'object' && 'join_request' in res) return res as { join_request: JoinRequestSubmitResponse };
     if (res && typeof res === 'object' && 'signup_ticket' in res) return res as FederatedSignupTicket;
     return completeLogin(res);
   };
 
-  const loginWithMicrosoft = async (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string) => {
+  const loginWithMicrosoft = async (credential: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string, tenantId?: string) => {
     const res = await apiFetch('/v1/ondi/auth/microsoft/verify', {
       method: 'POST',
-      body: JSON.stringify({ credential, ...(allowJoinRequest ? { allowJoinRequest: true } : {}), ...(allowSignupTicket ? { allowSignupTicket: true } : {}), ...(inviteToken ? { inviteToken } : {}) }),
+      body: JSON.stringify({ credential, ...(allowJoinRequest ? { allowJoinRequest: true } : {}), ...(allowSignupTicket ? { allowSignupTicket: true } : {}), ...(inviteToken ? { inviteToken } : {}), ...(tenantId ? { tenant_id: tenantId } : {}) }),
     });
+    if (isWorkspacePick(res)) return res;
     if (res && typeof res === 'object' && 'join_request' in res) return res as { join_request: JoinRequestSubmitResponse };
     if (res && typeof res === 'object' && 'signup_ticket' in res) return res as FederatedSignupTicket;
     return completeLogin(res);
@@ -322,11 +336,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: S
   // name: only ever present on a user's very first "Sign in with Apple" —
   // see AppleSignInButton/apple-oidc.ts's own comments on why Apple's
   // id_token itself never carries one.
-  const loginWithApple = async (credential: string, name?: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string) => {
+  const loginWithApple = async (credential: string, name?: string, allowJoinRequest?: boolean, allowSignupTicket?: boolean, inviteToken?: string, tenantId?: string) => {
     const res = await apiFetch('/v1/ondi/auth/apple/verify', {
       method: 'POST',
-      body: JSON.stringify({ credential, ...(name ? { name } : {}), ...(allowJoinRequest ? { allowJoinRequest: true } : {}), ...(allowSignupTicket ? { allowSignupTicket: true } : {}), ...(inviteToken ? { inviteToken } : {}) }),
+      body: JSON.stringify({ credential, ...(name ? { name } : {}), ...(allowJoinRequest ? { allowJoinRequest: true } : {}), ...(allowSignupTicket ? { allowSignupTicket: true } : {}), ...(inviteToken ? { inviteToken } : {}), ...(tenantId ? { tenant_id: tenantId } : {}) }),
     });
+    if (isWorkspacePick(res)) return res;
     if (res && typeof res === 'object' && 'join_request' in res) return res as { join_request: JoinRequestSubmitResponse };
     if (res && typeof res === 'object' && 'signup_ticket' in res) return res as FederatedSignupTicket;
     return completeLogin(res);

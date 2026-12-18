@@ -8,7 +8,7 @@ import { signJwt, verifyJwt, verifyPkce, issuerUrl } from '../lib/oidc.js';
 import { recordAuthEvent } from '../lib/audit-chain.js';
 import { emitDomainEventStandalone } from '../services/domain-events.service.js';
 import { env } from '../config/env.js';
-import { OIDC_IDENTITY_SCOPES } from '../lib/ondi-oauth-access.js';
+import { OIDC_IDENTITY_SCOPES, grantedScopes } from '../lib/ondi-oauth-access.js';
 
 /**
  * Ondi's OAuth 2.0 / OpenID Connect provider (M6) — authorization code +
@@ -160,7 +160,12 @@ export async function ondiOauthRoutes(fastify: FastifyInstance) {
     }
 
     const user = request.user;
-    const scopes = scope.split(' ').filter(Boolean);
+    const requested = scope.split(' ').filter(Boolean);
+    // The person may untick data permissions on the consent screen. Only codes the app asked for
+    // can be granted, and the sign-in ones always are; with no list, everything asked for is.
+    const ticked = z.array(z.string()).optional().safeParse((request.body as Record<string, unknown> | undefined)?.granted_scopes);
+    if (!ticked.success) return reply.status(400).send({ error: 'Invalid authorization request', details: ticked.error.flatten() });
+    const scopes = grantedScopes(requested, ticked.data);
 
     // OIDC identity scopes are handled by /userinfo. API scopes must exist in
     // the platform catalogue and must not depend on approval workflows that

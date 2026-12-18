@@ -2,7 +2,7 @@ import { dbPlatform, withTenant } from '../db/client.js';
 import { checkSeatLimit } from '../lib/plan-limits.js';
 import type { TenantPlan } from '@hudumika/types';
 import { PLAN_LEVELS, SIGNUP_BASE_PLAN_CODES } from '@hudumika/types';
-import { computePlanAmount, periodBounds, prorationFactor } from './subscription-billing.service.js';
+import { computePlanAmount, createPlanChangeInvoice, periodBounds, prorationFactor, quotePlanChange } from './subscription-billing.service.js';
 import { currencyChangeBlocker } from './subscription-currency-change.service.js';
 
 type BillingCycle = 'monthly' | 'annual';
@@ -26,6 +26,8 @@ export interface PlanChangeResult {
   prorationAmount: number | null;
   prorationCurrency: string | null;
   changeId: string | null;
+  /** The invoice for the difference, when there is one to pay. */
+  invoice?: { id: string; invoice_number: string; amount: number | string; currency: string } | null;
   scheduledFor?: Date;
 }
 
@@ -100,62 +102,48 @@ export async function changePlan(req: PlanChangeRequest): Promise<PlanChangeResu
 
   const isUpgrade = (PLAN_LEVELS[req.toPlan] ?? 0) > (PLAN_LEVELS[fromPlan] ?? 0);
 
-  // Compute proration: difference between new and old plan for the remainder of the current period
-  let prorationAmount: number | null = null;
-  let prorationCurrency: string | null = null;
+  // The change, its invoice and its record are written together: a customer is never moved to a dearer plan
+  // without the difference being billed, nor billed for a change that didn't happen.
   const now = new Date();
+  const outcome = await withTenant(req.tenantId, async trx => {
+    const changed = await trx.updateTable('tenants')
+      .set({ plan: req.toPlan, billing_cycle: toCycle, updated_at: now } as any)
+      .where('id', '=', req.tenantId).where('plan', '=', fromPlan).where('billing_cycle', '=', fromCycle)
+      .returning('id').executeTakeFirst();
+    if (!changed) return null;
 
-  if (fromPlan !== req.toPlan) {
-    if (oldPkg) {
-      const seats = await withTenant(req.tenantId, async (trx) => {
-        const row = await trx.selectFrom('users').select(({ fn }) => fn.countAll<number>().as('c'))
-          .where('tenant_id', '=', req.tenantId).where('active', '=', true).where('role', '!=', 'CUSTOMER')
-          .executeTakeFirst();
-        return Math.max(1, Number(row?.c ?? 1));
-      });
+    const from = { pkg: oldPkg, cycle: fromCycle };
+    const to = { pkg: newPkg, cycle: toCycle };
+    const quote = await quotePlanChange(trx, req.tenantId, from, to, now);
+    const invoice = await createPlanChangeInvoice(trx, req.tenantId, quote, from, to, now);
 
-      const oldAmount = computePlanAmount(oldPkg as any, seats, fromCycle);
-      const newAmount = computePlanAmount(newPkg as any, seats, toCycle);
-      const factor = prorationFactor(now);
-
-      if (isUpgrade) {
-        // Upgrade: charge the difference for the remaining period
-        const diff = newAmount - oldAmount;
-        prorationAmount = Math.max(0, Math.round(diff * factor * 100) / 100);
-      } else {
-        // Downgrade: credit the difference (stored as negative for reference)
-        const diff = oldAmount - newAmount;
-        prorationAmount = -Math.round(diff * factor * 100) / 100;
-      }
-      prorationCurrency = (newPkg as any).currency ?? 'USD';
+    // A downgrade keeps its unused value on record, as a negative figure. It is not refunded.
+    let prorationAmount = quote.amount;
+    if (!invoice && oldPkg && fromCycle === toCycle) {
+      const anniversary = toCycle === 'annual' && tenant.created_at ? new Date(tenant.created_at).getUTCMonth() : undefined;
+      const unused = (computePlanAmount(oldPkg, quote.seats, fromCycle) - quote.full) * prorationFactor(now, toCycle, anniversary);
+      if (unused > 0) prorationAmount = -Math.round(unused * 100) / 100;
     }
-  }
-
-  // Apply the change
-  const changed = await dbPlatform.updateTable('tenants')
-    .set({ plan: req.toPlan, billing_cycle: toCycle, updated_at: new Date() } as any)
-    .where('id', '=', req.tenantId).where('plan', '=', fromPlan).where('billing_cycle', '=', fromCycle)
-    .returning('id').executeTakeFirst();
-  if (!changed) {
+    const change = await trx.insertInto('tenant_plan_changes' as any)
+      .values({
+        tenant_id: req.tenantId,
+        from_plan: fromPlan,
+        to_plan: req.toPlan,
+        from_cycle: fromCycle,
+        to_cycle: toCycle,
+        effective_at: now,
+        reason: req.reason ?? (isUpgrade ? 'Upgrade' : 'Downgrade'),
+        initiated_by: req.initiatedBy ?? null,
+        proration_amount: prorationAmount,
+        proration_currency: quote.currency,
+      } as any)
+      .returning('id' as any)
+      .executeTakeFirstOrThrow();
+    return { invoice, prorationAmount, prorationCurrency: quote.currency, changeId: (change as any).id as string };
+  });
+  if (!outcome) {
     return { ...changeContext, success: false, error: 'Your plan changed. Reload billing and try again.' };
   }
-
-  // Record the audit trail
-  const change = await dbPlatform.insertInto('tenant_plan_changes' as any)
-    .values({
-      tenant_id: req.tenantId,
-      from_plan: fromPlan,
-      to_plan: req.toPlan,
-      from_cycle: fromCycle,
-      to_cycle: toCycle,
-      effective_at: now,
-      reason: req.reason ?? (isUpgrade ? 'Upgrade' : 'Downgrade'),
-      initiated_by: req.initiatedBy ?? null,
-      proration_amount: prorationAmount,
-      proration_currency: prorationCurrency,
-    } as any)
-    .returning('id' as any)
-    .executeTakeFirstOrThrow();
 
   // Prune enabled-apps overrides that exceed the new plan (same logic as superadmin.routes.ts)
   if (fromPlan !== req.toPlan) {
@@ -187,10 +175,22 @@ export async function changePlan(req: PlanChangeRequest): Promise<PlanChangeResu
     toPlan: req.toPlan,
     fromCycle,
     toCycle,
-    prorationAmount,
-    prorationCurrency,
-    changeId: (change as any).id,
+    ...outcome,
   };
+}
+
+/** What the customer is told before they confirm. Null when the change is only scheduled (another currency) or can't be priced. */
+export async function previewPlanChange(tenantId: string, toPlan: string, toCycle?: BillingCycle) {
+  return withTenant(tenantId, async trx => {
+    const tenant = await trx.selectFrom('tenants').select(['plan', 'billing_cycle']).where('id', '=', tenantId).executeTakeFirstOrThrow();
+    const pkgs = await trx.selectFrom('packages').selectAll().where('code', 'in', [tenant.plan, toPlan]).execute();
+    const from = pkgs.find(p => p.code === tenant.plan);
+    const to = pkgs.find(p => p.code === toPlan && p.is_active);
+    if (!to || (from && (from.currency ?? 'USD') !== (to.currency ?? 'USD'))) return null;
+    const cycle = (tenant.billing_cycle ?? 'monthly') as BillingCycle;
+    const { amount, currency, next_invoice, period_start, period_end } = await quotePlanChange(trx, tenantId, { pkg: from, cycle }, { pkg: to, cycle: toCycle ?? cycle });
+    return { charge_today: amount, currency, next_invoice, period_start, period_end };
+  });
 }
 
 /** Fetch plan-change history for a tenant (most recent first). */

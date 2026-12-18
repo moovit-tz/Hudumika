@@ -11,12 +11,7 @@
   justify-content: center;
   padding: 20px;
   font-family: var(--font, system-ui, -apple-system, sans-serif);
-  background:
-    radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--teal) 10%, transparent) 0%, transparent 65%),
-    rgba(241, 245, 249, 0.82);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  animation: ls-overlay-fade 0.25s ease-out;
+  background: #0f172a;
 }
 
 @keyframes ls-overlay-fade {
@@ -24,24 +19,32 @@
   to   { opacity: 1; }
 }
 
-/* ── Theme Switcher in Top Right ────────────────────────────── */
+/* ── Top-Right Studio Controls & Theme Switcher ──────────────── */
+.ls-top-controls {
+  position: fixed !important;
+  top: 16px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 30 !important;
+  max-width: calc(100vw - 32px);
+}
+
 .ls-theme-toggle {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
   border-radius: 50%;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
-  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--ls-glass-border, rgba(0, 0, 0, 0.08));
+  background: var(--ls-glass-bg, #ffffff);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--ink);
+  color: var(--ls-glass-ink, var(--ink));
   transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-  z-index: 2;
 }
 
 .ls-theme-toggle:hover {
@@ -419,3 +422,991 @@
   }
 }
 
+
+/* ── Greeting (default view) & Multi-Mode Backdrop ──────────────────────────
+   High-opacity frosted surfaces ("a bit glassy, flat, not 3D, not transparent")
+   using Hudumika's font and compact type scale. */
+.ls-overlay[class*='ls-sky-'] { background: #0f172a; backdrop-filter: none; -webkit-backdrop-filter: none; overflow-y: auto; }
+
+.ls-sky-dawn, .ls-sky-day, .ls-sky-dusk {
+  --ls-fg: #16222c;
+  --ls-fg2: #3a4955;
+  --ls-panel: rgba(248, 250, 252, 0.95);
+  --ls-panel-hover: rgba(255, 255, 255, 0.99);
+  --ls-panel-line: rgba(15, 23, 42, 0.11);
+  --ls-glass-bg: rgba(248, 250, 252, 0.95);
+  --ls-glass-sunken: rgba(241, 245, 249, 0.98);
+  --ls-glass-border: rgba(15, 23, 42, 0.10);
+  --ls-glass-ink: #0f172a;
+  --ls-glass-ink2: #475569;
+}
+
+.ls-sky-media {
+  --ls-fg: #f8fafc;
+  --ls-fg2: #dbe4ef;
+  --ls-panel: rgba(248, 250, 252, 0.95);
+  --ls-panel-hover: rgba(255, 255, 255, 0.99);
+  --ls-panel-line: rgba(15, 23, 42, 0.12);
+  --ls-glass-bg: rgba(248, 250, 252, 0.95);
+  --ls-glass-sunken: rgba(241, 245, 249, 0.98);
+  --ls-glass-border: rgba(15, 23, 42, 0.12);
+  --ls-glass-ink: #0f172a;
+  --ls-glass-ink2: #475569;
+}
+
+.ls-sky-night,
+.ls-dark {
+  --ls-fg: #f2f5f9;
+  --ls-fg2: #cbd5e1;
+  --ls-panel: rgba(19, 27, 46, 0.95);
+  --ls-panel-hover: rgba(26, 36, 59, 0.98);
+  --ls-panel-line: rgba(255, 255, 255, 0.12);
+  --ls-glass-bg: rgba(19, 27, 46, 0.95);
+  --ls-glass-sunken: rgba(13, 20, 36, 0.97);
+  --ls-glass-border: rgba(255, 255, 255, 0.11);
+  --ls-glass-ink: #f8fafc;
+  --ls-glass-ink2: #94a3b8;
+}
+
+/* ── Backdrop Layers (Landscape, Aurora, Photo, Slider, Video, Ripples & Weather) ── */
+.ls-backdrop {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 0 !important;
+  background: #0f172a;
+}
+
+.ls-overlay > .ls-backdrop {
+  position: fixed !important;
+}
+
+.ls-scene,
+.ls-backdrop-canvas,
+.ls-backdrop-photo,
+.ls-backdrop-video,
+.ls-backdrop-slider,
+.ls-backdrop-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ls-backdrop-photo,
+.ls-backdrop-slide {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.ls-backdrop-slide {
+  opacity: 0;
+  transition: opacity 1.1s ease-in-out;
+}
+
+.ls-backdrop-slide.is-active {
+  opacity: 1;
+}
+
+.ls-backdrop-video {
+  object-fit: cover;
+}
+
+.ls-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.14) 50%, rgba(15, 23, 42, 0.34) 100%);
+  pointer-events: none;
+}
+
+.ls-backdrop-aurora .ls-backdrop-scrim:not(.is-dark) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(15, 23, 42, 0.06) 100%);
+}
+
+.ls-backdrop-scrim.is-dark {
+  background: linear-gradient(180deg, rgba(8, 13, 26, 0.42) 0%, rgba(8, 13, 26, 0.28) 50%, rgba(8, 13, 26, 0.54) 100%);
+}
+
+.ls-backdrop-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ls-overlay > :not(.ls-backdrop) { position: relative; z-index: 1; }
+
+.ls-customize-btn,
+.ls-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--task-radius, var(--r, 8px));
+  background: var(--ls-glass-bg);
+  border: 1px solid var(--ls-glass-border);
+  color: var(--ls-glass-ink);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.ls-customize-btn {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ls-customize-btn:hover,
+.ls-customize-btn.is-active {
+  background: var(--ls-panel-hover);
+  border-color: var(--teal);
+}
+
+.ls-customize-btn svg,
+.ls-saved-pill svg {
+  color: var(--teal);
+}
+
+.ls-studio-bar {
+  width: 100%;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border-radius: var(--task-radius, var(--r, 8px));
+  background: var(--ls-glass-bg);
+  border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--ls-glass-border));
+  color: var(--ls-glass-ink);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.ls-studio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ls-studio-save-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ls-studio-chips,
+.ls-studio-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ls-studio-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--ls-glass-border);
+  margin: 0 2px;
+}
+
+.ls-studio-chip,
+.ls-studio-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid var(--ls-glass-border);
+  background: var(--ls-glass-sunken);
+  color: var(--ls-glass-ink2);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.ls-studio-chip:hover,
+.ls-studio-preset:hover {
+  color: var(--ls-glass-ink);
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--ls-glass-border));
+}
+
+.ls-studio-chip.is-on {
+  color: var(--teal);
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--ls-glass-border));
+  background: color-mix(in srgb, var(--teal) 12%, var(--ls-glass-sunken));
+}
+
+/* ── Stage & Greeting ── */
+.ls-stage {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 8px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ls-welcome {
+  width: min(500px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--ls-fg);
+  animation: ls-overlay-fade 0.3s ease-out;
+  pointer-events: auto;
+}
+.ls-sky-media .ls-hello,
+.ls-sky-media .ls-hello-sub,
+.ls-sky-media .ls-summary,
+.ls-sky-media .ls-hint {
+  text-shadow: 0 1px 8px rgba(15, 23, 42, 0.38);
+}
+.ls-hello { margin: 14px 0 4px; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.18; }
+.ls-hello-sub { margin: 0; font-size: 15px; font-weight: 400; color: var(--ls-fg2); line-height: 1.4; }
+.ls-welcome-actions { display: flex; gap: 10px; margin-top: 20px; }
+.ls-welcome-actions .ls-welcome-out {
+  background: var(--ls-glass-bg);
+  border-color: var(--ls-glass-border);
+  color: var(--ls-glass-ink);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+.ls-welcome-actions .ls-welcome-out:hover { background: var(--ls-panel-hover); }
+
+.ls-summary { margin: 32px 0 8px; font-size: 12px; font-weight: 600; color: var(--ls-fg2); }
+.ls-waiting { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
+.ls-waiting button {
+  width: 100%; display: grid; grid-template-columns: 16px 110px minmax(0, 1fr); align-items: center; gap: 10px;
+  min-height: 38px; padding: 7px 12px; box-sizing: border-box; text-align: left;
+  border: 1px solid var(--ls-glass-border); border-radius: var(--task-radius, var(--r, 8px));
+  background: var(--ls-glass-bg); color: var(--ls-glass-ink); font: inherit; font-size: 12.5px; cursor: pointer;
+  backdrop-filter: blur(14px) saturate(135%); -webkit-backdrop-filter: blur(14px) saturate(135%);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ls-waiting button:hover {
+  background: var(--ls-panel-hover);
+  border-color: color-mix(in srgb, var(--teal) 35%, var(--ls-glass-border));
+}
+.ls-waiting button:focus-visible, .ls-back:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.ls-waiting button > svg { color: var(--teal); }
+.ls-waiting button > strong { font-weight: 600; color: var(--ls-glass-ink); }
+.ls-waiting button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ls-glass-ink2); }
+.ls-hint { margin: 16px 0 0; font-size: 12px; color: var(--ls-fg2); }
+
+/* ── Draggable & Resizable Widgets Canvas (Lockscreen & Profile Preview) ── */
+.ls-wcanvas {
+  position: fixed !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 8 !important;
+  pointer-events: none;
+}
+
+.ls-wcanvas.is-preview {
+  position: absolute !important;
+}
+
+.ls-wcanvas.is-editing {
+  pointer-events: auto;
+}
+
+.ls-snap-line {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+  background: color-mix(in srgb, var(--teal) 65%, transparent);
+}
+
+.ls-snap-line.is-x {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.ls-snap-line.is-y {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+}
+
+.ls-widget {
+  background: var(--ls-glass-bg);
+  border: 1px solid var(--ls-glass-border);
+  border-radius: var(--task-radius, var(--r, 8px));
+  color: var(--ls-glass-ink);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+}
+
+.ls-dark .ls-widget {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.ls-wcard {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ls-wcard.is-active {
+  cursor: grabbing;
+}
+
+.ls-wcard:hover,
+.ls-wcanvas.is-editing .ls-wcard {
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--ls-glass-border));
+}
+
+.ls-wcard.is-selected {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 1.5px var(--teal), 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+.ls-wcard-inner {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  overflow: hidden;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+}
+
+.ls-wbody {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Clock Widget Content (Scales fluidly when resized!) */
+.ls-wbody-clock {
+  justify-content: center;
+  gap: 3px;
+}
+
+.ls-wclock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ls-wclock-date {
+  font-size: clamp(10.5px, 9cqh, 14px);
+  font-weight: 600;
+  color: var(--ls-glass-ink2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-wclock-time {
+  font-size: clamp(22px, min(28cqh, 17cqw), 58px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ls-glass-ink);
+  white-space: nowrap;
+}
+
+.ls-wclock-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.ls-wclock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: var(--r-sm, 6px);
+  background: var(--ls-glass-sunken);
+  border: 1px solid var(--ls-glass-border);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ls-glass-ink);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-wclock-chip svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+.ls-wclock-chip.is-accent {
+  border-color: color-mix(in srgb, var(--teal) 40%, var(--ls-glass-border));
+}
+
+/* Hover / Edit Mode Floating Widget Header Bar (completely outside the widget card) */
+.ls-wcard-toolbar {
+  position: absolute;
+  top: -25px;
+  left: 4px;
+  right: 4px;
+  height: 21px;
+  padding: 0 5px 0 7px;
+  border-radius: 999px;
+  background: var(--ls-glass-bg);
+  border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--ls-glass-border));
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  z-index: 15;
+}
+
+.ls-wcard-toolbar.is-below {
+  top: auto;
+  bottom: -25px;
+}
+
+.ls-wcard:hover .ls-wcard-toolbar,
+.ls-wcard.is-selected .ls-wcard-toolbar,
+.ls-wcanvas.is-editing .ls-wcard .ls-wcard-toolbar {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ls-wcard-grip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ls-glass-ink2);
+  pointer-events: none;
+}
+
+.ls-wcard-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ls-wcard-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--ls-glass-ink2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.ls-wcard-btn:hover {
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+  color: var(--teal);
+}
+
+.ls-wcard-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+}
+
+/* 8-Way Resize Handles */
+.ls-resize-handle {
+  position: absolute;
+  z-index: 14;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.ls-wcard:hover .ls-resize-handle,
+.ls-wcard.is-selected .ls-resize-handle,
+.ls-wcanvas.is-editing .ls-resize-handle {
+  opacity: 1;
+}
+
+.ls-resize-handle.is-nw,
+.ls-resize-handle.is-ne,
+.ls-resize-handle.is-sw,
+.ls-resize-handle.is-se {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--ls-glass-bg);
+  border: 1.5px solid var(--teal);
+}
+
+.ls-resize-handle.is-nw { top: -5px; left: -5px; cursor: nwse-resize; }
+.ls-resize-handle.is-ne { top: -5px; right: -5px; cursor: nesw-resize; }
+.ls-resize-handle.is-sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+.ls-resize-handle.is-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+
+.ls-resize-handle.is-n,
+.ls-resize-handle.is-s {
+  left: 14px;
+  right: 14px;
+  height: 7px;
+  cursor: ns-resize;
+}
+.ls-resize-handle.is-n { top: -4px; }
+.ls-resize-handle.is-s { bottom: -4px; }
+
+.ls-resize-handle.is-e,
+.ls-resize-handle.is-w {
+  top: 14px;
+  bottom: 14px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.ls-resize-handle.is-e { right: -4px; }
+.ls-resize-handle.is-w { left: -4px; }
+
+/* Inline Frosted Widget Settings Dialog */
+.ls-wedit-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.28);
+  pointer-events: auto;
+}
+
+.ls-wedit-card {
+  width: min(340px, 100%);
+  border-radius: var(--task-radius, var(--r, 10px));
+  background: var(--ls-glass-bg);
+  border: 1px solid var(--ls-glass-border);
+  color: var(--ls-glass-ink);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ls-wedit-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ls-wedit-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.ls-wedit-title svg {
+  color: var(--teal);
+}
+
+.ls-wedit-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ls-wedit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ls-wedit-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ls-glass-ink2);
+}
+
+.ls-wedit-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ls-glass-ink);
+  padding: 4px 0;
+}
+
+.ls-wedit-ft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ls-glass-border);
+}
+
+.ls-widget-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ls-widget-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ls-glass-ink);
+  min-width: 0;
+}
+
+.ls-widget-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-widget-title svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+.ls-widget-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ls-glass-ink2);
+  background: var(--ls-glass-sunken);
+  border: 1px solid var(--ls-glass-border);
+  border-radius: 999px;
+  padding: 1px 7px;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ls-widget-empty {
+  font-size: 11.5px;
+  color: var(--ls-glass-ink2);
+}
+
+/* Weather Widget */
+.ls-wbody-weather {
+  justify-content: space-between;
+}
+
+.ls-wx-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ls-wx-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ls-wx-temp {
+  font-size: clamp(20px, 22cqh, 36px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--ls-glass-ink);
+}
+
+.ls-wx-cond {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+
+.ls-wx-cond-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ls-glass-ink);
+}
+
+.ls-wx-cond-label svg {
+  color: var(--teal);
+}
+
+.ls-wx-feels {
+  font-size: 11px;
+  color: var(--ls-glass-ink2);
+}
+
+.ls-wx-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px solid var(--ls-glass-border);
+  font-size: 11px;
+  color: var(--ls-glass-ink2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mini Calendar & Holiday Widget */
+.ls-wbody-calendar {
+  justify-content: space-between;
+}
+
+.ls-cal-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(16px, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-cal-dow {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ls-glass-ink2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ls-cal-cell {
+  position: relative;
+  min-height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ls-glass-ink);
+  border-radius: 5px;
+}
+
+.ls-cal-cell.is-today {
+  background: var(--teal);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ls-cal-cell.is-holiday:not(.is-today) {
+  font-weight: 700;
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 12%, transparent);
+}
+
+.ls-cal-cell.is-holiday::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ls-holiday-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm, 6px);
+  background: var(--ls-glass-sunken);
+  border: 1px solid var(--ls-glass-border);
+  flex-shrink: 0;
+}
+
+.ls-holiday-strip > svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+.ls-holiday-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.ls-holiday-text strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ls-glass-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-holiday-text span {
+  font-size: 10.5px;
+  color: var(--ls-glass-ink2);
+}
+
+/* Events & Company Milestones List Widgets */
+.ls-wbody-list .ls-ms-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.ls-ms-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ls-ms-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm, 6px);
+  background: var(--ls-glass-sunken);
+  border: 1px solid var(--ls-glass-border);
+  flex-shrink: 0;
+}
+
+.ls-ms-item.is-highlight {
+  border-color: color-mix(in srgb, var(--teal) 40%, var(--ls-glass-border));
+}
+
+.ls-ms-item > svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+.ls-ms-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ls-ms-body strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ls-glass-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-ms-body span {
+  font-size: 10.5px;
+  color: var(--ls-glass-ink2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-ms-pill {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 12%, transparent);
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ls-back {
+  margin-top: 14px; padding: 4px 8px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer;
+}
+.ls-back:hover { color: var(--ink); text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .ls-wcanvas:not(.is-preview) {
+    position: static !important;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 56px;
+    pointer-events: auto;
+  }
+  .ls-wcanvas:not(.is-preview) .ls-wcard {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 84px;
+    cursor: default;
+  }
+  .ls-wcanvas:not(.is-preview) .ls-resize-handle {
+    display: none;
+  }
+  .ls-overlay[data-view='welcome'] {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .ls-hello { font-size: 28px; }
+  .ls-hello-sub { font-size: 14px; }
+  .ls-summary { margin-top: 24px; }
+  .ls-waiting button { grid-template-columns: 16px auto minmax(0, 1fr); }
+  .ls-hint { display: none; }
+}

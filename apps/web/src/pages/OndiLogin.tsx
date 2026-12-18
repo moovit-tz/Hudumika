@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useBrowserValue } from '../lib/hydration.js';
-import { Link, useLocation } from '../lib/router.js';
+import { Link, useLocation, useNavigate, useSearchParams } from '../lib/router.js';
 import { useBranding, BRAND_LOGO_LIGHT, BRAND_LOGO_DARK } from '../hooks/useBranding.js';
 import { Button } from '../components/ui/button.js';
 import { OndiLogo } from '../components/OndiLogo.js';
@@ -8,6 +8,10 @@ import { Icon } from '../components/Icon.js';
 import { toggleThemeWithAnimation } from '../lib/theme.js';
 import { OndiSignInPanel } from '../components/OndiSignInPanel.js';
 import { Tip } from '../components/ui/tooltip.js';
+import { AccountChooser } from '../components/AccountChooser.js';
+import { PersonAvatar } from '../components/PersonAvatar.js';
+import { useAuth } from '../hooks/useAuth.js';
+import { knownAccounts, KNOWN_ACCOUNTS_EVENT, type KnownAccount } from '../lib/knownAccounts.js';
 import './Login.css';
 import './OndiLogin.css';
 
@@ -109,6 +113,26 @@ export const OndiLogin: React.FC = () => {
     ? (isDark ? branding.logoDark || branding.logoLight || BRAND_LOGO_DARK : branding.logoLight || BRAND_LOGO_LIGHT)
     : branding.getAppLogo('ondi');
 
+  // Several accounts used on this browser: Google's "Choose an account" comes first.
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [accounts, setAccounts] = useBrowserValue<KnownAccount[]>(knownAccounts, []);
+  useEffect(() => {
+    const sync = () => setAccounts(knownAccounts());
+    window.addEventListener(KNOWN_ACCOUNTS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => { window.removeEventListener(KNOWN_ACCOUNTS_EVENT, sync); window.removeEventListener('storage', sync); };
+  }, [setAccounts]);
+  const [chosen, setChosen] = useState<KnownAccount | null>(null);
+  const [another, setAnother] = useState(false);
+  const choosing = !isWelcome && accounts.length > 0 && !chosen && !another;
+  const pick = (a: KnownAccount) => {
+    if (user && a.id === user.id) { navigate(params.get('returnTo') || '/'); return; }
+    setChosen(a);
+  };
+  const backToChooser = () => { setChosen(null); setAnother(false); };
+
   const handleLogoError = () => {
     if (!isWelcome) {
       try { localStorage.removeItem('hudumika_app_logo_ts_ondi'); } catch {}
@@ -133,6 +157,18 @@ export const OndiLogin: React.FC = () => {
         </button>
       </Tip>
 
+      {choosing ? (
+        <div className="login-card acct-card">
+          <div className="acct-card-head">
+            {(logoError || !customLogo) ? <OndiLogo size={44} variant={isDark ? 'white' : 'full'} /> : (
+              <img src={customLogo} alt={appName} className="g-brand-logo-img" onError={handleLogoError} />
+            )}
+            <h1 className="acct-title">Choose an account</h1>
+            <p className="acct-sub">to continue to {appName}</p>
+          </div>
+          <AccountChooser accounts={accounts} currentId={user?.id ?? null} onPick={pick} onAnother={() => setAnother(true)} />
+        </div>
+      ) : (
       <div className="login-card">
         <div className="login-brand-hdr ondi-idle-header">
           <div className="login-brand-row" style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
@@ -159,7 +195,18 @@ export const OndiLogin: React.FC = () => {
               <Link to={`/ondi/login${search}`}><OndiLogo size={20} /><span>Continue with Ondi</span></Link>
             </Button>
           </div>
-        ) : <OndiSignInPanel />}
+        ) : (
+          <>
+            {(chosen || (another && accounts.length > 0)) && (
+              <button type="button" className="acct-chip" onClick={backToChooser} data-ui-native-button=""
+                aria-label={chosen ? `${chosen.email}. Choose a different account` : 'Back to your accounts'}>
+                {chosen ? <><PersonAvatar name={chosen.name} size={22} hideStatus /><span>{chosen.email}</span></> : <span>Your accounts</span>}
+                <Icon name="chevronDown" size={14} />
+              </button>
+            )}
+            <OndiSignInPanel key={chosen?.id ?? 'any'} account={chosen} />
+          </>
+        )}
 
         <div className="login-create-links">
           <p className="login-create-p">
@@ -171,6 +218,7 @@ export const OndiLogin: React.FC = () => {
           </p>
         </div>
       </div>
+      )}
     </div>
   );
 };

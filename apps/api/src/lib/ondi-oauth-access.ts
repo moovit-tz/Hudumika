@@ -42,4 +42,14 @@ export function oauthOperationForRequest(method: string, path: string): string {
 
 export const OIDC_IDENTITY_SCOPES = new Set(['openid', 'profile', 'email']);
 
+/**
+ * What a consent grants: the codes the app asked for that the person ticked, plus the sign-in
+ * ones, which can't be unticked. `ticked` undefined (an older consent screen) grants all of them.
+ * A ticked code the app never asked for is ignored.
+ */
+export function grantedScopes(requested: string[], ticked?: string[]): string[] {
+  if (!ticked) return [...requested];
+  return requested.filter(s => OIDC_IDENTITY_SCOPES.has(s) || ticked.includes(s));
+}
+
 

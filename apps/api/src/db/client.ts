@@ -6945,6 +6945,10 @@ export interface Database {
     fuel_type: string | null; engine_size: string | null;
     /** Migration 1052: the workspace industry this unit belongs to. */
     industry_key: Generated<string>;
+    /** Migration 1055: extended vehicle catalog & import specifications. */
+    model_code: string | null; body_type: string | null; transmission: string | null;
+    steering: string | null; drive_type: string | null; manufacture_month: number | null;
+    origin_country: string | null;
     created_at: Generated<Date>; updated_at: Generated<Date>;
   };
   finance_job_cards: {

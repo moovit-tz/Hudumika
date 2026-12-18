@@ -56,6 +56,35 @@ const UNITS: Unit[] = [
   { code: 'AST-SOL-001', industry: 'solar_inverters', cls: 'other', name: 'Rooftop inverter (Demo)', make: 'Growatt', model: 'SPF 5000', serial: 'GRW-5000-DEMO', site: 'Kariakoo office roof', meterType: 'engine_hours', meter: 8800, own: true },
 ];
 
+/**
+ * The type of work and place of each sample job (gulax-web lib/industry-work.ts), so the job card
+ * shows that trade's own steps: an aircon serviced on site, an aircraft released to service.
+ */
+const WORK: Record<string, [kind: string, place: 'site' | 'workshop']> = {
+  'Not cooling after lunch, water dripping indoors': ['repair', 'site'],
+  'Quarterly service: filters, coils and gas pressure': ['service', 'site'],
+  "Doesn't start on mains failure": ['callout', 'site'],
+  '100-hour service, replace impeller': ['service', 'workshop'],
+  'Slow to build pressure': ['repair', 'site'],
+  '100-hour inspection': ['service', 'workshop'],
+  'Chain noise and weak rear brake': ['repair', 'workshop'],
+};
+/** More jobs, one per kind of work worth seeing, on units above. */
+const MORE_JOBS: { code: string; kind: string; place: 'site' | 'workshop'; job: Job }[] = [
+  { code: 'AST-AIR-001', kind: 'repair', place: 'workshop', job: { fault: 'Left brake soft, reported after landing (tech log 0412)', meter: 4316, stage: ['diagnosing'], lines: [['labour', 'Bleed and inspect left brake', 2, 180000]] } },
+  { code: 'AST-GEN-001', kind: 'loadtest', place: 'site', job: { fault: 'Yearly load-bank test before the rains', meter: 1290, lines: [['labour', 'Resistive load-bank test, 2 hours at 80%', 1, 320000]] } },
+  { code: 'AST-BAJ-001', kind: 'body', place: 'workshop', job: { fault: 'Canopy torn and floor rusted through', meter: 42150, lines: [['labour', 'Canopy fitment and floor weld', 1, 85000]] } },
+  { code: 'AST-SOL-001', kind: 'repair', place: 'site', job: { fault: 'Inverter shows battery fault 04, shop without power at night', meter: 8810, stage: ['diagnosing'], lines: [['labour', 'Battery and inverter diagnostic', 1, 145000]] } },
+];
+
+async function setWork(jobId: string, kind: string, place: string) {
+  const { job } = await call('GET', `/job-cards/${jobId}`);
+  const raw = job?.inspection;
+  const inspection = (typeof raw === 'string' ? JSON.parse(raw || '{}') : raw) ?? {};
+  if (inspection.workflow?.kind) return;
+  await call('PATCH', `/job-cards/${jobId}`, { inspection: { ...inspection, workflow: { ...(inspection.workflow ?? {}), kind, place } } });
+}
+
 const enabled = new Set((await sql<any>`select industry_key from gulax_workspace_industries where tenant_id = ${TENANT}::uuid and is_enabled`.execute(dbPlatform)).rows.map(r => r.industry_key));
 const assets = (await call('GET', '/assets')).assets as any[];
 const jobs = (await call('GET', '/job-cards?limit=500')).jobCards as any[];
@@ -66,10 +95,19 @@ for (const u of UNITS) {
     id = (await call('POST', '/assets', { asset_class: u.cls, industry_key: u.industry, name: u.name, permanent_code: u.code, make: u.make, model: u.model, specs: u.specs,
       registration_or_hull: u.reg, serial_or_vin: u.serial, station_name: u.site, owner_customer_id: u.own ? undefined : AMINA, meter_type: u.meterType, acquired_meter: u.meter })).asset.id;
   }
-  if (u.job && !jobs.some(j => j.reported_fault === u.job!.fault)) {
-    const job = await call('POST', '/job-cards', { asset_id: id, customer_id: AMINA, reported_fault: u.job.fault, mileage_in: u.job.meter });
-    for (const [type, description, quantity, unit_price] of u.job.lines) await call('POST', `/job-cards/${job.id}/lines`, { type, description, quantity, unit_price });
-    for (const status of u.job.stage ?? []) await call('PATCH', `/job-cards/${job.id}/status`, { status });
+  for (const { job: j, kind, place } of [
+    ...(u.job ? [{ job: u.job, kind: WORK[u.job.fault]?.[0] ?? 'repair', place: WORK[u.job.fault]?.[1] ?? 'workshop' }] : []),
+    ...MORE_JOBS.filter(m => m.code === u.code),
+  ]) {
+    let jobId = jobs.find(x => x.reported_fault === j.fault)?.id as string | undefined;
+    if (!jobId) {
+      const job = await call('POST', '/job-cards', { asset_id: id, customer_id: AMINA, reported_fault: j.fault, mileage_in: j.meter, inspection: { workflow: { kind, place } } });
+      jobId = job.id as string;
+      for (const [type, description, quantity, unit_price] of j.lines) await call('POST', `/job-cards/${jobId}/lines`, { type, description, quantity, unit_price });
+      for (const status of j.stage ?? []) await call('PATCH', `/job-cards/${jobId}/status`, { status });
+    }
+    // Jobs made before types of work existed get theirs.
+    await setWork(jobId, kind, place);
   }
   console.log(`  ok  ${u.code} ${u.name}`);
 }

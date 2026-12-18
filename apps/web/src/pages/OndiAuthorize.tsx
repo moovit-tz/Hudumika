@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon.js';
 import { OndiLogo } from '../components/OndiLogo.js';
 import { ConnectedAppLogo } from '../components/ConnectedAppLogo.js';
 import { CompanyAvatar, PersonAvatar } from '../components/PersonAvatar.js';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/ui/accordion.js';
+import { Checkbox } from '../components/ui/checkbox.js';
 import { Button } from '../components/ui/button.js';
 import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { Spinner } from '../components/ui/spinner.js';
@@ -28,12 +28,31 @@ function hostOf(url: string): string {
   try { return new URL(url).host || new URL(url).protocol; } catch { return ''; }
 }
 
-const PermissionLine: React.FC<{ permission: ScopePermission }> = ({ permission }) => (
-  <span className="ondi-consent-line">
-    <Icon name={permission.icon} size={18} />
-    <span>{permission.title}</span>
-  </span>
-);
+/** One permission: what it allows, its details on request, and a box to grant it (sign-in has none). */
+const PermissionRow: React.FC<{
+  permission: ScopePermission; checked: boolean; disabled: boolean; onChange: (on: boolean) => void;
+}> = ({ permission: p, checked, disabled, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const id = `ondi-perm-${p.key.replace(/[^a-z0-9]/gi, '-')}`;
+  return (
+    <li className="ondi-consent-perm">
+      <Icon name={p.icon} size={20} />
+      <div className="ondi-consent-perm-text">
+        <label htmlFor={p.required ? undefined : id}>{p.title}.</label>{' '}
+        {p.details.length > 0 && (
+          <button type="button" className="ondi-consent-more" aria-expanded={open} aria-controls={`${id}-details`} onClick={() => setOpen(o => !o)}>
+            {open ? 'Hide access details' : 'See access details'}
+          </button>
+        )}
+        {open && <div id={`${id}-details`} className="ondi-consent-details">{p.details.map(d => <p key={d}>{d}</p>)}</div>}
+        {p.required && <span className="ondi-consent-required">Needed to sign in</span>}
+      </div>
+      {p.required
+        ? <Icon name="lock" size={16} className="ondi-consent-lock" label="Always shared" />
+        : <Checkbox id={id} className="ondi-consent-box" checked={checked} disabled={disabled} onCheckedChange={v => onChange(v === true)} />}
+    </li>
+  );
+};
 
 /**
  * Ondi's OAuth/OIDC consent screen (M6) — reachable at /ondi/authorize,
@@ -73,6 +92,8 @@ export const OndiAuthorize: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<AuthorizeInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Permission lines the person ticked. Nothing beyond sign-in is shared until they do. */
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const requestedApiBase = params.get('api_base') || '';
   const apiBase = TRUSTED_ONDI_ISSUERS.has(requestedApiBase) ? requestedApiBase : '';
@@ -121,7 +142,8 @@ export const OndiAuthorize: React.FC = () => {
   async function allow() {
     setBusy(true);
     try {
-      const res = await callApi('/v1/ondi/oauth/authorize/approve', { method: 'POST', body: JSON.stringify(query) });
+      const granted_scopes = permissions.filter(p => p.required || picked.has(p.key)).flatMap(p => p.scopes);
+      const res = await callApi('/v1/ondi/oauth/authorize/approve', { method: 'POST', body: JSON.stringify({ ...query, granted_scopes }) });
       setState('redirecting');
       window.location.href = res.redirect_url;
     } catch (err: any) {
@@ -138,6 +160,10 @@ export const OndiAuthorize: React.FC = () => {
   }
 
   const permissions = info ? describeScopes(info.scopes, info.scope_descriptions) : [];
+  const optional = permissions.filter(p => !p.required);
+  const allPicked = optional.length > 0 && optional.every(p => picked.has(p.key));
+  const somePicked = optional.some(p => picked.has(p.key));
+  const pick = (key: string, on: boolean) => setPicked(prev => { const next = new Set(prev); if (on) next.add(key); else next.delete(key); return next; });
   const returnHost = hostOf(query.redirect_uri ?? '');
 
   return (
@@ -169,7 +195,7 @@ export const OndiAuthorize: React.FC = () => {
               {info.client.first_party
                 ? <ConnectedAppLogo isFirstParty clientId={info.client.client_id} logoUrl={info.client.logo_url} size={56} />
                 : <CompanyAvatar name={info.client.name} logoUrl={info.client.logo_url} size={56} shape="square" />}
-              <h1><span>{info.client.name}</span> wants to access your Hudumika account</h1>
+              <h1><span>{info.client.name}</span> wants access to your Hudumika account</h1>
               {info.account && (
                 <div className="ondi-consent-account">
                   <PersonAvatar userId={info.account.id} name={info.account.name} size={36} hideStatus />
@@ -186,19 +212,19 @@ export const OndiAuthorize: React.FC = () => {
             </div>
 
             <div className="ondi-consent-ask">
-              <h2>This will allow {info.client.name} to:</h2>
-              <Accordion type="single" collapsible className="ondi-consent-list">
-                {permissions.map(p => p.details.length > 0 ? (
-                  <AccordionItem key={p.key} value={p.key} className="rounded-none border-0 border-b bg-transparent">
-                    <AccordionTrigger className="px-0 py-3 font-medium"><PermissionLine permission={p} /></AccordionTrigger>
-                    <AccordionContent className="pb-3 pl-[30px] pr-0">
-                      {p.details.map(d => <p key={d}>{d}</p>)}
-                    </AccordionContent>
-                  </AccordionItem>
-                ) : (
-                  <div key={p.key} className="ondi-consent-row"><PermissionLine permission={p} /></div>
+              <h2>{optional.length > 0 ? <>Select what <span>{info.client.name}</span> can access</> : <>This will allow <span>{info.client.name}</span> to:</>}</h2>
+              {optional.length > 1 && (
+                <div className="ondi-consent-all">
+                  <Checkbox id="ondi-perm-all" className="ondi-consent-box" checked={allPicked ? true : somePicked ? 'indeterminate' : false} disabled={busy}
+                    onCheckedChange={() => setPicked(allPicked ? new Set() : new Set(optional.map(p => p.key)))} />
+                  <label htmlFor="ondi-perm-all">Select all</label>
+                </div>
+              )}
+              <ul className="ondi-consent-list">
+                {permissions.map(p => (
+                  <PermissionRow key={p.key} permission={p} checked={picked.has(p.key)} disabled={busy} onChange={on => pick(p.key, on)} />
                 ))}
-              </Accordion>
+              </ul>
 
               <h2>Make sure you trust {info.client.name}</h2>
               <p className="ondi-consent-note">
@@ -210,7 +236,7 @@ export const OndiAuthorize: React.FC = () => {
 
               <div className="ondi-consent-actions">
                 <Button type="button" variant="outline" onClick={deny} disabled={busy}>Cancel</Button>
-                <Button type="button" onClick={allow} loading={busy} loadingText="Allowing…">Allow</Button>
+                <Button type="button" onClick={allow} loading={busy} loadingText="Continuing…">Continue</Button>
               </div>
             </div>
           </div>

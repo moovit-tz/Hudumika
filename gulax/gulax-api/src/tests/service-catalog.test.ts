@@ -39,6 +39,16 @@ describe('Multi-Industry Service Catalog seeds', () => {
     );
   });
 
+  it('adds the missing kinds of work without repeating a code', () => {
+    for (const ind of Object.values(BUILT_IN_INDUSTRIES)) {
+      const all = getStarterServicesForIndustry(ind.industry_key);
+      expect(new Set(all.map((s) => s.service_code)).size, ind.industry_key).toBe(all.length);
+      expect(all.every((s) => s.default_price > 0 && s.cost_price < s.default_price), ind.industry_key).toBe(true);
+    }
+    const ac = getStarterServicesForIndustry('ac').map((s) => s.service_code);
+    expect(ac).toEqual(expect.arrayContaining(['AC-INS-SPL', 'AC-INS-MOVE', 'AC-CALL']));
+  });
+
   it('generates prefixed starter services for custom tenant industries', () => {
     const droneSeeds = getStarterServicesForIndustry('commercial_drones');
     expect(droneSeeds.length).toBeGreaterThanOrEqual(4);

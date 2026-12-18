@@ -6,7 +6,11 @@ import { uiStatus, ACTIVE_STAGES, type JobStatus } from "./job-status"
 type ApiVehicle = {
   id: string; customer_id: string | null; registration: string; make: string | null; model: string | null
   year: number | null; vin: string | null; mileage: number | null; color: string | null; notes: string | null
-  fuel_type: string | null; engine_size: string | null; created_at: string; updated_at: string
+  fuel_type: string | null; engine_size: string | null;
+  model_code?: string | null; body_type?: string | null; transmission?: string | null;
+  steering?: string | null; drive_type?: string | null; manufacture_month?: number | null;
+  origin_country?: string | null;
+  created_at: string; updated_at: string
   customer_name?: string | null; customer_phone?: string | null; job_count?: number; last_visit_at?: string | null
   industry_key?: string; asset_id?: string | null; asset_name?: string | null; permanent_code?: string | null; meter_type?: string | null
   current_meter?: number | null; station_name?: string | null; specialist_meta?: { specs?: Record<string, unknown> } | null
@@ -15,6 +19,8 @@ type ApiVehicle = {
 export type Vehicle = {
   id: string; plate: string; make: string; model: string; year: number | null; color: string | null
   vin: string | null; engineSize: string | null; fuelType: string; mileage: number | null; notes: string | null
+  modelCode: string | null; bodyType: string | null; transmission: string | null; steering: string | null
+  driveType: string | null; manufactureMonth: number | null; originCountry: string | null
   customerId: string | null; createdAt: string
   /** Which industry it belongs to; the rest comes from its equipment record, when it has one. */
   industry: string; assetId: string | null; assetName: string | null; code: string | null; site: string | null
@@ -26,6 +32,9 @@ export const toVehicle = (v: ApiVehicle): Vehicle => ({
   meterType: v.meter_type ?? null, meter: v.current_meter ?? v.mileage, specs: v.specialist_meta?.specs ?? {},
   id: v.id, plate: v.registration, make: v.make ?? "", model: v.model ?? "", year: v.year, color: v.color,
   vin: v.vin, engineSize: v.engine_size, fuelType: v.fuel_type ?? "Petrol", mileage: v.mileage, notes: v.notes,
+  modelCode: v.model_code ?? null, bodyType: v.body_type ?? null, transmission: v.transmission ?? null,
+  steering: v.steering ?? null, driveType: v.drive_type ?? null, manufactureMonth: v.manufacture_month ?? null,
+  originCountry: v.origin_country ?? null,
   customerId: v.customer_id, createdAt: v.created_at,
 })
 
@@ -186,6 +195,8 @@ export async function getVehicle(id: string): Promise<VehicleDetail | null> {
 export type VehicleInput = {
   plate: string; make?: string; model?: string; year?: number | null; color?: string | null; vin?: string | null
   engineSize?: string | null; fuelType?: string | null; mileage?: number | null; notes?: string | null; customerId?: string | null; industry?: string
+  modelCode?: string | null; bodyType?: string | null; transmission?: string | null; steering?: string | null
+  driveType?: string | null; manufactureMonth?: number | null; originCountry?: string | null
 }
 
 /** camelCase form body → Hudumika's fields; only the keys present are sent. */
@@ -193,6 +204,8 @@ function toApi(input: Partial<VehicleInput>): Record<string, unknown> {
   const map: Record<keyof VehicleInput, string> = {
     plate: "registration", make: "make", model: "model", year: "year", color: "color", vin: "vin",
     engineSize: "engine_size", fuelType: "fuel_type", mileage: "mileage", notes: "notes", customerId: "customer_id", industry: "industry_key",
+    modelCode: "model_code", bodyType: "body_type", transmission: "transmission", steering: "steering",
+    driveType: "drive_type", manufactureMonth: "manufacture_month", originCountry: "origin_country",
   }
   const out: Record<string, unknown> = {}
   for (const [k, apiKey] of Object.entries(map)) {

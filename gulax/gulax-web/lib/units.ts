@@ -1,4 +1,5 @@
 import { equipmentType, type MeterUnit } from "./equipment-types"
+import { baseIndustry } from "./industry-work"
 
 /**
  * How the workshop screens talk about what they service. A garage that only does aircons reads
@@ -10,14 +11,15 @@ export const INDUSTRY_COOKIE = "gulax-industry"
 
 export type WorkspaceIndustry = { key: string; name: string; isDefault: boolean }
 
-/** Pages whose records belong to an industry, so the selector shows there. Longest match wins. */
-const INDUSTRY_PAGES = ["gms", "vehicles", "jobcards", "estimates", "invoices", "warranty", "assets", "reminders", "bookings", "services", "parts", "hire", "analytics", "reports"]
+/**
+ * Service-desk lists whose records differ by industry, so the selector shows (and filters) there.
+ * Parts, warranty, invoices, assets, hire, analytics and reports cover the whole business and ignore it.
+ */
+const INDUSTRY_PAGES = ["gms", "vehicles", "jobcards", "estimates", "reminders", "bookings", "services"]
 /** Lists and figures only: one record, or a form that asks for its own unit, has nothing to filter. */
 export function showsIndustry(pathname: string): boolean {
   const [area, sub] = pathname.replace(/^\/dashboard\/?/, "").split("/")
   if (!INDUSTRY_PAGES.includes(area)) return false
-  if (area === "reports") return sub === "tco"
-  if (area === "hire") return !sub || sub === "rates"
   return !sub
 }
 
@@ -86,7 +88,7 @@ const CHECKS: Record<string, string[]> = {
 }
 const GENERIC_CHECKS = ["KEYS OR CONTROLS HANDED OVER", "MANUAL OR LOG BOOK", "ACCESSORIES LISTED", "CASING UNDAMAGED", "NO VISIBLE LEAK", "POWER CABLE INTACT", "SAFETY GUARDS FITTED", "SWITCHES ON"]
 export const checkinItems = (industry: string | null | undefined): string[] =>
-  !industry || industry === "cars" ? VEHICLE_CHECKS : CHECKS[industry] ?? GENERIC_CHECKS
+  baseIndustry(industry) === "cars" ? VEHICLE_CHECKS : CHECKS[baseIndustry(industry)] ?? GENERIC_CHECKS
 
 /** Carries a fuel gauge worth recording at check-in. */
 export const hasFuelGauge = (industry: string | null | undefined) => !["ac", "compressors", "ev_storage", "custom"].includes(industry ?? "cars") && (industry ?? "cars") in PLURAL
@@ -99,4 +101,4 @@ const COMPLAINTS: Record<string, string> = {
   motorcycles: "e.g. hard to start, chain noise, weak brakes", bajaj: "e.g. loses power uphill, steering play, weak brakes",
 }
 export const complaintExample = (industry: string | null | undefined) =>
-  COMPLAINTS[industry ?? "cars"] ?? (isRoadVehicle(industry) ? "e.g. engine noise on start-up, brakes feel soft, oil change due" : "e.g. what stopped working, and when")
+  COMPLAINTS[baseIndustry(industry)] ?? (isRoadVehicle(industry) ? "e.g. engine noise on start-up, brakes feel soft, oil change due" : "e.g. what stopped working, and when")

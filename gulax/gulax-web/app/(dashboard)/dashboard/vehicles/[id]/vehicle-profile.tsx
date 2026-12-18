@@ -5,7 +5,8 @@ import Link from "next/link"
 import { ClipboardList, Gauge, Pencil, Plus, Calendar, Phone, Mail, Wrench, CalendarClock, MapPin, StickyNote } from "lucide-react"
 import { ProfileHero, ProfileTabbedCard, ProfileSection, ProfileField } from "@/components/ui/entity-profile"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
-import { CAR_LOGO_MAP } from "@/lib/car-images"
+import { getCarLogo } from "@/lib/car-images"
+import { BODY_TYPES } from "@/lib/car-data"
 import { UnitIcon } from "@/components/industry/unit-art"
 import { equipmentType, formatSpec } from "@/lib/equipment-types"
 import { formatMeter, isRoadVehicle, unitMeter, unitWords } from "@/lib/units"
@@ -20,6 +21,8 @@ type ServiceRecordInfo = { assetId: string; industryKey: string; schedule: Sched
 type VehicleInfo = {
   id: string; plate: string; make: string; model: string; year: number | null; color: string | null
   vin: string | null; engineSize: string | null; fuelType: string; mileage: number | null; notes: string | null
+  modelCode?: string | null; bodyType?: string | null; transmission?: string | null; steering?: string | null
+  driveType?: string | null; manufactureMonth?: number | null; originCountry?: string | null
   industry: string; assetName: string | null; site: string | null; meterType: string | null; meter: number | null; specs: Record<string, unknown>
 }
 type OwnerInfo = { id: string; name: string; phone: string | null; email: string | null } | null
@@ -52,7 +55,8 @@ export function VehicleProfile({
 }) {
   const attention = serviceRecord?.schedule?.filter(i => ["overdue", "due"].includes(i.evaluated?.status)).length ?? 0
   const [tab, setTab] = useState("overview")
-  const logo = CAR_LOGO_MAP[v.make]
+  const logo = getCarLogo(v.make)
+  const bodyIcon = v.bodyType ? BODY_TYPES.find(b => b.id.toLowerCase() === v.bodyType?.toLowerCase())?.icon : null
   const type = equipmentType(v.industry), words = unitWords(v.industry), road = isRoadVehicle(v.industry), meter = unitMeter(v.industry, v.meterType)
   const newJob = `/dashboard/jobcards/new?vehicleId=${v.id}`
   const activeJob = jobs.find(j => ["pending", "in_progress", "awaiting_parts"].includes(j.status))
@@ -115,11 +119,26 @@ export function VehicleProfile({
           <div className="g-prof-grid-2">
             <ProfileSection flat title="Specifications" icon={<UnitIcon industry={v.industry} size={15} />}>
               <div className="g-prof-fields">
-                <ProfileField label="Year" value={v.year} />
+                <ProfileField label="Year" value={v.year ? `${v.year}${v.manufactureMonth ? ` / ${String(v.manufactureMonth).padStart(2, "0")}` : ""}` : null} />
                 {road ? <>
+                  {v.modelCode && <ProfileField label="Model / Chassis Code" value={v.modelCode} />}
+                  {v.bodyType && (
+                    <ProfileField
+                      label="Body Type"
+                      value={
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          {bodyIcon && <img src={bodyIcon} alt="" style={{ width: 34, height: 14, objectFit: "contain" }} />}
+                          <span>{v.bodyType}</span>
+                        </span>
+                      }
+                    />
+                  )}
                   <ProfileField label="Colour" value={v.color} />
                   <ProfileField label="Fuel Type" value={v.fuelType} />
+                  {v.transmission && <ProfileField label="Transmission" value={v.transmission} />}
+                  {(v.driveType || v.steering) && <ProfileField label="Drive / Steering" value={[v.driveType, v.steering].filter(Boolean).join(" · ")} />}
                   <ProfileField label="Engine Size" value={v.engineSize} />
+                  {v.originCountry && <ProfileField label="Origin Market" value={v.originCountry} />}
                 </> : <>
                   <ProfileField label={type.locationLabel} value={v.site} />
                   {type.specs.map(f => <ProfileField key={f.key} label={f.label} value={formatSpec(f, v.specs[f.key])} />)}

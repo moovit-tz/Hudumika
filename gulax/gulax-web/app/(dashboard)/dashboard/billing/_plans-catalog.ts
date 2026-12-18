@@ -18,6 +18,7 @@ export type ApiPackage = {
   popular?: boolean
   is_active?: boolean
   sort_order?: number
+  gulax_features?: string[]
 }
 
 export type BillingPlanSpec = {
@@ -33,9 +34,8 @@ export type BillingPlanSpec = {
   storageLabel: string | null
   aiCredits: number
   features: string[]
-  includeMarketplace: boolean
-  includeInsurance: boolean
-  includeFinance: boolean
+  /** What the plan opens in Gulax: "gulax" is the app itself, the rest are extras on top. Empty means no Gulax. */
+  gulaxFeatures: string[]
   accent: string
   badge?: string
   tagline: string
@@ -91,23 +91,9 @@ function formatStorage(bytes?: number | null): string | null {
   return gb >= 1 ? `${gb} GB Cloud` : `${Math.round(bytes / (1024 * 1024))} MB Cloud`
 }
 
-function tierFlags(code: string) {
-  const c = code.toLowerCase()
-  if (c === "workspace-free") {
-    return { includeMarketplace: false, includeInsurance: false, includeFinance: false }
-  }
-  if (c.startsWith("starter")) {
-    return { includeMarketplace: true, includeInsurance: false, includeFinance: false }
-  }
-  if (c.startsWith("business") || c.startsWith("growth")) {
-    return { includeMarketplace: true, includeInsurance: true, includeFinance: false }
-  }
-  return { includeMarketplace: true, includeInsurance: true, includeFinance: true }
-}
-
 const PLAN_TAGLINES: Record<string, string> = {
-  "workspace-free": "Single-seat starter workspace to explore core intake & job cards",
-  "starter-tzs": "Essential workshop, POS, CRM & local mobile money payments",
+  "workspace-free": "One person: contacts, calendar and tasks",
+  "starter-tzs": "Finance, POS, CRM and mobile money for a small business",
   "business-tzs": "Growing multi-bay teams with inventory, warehouse, HR & CRM",
   "scale-tzs": "Multi-branch operations, analytics, consolidation & priority SLA",
   starter: "Global multi-module plan per seat with 10 GB storage",
@@ -121,7 +107,6 @@ export function normalizeApiPackage(pkg: ApiPackage): BillingPlanSpec {
   const monthly = pkg.price_flat_monthly ?? pkg.monthly_price ?? 0
   const annualTotal = pkg.price_flat_annual ?? pkg.annual_price ?? monthly * 10
   const annualMonthlyEq = pkg.price_flat_annual ? Math.round(pkg.price_flat_annual / 12) : annualTotal > monthly * 2 ? Math.round(annualTotal / 12) : annualTotal
-  const flags = tierFlags(code)
   const features = Array.isArray(pkg.features)
     ? pkg.features.map(f => (typeof f === "string" ? f : (f as { label?: string; name?: string })?.label ?? (f as { name?: string })?.name ?? "")).filter(Boolean)
     : []
@@ -138,11 +123,12 @@ export function normalizeApiPackage(pkg: ApiPackage): BillingPlanSpec {
     maxLocations: pkg.max_locations != null && pkg.max_locations > 0 ? Number(pkg.max_locations) : null,
     storageLabel: formatStorage(pkg.storage_limit_bytes),
     aiCredits: Number(pkg.monthly_ai_credits ?? 0),
-    features: features.length > 0 ? features : ["Hudumika Workspace SSO", "All active industry packs"],
-    ...flags,
+    features: features.length > 0 ? features : BILLING_PLANS.find(p => p.slug === code)?.features ?? [],
+    // The plan's real grants. Only an API too old to send them falls back to the list below.
+    gulaxFeatures: pkg.gulax_features ?? BILLING_PLANS.find(p => p.slug === code)?.gulaxFeatures ?? [],
     accent: pkg.color || "#ff9900",
     badge: pkg.popular ? "Most Popular" : undefined,
-    tagline: PLAN_TAGLINES[code] ?? "Unified Hudumika + Gulax multi-industry subscription",
+    tagline: PLAN_TAGLINES[code] ?? "A Hudumika subscription",
   }
 }
 
@@ -160,10 +146,8 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
     maxLocations: 1,
     storageLabel: null,
     aiCredits: 0,
-    features: ["1 team seat", "1 branch location", "Core job cards & intake"],
-    includeMarketplace: false,
-    includeInsurance: false,
-    includeFinance: false,
+    features: ["1 team seat", "1 branch location", "Contacts, calendar & tasks"],
+    gulaxFeatures: [],
     accent: "#64748b",
     tagline: PLAN_TAGLINES["workspace-free"],
   },
@@ -180,9 +164,7 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
     storageLabel: "10 GB Cloud",
     aiCredits: 0,
     features: ["Basic finance & POS", "Invoices, quotations & CRM", "10 GB Cloud storage", "M-Pesa, Airtel Money, Mixx"],
-    includeMarketplace: true,
-    includeInsurance: false,
-    includeFinance: false,
+    gulaxFeatures: [],
     accent: "#e8461a",
     tagline: PLAN_TAGLINES["starter-tzs"],
   },
@@ -199,9 +181,7 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
     storageLabel: "50 GB Cloud",
     aiCredits: 0,
     features: ["Advanced finance, POS & stock", "CRM, Projects & NexusHR", "50 GB Cloud storage", "Priority support"],
-    includeMarketplace: true,
-    includeInsurance: true,
-    includeFinance: false,
+    gulaxFeatures: ["gulax"],
     accent: "#ff9900",
     badge: "Most Popular",
     tagline: PLAN_TAGLINES["business-tzs"],
@@ -219,9 +199,7 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
     storageLabel: "250 GB Cloud",
     aiCredits: 0,
     features: ["Multiple business lines", "Multi-entity consolidation", "250 GB Cloud storage", "Dedicated priority contact"],
-    includeMarketplace: true,
-    includeInsurance: true,
-    includeFinance: true,
+    gulaxFeatures: ["gulax", "gulax.warranty", "gulax.anga"],
     accent: "#6366f1",
     tagline: PLAN_TAGLINES["scale-tzs"],
   },
@@ -237,12 +215,15 @@ export function selectCurrencyPlans(plans: BillingPlanSpec[], currency: string):
   return tzsPlans.length > 0 ? tzsPlans : plans
 }
 
-export function planHasModule(plan: BillingPlanSpec, key: BillingModuleSpec["key"]): boolean {
-  if (key === "gms") return true
-  if (key === "marketplace") return plan.includeMarketplace
-  if (key === "insurance") return plan.includeInsurance
-  if (key === "finance") return plan.includeFinance
-  return false
+/** Every Gulax area comes with the app; which ones a workspace uses is its own setting, not its plan. */
+export function planHasGulax(plan: BillingPlanSpec): boolean {
+  return plan.gulaxFeatures.includes("gulax")
+}
+
+const GULAX_EXTRAS: Record<string, string> = { "gulax.anga": "Aircraft workspace" }
+/** Named extras the plan adds to Gulax. Only ones the API really locks: warranty claims are open on every Gulax plan. */
+export function planGulaxExtras(plan: BillingPlanSpec): string[] {
+  return planHasGulax(plan) ? Object.keys(GULAX_EXTRAS).filter(k => plan.gulaxFeatures.includes(k)).map(k => GULAX_EXTRAS[k]) : []
 }
 
 export function normalizePlanSlug(raw: string | null | undefined): string {

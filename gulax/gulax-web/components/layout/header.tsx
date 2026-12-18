@@ -53,7 +53,35 @@ function useDockedActionsCentred(bannerRef: RefObject<HTMLElement | null>) {
       const head = main.querySelector<HTMLElement>(".jc-page-head, .g-page-header")
       if (!head) return
       if (head !== watched) { if (watched) resize.unobserve(watched); resize.observe(head); watched = head }
-      if (!docked.matches) { head.style.removeProperty("--vx-dock-dy"); return }
+      if (!docked.matches) {
+        for (const v of ["--vx-dock-dy", "--vx-dock-pad", "--vx-dock-lpad"]) head.style.removeProperty(v)
+        banner.querySelector<HTMLElement>(".vx-banner-crumbs")?.style.removeProperty("max-width")
+        return
+      }
+      // Keep the page's own buttons clear of whatever the banner shows on the right (industry, search).
+      const own = banner.querySelector<HTMLElement>(".vx-page-banner-actions")
+      const pad = own ? Math.ceil(banner.getBoundingClientRect().right - own.getBoundingClientRect().left) : 0
+      if (head.style.getPropertyValue("--vx-dock-pad") !== `${pad}px`) head.style.setProperty("--vx-dock-pad", `${pad}px`)
+      // ...and clear of the title on the left, so a wide row shrinks instead of covering it.
+      const words = [...banner.querySelectorAll<HTMLElement>(".vx-banner-title-row > *")].map(el => el.getBoundingClientRect().right)
+      const lpad = words.length ? Math.max(0, Math.ceil(Math.max(...words) - head.getBoundingClientRect().left + 16)) : 0
+      if (head.style.getPropertyValue("--vx-dock-lpad") !== `${lpad}px`) head.style.setProperty("--vx-dock-lpad", `${lpad}px`)
+      // A search field that would be squeezed below a usable width folds to an icon and opens while typing.
+      const row = head.querySelector<HTMLElement>(".jc-page-actions, .g-page-actions")
+      const fields = row ? [...row.children].filter(el => el.tagName === "FORM" && el.querySelector("input")) : []
+      if (row && fields.length) {
+        const others = [...row.children].filter(el => !fields.includes(el)).reduce((sum, el) => sum + el.getBoundingClientRect().width, 0)
+        const css = getComputedStyle(head)
+        const room = head.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 10 * (row.children.length - 1)
+        head.toggleAttribute("data-tight", room - others < 170 * fields.length)
+      } else head.removeAttribute("data-tight")
+      // The crumbs end before the first docked control; the middle one shortens with an ellipsis.
+      const crumbs = banner.querySelector<HTMLElement>(".vx-banner-crumbs")
+      const firstLeft = Math.min(...[...head.querySelectorAll<HTMLElement>("a, button, input")].map(el => el.getBoundingClientRect()).filter(q => q.width > 0).map(q => q.left))
+      if (crumbs) {
+        const max = Number.isFinite(firstLeft) ? `${Math.max(80, Math.floor(firstLeft - crumbs.getBoundingClientRect().left - 14))}px` : ""
+        if (crumbs.style.maxWidth !== max) crumbs.style.maxWidth = max
+      }
       // Every visible docked control (back links sit outside the actions row).
       const rects = [...head.querySelectorAll<HTMLElement>("a, button, .g-badge")]
         .map(el => el.getBoundingClientRect())
@@ -69,6 +97,9 @@ function useDockedActionsCentred(bannerRef: RefObject<HTMLElement | null>) {
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure) }
     const resize = new ResizeObserver(schedule)
     resize.observe(banner)
+    // The industry button changes width with its label.
+    const own = banner.querySelector(".vx-page-banner-actions")
+    if (own) resize.observe(own)
     // Client pages often render their header row after this banner mounts.
     const mutations = new MutationObserver(schedule)
     mutations.observe(main, { childList: true, subtree: true })

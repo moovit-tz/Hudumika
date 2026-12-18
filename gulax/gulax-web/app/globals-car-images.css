@@ -44,8 +44,6 @@
   width: 64px;
   height: 64px;
   object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: .75;
 }
 .v-card-logo-init {
   width: 60px;
@@ -127,7 +125,8 @@
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: #0d0d24;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 23, 42, 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -137,10 +136,8 @@
   width: 24px;
   height: 24px;
   object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: .8;
 }
-.jc-vehicle-logo-init { color: white; font-size: 13px; font-weight: 700; }
+.jc-vehicle-logo-init { color: #1e293b; font-size: 13px; font-weight: 700; }
 .jc-plate     { font-family: monospace; font-weight: 700; font-size: 13px; color: var(--g-brand-text); }
 .jc-makemodel { font-size: 11px; color: var(--g-text-muted); margin-top: 1px; }
 .jc-customer  { font-size: 13px; color: var(--g-text-muted); }
@@ -2098,14 +2095,19 @@ body:has(.svc-home) .g-layout  { margin-left: 0; }
   color: rgba(255,255,255,0.25);
 }
 .njw-car-hero-fallback-logo {
-  height: 80px; width: auto; filter: brightness(0) invert(1); opacity: 0.2;
+  height: 64px; width: auto; object-fit: contain;
 }
 .njw-car-hero-bar {
-  background: #0f172a; padding: 18px 22px;
-  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: #0f172a; padding: 14px 18px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.njw-car-hero-brand-wrap {
+  width: 42px; height: 34px; border-radius: 9px;
+  background: rgba(255,255,255,0.95); padding: 4px;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 .njw-car-hero-brand {
-  height: 32px; width: auto; filter: brightness(0) invert(1); opacity: 0.85; flex-shrink: 0;
+  width: 100%; height: 100%; object-fit: contain;
 }
 .njw-car-hero-info { flex: 1; min-width: 0; }
 .njw-car-hero-name {

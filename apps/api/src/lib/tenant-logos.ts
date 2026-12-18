@@ -78,7 +78,7 @@ export async function readTenantLogo(tenantId: string, slot: LogoSlot): Promise<
       .where('tenant_id', '=', tenantId)
       .executeTakeFirst();
     const raw = ts?.settings ? (typeof ts.settings === 'string' ? JSON.parse(ts.settings) : ts.settings) : null;
-    const val = raw?.branding?.favicon ?? raw?.company?.favicon;
+    const val = raw?.branding?.favicon ?? raw?.company?.faviconUrl ?? raw?.company?.favicon;
     const m = typeof val === 'string' ? val.match(DATA_URI) : null;
     if (m) {
       const data = Buffer.from(m[2], 'base64');

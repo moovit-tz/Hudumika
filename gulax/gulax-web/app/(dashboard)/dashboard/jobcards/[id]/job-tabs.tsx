@@ -7,9 +7,12 @@
  */
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Car, Check, CircleDashed, ClipboardCheck, MessageSquarePlus, Paperclip, ShieldCheck, Trash2, Truck, Wrench } from "lucide-react"
+import { Check, CircleDashed, ClipboardCheck, MessageSquarePlus, Paperclip, ShieldCheck, Trash2, Truck, Wrench } from "lucide-react"
 import { STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-status"
-import { CHECK_NAMES, evidenceFor, parseInspection, type Workflow } from "@/lib/job-workflow"
+import { checkName, evidenceFor, parseInspection, type Workflow } from "@/lib/job-workflow"
+import { qualityChecks } from "@/lib/industry-work"
+import { inspectionResults } from "@/lib/inspection-sheets"
+import { UnitArt, UnitIcon } from "@/components/industry/unit-art"
 import { evidenceUrl, type JobWorkflow } from "./use-job-workflow"
 import { ProofButton, ProofModal, ProofThumbs } from "./job-proof"
 
@@ -45,38 +48,11 @@ export function PartsStatus({ wf }: { wf: Workflow }) {
     : <span className="jtb-chip is-warn"><Truck size={13} /> Waiting for ordered parts</span>
 }
 
-const QC: [string, string][] = [
-  ["test", "Road / function test"], ["leaks", "No leaks, warning lights or loose fittings"],
-  ["levels", "Fasteners torqued, fluids topped up"], ["clean", "Cleaned, old parts bagged"],
-]
-
-/** Parse saved Multi-Point Inspection counters from finance_job_cards.inspection JSON. */
-export function summarizeMpi(inspectionRaw: string | null | undefined) {
-  const { base } = parseInspection(inspectionRaw)
-  let ok = 0, attention = 0, critical = 0
-  for (const sec of ["interior", "underhood", "underVehicle"] as const) {
-    const rec = base[sec]
-    if (!rec || typeof rec !== "object") continue
-    for (const val of Object.values(rec as Record<string, unknown>)) {
-      if (val === "ok") ok += 1
-      else if (val === "attention") attention += 1
-      else if (val === "critical") critical += 1
-    }
-  }
-  for (const kind of ["tires", "brakes"] as const) {
-    const rec = base[kind]
-    if (!rec || typeof rec !== "object") continue
-    for (const item of Object.values(rec as Record<string, { status?: unknown }>)) {
-      if (item?.status === "ok") ok += 1
-      else if (item?.status === "attention") attention += 1
-      else if (item?.status === "critical") critical += 1
-    }
-  }
-  return { ok, attention, critical, total: ok + attention + critical }
-}
+/** What the inspection sheet found: counts, worst findings first, and readings. */
+export const summarizeMpi = (inspectionRaw: string | null | undefined) => inspectionResults(parseInspection(inspectionRaw).base)
 
 /** Body damage diagram: detects blank transparent canvas PNGs so clean vehicles show a crisp outline instead of an empty grey slab. */
-export function BodyDamagePanel({ scratchMap, editHref }: { scratchMap: string | null; editHref?: string }) {
+export function BodyDamagePanel({ scratchMap, editHref, industry }: { scratchMap: string | null; editHref?: string; industry: string }) {
   const [status, setStatus] = useState<"checking" | "ink" | "empty">(scratchMap ? "checking" : "empty")
 
   useEffect(() => {
@@ -110,7 +86,7 @@ export function BodyDamagePanel({ scratchMap, editHref }: { scratchMap: string |
   return (
     <div className="jcx-panel is-map">
       <div className="jcx-panel-head">
-        <span><Car size={14} /> Dents &amp; scratches</span>
+        <span><UnitIcon industry={industry} size={14} /> Dents &amp; scratches</span>
         <span className="jcx-legend">
           <span><i className="is-dent" aria-hidden="true" /> dent</span>
           <span><i className="is-scratch" aria-hidden="true" /> scratch</span>
@@ -124,6 +100,7 @@ export function BodyDamagePanel({ scratchMap, editHref }: { scratchMap: string |
         </div>
       ) : (
         <div className="jtb-map-stage is-empty">
+          {industry !== "cars" ? <UnitArt industry={industry} large /> :
           <svg viewBox="0 0 180 260" className="jtb-map-svg" role="img" aria-label="Clean vehicle body outline">
             <text x="90" y="16" textAnchor="middle" className="jtb-map-dir">FRONT</text>
             <rect x="20" y="54" width="14" height="36" rx="4" className="jtb-map-wheel" />
@@ -136,13 +113,13 @@ export function BodyDamagePanel({ scratchMap, editHref }: { scratchMap: string |
             <rect x="50" y="178" width="80" height="32" rx="8" className="jtb-map-glass" />
             <line x1="90" y1="74" x2="90" y2="184" className="jtb-map-spine" />
             <text x="90" y="250" textAnchor="middle" className="jtb-map-dir">REAR</text>
-          </svg>
+          </svg>}
         </div>
       )}
 
       <div className="jtb-map-foot">
         <span className="g-td-muted">
-          {scratchMap && status === "ink" ? "Check-in damage diagram" : "Clean body — no marks recorded"}
+          {scratchMap && status === "ink" ? "Check-in damage diagram" : "No damage marked"}
         </span>
         {editHref && (
           <Link href={editHref} className="jtb-map-link">
@@ -155,12 +132,15 @@ export function BodyDamagePanel({ scratchMap, editHref }: { scratchMap: string |
 }
 
 /** Inspection tab: the quality check (and check-in proof) beside the check-in inspection. */
-export function QualityPanel({ jobId, wf, flow, canEdit = false }: {
-  jobId: string; wf: Workflow; flow?: JobWorkflow; canEdit?: boolean
+export function QualityPanel({ jobId, wf, flow, industry, graded, canEdit = false }: {
+  jobId: string; wf: Workflow; industry: string; /** Points graded on the inspection sheet. */ graded: number; flow?: JobWorkflow; canEdit?: boolean
 }) {
   const [proofOpen, setProofOpen] = useState(false)
   const qc = wf.checks?.quality_check ?? {}
-  const done = QC.filter(([k]) => qc[k]).length
+  // The same checks as the step; optional ones only once ticked.
+  const QC = qualityChecks(industry, wf.kind).filter(c => !c.optional || qc[c.id])
+  const passed = (id: string) => Boolean(qc[id]) || (id === "findings" && graded > 0)
+  const done = QC.filter(c => passed(c.id)).length
   const pct = Math.round((done / QC.length) * 100)
   const proof = (wf.evidence ?? []).filter(e => e.stage === "quality_check" || e.stage === "received")
   return (
@@ -175,13 +155,13 @@ export function QualityPanel({ jobId, wf, flow, canEdit = false }: {
       </div>
 
       <ul className="jtb-qc">
-        {QC.map(([k, label]) => (
-          <li key={k} className={qc[k] ? "is-ok" : ""}>
+        {QC.map(({ id: k, label }) => (
+          <li key={k} className={passed(k) ? "is-ok" : ""}>
             <span className="jtb-qc-ic" aria-hidden="true">
-              {qc[k] ? <Check size={12} /> : <CircleDashed size={12} />}
+              {passed(k) ? <Check size={12} /> : <CircleDashed size={12} />}
             </span>
             <span className="jtb-qc-lbl">{label}</span>
-            {qc[k] ? <small>{when(qc[k])}</small> : <small className="is-pend">Pending</small>}
+            {qc[k] ? <small>{when(qc[k])}</small> : !passed(k) && <small className="is-pend">Pending</small>}
           </li>
         ))}
       </ul>
@@ -212,13 +192,14 @@ export function QualityPanel({ jobId, wf, flow, canEdit = false }: {
 type Event = { at: string; stage: string; kind: "tick" | "note" | "proof"; text: string; id?: string }
 
 /** Notes tab: step notes and everything ticked or attached, newest first. */
-export function ActivityTimeline({ jobId, flow, stage, canEdit, lineNames }: {
+export function ActivityTimeline({ jobId, flow, stage, canEdit, lineNames, industry }: {
+  industry: string
   jobId: string; flow: JobWorkflow; stage: HudumikaStage; canEdit: boolean; lineNames: Record<string, string>
 }) {
   const [text, setText] = useState("")
   const [proofOpen, setProofOpen] = useState(false)
   const wf = flow.wf
-  const label = (st: string, id: string) => id.startsWith("line:") ? `Done: ${lineNames[id.slice(5)] ?? "work line"}` : CHECK_NAMES[`${st}.${id}`] ?? id
+  const label = (st: string, id: string) => id.startsWith("line:") ? `Done: ${lineNames[id.slice(5)] ?? "work line"}` : checkName(st, id, industry)
   const events: Event[] = [
     ...Object.entries(wf.checks ?? {}).flatMap(([st, ids]) => Object.entries(ids).map(([id, at]) => ({ at, stage: st, kind: "tick" as const, text: label(st, id) }))),
     ...(wf.notes ?? []).map(n => ({ at: n.at, stage: n.stage, kind: "note" as const, text: n.text, id: n.id })),

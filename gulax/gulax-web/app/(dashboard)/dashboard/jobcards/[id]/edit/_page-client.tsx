@@ -22,6 +22,9 @@ import { NEXT_STAGES, STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-sta
 import { NumberInput } from "@/components/ui/number-input"
 import { UnitIcon } from "@/components/industry/unit-art"
 import { checkinItems, hasFuelGauge, isRoadVehicle, unitMeter, unitWords } from "@/lib/units"
+import { drawUnitOutline } from "@/lib/damage-diagram"
+import { inspectionResults, inspectionSheet, readAnswers } from "@/lib/inspection-sheets"
+import { InspectionSheetForm } from "./inspection-sheet"
 import "./edit-jobcard.css"
 
 type JobCard = {
@@ -139,13 +142,13 @@ function ModalShell({
   )
 }
 
-function StatusToggle({ value, onChange }: { value: InspectionStatus; onChange: (v: InspectionStatus) => void }) {
+function StatusToggle({ value, onChange, label }: { value: InspectionStatus; onChange: (v: InspectionStatus) => void; label?: string }) {
   const cycle: InspectionStatus[] = [null, "ok", "attention", "critical"]
   function next() { onChange(cycle[(cycle.indexOf(value) + 1) % cycle.length]) }
-  if (value === null) return <button type="button" className="mpi-toggle mpi-toggle-none" onClick={next}>—</button>
-  if (value === "ok") return <button type="button" className="mpi-toggle mpi-toggle-ok" onClick={next}>OK</button>
-  if (value === "attention") return <button type="button" className="mpi-toggle mpi-toggle-attn" onClick={next}>!</button>
-  return <button type="button" className="mpi-toggle mpi-toggle-critical" onClick={next}>!!</button>
+  if (value === null) return <button type="button" aria-label={label && `${label}: not checked`} className="mpi-toggle mpi-toggle-none" onClick={next}>—</button>
+  if (value === "ok") return <button type="button" aria-label={label && `${label}: OK`} className="mpi-toggle mpi-toggle-ok" onClick={next}>OK</button>
+  if (value === "attention") return <button type="button" aria-label={label && `${label}: needs attention`} className="mpi-toggle mpi-toggle-attn" onClick={next}>!</button>
+  return <button type="button" aria-label={label && `${label}: critical`} className="mpi-toggle mpi-toggle-critical" onClick={next}>!!</button>
 }
 
 function InspectionModal({
@@ -282,11 +285,13 @@ function InspectionModal({
 }
 
 function DamageMapModal({
+  industry,
   scratchMap,
   pins,
   onSaveMap,
   onClose,
 }: {
+  industry: string
   scratchMap: string | null
   pins: DamagePin[]
   onSaveMap: (nextMap: string | null, nextPins: DamagePin[], nextPhotoLoaded: boolean) => void
@@ -305,27 +310,8 @@ function DamageMapModal({
     if (!cv) return
     const ctx = cv.getContext("2d")
     if (!ctx) return
-    const W = cv.width, H = cv.height
-    ctx.clearRect(0, 0, W, H)
-    ctx.fillStyle = "#f9fafb"
-    ctx.fillRect(0, 0, W, H)
-    const cx = W / 2, cy = H / 2
-    ctx.beginPath(); ctx.roundRect(cx - 56, cy - 110, 112, 220, 18)
-    ctx.fillStyle = "#e5e7eb"; ctx.fill()
-    ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2; ctx.stroke()
-    ctx.beginPath(); ctx.roundRect(cx - 40, cy - 58, 80, 116, 8)
-    ctx.fillStyle = "#d1d5db"; ctx.fill(); ctx.stroke()
-    ctx.fillStyle = "#bfdbfe"; ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 1.5
-    ctx.beginPath(); ctx.roundRect(cx - 34, cy - 92, 68, 32, 5); ctx.fill(); ctx.stroke()
-    ctx.beginPath(); ctx.roundRect(cx - 34, cy + 58, 68, 32, 5); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = "#374151"
-    ;[[cx - 72, cy - 82], [cx + 56, cy - 82], [cx - 72, cy + 52], [cx + 56, cy + 52]].forEach(([x, y]) => {
-      ctx.beginPath(); ctx.roundRect(x as number, y as number, 16, 30, 3); ctx.fill()
-    })
-    ctx.fillStyle = "#6b7280"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"
-    ctx.fillText("FRONT", cx, cy - 122); ctx.fillText("REAR", cx, cy + 136)
-    ctx.fillText("Tap diagram to mark damage", cx, H - 10)
-  }, [])
+    drawUnitOutline(ctx, cv.width, cv.height, industry, "Tap diagram to mark damage")
+  }, [industry])
 
   const redrawCanvas = useCallback((pinsToShow: DamagePin[]) => {
     const cv = canvasRef.current
@@ -359,7 +345,7 @@ function DamageMapModal({
       img.onload = () => {
         const cv = canvasRef.current
         if (!cv) return
-        // Check if saved PNG actually contains non-transparent ink; if blank, render car diagram instead.
+        // Check if saved PNG actually contains non-transparent ink; if blank, render the diagram instead.
         const probe = document.createElement("canvas")
         probe.width = Math.min(80, img.width || 80)
         probe.height = Math.min(80, img.height || 80)
@@ -541,6 +527,8 @@ export default function EditJobCardPage() {
   const [fuelLevel, setFuelLevel] = useState(50)
   const [checkin, setCheckin] = useState<Record<string, boolean>>({})
   const [inspection, setInspection] = useState<MultiPointInspection>(defaultInspection())
+  /** Everything saved in the inspection JSON; industries other than cars edit it through their sheet. */
+  const [inspectionRaw, setInspectionRaw] = useState<Record<string, unknown>>({})
   const [scratchMap, setScratchMap] = useState<string | null>(null)
   const [pins, setPins] = useState<DamagePin[]>([])
   const [photoLoaded, setPhotoLoaded] = useState(false)
@@ -575,7 +563,7 @@ export default function EditJobCardPage() {
         setScratchMap(j.scratchMap ?? null)
         setPhotoLoaded(Boolean(j.scratchMap))
         try { setCheckin(Object.fromEntries(Object.entries(JSON.parse(j.checkinItems ?? "{}") as Record<string, boolean>).map(([k, on]) => [k.toUpperCase(), on]))) } catch { /* ignore */ }
-        try { if (j.inspection) setInspection({ ...defaultInspection(), ...JSON.parse(j.inspection) }) } catch { /* ignore */ }
+        try { if (j.inspection) { const saved = JSON.parse(j.inspection); setInspectionRaw(saved); setInspection({ ...defaultInspection(), ...saved }) } } catch { /* ignore */ }
         setLoading(false)
       })
       .catch(() => { if (live) { setError("Failed to load job card"); setLoading(false) } })
@@ -584,29 +572,10 @@ export default function EditJobCardPage() {
 
   const industry = vehicle?.industry ?? "cars", words = unitWords(industry), road = isRoadVehicle(industry), meter = unitMeter(industry, vehicle?.meterType)
   const CHECKIN_ITEMS = checkinItems(industry)
+  const sheet = inspectionSheet(industry), answers = readAnswers(inspectionRaw)
   const checkedList = CHECKIN_ITEMS.filter(k => checkin[k])
 
-  const mpiCounts = useMemo(() => {
-    let ok = 0, attn = 0, crit = 0
-    for (const sec of ["interior", "underhood", "underVehicle"] as const) {
-      for (const v of Object.values(inspection[sec])) {
-        if (v === "ok") ok += 1
-        else if (v === "attention") attn += 1
-        else if (v === "critical") crit += 1
-      }
-    }
-    for (const w of WHEELS) {
-      const ts = inspection.tires[w].status
-      const bs = inspection.brakes[w].status
-      if (ts === "ok") ok += 1
-      else if (ts === "attention") attn += 1
-      else if (ts === "critical") crit += 1
-      if (bs === "ok") ok += 1
-      else if (bs === "attention") attn += 1
-      else if (bs === "critical") crit += 1
-    }
-    return { ok, attn, crit }
-  }, [inspection])
+  const results = useMemo(() => inspectionResults(sheet ? inspectionRaw : inspection), [sheet, inspectionRaw, inspection])
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
@@ -626,7 +595,9 @@ export default function EditJobCardPage() {
         nextServiceKm: nextServiceKm ? Number(nextServiceKm) : null,
         ...(hasFuelGauge(industry) ? { fuelLevel } : {}),
         checkinItems: JSON.stringify(checkin),
-        ...(road ? { inspection: JSON.stringify(inspection) } : {}),
+        // The steps (ticks, notes, proof) live in the same JSON and may have moved on since this page
+        // opened, so they are left for the server to keep.
+        inspection: JSON.stringify({ ...(sheet ? inspectionRaw : inspection), workflow: undefined }),
         scratchMap,
       }),
     })
@@ -833,22 +804,22 @@ export default function EditJobCardPage() {
                   </button>
                 </div>
 
-                {/* 2. Multi-Point Inspection: under-hood, tyres and brakes, so road vehicles only */}
-                {road && <div className="jec-tool-tile">
+                {/* 2. Inspection sheet of this industry */}
+                <div className="jec-tool-tile">
                   <div className="jec-tool-main">
                     <div className="jec-tool-head">
-                      <span className="jec-tool-title"><ClipboardCheck size={15} /> Multi-Point Inspection</span>
+                      <span className="jec-tool-title"><ClipboardCheck size={15} /> {words.One} inspection</span>
                     </div>
                     <div className="jec-tool-chips">
-                      <span className="g-badge g-badge-green">{mpiCounts.ok} OK</span>
-                      <span className="g-badge g-badge-amber">{mpiCounts.attn} Attention</span>
-                      <span className="g-badge g-badge-red">{mpiCounts.crit} Critical</span>
+                      <span className="g-badge g-badge-green">{results.ok} OK</span>
+                      <span className="g-badge g-badge-amber">{results.attention} Attention</span>
+                      <span className="g-badge g-badge-red">{results.critical} Critical</span>
                     </div>
                   </div>
                   <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setPopup("inspection")}>
                     Inspect
                   </button>
-                </div>}
+                </div>
 
                 {/* 3. Damage Map */}
                 <div className="jec-tool-tile">
@@ -933,7 +904,15 @@ export default function EditJobCardPage() {
         </ModalShell>
       )}
 
-      {popup === "inspection" && (
+      {popup === "inspection" && sheet && (
+        <ModalShell title={`${words.One} inspection`} wide onClose={() => setPopup(null)}
+          footer={<button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={() => setPopup(null)}>Done</button>}>
+          <InspectionSheetForm sheet={sheet} value={answers} onChange={v => setInspectionRaw(prev => ({ ...prev, ...v }))}
+            toggle={(v, set, label) => <StatusToggle value={v} onChange={set} label={label} />} />
+        </ModalShell>
+      )}
+
+      {popup === "inspection" && !sheet && (
         <InspectionModal
           value={inspection}
           onChange={setInspection}
@@ -943,6 +922,7 @@ export default function EditJobCardPage() {
 
       {popup === "damage" && (
         <DamageMapModal
+          industry={industry}
           scratchMap={scratchMap}
           pins={pins}
           onSaveMap={(nextMap, nextPins, nextPhotoLoaded) => {

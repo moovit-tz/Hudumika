@@ -1,6 +1,5 @@
 import { listInvoices, INVOICE_BADGE, OPEN_INVOICE_STATUSES } from "@/lib/data/invoices"
 import { getWorkspace } from "@/lib/data/workspace"
-import { activeIndustry } from "@/lib/data/industry"
 import { Header } from "@/components/layout/header"
 import { formatDate, formatCurrency } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
@@ -15,7 +14,7 @@ export const metadata = buildPageMetadata({
 
 export default async function InvoicesPage() {
   // A garage's invoices come from job cards and hire, a shop's from its sales. Payments recorded in FinOps count.
-  const industry = await activeIndustry()
+  const industry = undefined /* Not filtered by the industry selector: this list covers the whole business. */
   const [currency, rows, ws] = await Promise.all([getCurrency(), listInvoices({ industry }), getWorkspace()])
   const garage = ws.business.type === "garage"
   const received = rows.filter(i => i.status !== "Void").reduce((s, i) => s + i.received, 0)

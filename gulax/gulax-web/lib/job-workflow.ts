@@ -9,9 +9,13 @@
  *   evidence        proof files: photos, videos and OBD/diagnostic reports, each tied to a stage
  *                   and, when relevant, to a check or a work line ("line:<id>")
  *   proof_required  work lines that can't be ticked done until proof is attached
+ *   kind, place     what sort of job it is and where it is done; with the unit's industry they
+ *                   decide the checks in every stage (lib/industry-work.ts)
  *
  * Client-safe. The server side (read latest → apply one op → write) is lib/job-workflow-server.ts.
  */
+
+import { industryWork, workCheckLabel, type WorkPlace } from "./industry-work"
 
 export type EvidenceKind = "photo" | "video" | "document"
 
@@ -32,6 +36,9 @@ export type Evidence = {
 export type StepNote = { id: string; stage: string; text: string; at: string }
 
 export type Workflow = {
+  /** A WorkKind key of the unit's industry. Missing on older jobs, which follow "repair". */
+  kind?: string
+  place?: WorkPlace
   checks?: Record<string, Record<string, string>>
   parts_on_order?: boolean
   notes?: StepNote[]
@@ -40,6 +47,7 @@ export type Workflow = {
 }
 
 export type WorkflowOp =
+  | { op: "work"; kind: string; place: WorkPlace }
   | { op: "check"; stage: string; id: string; done: boolean }
   | { op: "parts_on_order"; value: boolean }
   | { op: "note"; stage: string; text: string }
@@ -61,6 +69,8 @@ export function parseInspection(raw: unknown): { base: Record<string, unknown>; 
 export function applyOp(wf: Workflow, op: WorkflowOp, now = new Date()): Workflow {
   const at = now.toISOString()
   switch (op.op) {
+    case "work":
+      return { ...wf, kind: op.kind, place: op.place }
     case "check": {
       const stage = { ...(wf.checks?.[op.stage] ?? {}) }
       if (op.done) stage[op.id] = stage[op.id] ?? at
@@ -101,15 +111,21 @@ export function kindOfMime(mime: string): EvidenceKind | null {
   return null
 }
 
-/** Readable names for ticks in the timeline and the report. */
-export const CHECK_NAMES: Record<string, string> = {
+const CHECK_NAMES: Record<string, string> = {
   "received.handover": "Handover details logged",
   "diagnosing.approved": "Customer approved the work",
   "awaiting_parts.arrived": "Ordered parts arrived",
   "quality_check.test": "Road / function test passed",
   "quality_check.leaks": "No leaks, warning lights or loose fittings",
-  "quality_check.levels": "Fasteners torqued, fluids topped up",
   "quality_check.clean": "Cleaned, old parts bagged",
+  "quality_check.levels": "Fasteners torqued, fluids topped up",
   "ready.notified": "Customer told it's ready",
   "ready.handed": "Handed over to the customer",
 }
+
+/** Readable name of a tick for the timeline and the report, in the unit's industry's words. */
+export const checkName = (stage: string, id: string, industry?: string | null): string =>
+  workCheckLabel(stage, id, industry) ?? CHECK_NAMES[`${stage}.${id}`] ?? id
+
+/** Is this a kind of work the industry does? */
+export const isWorkKind = (industry: string | null | undefined, kind: string) => industryWork(industry).kinds.some(k => k.key === kind)

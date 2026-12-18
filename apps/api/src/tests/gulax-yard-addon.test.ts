@@ -153,5 +153,5 @@ it('prices: first currency it is priced in, else US dollars; shillings have no c
   expect(addonPriceFor({ ...local, local_prices: {} }, 'TZS')).toEqual({ monthly: 5.5, annual: 46.2, currency: 'USD' });
   expect(addonPriceFor(local, ['TZS', 'USD']).currency).toBe('TZS');
   expect(addonPriceFor(local, ['KES', 'USD']).currency).toBe('USD');
-  expect(Number.isInteger(addonChargeToday({ monthly: 10000, currency: 'TZS' }, new Date('2026-12-15T10:00:00Z')))).toBe(true);
+  expect(Number.isInteger(addonChargeToday({ monthly: 10000, annual: 0, currency: 'TZS' }, new Date('2026-12-15T10:00:00Z')))).toBe(true);
 });

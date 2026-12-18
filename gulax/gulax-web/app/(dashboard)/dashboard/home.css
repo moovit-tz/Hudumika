@@ -38,6 +38,6 @@ html .svc-home.hm:not(#\#) { flex: 1 1 auto; min-height: 0 !important; height: a
   html .hm-areas > .hm-card:not(#\#) { grid-column: 1; flex-direction: row; align-items: center; padding: 8px 14px; }
   .hm-card p { display: none; }
   .hm-card h2 { flex: 1; font-size: 15px; }
-  .hm-card img { flex: 0 0 84px; height: 100%; }
+  .hm-card img { flex: 0 0 clamp(84px, 30vw, 124px); min-width: 0; height: 100%; object-position: right center; }
 }
 @media (max-height: 700px) { .hm-card p { -webkit-line-clamp: 2; } .hm-kpi small { display: none; } }

@@ -588,6 +588,13 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       notes: z.string().optional(),
       fuel_type: z.string().max(40).optional(),
       engine_size: z.string().max(40).optional(),
+      model_code: z.string().max(60).optional(),
+      body_type: z.string().max(40).optional(),
+      transmission: z.string().max(40).optional(),
+      steering: z.string().max(20).optional(),
+      drive_type: z.string().max(20).optional(),
+      manufacture_month: z.number().int().min(1).max(12).optional(),
+      origin_country: z.string().max(60).optional(),
       industry_key: industryParam.optional(),
     });
     const body = schema.parse(request.body);
@@ -602,7 +609,12 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
           registration: body.registration,
           make: body.make ?? null, model: body.model ?? null, year: body.year ?? null,
           vin: body.vin ?? null, mileage: body.mileage ?? null, color: body.color ?? null, notes: body.notes ?? null,
-          fuel_type: body.fuel_type ?? null, engine_size: body.engine_size ?? null, industry_key: body.industry_key ?? 'cars',
+          fuel_type: body.fuel_type ?? null, engine_size: body.engine_size ?? null,
+          model_code: body.model_code ?? null, body_type: body.body_type ?? null,
+          transmission: body.transmission ?? null, steering: body.steering ?? null,
+          drive_type: body.drive_type ?? null, manufacture_month: body.manufacture_month ?? null,
+          origin_country: body.origin_country ?? null,
+          industry_key: body.industry_key ?? 'cars',
         })
         .returningAll()
         .execute();
@@ -625,6 +637,13 @@ export async function gulaxCrudRoutes(fastify: FastifyInstance) {
       notes: z.string().nullable().optional(),
       fuel_type: z.string().max(40).nullable().optional(),
       engine_size: z.string().max(40).nullable().optional(),
+      model_code: z.string().max(60).nullable().optional(),
+      body_type: z.string().max(40).nullable().optional(),
+      transmission: z.string().max(40).nullable().optional(),
+      steering: z.string().max(20).nullable().optional(),
+      drive_type: z.string().max(20).nullable().optional(),
+      manufacture_month: z.number().int().min(1).max(12).nullable().optional(),
+      origin_country: z.string().max(60).nullable().optional(),
       industry_key: industryParam.optional(),
     });
     const body = schema.parse(request.body);

@@ -4,7 +4,6 @@ import { Package, Plus, AlertTriangle } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { getCurrency } from "@/lib/get-currency"
 import { listParts } from "@/lib/data/parts"
-import { activeIndustry } from "@/lib/data/industry"
 import { buildPageMetadata } from "@/lib/seo"
 
 export const metadata = buildPageMetadata({
@@ -18,7 +17,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
   const currency = await getCurrency()
   let rows: Awaited<ReturnType<typeof listParts>> = []
   let loadError: string | null = null
-  try { rows = await listParts({ search: q, lowStock: low === "1", industry: await activeIndustry() }) } catch (e) { loadError = e instanceof Error ? e.message : "Couldn't load parts" }
+  try { rows = await listParts({ search: q, lowStock: low === "1", industry: undefined }) } catch (e) { loadError = e instanceof Error ? e.message : "Couldn't load parts" }
   const lowStock = rows.filter(p => p.trackInventory && p.minStock > 0 && p.quantity <= p.minStock)
 
   return (
@@ -33,7 +32,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
             </div>
             <div className="jc-page-actions">
               <form action="/dashboard/parts" style={{ display: "flex", gap: 10 }}>
-                <input className="g-input" name="q" defaultValue={q ?? ""} placeholder="Search name, part number, brand" aria-label="Search parts" style={{ minWidth: 240 }} />
+                <input className="g-input" name="q" defaultValue={q ?? ""} placeholder="Search name, part number, brand" aria-label="Search parts" style={{ minWidth: 0, width: "clamp(140px, 18vw, 260px)" }} />
               </form>
               <Link href={low === "1" ? "/dashboard/parts" : "/dashboard/parts?low=1"} className="g-btn g-btn-outline">{low === "1" ? "All parts" : "Low stock only"}</Link>
               <Link href="/dashboard/parts/new" className="g-btn g-btn-primary"><Plus size={15} /> Add part</Link>

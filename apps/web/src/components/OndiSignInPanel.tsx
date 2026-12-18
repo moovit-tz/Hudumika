@@ -10,6 +10,9 @@ import { GoogleSignInButton } from './GoogleSignInButton.js';
 import { AppleSignInButton } from './AppleSignInButton.js';
 import { Tip } from './ui/tooltip.js';
 import type { FederatedSignupTicket } from '@hudumika/types';
+import { noteSignInMethod, type KnownAccount } from '../lib/knownAccounts.js';
+import { CompanyAvatar } from './PersonAvatar.js';
+import type { WorkspaceChoice } from '../hooks/useAuth.js';
 
 const METHOD_META: Record<'phone' | 'totp' | 'passkey' | 'magic-link' | 'company-sso', { icon: 'phone' | 'shield' | 'fingerprint' | 'mail' | 'building'; label: string }> = {
   'phone':       { icon: 'phone',       label: 'Sign in with a phone code' },
@@ -80,6 +83,8 @@ interface OndiSignInPanelProps {
    *  genuinely new. The host (StepAccount) carries this into company-
    *  details collection instead of a password field. */
   onSignupTicket?: (ticket: FederatedSignupTicket) => void;
+  /** login intent only: an account picked on "Choose an account". Opens the way it last signed in. */
+  account?: KnownAccount | null;
 }
 
 /**
@@ -100,7 +105,7 @@ interface OndiSignInPanelProps {
  * hosting it. SIGNUP intent never creates a session itself — see
  * onSignupTicket above.
  */
-export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailAction }: OndiSignInPanelProps) {
+export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailAction, account = null }: OndiSignInPanelProps) {
   const { t } = useLocale();
   const { login, requestOtpLogin, verifyOtpLogin, requestMagicLink, requestPasskeyLoginOptions, verifyPasskeyLogin, loginWithGoogle, loginWithMicrosoft, loginWithApple } = useAuth();
   const navigate = useNavigate();
@@ -215,13 +220,21 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
   // checked. An account with no 2FA enabled at all just signs straight in
   // after step 1, same as the plain password form.
   const [totpStep, setTotpStep] = useState<'credentials' | 'code'>('credentials');
+  const chosenEmail = !!account && account.method === 'password' && email === account.email;
 
-  const submitTotpCredentials = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    if (!email.trim() || !totpPassword) { setError('Enter your email and password.'); return; }
+  /** "Which workspace?": the sign-in proved who it is, and the email opens several workspaces. */
+  const [workspacePick, setWorkspacePick] = useState<{ workspaces: WorkspaceChoice[]; go: (tenantId: string) => void } | null>(null);
+  const chosenTenant = React.useRef<string | undefined>(undefined);
+
+  const passwordSignIn = async () => {
     setError(null); setLoading(true);
     try {
-      const res = await login(email.trim(), totpPassword);
+      noteSignInMethod('password');
+      const res = await login(email.trim(), totpPassword, undefined, chosenTenant.current);
+      if ('requires_workspace' in res) {
+        setWorkspacePick({ workspaces: res.workspaces, go: tenantId => { chosenTenant.current = tenantId; setWorkspacePick(null); void passwordSignIn(); } });
+        return;
+      }
       if ('requires_2fa_setup' in res) { navigate('/2fa-setup-required', { state: { setupToken: res.setup_token } }); return; }
       if ('requires_2fa' in res) { setTotpStep('code'); return; }
       navigate(returnTo);
@@ -230,13 +243,20 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
     } finally { setLoading(false); }
   };
 
+  const submitTotpCredentials = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!email.trim() || !totpPassword) { setError('Enter your email and password.'); return; }
+    chosenTenant.current = undefined;
+    await passwordSignIn();
+  };
+
   const submitTotp = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (totpCode.trim().length !== 6) { setError('Enter the 6-digit code.'); return; }
     setError(null); setLoading(true);
     try {
-      const res = await login(email.trim(), totpPassword, totpCode.trim());
-      if ('requires_2fa' in res) { setError('Invalid code. Try again.'); return; }
+      const res = await login(email.trim(), totpPassword, totpCode.trim(), chosenTenant.current);
+      if ('requires_2fa' in res || 'requires_workspace' in res) { setError('Invalid code. Try again.'); return; }
       navigate(returnTo);
     } catch (err: any) {
       setError(err.message || 'Invalid or expired code.');
@@ -246,6 +266,15 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
   const switchMode = (next: 'phone' | 'totp' | 'passkey' | 'magic-link' | 'company-sso' | null) => {
     setMode(next); setError(null); setInfo(null); setNoWorkspaceFound(false); setTotpStep('credentials'); setTotpPassword('');
   };
+
+  // A chosen account opens straight at the way it signed in last time, with its email filled in.
+  useEffect(() => {
+    if (!account || isSignup) return;
+    if (account.method === 'password') { switchMode('totp'); setEmail(account.email); }
+    else if (account.method === 'sso') { switchMode('company-sso'); setSsoEmail(account.email); }
+    else switchMode(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.id]);
 
   const checkCompanySso = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -259,6 +288,7 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
       if (res.found) {
         // A real cross-origin navigation to the IdP, not a fetch — SAML
         // can't be driven through the SPA's own request layer.
+        noteSignInMethod('sso');
         window.location.href = `${BASE_URL}/v1/ondi/auth/saml/${res.providerId}/login`;
       } else {
         // Do not leave users at a dead-end or silently start a disabled auth
@@ -308,7 +338,11 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
   // for why that's the only registration case a federated identity can
   // support (never a brand-new tenant with no company/plan/payment behind
   // it).
-  const handleFederatedResult = (res: Awaited<ReturnType<typeof loginWithMicrosoft>>) => {
+  const handleFederatedResult = (res: Awaited<ReturnType<typeof loginWithMicrosoft>>, retry: (tenantId: string) => void) => {
+    if ('requires_workspace' in res) {
+      setWorkspacePick({ workspaces: res.workspaces, go: tenantId => { setWorkspacePick(null); retry(tenantId); } });
+      return;
+    }
     if ('join_request' in res) {
       setInfo(`A request to join ${res.join_request.tenant_name} was sent for review. You'll get an email once an admin approves it.`);
       return;
@@ -333,39 +367,67 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
     setError(err.message || `Could not sign in with ${provider}.`);
   };
 
-  const handleGoogleCredential = async (credential: string) => {
+  const handleGoogleCredential = async (credential: string, tenantId?: string) => {
     setError(null); setInfo(null); setNoWorkspaceFound(false); setLoading(true);
     try {
-      handleFederatedResult(await loginWithGoogle(credential, true, isSignup));
+      noteSignInMethod('google');
+      handleFederatedResult(await loginWithGoogle(credential, true, isSignup, undefined, tenantId), t => void handleGoogleCredential(credential, t));
     } catch (err: any) {
       handleFederatedError(err, 'Google');
     } finally { setLoading(false); }
   };
 
-  const handleMicrosoftCredential = async (credential: string) => {
+  const handleMicrosoftCredential = async (credential: string, tenantId?: string) => {
     setError(null); setInfo(null); setNoWorkspaceFound(false); setLoading(true);
     try {
-      handleFederatedResult(await loginWithMicrosoft(credential, true, isSignup));
+      noteSignInMethod('microsoft');
+      handleFederatedResult(await loginWithMicrosoft(credential, true, isSignup, undefined, tenantId), t => void handleMicrosoftCredential(credential, t));
     } catch (err: any) {
       handleFederatedError(err, 'Microsoft');
     } finally { setLoading(false); }
   };
 
-  const handleAppleCredential = async (credential: string, name?: string) => {
+  const handleAppleCredential = async (credential: string, name?: string, tenantId?: string) => {
     setError(null); setInfo(null); setNoWorkspaceFound(false); setLoading(true);
     try {
-      handleFederatedResult(await loginWithApple(credential, name, true, isSignup));
+      noteSignInMethod('apple');
+      handleFederatedResult(await loginWithApple(credential, name, true, isSignup, undefined, tenantId), t => void handleAppleCredential(credential, name, t));
     } catch (err: any) {
       handleFederatedError(err, 'Apple');
     } finally { setLoading(false); }
   };
+
+  if (workspacePick) {
+    return (
+      <div className="ondi-panel">
+        <div className="ondi-ws-pick" role="group" aria-labelledby="ondi-ws-pick-title">
+          <h2 id="ondi-ws-pick-title" className="ondi-ws-title">Which workspace?</h2>
+          <p className="ondi-ws-sub">This account is in {workspacePick.workspaces.length} workspaces. Choose the one to open.</p>
+          <ul className="ondi-ws-list">
+            {workspacePick.workspaces.map(w => (
+              <li key={w.tenant_id}>
+                <button type="button" className="ondi-ws-row" onClick={() => workspacePick.go(w.tenant_id)} disabled={loading} data-ui-native-button="">
+                  <CompanyAvatar name={w.name} size={32} shape="square" />
+                  <span>{w.name}</span>
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="login-back-btn ondi-form-back" onClick={() => { setWorkspacePick(null); chosenTenant.current = undefined; }} disabled={loading} data-ui-native-button="">
+            <Icon name="chevronLeft" size={14} /> Back
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ondi-panel">
       {mode === null ? (
         <>
           <div className="ondi-signin-choice" role="group" aria-label={isSignup ? 'Sign-up method' : 'Sign-in method'}>
-            <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} variant="choice" />
+            <GoogleSignInButton onCredential={handleGoogleCredential} onError={setError} variant="choice" loginHint={account?.email} />
             {isSignup && signupEmailAction && (
               <>
                 <span className="ondi-signin-choice-or" aria-hidden="true">{t('onboarding.or')}</span>
@@ -498,6 +560,10 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
       {mode === 'totp' && (
         totpStep === 'credentials' ? (
           <form onSubmit={submitTotpCredentials} noValidate className="login-form">
+            {/* A chosen account already shows its email above: kept for password managers only. */}
+            {chosenEmail ? (
+              <input type="email" value={email} autoComplete="username" readOnly hidden />
+            ) : (
             <div className="login-field">
               <input data-ui-field="input"
                 type="email"
@@ -510,11 +576,13 @@ export function OndiSignInPanel({ intent = 'login', onSignupTicket, signupEmailA
                 autoFocus
               />
             </div>
+            )}
             <div className="login-field">
               <div className="login-field-pw">
                 <input data-ui-field="input"
                   type={showTotpPassword ? 'text' : 'password'}
                   placeholder="Password"
+                  autoFocus={chosenEmail}
                   value={totpPassword}
                   onChange={e => setTotpPassword(e.target.value)}
                   className="login-input"

@@ -1,7 +1,6 @@
 import "./assets.css"
 import { auth } from "@/lib/auth"
 import { listAssets, ASSET_CLASSES, METER_LABEL } from "@/lib/data/assets"
-import { activeIndustry } from "@/lib/data/industry"
 import { isAssetManager } from "./roles"
 import { buildPageMetadata } from "@/lib/seo"
 import { AssetsClient } from "./_assets-client"
@@ -17,7 +16,7 @@ export default async function AssetsPage({
 }: {
   searchParams: Promise<{ q?: string; class?: string; status?: string }>
 }) {
-  const industry = await activeIndustry()
+  const industry = undefined /* Not filtered by the industry selector: this list covers the whole business. */
   const [sp, session, assets] = await Promise.all([
     searchParams,
     auth(),

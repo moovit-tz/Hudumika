@@ -12,7 +12,7 @@ import { JobYard } from "./job-yard"
 import { useModules } from "@/lib/module-context"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   ArrowUpRight, Check, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, FileText, Fuel, ListChecks, MoreHorizontal,
   Package, PackageMinus, Pencil, Plus, Printer, Receipt, Search, Share2, Shield, StickyNote, Undo2, User, Wrench, X,
@@ -22,7 +22,8 @@ import { NEXT_STAGES, STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-sta
 import type { IssuedPart, JobItem } from "@/lib/data/job-cards"
 import { useCurrency } from "@/lib/currency-context"
 import "./job-card-workspace.css"
-import { JobSteps, type StepAction } from "./job-steps"
+import { JobSteps } from "./job-steps"
+import type { StepAction } from "@/lib/job-plan"
 import { useJobWorkflow } from "./use-job-workflow"
 import { LineStatus, LineProof, PartsStatus, QualityPanel, ActivityTimeline, BodyDamagePanel, summarizeMpi } from "./job-tabs"
 import "./job-tabs.css"
@@ -121,7 +122,8 @@ export function JobCardWorkspace(p: WorkspaceProps) {
   const { format } = useCurrency()
   const [tab, setTab] = useState<Tab>("step")
   const [busy, setBusy] = useState<string | null>(null)
-  const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null)
+  const missed = Number(useSearchParams().get("missed")) || 0
+  const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(missed ? { err: true, text: `The job card is open, but ${missed} service${missed === 1 ? "" : "s"} couldn't be added. Add them under Work items.` } : null)
   const [modal, setModal] = useState<null | "item" | "part" | "actions">(null)
   const [workPage, setWorkPage] = useState(0)
   const [partPage, setPartPage] = useState(0)
@@ -383,6 +385,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
               else router.push(`${jobUrl}/edit`)
             }}
             facts={{
+              industry, graded: mpiSummary.total,
               hasVehicle: Boolean(v || equipment), hasCustomer: Boolean(c), isEquipment: !isRoadVehicle(industry), unitName: words.One, fuelGauge: hasFuelGauge(industry),
               description: job.description, diagnosis: job.diagnosis, hasInspection,
               items: items.map(it => ({ id: it.id, description: it.description })),
@@ -503,9 +506,9 @@ export function JobCardWorkspace(p: WorkspaceProps) {
                   <div className="jcx-fuel-scale"><span>E</span><span>¼</span><span>½</span><span>¾</span><span>F</span></div>
                 </div>}
 
-                {isRoadVehicle(industry) && <div className="jcx-panel jcx-compact-panel">
+                <div className="jcx-panel jcx-compact-panel">
                   <div className="jcx-panel-head">
-                    <span><Wrench size={13} /> Multi-point</span>
+                    <span><Wrench size={13} /> {words.One} inspection</span>
                     {!closed && canEdit && (
                       <Link href={`${jobUrl}/edit`} className="jtb-map-link">
                         {mpiSummary.total > 0 ? "Edit" : "Inspect"}
@@ -519,17 +522,17 @@ export function JobCardWorkspace(p: WorkspaceProps) {
                       {mpiSummary.critical > 0 && <span className="jcx-mpi-pill is-crit">{mpiSummary.critical} Critical</span>}
                     </div>
                   ) : (
-                    <p className="jtb-proof-empty">No under-hood, tire, or brake findings logged yet.</p>
+                    <p className="jtb-proof-empty">Nothing graded yet.</p>
                   )}
-                </div>}
+                </div>
               </div>
             </div>
 
             {/* Column 2: Body Damage Diagram */}
-            <BodyDamagePanel scratchMap={job.scratchMap} editHref={!closed && canEdit ? `${jobUrl}/edit` : undefined} />
+            <BodyDamagePanel industry={industry} scratchMap={job.scratchMap} editHref={!closed && canEdit ? `${jobUrl}/edit` : undefined} />
 
             {/* Column 3: Quality Check & Evidence */}
-            <QualityPanel jobId={job.id} wf={flow.wf} flow={flow} canEdit={!closed && canEdit} />
+            <QualityPanel industry={industry} graded={mpiSummary.total} jobId={job.id} wf={flow.wf} flow={flow} canEdit={!closed && canEdit} />
           </div>
         )}
 
@@ -548,7 +551,7 @@ export function JobCardWorkspace(p: WorkspaceProps) {
               </div>
               <p className="jcx-note">{job.diagnosis || "Not diagnosed yet."}</p>
             </div>
-            <ActivityTimeline jobId={job.id} flow={flow} stage={job.stage} canEdit={canEdit}
+            <ActivityTimeline industry={industry} jobId={job.id} flow={flow} stage={job.stage} canEdit={canEdit}
               lineNames={Object.fromEntries(items.map(it => [it.id, it.description]))} />
           </div>
         )}

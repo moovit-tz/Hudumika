@@ -28,7 +28,7 @@ export const AcceptInvite: React.FC = () => {
   // invitee has signed in anywhere with these yet, and there's no reason to
   // force the choice.
   const handleFederatedResult = (res: Awaited<ReturnType<typeof loginWithGoogle>>) => {
-    if ('join_request' in res || 'signup_ticket' in res) return; // never returned for this call shape
+    if ('join_request' in res || 'signup_ticket' in res || 'requires_workspace' in res) return; // never returned for this call shape: an invitation names its workspace
     // loginWithGoogle/Microsoft/Apple already set the session cookie and
     // local user state via completeLogin() — nothing left to do but land
     // in the workspace, same as any other successful sign-in.

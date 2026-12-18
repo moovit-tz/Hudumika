@@ -167,11 +167,14 @@ async function logUse(trx: Trx, l: { id: string; tenant_id: string }, action: st
 const LINE_TYPE: Record<string, string> = { time: 'labour', material: 'part', service: 'sublet', expense: 'other', milestone: 'other' };
 const asObj = (v: unknown) => { if (v && typeof v === 'object') return v as Record<string, unknown>; try { return v ? JSON.parse(String(v)) : null; } catch { return null; } };
 
+/** What the inspection sheet recorded. Its free-text notes are the workshop's own and stay out. */
+const SHEET_KEYS = ['points', 'grid', 'readings', 'interior', 'underhood', 'underVehicle', 'tires', 'brakes'] as const;
+
 /** A job card's report as its customer may see it: no staff names, prices only if allowed. */
 export async function sharedJobReport(trx: Trx, l: { tenant_id: string; target_id: string; include_costs: boolean }) {
   const j = (await sql<any>`select j.id, w.reference, w.currency, j.status, j.priority, j.reported_fault, j.diagnosis, j.mileage_in, j.mileage_out, j.fuel_level,
       j.checkin_items, j.inspection, j.scratch_map, j.created_at, j.updated_at, j.work_id,
-      v.registration, v.make, v.model, v.year, c.name as customer_name
+      v.registration, v.make, v.model, v.year, v.industry_key, c.name as customer_name
     from finance_job_cards j join finance_industry_work w on w.id = j.work_id and w.tenant_id = j.tenant_id
     left join finance_vehicle_records v on v.id = j.vehicle_id and v.tenant_id = j.tenant_id
     left join customers c on c.id = w.customer_id and c.tenant_id = w.tenant_id
@@ -188,11 +191,12 @@ export async function sharedJobReport(trx: Trx, l: { tenant_id: string; target_i
   return {
     // job_id lets the web app find this job's proof files for the link (it lists only these files).
     job_id: j.id, reference: j.reference, status: j.status, priority: j.priority, opened_at: j.created_at, updated_at: j.updated_at,
-    vehicle: { registration: j.registration, make: j.make, model: j.model, year: j.year }, customer_name: j.customer_name,
+    vehicle: { registration: j.registration, make: j.make, model: j.model, year: j.year, industry: j.industry_key ?? 'cars' }, customer_name: j.customer_name,
     reported_fault: j.reported_fault, diagnosis: j.diagnosis, mileage_in: j.mileage_in, mileage_out: j.mileage_out, fuel_level: j.fuel_level,
     checkin_items: asObj(j.checkin_items), scratch_map: typeof j.scratch_map === 'string' ? j.scratch_map : null,
     // Step ticks, step notes and the proof list; who ticked is never stored, so no staff are named.
-    workflow: { checks: workflow.checks ?? {}, parts_on_order: workflow.parts_on_order ?? null, notes: workflow.notes ?? [], evidence: workflow.evidence ?? [], proof_required: workflow.proof_required ?? {} },
+    workflow: { kind: workflow.kind, place: workflow.place, checks: workflow.checks ?? {}, parts_on_order: workflow.parts_on_order ?? null, notes: workflow.notes ?? [], evidence: workflow.evidence ?? [], proof_required: workflow.proof_required ?? {} },
+    inspection: Object.fromEntries(SHEET_KEYS.filter(k => inspection[k] !== undefined).map(k => [k, inspection[k]])),
     items,
     ...(l.include_costs ? { currency: j.currency, total: items.reduce((s: number, i: any) => s + (i.total ?? 0), 0) } : {}),
     costs_shown: l.include_costs,

@@ -1,3 +1,4 @@
+import { accountsForEmail, openTenantIds, pickLoginAccount, workspaceChoices } from '../lib/login-accounts.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import crypto from 'crypto';
@@ -73,12 +74,22 @@ const passkeyVerifySchema = z.object({ email: z.string().trim().email().max(320)
 // below) since a specific, already-approved invitation is a stronger claim
 // than a domain guess or a brand-new signup. See
 // acceptHrInviteForFederatedIdentity's own header for the exact-email rule.
-const googleVerifySchema = z.object({ credential: z.string().trim().min(1).max(4000), allowJoinRequest: z.boolean().optional(), allowSignupTicket: z.boolean().optional(), inviteToken: z.string().min(1).max(500).optional() });
-const microsoftVerifySchema = z.object({ credential: z.string().trim().min(1).max(4000), allowJoinRequest: z.boolean().optional(), allowSignupTicket: z.boolean().optional(), inviteToken: z.string().min(1).max(500).optional() });
+const googleVerifySchema = z.object({ credential: z.string().trim().min(1).max(4000), allowJoinRequest: z.boolean().optional(), allowSignupTicket: z.boolean().optional(), inviteToken: z.string().min(1).max(500).optional(), tenant_id: z.string().uuid().optional() });
+const microsoftVerifySchema = z.object({ credential: z.string().trim().min(1).max(4000), allowJoinRequest: z.boolean().optional(), allowSignupTicket: z.boolean().optional(), inviteToken: z.string().min(1).max(500).optional(), tenant_id: z.string().uuid().optional() });
 // name: Apple's id_token never carries one (see apple-oidc.ts's header) — the
 // frontend forwards the `user.name` Apple's SDK hands it on a first-ever
 // authorization only, used solely as a join request's display name.
-const appleVerifySchema = z.object({ credential: z.string().trim().min(1).max(4000), name: z.string().trim().max(200).optional(), allowJoinRequest: z.boolean().optional(), allowSignupTicket: z.boolean().optional(), inviteToken: z.string().min(1).max(500).optional() });
+const appleVerifySchema = z.object({ credential: z.string().trim().min(1).max(4000), name: z.string().trim().max(200).optional(), allowJoinRequest: z.boolean().optional(), allowSignupTicket: z.boolean().optional(), inviteToken: z.string().min(1).max(500).optional(), tenant_id: z.string().uuid().optional() });
+
+/** Google, Microsoft and Apple have proved the email: one account signs in, several mean a choice. */
+async function pickFederatedAccount(email: string, tenantId: string | undefined) {
+  const all = await accountsForEmail(email);
+  if (all.length === 0) return { user: undefined };
+  const pick = pickLoginAccount(all, tenantId, await openTenantIds(all.map(u => u.tenant_id)));
+  if (pick.kind === 'none') return 'unknown_workspace' as const;
+  if (pick.kind === 'choose') return { requires_workspace: true as const, workspaces: await workspaceChoices(pick.candidates) };
+  return { user: pick.user };
+}
 
 const OTP_TTL_SECONDS = 5 * 60;
 const OTP_MAX_ATTEMPTS = 5;
@@ -560,7 +571,7 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
    * instead of a bare 404 — see createJoinRequestForFederatedIdentity.
    */
   fastify.post('/google/verify', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { credential, allowJoinRequest, allowSignupTicket, inviteToken } = googleVerifySchema.parse(request.body);
+    const { credential, allowJoinRequest, allowSignupTicket, inviteToken, tenant_id: chosenTenant } = googleVerifySchema.parse(request.body);
     const { google: googleClientId } = await resolveOAuthClientIds();
     if (!googleClientId) {
       return reply.status(503).send({ error: 'Google sign-in is not configured for this platform yet.' });
@@ -592,8 +603,13 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
     // "which workspace did you mean" picker is the fuller fix, not built
     // here, but this closes the actual safety gap (never an arbitrary
     // tenant) without it.
-    const user = await dbPlatform.selectFrom('users').selectAll()
-      .where('email', '=', data.email).where('active', '=', true).orderBy('created_at', 'asc').executeTakeFirst();
+    // A real "which workspace?" step now (lib/login-accounts.ts): Google has proved the email, so
+    // when it opens accounts in several workspaces the person chooses, and the client sends the
+    // same credential back with tenant_id.
+    const picked = await pickFederatedAccount(data.email, chosenTenant);
+    if (picked === 'unknown_workspace') return reply.status(401).send({ error: 'That workspace is not one of yours.' });
+    if ('requires_workspace' in picked) return reply.status(200).send(picked);
+    const user = picked.user;
     if (!user) {
       if (allowJoinRequest) {
         const joinResult = await createJoinRequestForFederatedIdentity(data.name || '', data.email);
@@ -634,7 +650,7 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
    * is email-shaped and present on every token this flow will see.
    */
   fastify.post('/microsoft/verify', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { credential, allowJoinRequest, allowSignupTicket, inviteToken } = microsoftVerifySchema.parse(request.body);
+    const { credential, allowJoinRequest, allowSignupTicket, inviteToken, tenant_id: chosenTenant } = microsoftVerifySchema.parse(request.body);
     const { microsoft: microsoftClientId } = await resolveOAuthClientIds();
     if (!microsoftClientId) {
       return reply.status(503).send({ error: 'Microsoft sign-in is not configured for this platform yet.' });
@@ -655,8 +671,10 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
 
     // Same cross-tenant-email ambiguity as /google/verify above — see its
     // comment for why ORDER BY created_at, not a bare executeTakeFirst().
-    const user = await dbPlatform.selectFrom('users').selectAll()
-      .where('email', '=', email).where('active', '=', true).orderBy('created_at', 'asc').executeTakeFirst();
+    const picked = await pickFederatedAccount(email, chosenTenant);
+    if (picked === 'unknown_workspace') return reply.status(401).send({ error: 'That workspace is not one of yours.' });
+    if ('requires_workspace' in picked) return reply.status(200).send(picked);
+    const user = picked.user;
     if (!user) {
       if (allowJoinRequest) {
         const joinResult = await createJoinRequestForFederatedIdentity(data.name || '', email);
@@ -686,7 +704,7 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
    * already falls back to the email's local part when it's blank.
    */
   fastify.post('/apple/verify', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { credential, name, allowJoinRequest, allowSignupTicket, inviteToken } = appleVerifySchema.parse(request.body);
+    const { credential, name, allowJoinRequest, allowSignupTicket, inviteToken, tenant_id: chosenTenant } = appleVerifySchema.parse(request.body);
     const { apple: appleClientId } = await resolveOAuthClientIds();
     if (!appleClientId) {
       return reply.status(503).send({ error: 'Apple sign-in is not configured for this platform yet.' });
@@ -710,8 +728,10 @@ export async function ondiAuthRoutes(fastify: FastifyInstance) {
 
     // Same cross-tenant-email ambiguity as /google/verify above — see its
     // comment for why ORDER BY created_at, not a bare executeTakeFirst().
-    const user = await dbPlatform.selectFrom('users').selectAll()
-      .where('email', '=', email).where('active', '=', true).orderBy('created_at', 'asc').executeTakeFirst();
+    const picked = await pickFederatedAccount(email, chosenTenant);
+    if (picked === 'unknown_workspace') return reply.status(401).send({ error: 'That workspace is not one of yours.' });
+    if ('requires_workspace' in picked) return reply.status(200).send(picked);
+    const user = picked.user;
     if (!user) {
       if (allowJoinRequest) {
         const joinResult = await createJoinRequestForFederatedIdentity(name || '', email);

@@ -8,7 +8,7 @@ import { generatePeriodInvoice, settleInvoiceFromGateway, addProductSubscription
 import { PaymentGateway } from '../integrations/payment-gateway.js';
 import { env } from '../config/env.js';
 import { trustedRedirectOrigin } from '../lib/webauthn-config.js';
-import { changePlan, getPlanChangeHistory } from '../services/plan-change.service.js';
+import { changePlan, previewPlanChange, getPlanChangeHistory } from '../services/plan-change.service.js';
 import * as EsbService from '../services/esb.service.js';
 import { z } from 'zod';
 import {
@@ -411,6 +411,14 @@ export default async function billingRoutes(fastify: FastifyInstance) {
       return reply.status(status).send({ error: result.error, code: result.code });
     }
     return result;
+  });
+
+  /** What changing to this plan would charge today, shown before the customer confirms. */
+  fastify.get('/plan-change/preview', {
+    preHandler: [requireRoleOrOrgPermission(ORG_PERMISSIONS.BILLING_MANAGE, ...MGMT)],
+  }, async (request) => {
+    const q = planChangeSchema.pick({ plan: true, billing_cycle: true }).parse(request.query);
+    return { data: await previewPlanChange(request.user.tenant_id, q.plan, q.billing_cycle) };
   });
 
   fastify.get('/plan-changes', {

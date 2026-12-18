@@ -44,6 +44,8 @@ export interface Package {
   popular: boolean;
   is_active: boolean;
   sort_order: number;
+  /** The Gulax features this plan grants: 'gulax' itself, then extras such as 'gulax.anga'. Only on GET /v1/packages. */
+  gulax_features?: string[];
 }
 
 /** Purchasable independent of which base Package a tenant is on (376_package_addons.sql)
@@ -68,7 +70,11 @@ export interface Addon {
   /** Monthly price for the requesting tenant, in `currency`: its plan's currency when the add-on
    *  is priced in it, otherwise US dollars. */
   price?: number;
+  priceAnnual?: number;
   currency?: string;
+  /** How the requesting tenant is billed, and what buying one would charge today for the days left in that period. */
+  billingCycle?: 'monthly' | 'annual';
+  chargeToday?: number;
 }
 
 export type PaymentMethod = 'card' | 'mpesa';

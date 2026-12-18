@@ -52,7 +52,7 @@ const packagePatchSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
-function toPackage(r: any): Package {
+function toPackage(r: any, gulaxFeatures?: string[]): Package {
   return {
     id: r.id,
     code: r.code as TenantPlan,
@@ -77,6 +77,7 @@ function toPackage(r: any): Package {
     popular: r.popular,
     is_active: r.is_active,
     sort_order: r.sort_order,
+    ...(gulaxFeatures ? { gulax_features: gulaxFeatures } : {}),
   };
 }
 
@@ -92,8 +93,11 @@ export async function packagesRoutes(fastify: FastifyInstance) {
       .where('is_active', '=', true)
       .orderBy('sort_order', 'asc')
       .execute();
+    // What each plan really opens in Gulax, so Gulax's own plans page can't promise something the plan doesn't grant.
+    const grants = await dbPlatform.selectFrom('package_features').select(['package_code', 'feature_key'])
+      .where(eb => eb.or([eb('feature_key', '=', 'gulax'), eb('feature_key', 'like', 'gulax.%')])).execute();
 
-    return { data: rows.map(toPackage) };
+    return { data: rows.map(r => toPackage(r, grants.filter(g => g.package_code === r.code).map(g => g.feature_key))) };
   });
 
   fastify.get('/signup', async () => {
@@ -102,7 +106,7 @@ export async function packagesRoutes(fastify: FastifyInstance) {
       .where('code', 'in', SIGNUP_BASE_PLAN_CODES)
       .orderBy('sort_order', 'asc')
       .execute();
-    return { data: rows.map(toPackage) };
+    return { data: rows.map(r => toPackage(r)) };
   });
 
   /**

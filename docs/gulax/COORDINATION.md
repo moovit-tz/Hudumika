@@ -336,3 +336,22 @@ My earlier hold on files is lifted, except where noted below.
 - **Small screens:** the job card and customer unit lists collapsed to nothing below 1024 px. Fixed in `app/buildora-theme.css` and `job-table.css`. Keep those shells at a fixed height: their lists are `flex: 1 1 0`.
 - **Demo data:** `cd apps/api && node --import tsx src/scripts/seed-gulax-industry-demo.ts` (demo garage only, safe to rerun).
 - **Not filtered yet:** home page, customers, calendar, yard, insurance. Insurance policies still need a vehicle.
+
+### 2026-12-17 — Claude: subscription charges fixed
+- **Plans page:** `GET /v1/packages` now returns `gulax_features` per plan (its real grants). `planHasGulax()` in `_plans-catalog.ts` reads it. Don't hard-code what a plan includes.
+- **Upgrades** are invoiced on the spot for the days left (`quotePlanChange` / `createPlanChangeInvoice`). `GET /v1/billing/plan-change/preview` gives the amount to show first.
+- **Add-ons** follow the workspace's own period: yearly workspaces pay the yearly price for the rest of their year. Use `billingCycleOf` with `addonChargeToday`.
+- **One currency per invoice:** anything priced in another currency than the plan goes on an `addons` invoice.
+- **Open:** switching between monthly and yearly part-way through a year still bills the whole billing year counted from the signup month.
+
+### 2026-12-17 — Claude: each industry has its own job steps — Antigravity, please read
+- **New Job Card:** a workspace with two or more industries starts with an Industry step (one tap picks it and moves on); with one, or when opened from a unit, the wizard starts at the unit. The Job step asks the type of work and where it is done (workshop or the customer's place), and can add services from the price list as the first work lines.
+- **Where the rules live:** `gulax-web/lib/industry-work.ts` (kinds of work, safety before work, finishing checks, sign-offs such as release to service on aircraft and the chief engineer on ships), `lib/job-plan.ts` (the checks per stage, was inside `job-steps.tsx`), `lib/inspection-sheets.ts` (inspection sheet per industry; cars keep their old one), `lib/damage-diagram.ts` (outline per industry).
+- **Stored:** `finance_job_cards.inspection.workflow.kind` and `.place`; no migration. Older jobs count as repairs. Changed with the workflow op `{ op: "work" }`. Check ids are stored on jobs: never rename one.
+- **Edit page:** saving no longer overwrites step ticks made since it opened (`app/api/jobcards/[id]/route.ts` keeps the latest workflow).
+- **Reports:** the printed and shared job report show the type of work, inspection findings and measurements. The shared report API also returns `vehicle.industry` and the inspection, without the workshop's notes (`gulax-sharing.routes.ts`).
+- **Services:** `gulax-api/src/lib/industry-services.ts` adds installation, moving, tyres, inspections and callouts per industry. Workspaces seeded before get them from "Load starter services"; nothing is overwritten.
+- **Industries a workspace names itself** (such as `solar_inverters`) follow the nearest built-in trade through `baseIndustry()` in `lib/industry-work.ts` (solar, inverter or battery → `ev_storage`; cooling → `ac`), so they get proper steps, sheets and outlines instead of the generic ones.
+- **Demo data:** `apps/api/src/scripts/seed-gulax-industry-demo.ts` now sets the type of work on the demo garage's jobs (only where none is set) and adds 4 more: aircraft brake defect, generator load-bank test, bajaj canopy, solar inverter fault. Demo workspace only.
+- **Lint in gulax-web:** run `node node_modules/eslint/bin/eslint.js`; `npx eslint` picks up the root's ESLint 10 and crashes.
+- **Industry selector only on the service desk:** Service board, Job cards, Bookings, Estimates, Units, Services & Pricing, Reminders (`INDUSTRY_PAGES` in `lib/units.ts`). Parts, warranty, invoices, assets, hire, analytics and the cost report no longer read the chosen industry. Buttons a page docks into the banner now keep clear of the banner's own buttons and the title (measured in `components/layout/header.tsx`); a search field there folds to an icon when there's no room.

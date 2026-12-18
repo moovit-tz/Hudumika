@@ -135,7 +135,7 @@ export const Login: React.FC = () => {
     setError(null); setLoading(true);
     try {
       const res = await login(pendingDemoEmail, 'password123', totpCode.trim());
-      if ('requires_2fa' in res) { setError('Invalid code. Try again.'); return; }
+      if ('requires_2fa' in res || 'requires_workspace' in res) { setError('Invalid code. Try again.'); return; }
       if ('requires_2fa_setup' in res) { navigate('/2fa-setup-required', { state: { setupToken: res.setup_token } }); return; }
       navigate(returnTo);
     } catch (err: any) { setError(err.message || 'Invalid or expired code.'); }
@@ -148,6 +148,7 @@ export const Login: React.FC = () => {
     setDemoLoadingEmail(demoEmail);
     try {
       const res = await login(demoEmail, 'password123');
+      if ('requires_workspace' in res) { setError('This account is in several workspaces. Use the Ondi sign-in to choose one.'); return; }
       if ('requires_2fa_setup' in res) { navigate('/2fa-setup-required', { state: { setupToken: res.setup_token } }); return; }
       if ('requires_2fa' in res) { setPendingDemoEmail(demoEmail); setTotpCode(''); setNeeds2fa(true); return; }
       navigate(returnTo);

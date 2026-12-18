@@ -119,7 +119,7 @@ export default async function DashboardPage() {
                 <h2><Icon size={19} aria-hidden="true" />{t(`ws.${id}`)}</h2>
                 <p>{t(description)}</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/work-areas/${id}.webp`} width={400} height={300} alt="" decoding="async" />
+                <img src={`/work-areas/${id}.svg`} width={400} height={300} alt="" decoding="async" />
               </Link>
             )
           })}

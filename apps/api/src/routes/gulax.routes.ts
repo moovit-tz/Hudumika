@@ -40,12 +40,22 @@ export async function gulaxRoutes(server: FastifyInstance) {
         .where('tenant_id', '=', request.user.tenant_id)
         .executeTakeFirst();
       const rawSettings = ts?.settings ? (typeof ts.settings === 'string' ? JSON.parse(ts.settings) : ts.settings) : null;
-      const rawFav = rawSettings?.branding?.favicon ?? rawSettings?.company?.favicon ?? null;
-      const favicon_url = typeof rawFav === 'string' && rawFav.trim()
+      const rawFav = rawSettings?.branding?.favicon ?? rawSettings?.company?.faviconUrl ?? rawSettings?.company?.favicon ?? null;
+      let favicon_url = typeof rawFav === 'string' && rawFav.trim()
         ? (rawFav.startsWith('data:') && tenant
             ? tenantLogoUrl(tenant.id, 'favicon', createHash('md5').update(rawFav).digest('hex').slice(0, 12))
             : rawFav)
         : null;
+      if (!favicon_url && tenant) {
+        const assetFav = await trx.selectFrom('tenant_logo_assets')
+          .select(['version'])
+          .where('tenant_id', '=', tenant.id)
+          .where('slot', '=', 'favicon')
+          .executeTakeFirst();
+        if (assetFav?.version) {
+          favicon_url = tenantLogoUrl(tenant.id, 'favicon', assetFav.version);
+        }
+      }
       const business = await businessProfile(trx, request.user.tenant_id);
       return {
         // needs_setup: nobody has said what this business does and it has no records yet.

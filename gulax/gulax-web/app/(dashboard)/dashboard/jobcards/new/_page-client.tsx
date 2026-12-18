@@ -6,101 +6,46 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import Link from "next/link"
-import { CAR_LOGO_MAP, getCarImage } from "@/lib/car-images"
-import { ChevronRight, ChevronLeft, Check, Car, User, ClipboardList, ShieldCheck } from "lucide-react"
+import { getCarLogo, getCarImage } from "@/lib/car-images"
+import { ChevronRight, ChevronLeft, Car, Check, Layers, Plus, Search, User, ClipboardList, ShieldCheck, X } from "lucide-react"
 import "./njw-shell.css"
 import { NumberInput } from "@/components/ui/number-input"
-import { OTHER_MODELS } from "@/lib/car-data"
+import {
+  BODY_TYPES,
+  FUEL_TYPES,
+  MAKE_CATALOG,
+  MAKE_REGION_TABS,
+  OTHER_MODELS,
+  POPULAR_MAKES,
+  POPULAR_MODELS,
+  type MakeRegion,
+} from "@/lib/car-data"
 import { UnitArt, UnitIcon } from "@/components/industry/unit-art"
 import { equipmentType } from "@/lib/equipment-types"
 import { checkinItems, complaintExample, formatMeter, hasFuelGauge, isRoadVehicle, unitMeter, unitWords, withArticle, type WorkspaceIndustry } from "@/lib/units"
-import { EquipmentPicker, IndustryPicker, type Unit } from "./unit-picker"
+import { EquipmentPicker, IndustryStep, type Unit } from "./unit-picker"
+import { ServicesPopup, type Service } from "./job-services"
+import { drawUnitOutline } from "@/lib/damage-diagram"
+import { workKind, workPlace, type WorkPlace } from "@/lib/industry-work"
+import { WorkKindPicker } from "@/components/jobs/work-kind"
+import { TiramisVerifyModal, type TiramisVerificationData } from "@/components/tiramis/tiramis-verify-modal"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type Customer     = { id: string; name: string; phone: string | null }
 type Vehicle      = Unit
 type DamagePin    = { id: number; x: number; y: number; type: string; note: string }
-type TiramisResult = {
-  plate: string; ownerName: string | null; make: string | null; model: string | null
-  year: string | null; color: string | null; insurer: string | null; policyNo: string | null
-  coverType: string | null; expiryDate: string | null; startDate: string | null; status: string | null
-  unavailable?: boolean; error?: string
-}
-
-// ── Static data ────────────────────────────────────────────────────────────────
-const POPULAR_MAKES = [
-  "Toyota","Nissan","Mazda","Mitsubishi","Subaru","Honda","Suzuki","Isuzu",
-  "Mercedes-Benz","BMW","Audi","Volkswagen","Ford","Land Rover","Volvo","Jeep","Peugeot","Renault",
-  "Hyundai","Kia","Genesis",
-  "Lexus","Chevrolet","Opel","Infiniti","Porsche","Tesla",
-  "BYD","Geely","Changan","Chery","Haval","Great Wall","Wuling","GAC","Maxus","JAC","Roewe","Exeed",
-  "NIO","XPeng","Li Auto","Zeekr","Leapmotor",
-  "Hongqi","WEY","Lynk & Co",
-  "Foton","Sinotruk","Shacman","Yutong",
-]
+type TiramisResult = TiramisVerificationData
 
 /** How many makes the picker shows before "More makes" (the list is ordered by how common they are here). */
-const TOP_MAKES = 10
+const TOP_MAKES = 12
 
 /** Make logo that falls back to the initial when the image is missing or fails to load. */
 function MakeLogo({ make }: { make: string }) {
   const [failed, setFailed] = useState(false)
-  const logo = CAR_LOGO_MAP[make]
+  const logo = getCarLogo(make)
   return logo && !failed
     ? <img src={logo} alt="" className="njw-make-logo" onError={() => setFailed(true)} />
     : <span className="njw-make-init" aria-hidden="true">{make[0]}</span>
-}
-
-const POPULAR_MODELS: Record<string, string[]> = {
-  Toyota:  ["Corolla","Camry","Land Cruiser","Prado","Hilux","RAV4","Vitz","Fielder","Harrier","Avensis","Wish","Rush","Noah","Alphard","Sienta","Fortuner","Hiace","Probox","Mark X","Auris","Yaris"],
-  Nissan:  ["X-Trail","Juke","Patrol","Navara","Note","Tiida","Micra","March","Serena","Civilian","Urvan","Bluebird","Primera","Almera","Murano","Pathfinder","Frontier"],
-  Mazda:   ["Demio","Axela","Atenza","CX-5","CX-7","CX-9","B-Series","Premacy","Verisa","Tribute","CX-3"],
-  Mitsubishi: ["Outlander","Pajero","L200","Eclipse","Lancer","Galant","Colt","RVR","Grandis","Delica","Eclipse Cross"],
-  Subaru:  ["Forester","Impreza","Legacy","Outback","Tribeca","XV","BRZ","WRX","Crosstrek"],
-  Honda:   ["Civic","Accord","CR-V","HR-V","Fit/Jazz","Pilot","Odyssey","Freed","Vezel","Stream","BR-V"],
-  Suzuki:  ["Alto","Swift","Vitara","Ignis","Jimny","Baleno","Grand Vitara","Liana","SX4","Ertiga","Celerio"],
-  Isuzu:   ["D-Max","MU-X","Trooper","KB Series","NPR","NQR","FRR","ELF"],
-  "Mercedes-Benz": ["C-Class","E-Class","S-Class","GLE","GLC","ML","A-Class","Sprinter","Vito","Viano"],
-  BMW:     ["3 Series","5 Series","7 Series","X3","X5","X6","1 Series","2 Series","4 Series","X1","X7"],
-  Audi:    ["A3","A4","A5","A6","Q3","Q5","Q7","TT","R8","A1"],
-  Volkswagen: ["Golf","Polo","Passat","Tiguan","Touareg","Jetta","Amarok","Transporter","Caddy"],
-  Hyundai: ["Tucson","Santa Fe","i10","i20","Elantra","Sonata","Accent","ix35","Grand i10","Creta"],
-  Kia:     ["Sportage","Sorento","Picanto","Rio","Cerato","Carnival","Soul","Stonic"],
-  Genesis: ["GV70","GV80","G70","G80","GV60"],
-  Ford:    ["Ranger","Explorer","Escape","Focus","Fiesta","Everest","Transit","EcoSport","Puma"],
-  "Land Rover": ["Discovery","Range Rover","Defender","Freelander","Range Rover Sport","Range Rover Evoque","Velar"],
-  Jeep:    ["Wrangler","Grand Cherokee","Cherokee","Compass","Patriot","Renegade","Gladiator"],
-  Lexus:   ["LX","GX","RX","NX","IS","ES","LS","UX","LX 570"],
-  Volvo:   ["XC60","XC90","S60","S80","V40","V60","XC40"],
-  Peugeot: ["208","308","508","2008","3008","5008","Partner","Boxer"],
-  Renault: ["Clio","Megane","Duster","Captur","Koleos","Logan","Sandero"],
-  Chevrolet: ["Captiva","Traverse","Cruze","Trailblazer","Aveo","Spark","Tahoe"],
-  Porsche: ["Cayenne","Macan","Panamera","911","Taycan","Boxster"],
-  Tesla:   ["Model 3","Model Y","Model S","Model X","Cybertruck"],
-  BYD:     ["Atto 3","Han","Tang","Yuan Plus","Seal","Dolphin","Seagull","e6","Song Plus","Destroyer 05","Shark","Frigate 07"],
-  Geely:   ["Coolray","Emgrand","Azkarra","Boyue","Atlas Pro","Okavango","Xingyue L","Galaxy L7"],
-  Changan: ["CS35 Plus","CS55 Plus","CS75 Plus","Oshan X7","Uni-K","Uni-T","Deepal S7","Lamore"],
-  Chery:   ["Tiggo 4 Pro","Tiggo 7 Pro","Tiggo 8 Pro","Arrizo 5 Pro","Tiggo 5x","QQ Ice Cream"],
-  Haval:   ["H6","H9","Jolion","Dargo","Big Dog","H2","H4","H8"],
-  "Great Wall": ["Poer","Cannon","Tank 300","Tank 500","Wingle","Steed"],
-  Wuling:  ["Air EV","Hongguang Mini EV","Binguo","Almaz","Journey"],
-  GAC:     ["GS3","GS5","GS8","GA4","Aion S","Aion Y","Aion V","GS4","GA8"],
-  Maxus:   ["T60","T90","D90","G10","V80","Mifa 9","Mifa 6"],
-  JAC:     ["Refine A60","S3","T8 Pro","E10X","JS4","S7","T6"],
-  Roewe:   ["RX5","RX8","i5","550","950","Marvel R"],
-  Exeed:   ["TXL","VX","LX","RX"],
-  NIO:     ["ES6","ES8","ET7","EL6","EL7","ES7","ET5","EC6"],
-  XPeng:   ["P7","G6","G9","X9","G3","P5"],
-  "Li Auto": ["L7","L8","L9","Mega","One","L6"],
-  Zeekr:   ["001","009","007","X","Mix"],
-  Leapmotor: ["C10","C01","T03","C11"],
-  Hongqi:  ["H5","H7","H9","E-HS9","E-HS3","L5","EH7"],
-  WEY:     ["VV5","VV6","VV7","Coffee 01","Coffee 02","Mocha"],
-  "Lynk & Co": ["01","02","03","05","06","08","09"],
-  Foton:   ["Tunland","Tunland E","Aumark","View CS2","Tornado","Sauvana"],
-  Sinotruk: ["HOWO T7H","HOWO A7","Sitrak G7H","HOWO 371","King Prince"],
-  Shacman: ["X3000","X6000","M3000","F3000","H3000","X5000"],
-  Yutong:  ["ZK6129H","ZK6118","E12","ZK6122","ZK6105"],
 }
 
 const PIN_TYPES = [
@@ -120,12 +65,14 @@ const YEARS = Array.from({ length: new Date().getFullYear() - 1984 }, (_, i) =>
   String(new Date().getFullYear() - i)
 )
 
-const STEPS = [
-  { id: 1, label: "VEHICLE",   Icon: Car          },
-  { id: 2, label: "CUSTOMER",  Icon: User         },
-  { id: 3, label: "JOB",       Icon: ClipboardList },
-  { id: 4, label: "CONDITION", Icon: ShieldCheck  },
-]
+type StepId = "industry" | "unit" | "customer" | "job" | "condition"
+const STEP_INFO: Record<StepId, { label: string; Icon: typeof User }> = {
+  industry:  { label: "INDUSTRY",  Icon: Layers        },
+  unit:      { label: "VEHICLE",   Icon: ClipboardList }, // named and drawn after the unit
+  customer:  { label: "CUSTOMER",  Icon: User          },
+  job:       { label: "JOB",       Icon: ClipboardList },
+  condition: { label: "CONDITION", Icon: ShieldCheck   },
+}
 
 // ── Car hero image ─────────────────────────────────────────────────────────────
 function CarHero({ make, model, year, plate, fuel, onClear }: {
@@ -134,7 +81,8 @@ function CarHero({ make, model, year, plate, fuel, onClear }: {
 }) {
   const [failed, setFailed] = useState(false)
   const src  = getCarImage(make, model, year)
-  const logo = CAR_LOGO_MAP[make]
+  const logo = getCarLogo(make)
+  useEffect(() => { setFailed(false) }, [src])
 
   return (
     <div className="njw-car-hero">
@@ -143,12 +91,18 @@ function CarHero({ make, model, year, plate, fuel, onClear }: {
             onError={() => setFailed(true)} />
         : <div className="njw-car-hero-fallback">
             {logo
-              ? <img src={logo} alt={make} className="njw-car-hero-fallback-logo" />
+              ? <span className="njw-car-hero-brand-wrap" style={{ width: 76, height: 60, borderRadius: 14, padding: 8 }}>
+                  <img src={logo} alt={make} className="njw-car-hero-fallback-logo" />
+                </span>
               : <Car size={64} />}
           </div>
       }
       <div className="njw-car-hero-bar">
-        {logo && <img src={logo} alt={make} className="njw-car-hero-brand" />}
+        {logo && (
+          <span className="njw-car-hero-brand-wrap">
+            <img src={logo} alt={make} className="njw-car-hero-brand" />
+          </span>
+        )}
         <div className="njw-car-hero-info">
           <div className="njw-car-hero-name">{make} {model}</div>
           <div className="njw-car-hero-meta">
@@ -170,7 +124,11 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
   industries: WorkspaceIndustry[]; startIndustry: string; unitId?: string; startCustomerId?: string
 }) {
   const router = useRouter()
-  const [step, setStep]             = useState(1)
+  // With one industry, or opened from a known unit, there is nothing to ask: start at the unit.
+  const steps: StepId[] = industries.length > 1 && !unitId ? ["industry", "unit", "customer", "job", "condition"] : ["unit", "customer", "job", "condition"]
+  const [at, setAt]                 = useState(0)
+  const step = steps[at]
+  const stepNo = String(at + 1).padStart(2, "0")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError]           = useState("")
 
@@ -199,9 +157,16 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
   const words = unitWords(jobIndustry)
   function changeIndustry(key: string) {
     if (key === jobIndustry) return
-    setJobIndustry(key); setError("")
+    setJobIndustry(key); setError(""); resetWork(key)
     setPlate(""); setExisting(null); setIsNew(false); setMakeSelect(""); setCustomMake(""); setModelSelect(""); setCustomModel(""); setMakeQuery(""); setMileage(""); setCheckin({})
   }
+
+  // ── Type of work: decides every check on the job card ──────────────────────
+  const [kind, setKind]         = useState(workKind(startIndustry, null).key)
+  const [place, setPlace]       = useState<WorkPlace | null>(null)
+  const [services, setServices] = useState<Service[]>([])
+  const [popup, setPopup]       = useState<"services" | "insurance" | "kind" | null>(null)
+  function resetWork(industry: string) { setKind(workKind(industry, null).key); setPlace(null); setServices([]) }
 
   // ── Vehicle state ──────────────────────────────────────────────────────────
   const [plate, setPlate]              = useState("")
@@ -215,8 +180,15 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
   const [customModel, setCustomModel]  = useState("")
   const [year, setYear]                = useState(String(new Date().getFullYear()))
   const [fuelType, setFuelType]        = useState("Petrol")
+  const [bodyType, setBodyType]        = useState("SUV")
   const [color, setColor]              = useState("")
   const [mileage, setMileage]          = useState("")
+  const [regPage, setRegPage]          = useState(1)
+  const [brandRegion, setBrandRegion]  = useState<"featured" | "all" | MakeRegion>("featured")
+  const [brandPage, setBrandPage]      = useState(1)
+  const [modelPage, setModelPage]      = useState(1)
+  const [tiramisOpen, setTiramisOpen]  = useState(false)
+  const [modelThumbFailed, setModelThumbFailed] = useState(false)
 
   const effectiveMake   = makeSelect === "__other" ? customMake  : makeSelect
   const effectiveModel  = modelSelect === "__other" ? customModel : modelSelect
@@ -251,7 +223,7 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
 
   function applyVehicle(found: Vehicle) {
     // A plate typed under one kind can belong to another: follow the record.
-    setJobIndustry(found.industry)
+    if (found.industry !== jobIndustry) { setJobIndustry(found.industry); resetWork(found.industry) }
     if (found.customerId) setSelectedCust(c => c ?? { id: found.customerId!, name: found.customerName ?? "Owner", phone: found.customerPhone })
     setPlate(found.plate.toUpperCase())
     setExisting(found); setMakeSelect(found.make); setModelSelect(found.model)
@@ -297,11 +269,51 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
   }
 
   function pickMake(m: string) {
+    if (m) {
+      setExisting(null)
+      setIsNew(true)
+    }
     setMakeSelect(m); setCustomMake(""); setModelSelect(""); setCustomModel(""); setMakeQuery("")
+    setModelPage(1)
   }
 
   function pickModel(make: string, model: string) {
+    setExisting(null)
+    setIsNew(true)
+    setModelThumbFailed(false)
     setMakeSelect(make); setCustomMake(""); setModelSelect(model); setCustomModel(""); setMakeQuery("")
+  }
+
+  function applyTiramisData(data: TiramisVerificationData) {
+    setTiramisResult(data)
+    setTiramisError("")
+    if (data.plate && !plate.trim()) setPlate(data.plate.toUpperCase())
+    if (data.make && !effectiveMake) setMakeSelect(canonicalMake(data.make))
+    if (data.model && !effectiveModel) setModelSelect(data.model)
+    if (data.year) setYear(String(data.year))
+    if (data.color && !color) setColor(data.color)
+    if (data.insurer) setInsComp(data.insurer)
+    if (data.coverNoteReference || data.policyNo) setInsPolicy(data.coverNoteReference ?? data.policyNo ?? "")
+    if (data.coverType) {
+      const low = data.coverType.toLowerCase()
+      setInsCover(
+        low.includes("comprehensive")
+          ? "Comprehensive"
+          : low.includes("fire")
+            ? "Third Party Fire & Theft"
+            : low.includes("tpo") || low.includes("third party")
+              ? "Third Party"
+              : data.coverType,
+      )
+    }
+    if (data.expiryDate) {
+      const parsed = new Date(data.expiryDate)
+      if (!isNaN(parsed.getTime())) setInsExpiry(parsed.toISOString().substring(0, 10))
+    }
+  }
+
+  function openTiramisVerifier() {
+    setTiramisOpen(true)
   }
 
   async function lookupTiramis() {
@@ -316,6 +328,10 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
         setTiramisError(data.error.toUpperCase())
       } else {
         setTiramisResult(data)
+        if (data.make && !effectiveMake) setMakeSelect(canonicalMake(data.make))
+        if (data.model && !effectiveModel) setModelSelect(data.model)
+        if (data.year)       setYear(String(data.year))
+        if (data.color && !color) setColor(data.color)
         if (data.insurer)    setInsComp(data.insurer)
         if (data.policyNo)   setInsPolicy(data.policyNo)
         if (data.coverType)  setInsCover(data.coverType)
@@ -375,37 +391,12 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
   const [pinType, setPinType]         = useState("scratch")
   const [fuelLevel, setFuelLevel]     = useState(50)
   const [checkin, setCheckin]         = useState<Record<string, boolean>>({})
+  const [condPane, setCondPane]       = useState<"photo" | "check">("photo")
 
   const drawDiagram = useCallback(() => {
     const cv = canvasRef.current; if (!cv) return
     const ctx = cv.getContext("2d"); if (!ctx) return
-    const W = cv.width, H = cv.height
-    ctx.clearRect(0, 0, W, H)
-    ctx.fillStyle = "#f9fafb"; ctx.fillRect(0, 0, W, H)
-    const cx = W / 2, cy = H / 2
-    if (!isRoadVehicle(jobIndustry) || jobIndustry === "motorcycles") {
-      // No single outline fits every machine: a plain front panel to mark on.
-      ctx.beginPath(); ctx.roundRect(cx - 130, cy - 110, 260, 220, 14)
-      ctx.fillStyle = "#e5e7eb"; ctx.fill(); ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2; ctx.stroke()
-      ctx.fillStyle = "#6b7280"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"
-      ctx.fillText("FRONT", cx, cy - 122); ctx.fillText("Tap to mark damage", cx, H - 8)
-      return
-    }
-    ctx.beginPath(); ctx.roundRect(cx - 60, cy - 120, 120, 240, 18)
-    ctx.fillStyle = "#e5e7eb"; ctx.fill()
-    ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 2; ctx.stroke()
-    ctx.beginPath(); ctx.roundRect(cx - 44, cy - 62, 88, 124, 8)
-    ctx.fillStyle = "#d1d5db"; ctx.fill(); ctx.stroke()
-    ctx.fillStyle = "#bfdbfe"; ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 1.5
-    ctx.beginPath(); ctx.roundRect(cx - 37, cy - 98, 74, 36, 5); ctx.fill(); ctx.stroke()
-    ctx.beginPath(); ctx.roundRect(cx - 37, cy + 62, 74, 36, 5); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = "#374151"
-    ;[[cx - 78, cy - 88],[cx + 62, cy - 88],[cx - 78, cy + 56],[cx + 62, cy + 56]].forEach(([x, y]) => {
-      ctx.beginPath(); ctx.roundRect(x, y, 16, 32, 3); ctx.fill()
-    })
-    ctx.fillStyle = "#9ca3af"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"
-    ctx.fillText("FRONT", cx, cy - 132); ctx.fillText("REAR", cx, cy + 152)
-    ctx.fillText("Tap to mark damage", cx, H - 8)
+    drawUnitOutline(ctx, cv.width, cv.height, jobIndustry)
   }, [jobIndustry])
 
   const redrawCanvas = useCallback((pinsToShow: DamagePin[]) => {
@@ -461,22 +452,27 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
 
   // ── Wizard navigation ──────────────────────────────────────────────────────
   function goNext() {
-    if (step === 1) {
+    if (step === "unit") {
       if (!byPlate && !existingVehicle)      { setError(`CHOOSE THE ${words.one.toUpperCase()} FIRST`); return }
       if (byPlate && !plate.trim())          { setError("PLATE NUMBER IS REQUIRED");        return }
       if (!existingVehicle && !isNewVehicle) { setError("LOOK UP THE PLATE NUMBER FIRST"); return }
       if (isNewVehicle && !effectiveMake.trim()){ setError("SELECT A VEHICLE MAKE");           return }
       if (isNewVehicle && !effectiveModel.trim()){ setError("SELECT A VEHICLE MODEL");          return }
     }
-    if (step === 2 && !selectedCust && !(newCustMode && newCustName.trim())) { setError("CHOOSE THE CUSTOMER, ADD ONE, OR USE WALK-IN"); return }
+    if (step === "customer" && !selectedCust && !(newCustMode && newCustName.trim())) { setError("CHOOSE THE CUSTOMER, ADD ONE, OR USE WALK-IN"); return }
     setError("")
-    setStep(s => Math.min(s + 1, 4))
+    setAt(i => Math.min(i + 1, steps.length - 1))
     window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  function pickIndustry(key: string) {
+    changeIndustry(key); setError("")
+    setAt(i => i + 1)
   }
 
   function goPrev() {
     setError("")
-    setStep(s => Math.max(s - 1, 1))
+    setAt(i => Math.max(i - 1, 0))
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
@@ -521,6 +517,7 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
             model: effectiveModel.trim() || undefined,
             year: year ? Math.round(Number(year)) : null,
             fuelType: fuelType || "Petrol",
+            bodyType: jobIndustry === "cars" ? (bodyType || undefined) : undefined,
             color: color.trim() || null,
             customerId: (walkIn ? null : customerId) || undefined,
             mileage: mileage ? Math.max(0, Math.round(Number(mileage))) : null,
@@ -565,11 +562,22 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
           insuranceCover:    insuranceCover || null,
           insuranceExpiry:   insuranceExpiry ? Math.floor(new Date(insuranceExpiry).getTime() / 1000) : null,
           fuelLevel: hasFuelGauge(jobIndustry) ? fuelLevel : null, checkinItems: JSON.stringify(checkin), scratchMap,
+          inspection: JSON.stringify({ workflow: { kind, place: workPlace(jobIndustry, kind, place) } }),
         }),
       })
       if (r.ok) {
         const j = await r.json()
-        router.push(`/dashboard/jobcards/${j.id}`)
+        // One at a time, so the lines keep the order they were picked in.
+        let missed = 0
+        for (const svc of services) {
+          const ok = await fetch(`/api/jobcards/${j.id}/items`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: svc.line_type, description: svc.name, quantity: 1, unitPrice: Number(svc.default_price) }),
+          }).then(x => x.ok).catch(() => false)
+          if (!ok) missed++
+        }
+        // The card exists either way; it says which work still has to be added.
+        router.push(`/dashboard/jobcards/${j.id}${missed ? `?missed=${missed}` : ""}`)
         router.refresh()
       } else {
         const err = await r.json()
@@ -598,36 +606,49 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
         <section className="g-card njw-wrap njw-shell" aria-label="New job card">
 
           {/* ── Step indicator ─────────────────────────────────────── */}
-          <div className="njw-stepper">
-            {STEPS.map((s, i) => {
-              const done   = step > s.id
-              const active = step === s.id
+          <div className="njw-stepper" style={{ "--njw-steps": steps.length } as React.CSSProperties}>
+            {steps.map((id, i) => {
+              const done = at > i, active = at === i, { label, Icon } = STEP_INFO[id]
               return (
-                <div key={s.id} className={`njw-step${active ? " active" : done ? " done" : ""}`}>
+                <div key={id} className={`njw-step${active ? " active" : done ? " done" : ""}`} aria-current={active ? "step" : undefined}>
                   {i > 0 && <div className={`njw-connector${done || active ? " filled" : ""}`} />}
                   <div className="njw-step-dot">
-                    {done ? <Check size={16} /> : s.id === 1 ? <UnitIcon industry={jobIndustry} size={16} /> : <s.Icon size={16} />}
+                    {done ? <Check size={16} /> : id === "unit" ? <UnitIcon industry={jobIndustry} size={16} /> : <Icon size={16} />}
                   </div>
-                  <span className="njw-step-lbl">{s.id === 1 ? words.one.toUpperCase() : s.label}</span>
+                  <span className="njw-step-lbl">{id === "unit" ? words.one.toUpperCase() : label}</span>
                 </div>
               )
             })}
           </div>
 
           {/* ══════════════════════════════════════════════════════════
-              STEP 1 — VEHICLE
+              INDUSTRY — only when the workspace works in several
           ══════════════════════════════════════════════════════════ */}
-          {step === 1 && (
+          {step === "industry" && (
             <div className="njw-step-body">
               <div className="njw-step-hdr">
-                <span className="njw-step-num">01</span>
+                <span className="njw-step-num">{stepNo}</span>
+                <div>
+                  <div className="njw-step-title">INDUSTRY</div>
+                  <div className="njw-step-sub">What is this job for? The next steps and checks follow it.</div>
+                </div>
+              </div>
+              <IndustryStep industries={industries} value={jobIndustry} onPick={pickIndustry} />
+            </div>
+          )}
+
+          {/* ══════════════════════════════════════════════════════════
+              UNIT
+          ══════════════════════════════════════════════════════════ */}
+          {step === "unit" && (
+            <div className="njw-step-body">
+              <div className="njw-step-hdr">
+                <span className="njw-step-num">{stepNo}</span>
                 <div>
                   <div className="njw-step-title">{words.one.toUpperCase()}</div>
                   <div className="njw-step-sub">{byPlate ? `Type the plate: registered ${words.many} appear as you type, new ones are registered here` : "Find it by serial, site, name or owner"}</div>
                 </div>
               </div>
-
-              <IndustryPicker industries={industries} value={jobIndustry} onChange={changeIndustry} />
 
               {!byPlate && (
                 <>
@@ -642,129 +663,280 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
                 </>
               )}
 
-              {byPlate && <div className="njw-step1-split">
-                {/* ── Left: plate (searches as you type) + the vehicle's own fields ── */}
+              {byPlate && (() => {
+                const trimmedPlate = plate.trim()
+                const hasQuery = normPlate(trimmedPlate).length >= 2
+                const industryUnits = allVehicles.filter(v => v.industry === jobIndustry)
+                const localMatches = hasQuery
+                  ? industryUnits.filter(v => normPlate(v.plate).includes(normPlate(trimmedPlate)))
+                  : industryUnits
+                const mergedRegistry = (() => {
+                  if (!hasQuery) return industryUnits
+                  const seen = new Set<string>()
+                  return [...plateHits, ...localMatches].filter(v => !seen.has(v.id) && seen.add(v.id))
+                })()
+                const REG_PER_PAGE = 4
+                const regPages = Math.max(1, Math.ceil(mergedRegistry.length / REG_PER_PAGE))
+                const safeRegPage = Math.min(regPage, regPages)
+                const regSlice = mergedRegistry.slice((safeRegPage - 1) * REG_PER_PAGE, safeRegPage * REG_PER_PAGE)
+                const isUnregisteredPlate = hasQuery && mergedRegistry.length === 0 && !plateSearching
+
+                const selectedBodyIcon = BODY_TYPES.find(b => b.id === bodyType)?.icon ?? BODY_TYPES[0].icon
+
+                return (
+                <div className="njw-step1-split">
+                {/* ── Left: plate input + live workshop registry / check-in specs ── */}
                 <div className="njw-step1-left">
                   <div className="njw-field" style={{ marginBottom: 0 }}>
                     <label className="njw-label" htmlFor="njw-plate">PLATE NUMBER</label>
                     <div className="njw-plate-wrap">
                       <div className="njw-plate-row">
                         <input id="njw-plate" className="njw-plate-input" value={plate} autoFocus autoComplete="off"
-                          role="combobox" aria-expanded={plateHits.length > 0} aria-controls="njw-plate-hits"
-                          onChange={e => { setPlate(e.target.value.toUpperCase()); setExisting(null); setIsNew(false) }}
+                          onChange={e => { setPlate(e.target.value.toUpperCase()); setExisting(null); setIsNew(false); setRegPage(1) }}
                           onKeyDown={e => e.key === "Enter" && (e.preventDefault(), lookupPlate())}
                           placeholder="T 482 DQR" />
                         <button type="button" className="njw-lookup-btn" onClick={lookupPlate}
-                          disabled={!plate.trim()}>
+                          disabled={!trimmedPlate}>
                           LOOKUP
                         </button>
                       </div>
-                      {!existingVehicle && !isNewVehicle && (plateHits.length > 0 || plateSearching) && (
-                        <ul id="njw-plate-hits" className="njw-plate-hits" role="listbox" aria-label={`Registered ${words.many}`}>
-                          {plateHits.map(v => (
-                            <li key={v.id} role="option" aria-selected={false}>
-                              <button type="button" className="njw-plate-hit" onClick={() => applyVehicle(v)}>
-                                <span className="njw-plate-hit-plate">{v.plate}</span>
-                                <span className="njw-plate-hit-car">{v.make} {v.model}{v.year ? ` · ${v.year}` : ""}</span>
-                              </button>
-                            </li>
-                          ))}
-                          {plateSearching && plateHits.length === 0 && <li className="njw-plate-hit-note">Searching registered {words.many}…</li>}
-                        </ul>
-                      )}
                     </div>
                   </div>
 
-                  {/* Only useful before the first lookup; afterwards the vehicle's fields take its place. */}
                   {!existingVehicle && !isNewVehicle && (
-                  <div className="njw-lookup-guide">
-                    <div className="njw-lookup-guide-title">What Lookup checks</div>
-                    <ul>
-                      <li><strong>Garage Vehicle Registry</strong> — matches registered plates as you type, then loads make, model &amp; fuel type.</li>
-                      <li><strong>Service &amp; Mileage History</strong> — shows the last recorded odometer reading.</li>
-                      <li><strong>TIRAMIS Cover Check</strong> — detects active motor policy details if available.</li>
-                    </ul>
-                  </div>
+                    <div className="njw-reg-panel">
+                      <div className="njw-reg-head">
+                        <span className="njw-reg-title">
+                          {plateSearching
+                            ? `Searching ${words.many}…`
+                            : hasQuery
+                              ? (mergedRegistry.length > 0 ? `Matching ${words.many} (${mergedRegistry.length})` : `Plate Check · ${trimmedPlate}`)
+                              : `Registered ${words.many} (${mergedRegistry.length})`}
+                        </span>
+                        {regPages > 1 && (
+                          <span className="njw-mini-pager">
+                            <button type="button" className="njw-pager-btn" disabled={safeRegPage <= 1} onClick={() => setRegPage(p => Math.max(1, p - 1))} aria-label="Previous registered vehicles">
+                              <ChevronLeft size={13} />
+                            </button>
+                            <span>{safeRegPage}/{regPages}</span>
+                            <button type="button" className="njw-pager-btn" disabled={safeRegPage >= regPages} onClick={() => setRegPage(p => Math.min(regPages, p + 1))} aria-label="Next registered vehicles">
+                              <ChevronRight size={13} />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+
+                      {regSlice.length > 0 ? (
+                        <ul className="njw-reg-list" role="listbox" aria-label={`Registered ${words.many}`}>
+                          {regSlice.map(v => {
+                            const vLogo = getCarLogo(v.make)
+                            return (
+                              <li key={v.id}>
+                                <button type="button" className="njw-reg-row" onClick={() => applyVehicle(v)}>
+                                  <span className="njw-logo-plate">
+                                    {vLogo
+                                      ? <img src={vLogo} alt="" />
+                                      : <span className="njw-logo-plate-init">{(v.make || v.plate || "?")[0]}</span>}
+                                  </span>
+                                  <span className="njw-reg-main">
+                                    <span className="njw-reg-top">
+                                      <span className="njw-reg-plate">{v.plate}</span>
+                                      <span className="njw-reg-car">{[v.make, v.model].filter(Boolean).join(" ") || words.One}{v.year ? ` · ${v.year}` : ""}</span>
+                                    </span>
+                                    <span className="njw-reg-sub">
+                                      {[
+                                        v.customerName ? `Owner: ${v.customerName}` : "Unlinked owner",
+                                        v.meter != null ? formatMeter(v.meter, jobIndustry, v.meterType) : null,
+                                        v.fuelType,
+                                      ].filter(Boolean).join(" · ")}
+                                    </span>
+                                  </span>
+                                  <span className="njw-reg-pick">Select →</span>
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      ) : isUnregisteredPlate ? (
+                        <div className="njw-newplate-card">
+                          <div>
+                            <div className="njw-newplate-top">
+                              <span className="njw-reg-plate" style={{ fontSize: 13, padding: "3px 9px" }}>{trimmedPlate}</span>
+                              <span className="g-badge g-badge-yellow">New to Workshop</span>
+                            </div>
+                            <p className="njw-newplate-desc">
+                              <strong>{trimmedPlate}</strong>{" "}is not in your vehicle registry yet. Pick its brand &amp; model on the right, or open its spec form now to register and check it in together.
+                            </p>
+                          </div>
+
+                          {tiramisResult && (
+                            <div className="njw-selected-strip" style={{ padding: "6px 10px" }}>
+                              <span style={{ fontSize: 11.5, fontWeight: 700 }}>
+                                TIRAMIS: {[tiramisResult.insurer, tiramisResult.coverType, tiramisResult.policyNo].filter(Boolean).join(" · ") || "Verified"}
+                              </span>
+                            </div>
+                          )}
+                          {tiramisError && (
+                            <div style={{ fontSize: 11, color: "var(--g-text-muted)" }}>{tiramisError}</div>
+                          )}
+
+                          <div className="njw-newplate-actions">
+                            <button type="button" className="g-btn g-btn-primary g-btn-sm" onClick={lookupPlate}>
+                              <Plus size={14} /> Register {trimmedPlate}
+                            </button>
+                            {jobIndustry === "cars" && (
+                              <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={openTiramisVerifier}>
+                                <ShieldCheck size={14} /> Check TIRAMIS Cover
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="njw-cap-strip">
+                            <div className="njw-cap-pill"><strong>1-Step Check-In</strong><span>Saves vehicle + opens job</span></div>
+                            <div className="njw-cap-pill"><strong>127+ Brands</strong><span>Japanese, Chinese &amp; EV</span></div>
+                            <div className="njw-cap-pill"><strong>TIRAMIS Ready</strong><span>Prefills active motor policy</span></div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="njw-newplate-card">
+                          <div>
+                            <strong style={{ fontSize: 13 }}>No {words.many} registered yet</strong>
+                            <p className="njw-newplate-desc">
+                              Enter the plate number above and pick a manufacturer on the right to register the first {words.one} while opening this job card.
+                            </p>
+                          </div>
+                          <div className="njw-cap-strip">
+                            <div className="njw-cap-pill"><strong>Live Registry</strong><span>Matches plates as you type</span></div>
+                            <div className="njw-cap-pill"><strong>Meter History</strong><span>Carries last odometer</span></div>
+                            <div className="njw-cap-pill"><strong>TIRAMIS Sync</strong><span>Detects motor insurance</span></div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {existingVehicle && (
-                    <div className="njw-field">
-                      <label className="njw-label" htmlFor="njw-mileage-ex">MILEAGE IN (KM)</label>
-                      <NumberInput id="njw-mileage-ex" className="njw-input" inputMode="numeric" value={mileage}
-                        onChange={e => setMileage(e.target.value)} placeholder={existingVehicle.meter != null ? `Last: ${existingVehicle.meter.toLocaleString("en-GB")}` : "85000"} />
+                    <div className="njw-reg-panel">
+                      <div className="njw-reg-head">
+                        <span className="njw-reg-title">Check-In Odometer &amp; Summary</span>
+                        <button type="button" className="njw-make-change" style={{ minHeight: 28, padding: "0 10px", fontSize: 11.5 }} onClick={() => { setExisting(null); setPlate("") }}>
+                          Switch {words.one}
+                        </button>
+                      </div>
+                      <div className="njw-field" style={{ marginBottom: 4 }}>
+                        <label className="njw-label" htmlFor="njw-mileage-ex">MILEAGE IN (KM)</label>
+                        <NumberInput id="njw-mileage-ex" className="njw-input" inputMode="numeric" value={mileage}
+                          onChange={e => setMileage(e.target.value)} placeholder={existingVehicle.meter != null ? `Last: ${existingVehicle.meter.toLocaleString("en-GB")}` : "85000"} />
+                      </div>
+                      <dl className="njw-ex-facts" style={{ margin: 0 }}>
+                        <div className="njw-ex-fact"><dt>Owner</dt><dd>{existingVehicle.customerName ?? "Unlinked / Walk-in"}</dd></div>
+                        <div className="njw-ex-fact"><dt>Last Reading</dt><dd>{existingVehicle.meter != null ? formatMeter(existingVehicle.meter, jobIndustry, existingVehicle.meterType) : "First visit"}</dd></div>
+                        <div className="njw-ex-fact"><dt>Fuel / Year</dt><dd>{[existingVehicle.fuelType, existingVehicle.year].filter(Boolean).join(" · ") || "—"}</dd></div>
+                        <div className="njw-ex-fact"><dt>Colour</dt><dd>{existingVehicle.color || "—"}</dd></div>
+                      </dl>
+                      {jobIndustry === "cars" && (
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: "auto" }}>
+                          <span style={{ fontSize: 11.5, color: "var(--g-text-muted)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {tiramisResult?.found
+                              ? `${tiramisResult.status ?? "VERIFIED"} · ${[tiramisResult.insurer, tiramisResult.coverNoteReference ?? tiramisResult.policyNo].filter(Boolean).join(" · ")}`
+                              : (tiramisError || "Verify live TIRA cover note (plate, ref, sticker or chassis)")}
+                          </span>
+                          <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={openTiramisVerifier}>
+                            <ShieldCheck size={13} /> {tiramisResult?.found ? "View TIRA" : "TIRAMIS"}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {isNewVehicle && !existingVehicle && (
-                    <div className="njw-left-details">
-                      <div className="njw-field">
-                        <label className="njw-label" htmlFor="njw-make">MAKE *</label>
-                        <div className="njw-input-logo">
-                          {effectiveMake && CAR_LOGO_MAP[canonicalMake(effectiveMake)] && <MakeLogo make={canonicalMake(effectiveMake)} />}
-                          <input id="njw-make" className="njw-input" value={effectiveMake} autoComplete="off"
-                            onChange={e => {
-                              const v = e.target.value
-                              const known = Object.keys(catalogue).find(k => k.toLowerCase() === v.trim().toLowerCase())
-                              if (known) { setMakeSelect(known); setCustomMake("") } else { setMakeSelect("__other"); setCustomMake(v) }
-                              setModelSelect(""); setCustomModel("")
-                            }}
-                            placeholder="Pick on the right or type" />
+                    <div className="njw-reg-panel">
+                      <div className="njw-reg-head">
+                        <span className="njw-reg-title">New {words.One} Specifications</span>
+                        {mergedRegistry.length > 0 && (
+                          <button type="button" className="njw-make-change" style={{ minHeight: 26, padding: "0 9px", fontSize: 11 }} onClick={() => setIsNew(false)}>
+                            Back to registry
+                          </button>
+                        )}
+                      </div>
+                      <div className="njw-left-details">
+                        <div className="njw-field">
+                          <label className="njw-label" htmlFor="njw-make">MAKE *</label>
+                          <div className="njw-input-logo">
+                            {effectiveMake && getCarLogo(canonicalMake(effectiveMake)) && <MakeLogo make={canonicalMake(effectiveMake)} />}
+                            <input id="njw-make" className="njw-input" value={effectiveMake} autoComplete="off"
+                              onChange={e => {
+                                const v = e.target.value
+                                const known = Object.keys(catalogue).find(k => k.toLowerCase() === v.trim().toLowerCase())
+                                if (known) { setMakeSelect(known); setCustomMake("") } else { setMakeSelect("__other"); setCustomMake(v) }
+                                setModelSelect(""); setCustomModel("")
+                              }}
+                              placeholder="Pick on the right or type" />
+                          </div>
                         </div>
-                      </div>
-                      <div className="njw-field">
-                        <label className="njw-label" htmlFor="njw-model">MODEL *</label>
-                        <input id="njw-model" className="njw-input" value={effectiveModel} autoComplete="off"
-                          onChange={e => { setModelSelect(e.target.value); setCustomModel("") }}
-                          placeholder={effectiveMake ? "Pick on the right or type" : "Choose a make first"} />
-                      </div>
-                      <div className="njw-field">
-                        <label className="njw-label" htmlFor="njw-year">YEAR</label>
-                        <select id="njw-year" className="njw-select" value={year}
-                          onChange={e => setYear(e.target.value)}>
-                          {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-                        </select>
-                      </div>
-                      <div className="njw-field">
-                        <label className="njw-label" htmlFor="njw-fuel">FUEL TYPE</label>
-                        <select id="njw-fuel" className="njw-select" value={fuelType}
-                          onChange={e => setFuelType(e.target.value)}>
-                          {["Petrol","Diesel","Hybrid","Electric","LPG","CNG"].map(f => (
-                            <option key={f} value={f}>{f.toUpperCase()}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="njw-field">
-                        <label className="njw-label" htmlFor="njw-color">COLOUR</label>
-                        <input id="njw-color" className="njw-input" value={color}
-                          onChange={e => setColor(e.target.value)} placeholder="SILVER" />
-                      </div>
-                      <div className="njw-field">
-                        <label className="njw-label" htmlFor="njw-mileage">MILEAGE IN (KM)</label>
-                        <NumberInput id="njw-mileage" className="njw-input" inputMode="numeric" value={mileage}
-                          onChange={e => setMileage(e.target.value)} placeholder="85000" />
+                        <div className="njw-field">
+                          <label className="njw-label" htmlFor="njw-model">MODEL *</label>
+                          <input id="njw-model" className="njw-input" value={effectiveModel} autoComplete="off"
+                            onChange={e => { setModelSelect(e.target.value); setCustomModel("") }}
+                            placeholder={effectiveMake ? "Pick on the right or type" : "Choose a make first"} />
+                        </div>
+                        {jobIndustry === "cars" && (
+                          <div className="njw-field">
+                            <label className="njw-label" htmlFor="njw-body">BODY TYPE</label>
+                            <select id="njw-body" className="njw-select" value={bodyType} onChange={e => setBodyType(e.target.value)}>
+                              {BODY_TYPES.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
+                            </select>
+                          </div>
+                        )}
+                        <div className="njw-field">
+                          <label className="njw-label" htmlFor="njw-fuel">FUEL / ENERGY</label>
+                          <select id="njw-fuel" className="njw-select" value={fuelType}
+                            onChange={e => setFuelType(e.target.value)}>
+                            {FUEL_TYPES.map(f => (
+                              <option key={f} value={f}>{f}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="njw-field">
+                          <label className="njw-label" htmlFor="njw-year">YEAR</label>
+                          <select id="njw-year" className="njw-select" value={year}
+                            onChange={e => setYear(e.target.value)}>
+                            {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+                          </select>
+                        </div>
+                        <div className="njw-field">
+                          <label className="njw-label" htmlFor="njw-color">COLOUR</label>
+                          <input id="njw-color" className="njw-input" value={color}
+                            onChange={e => setColor(e.target.value)} placeholder="Pearl White / Silver" />
+                        </div>
+                        <div className="njw-field" style={jobIndustry === "cars" ? { gridColumn: "1 / -1" } : undefined}>
+                          <label className="njw-label" htmlFor="njw-mileage">MILEAGE IN (KM)</label>
+                          <NumberInput id="njw-mileage" className="njw-input" inputMode="numeric" value={mileage}
+                            onChange={e => setMileage(e.target.value)} placeholder="85,000" />
+                        </div>
                       </div>
                     </div>
                   )}
                 </div>
 
-                {/* ── Right: lookup result, or the make & model finder for a new vehicle ── */}
+                {/* ── Right: selected vehicle card OR always-active visual brand & model studio ── */}
                 <div className="njw-step1-right">
                   <div className="njw-lookup-head">
-                    <span className="njw-label" style={{ margin: 0 }}>{isNewVehicle && !existingVehicle ? "FIND MAKE & MODEL" : "LOOKUP RESULTS"}</span>
-                    <span className={`g-badge ${existingVehicle ? "g-badge-blue" : isNewVehicle ? "g-badge-yellow" : "g-badge-gray"}`}>
-                      {existingVehicle ? "Found" : isNewVehicle ? `New · ${plate}` : "Waiting for Plate"}
+                    <span className="njw-label" style={{ margin: 0 }}>
+                      {existingVehicle
+                        ? "SELECTED VEHICLE"
+                        : effectiveMake
+                          ? `${canonicalMake(effectiveMake).toUpperCase()} MODELS`
+                          : "VISUAL BRAND & MODEL CATALOG"}
+                    </span>
+                    <span className={`g-badge ${existingVehicle ? "g-badge-blue" : (isNewVehicle || isUnregisteredPlate) ? "g-badge-yellow" : "g-badge-gray"}`}>
+                      {existingVehicle
+                        ? `On File · ${existingVehicle.plate}`
+                        : (isNewVehicle || isUnregisteredPlate)
+                          ? `New · ${trimmedPlate || "Walk-in"}`
+                          : `${Object.keys(catalogue).length} Makes`}
                     </span>
                   </div>
-
-                  {!existingVehicle && !isNewVehicle && (
-                    <div className="njw-lookup-empty">
-                      <div className="njw-lookup-empty-ic" aria-hidden="true">
-                        <UnitIcon industry={jobIndustry} size={28} />
-                      </div>
-                      <strong>Ready to look up {withArticle(words.one)}</strong>
-                      <p>Start typing a plate on the left (e.g. <span className="g-mono">T 482 DQR</span>): registered vehicles appear as you type. Press <strong>LOOKUP</strong> to register a new one.</p>
-                    </div>
-                  )}
 
                   {existingVehicle && jobIndustry !== "cars" && (
                     <div className="njw-unit">
@@ -786,101 +958,223 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
                     />
                   )}
 
-                  {isNewVehicle && !existingVehicle && (() => {
+                  {!existingVehicle && (() => {
                     const make = canonicalMake(effectiveMake)
                     const q = makeQuery.trim().toLowerCase()
                     const tokens = q.split(/\s+/).filter(Boolean)
                     const common = jobIndustry === "cars" ? POPULAR_MAKES : []
                     const allMakes = [...common, ...Object.keys(catalogue).filter(m => !common.includes(m)).sort()]
+
+                    // Filter brands by region tab when in cars mode & not searching
+                    const regionFilteredMakes = jobIndustry === "cars" && !q
+                      ? MAKE_CATALOG.filter(entry => {
+                          if (brandRegion === "featured") return Boolean(entry.featured)
+                          if (brandRegion === "all") return true
+                          return entry.region === brandRegion
+                        }).map(e => e.name)
+                      : allMakes
+
                     const pairs = Object.entries(catalogue).flatMap(([mk, set]) => [...set].map(md => ({ make: mk, model: md })))
                     const makeHits = q ? allMakes.filter(m => m.toLowerCase().includes(q)) : []
                     const pairHits = q ? pairs.filter(p => tokens.every(t => `${p.make} ${p.model}`.toLowerCase().includes(t))).slice(0, 12) : []
                     const makeModels = make && catalogue[make] ? [...catalogue[make]] : []
-                    const shownMakes = showAllMakes ? allMakes : allMakes.slice(0, TOP_MAKES)
+
+                    const TILES_PER_PAGE = 12
+                    const brandPages = Math.max(1, Math.ceil(regionFilteredMakes.length / TILES_PER_PAGE))
+                    const safeBrandPage = Math.min(brandPage, brandPages)
+                    const pagedBrands = regionFilteredMakes.slice((safeBrandPage - 1) * TILES_PER_PAGE, safeBrandPage * TILES_PER_PAGE)
+
+                    const modelPages = Math.max(1, Math.ceil(makeModels.length / TILES_PER_PAGE))
+                    const safeModelPage = Math.min(modelPage, modelPages)
+                    const pagedModels = makeModels.slice((safeModelPage - 1) * TILES_PER_PAGE, safeModelPage * TILES_PER_PAGE)
+
+                    const activeLogo = make ? getCarLogo(make) : null
+
                     return (
                       <>
-                        {make && effectiveModel && jobIndustry === "cars" && (
-                          <div className="njw-finder-hero">
-                            <CarHero make={make} model={effectiveModel} year={Number(year)} fuel={fuelType} />
+                        {make ? (
+                          <div className="njw-selected-strip">
+                            <div className="njw-selected-strip-left">
+                              <span className="njw-logo-plate">
+                                {activeLogo ? <img src={activeLogo} alt="" /> : <span className="njw-logo-plate-init">{make[0]}</span>}
+                              </span>
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                  {[make, effectiveModel || "Pick model below"].join(" · ")}
+                                </div>
+                                <div style={{ fontSize: 11, color: "var(--g-text-muted)" }}>
+                                  {[trimmedPlate || "Enter plate on left", bodyType, year, fuelType].filter(Boolean).join(" · ")}
+                                </div>
+                              </div>
+                            </div>
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                              {jobIndustry === "cars" && (
+                                effectiveModel && !modelThumbFailed && getCarImage(make, effectiveModel) ? (
+                                  <img
+                                    src={getCarImage(make, effectiveModel)!}
+                                    alt={`${make} ${effectiveModel}`}
+                                    className="njw-selected-model-thumb"
+                                    onError={() => setModelThumbFailed(true)}
+                                  />
+                                ) : (
+                                  <img src={selectedBodyIcon} alt="" className="njw-selected-body-svg" />
+                                )
+                              )}
+                              <button type="button" className="njw-make-change" style={{ minHeight: 30, padding: "0 10px", fontSize: 11.5 }} onClick={() => pickMake("")}>
+                                All makes
+                              </button>
+                            </div>
                           </div>
-                        )}
+                        ) : jobIndustry === "cars" && !q ? (
+                          <div className="njw-brand-toolbar">
+                            <div className="njw-region-pills" role="tablist" aria-label="Manufacturer region">
+                              {MAKE_REGION_TABS.map(tab => (
+                                <button
+                                  key={tab.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={brandRegion === tab.id}
+                                  className={`njw-region-pill${brandRegion === tab.id ? " is-on" : ""}`}
+                                  onClick={() => { setBrandRegion(tab.id); setBrandPage(1) }}
+                                >
+                                  {tab.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
 
-                        <input id="njw-make-search" className="njw-input njw-make-search" type="search" aria-label="Find make or model"
-                          value={makeQuery} onChange={e => setMakeQuery(e.target.value)} autoComplete="off"
-                          placeholder={`Search make or model, e.g. ${jobIndustry === "cars" ? "Corolla, BYD Atto 3" : jobIndustry === "bajaj" ? "RE, King" : "Boxer, HLX"}…`} />
+                        <div className="njw-brand-search-row">
+                          <div className="njw-brand-search-wrap">
+                            <Search size={13} className="njw-brand-search-ic" />
+                            <input
+                              id="njw-make-search"
+                              className="njw-input njw-brand-search-input"
+                              type="search"
+                              aria-label="Find make or model"
+                              value={makeQuery}
+                              onChange={e => { setMakeQuery(e.target.value); setBrandPage(1) }}
+                              autoComplete="off"
+                              placeholder={`Search ${jobIndustry === "cars" ? "127+ makes or models (Hilux, BYD Atto 3)" : "make or model"}…`}
+                            />
+                          </div>
+
+                          {!q && !make && brandPages > 1 && (
+                            <span className="njw-mini-pager">
+                              <button type="button" className="njw-pager-btn" disabled={safeBrandPage <= 1} onClick={() => setBrandPage(p => Math.max(1, p - 1))} aria-label="Previous brands">
+                                <ChevronLeft size={13} />
+                              </button>
+                              <span>{safeBrandPage}/{brandPages}</span>
+                              <button type="button" className="njw-pager-btn" disabled={safeBrandPage >= brandPages} onClick={() => setBrandPage(p => Math.min(brandPages, p + 1))} aria-label="Next brands">
+                                <ChevronRight size={13} />
+                              </button>
+                            </span>
+                          )}
+
+                          {!q && make && modelPages > 1 && (
+                            <span className="njw-mini-pager">
+                              <button type="button" className="njw-pager-btn" disabled={safeModelPage <= 1} onClick={() => setModelPage(p => Math.max(1, p - 1))} aria-label="Previous models">
+                                <ChevronLeft size={13} />
+                              </button>
+                              <span>{safeModelPage}/{modelPages}</span>
+                              <button type="button" className="njw-pager-btn" disabled={safeModelPage >= modelPages} onClick={() => setModelPage(p => Math.min(modelPages, p + 1))} aria-label="Next models">
+                                <ChevronRight size={13} />
+                              </button>
+                            </span>
+                          )}
+                        </div>
 
                         {q ? (
                           makeHits.length + pairHits.length === 0 ? (
-                            <p className="njw-finder-note">No match for “{makeQuery.trim()}”. Type the make and model in the fields on the left.</p>
+                            <p className="njw-finder-note">
+                              No catalog match for “{makeQuery.trim()}”.{" "}
+                              <button type="button" className="g-link" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", fontWeight: 700 }} onClick={() => { setIsNew(true); setMakeSelect("__other"); setCustomMake(makeQuery.trim()); setMakeQuery("") }}>
+                                Use “{makeQuery.trim()}” as custom make →
+                              </button>
+                            </p>
                           ) : (
-                            <div className="njw-make-chips" role="group" aria-label="Matching makes and models">
-                              {makeHits.slice(0, 6).map(m => (
-                                <button key={m} type="button" className="njw-make-chip" onClick={() => pickMake(m)}>
-                                  <MakeLogo make={m} /><span className="njw-make-name">{m}</span>
-                                </button>
-                              ))}
-                              {pairHits.map(p => (
-                                <button key={`${p.make}|${p.model}`} type="button" className="njw-make-chip is-pair" onClick={() => pickModel(p.make, p.model)}>
-                                  <MakeLogo make={p.make} />
-                                  <span className="njw-make-name"><span className="njw-chip-sub">{p.make}</span><span>{p.model}</span></span>
-                                </button>
-                              ))}
+                            <div className="njw-brand-grid" role="group" aria-label="Matching makes and models">
+                              {makeHits.slice(0, 6).map(m => {
+                                const mLogo = getCarLogo(m)
+                                return (
+                                  <button key={m} type="button" className="njw-brand-tile" onClick={() => pickMake(m)}>
+                                    <span className="njw-logo-plate">
+                                      {mLogo ? <img src={mLogo} alt="" /> : <span className="njw-logo-plate-init">{m[0]}</span>}
+                                    </span>
+                                    <span className="njw-brand-meta">
+                                      <span className="njw-brand-name">{m}</span>
+                                      <span className="njw-brand-cnt">{catalogue[m]?.size ?? 0} models</span>
+                                    </span>
+                                  </button>
+                                )
+                              })}
+                              {pairHits.slice(0, 12 - Math.min(6, makeHits.length)).map(p => {
+                                const pLogo = getCarLogo(p.make)
+                                return (
+                                  <button key={`${p.make}|${p.model}`} type="button" className="njw-brand-tile" onClick={() => pickModel(p.make, p.model)}>
+                                    <span className="njw-logo-plate">
+                                      {pLogo ? <img src={pLogo} alt="" /> : <span className="njw-logo-plate-init">{p.make[0]}</span>}
+                                    </span>
+                                    <span className="njw-brand-meta">
+                                      <span className="njw-brand-name">{p.model}</span>
+                                      <span className="njw-brand-cnt">{p.make}</span>
+                                    </span>
+                                  </button>
+                                )
+                              })}
                             </div>
                           )
                         ) : make && makeModels.length > 0 ? (
-                          <>
-                            <div className="njw-finder-head">
-                              <span>{make} models</span>
-                              <button type="button" className="njw-make-change" onClick={() => pickMake("")}>All makes</button>
-                            </div>
-                            <div className="njw-make-chips" role="group" aria-label={`${make} models`}>
-                              {makeModels.map(md => (
-                                <button key={md} type="button" className={`njw-make-chip is-model${effectiveModel === md ? " selected" : ""}`}
-                                  onClick={() => pickModel(make, md)}>
-                                  <span className="njw-make-name">{md}</span>
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        ) : make ? (
-                          <div className="njw-finder-head">
-                            <span>No models on file for {make}: type the model on the left.</span>
-                            <button type="button" className="njw-make-change" onClick={() => pickMake("")}>All makes</button>
-                          </div>
-                        ) : (
-                          <div className="njw-make-chips" role="group" aria-label="Make">
-                            {shownMakes.map(m => (
-                              <button key={m} type="button" className="njw-make-chip" onClick={() => pickMake(m)}>
-                                <MakeLogo make={m} /><span className="njw-make-name">{m}</span>
+                          <div className="njw-model-grid" role="group" aria-label={`${make} models`}>
+                            {pagedModels.map(md => (
+                              <button
+                                key={md}
+                                type="button"
+                                className={`njw-brand-tile${effectiveModel === md ? " is-on" : ""}`}
+                                style={{ justifyContent: "center" }}
+                                onClick={() => pickModel(make, md)}
+                              >
+                                <span className="njw-brand-name">{md}</span>
                               </button>
                             ))}
-                            {!showAllMakes && allMakes.length > TOP_MAKES && (
-                              <button type="button" className="njw-make-chip is-more" onClick={() => setShowAllMakes(true)}>
-                                <span className="njw-make-name">More makes ({allMakes.length - TOP_MAKES})</span>
-                              </button>
-                            )}
-                            <button type="button" className="njw-make-chip is-other"
-                              onClick={() => document.getElementById("njw-make")?.focus()}>
-                              <span className="njw-make-init" aria-hidden="true">?</span>
-                              <span className="njw-make-name">Other: type it</span>
-                            </button>
+                          </div>
+                        ) : make ? (
+                          <p className="njw-finder-note">Type the model name in the Model field on the left.</p>
+                        ) : (
+                          <div className="njw-brand-grid" role="group" aria-label="Manufacturers">
+                            {pagedBrands.map(m => {
+                              const bLogo = getCarLogo(m)
+                              const cnt = catalogue[m]?.size ?? POPULAR_MODELS[m]?.length ?? 0
+                              return (
+                                <button key={m} type="button" className="njw-brand-tile" onClick={() => pickMake(m)}>
+                                  <span className="njw-logo-plate">
+                                    {bLogo ? <img src={bLogo} alt="" /> : <span className="njw-logo-plate-init">{m.slice(0, 2).toUpperCase()}</span>}
+                                  </span>
+                                  <span className="njw-brand-meta">
+                                    <span className="njw-brand-name">{m}</span>
+                                    <span className="njw-brand-cnt">{cnt} {cnt === 1 ? "model" : "models"}</span>
+                                  </span>
+                                </button>
+                              )
+                            })}
                           </div>
                         )}
                       </>
                     )
                   })()}
                 </div>{/* /njw-step1-right */}
-              </div>}{/* /njw-step1-split */}
+              </div>
+              )})()}{/* /njw-step1-split */}
             </div>
           )}
 
           {/* ══════════════════════════════════════════════════════════
-              STEP 2 — CUSTOMER
+              CUSTOMER
           ══════════════════════════════════════════════════════════ */}
-          {step === 2 && (
+          {step === "customer" && (
             <div className="njw-step-body">
               <div className="njw-step-hdr">
-                <span className="njw-step-num">02</span>
+                <span className="njw-step-num">{stepNo}</span>
                 <div>
                   <div className="njw-step-title">CUSTOMER</div>
                   <div className="njw-step-sub">Search existing or register a new customer</div>
@@ -957,49 +1251,108 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
           )}
 
           {/* ══════════════════════════════════════════════════════════
-              STEP 3 — JOB DETAILS
+              JOB DETAILS
           ══════════════════════════════════════════════════════════ */}
-          {step === 3 && (
+          {step === "job" && (
             <div className="njw-step-body">
               <div className="njw-step-hdr">
-                <span className="njw-step-num">03</span>
+                <span className="njw-step-num">{stepNo}</span>
                 <div>
                   <div className="njw-step-title">JOB DETAILS</div>
-                  <div className="njw-step-sub">Set priority and describe the customer complaint</div>
+                  <div className="njw-step-sub">What has to be done, where, and how urgent it is</div>
                 </div>
               </div>
 
-              <div className="njw-field">
-                <label className="njw-label">PRIORITY</label>
-                <div className="njw-priority-grid">
-                  {PRIORITY_OPTIONS.map(p => (
-                    <button key={p.value} type="button"
-                      className={`njw-priority-tile${priority === p.value ? " selected" : ""}`}
-                      data-value={p.value}
-                      onClick={() => setPriority(p.value)}>
-                      <span className="njw-priority-dot" />
-                      {p.label}
-                    </button>
-                  ))}
+              <div className="njw-job">
+                <div className="njw-job-kinds">
+                  <div className="njw-field">
+                    <span className="njw-label">TYPE OF WORK</span>
+                    <WorkKindPicker industry={jobIndustry} kind={kind} place={place} onChange={(k, pl) => { setKind(k); setPlace(pl) }} />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="njw-field">
+                    <label className="njw-label" htmlFor="njw-desc">{workKind(jobIndustry, kind).flow === "repair" ? "CUSTOMER COMPLAINT" : "WHAT THE CUSTOMER WANTS"}</label>
+                    <textarea id="njw-desc" className="njw-textarea njw-desc" rows={3} value={description}
+                      onChange={e => setDescription(e.target.value)}
+                      placeholder={workKind(jobIndustry, kind).example ?? complaintExample(jobIndustry)} />
+                  </div>
+
+                  <div className="njw-field">
+                    <span className="njw-label">PRIORITY</span>
+                    <div className="njw-priority-grid" role="radiogroup" aria-label="Priority">
+                      {PRIORITY_OPTIONS.map(p => (
+                        <button key={p.value} type="button" role="radio" aria-checked={priority === p.value}
+                          className={`njw-priority-tile${priority === p.value ? " selected" : ""}`}
+                          data-value={p.value}
+                          onClick={() => setPriority(p.value)}>
+                          <span className="njw-priority-dot" />
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="njw-more njw-kind-row">
+                    <div>
+                      <strong>{workKind(jobIndustry, kind).label}</strong>
+                      <span>{workPlace(jobIndustry, kind, place) === "site" ? "At the customer's place" : "In the workshop"}</span>
+                    </div>
+                    <button type="button" className="njw-make-change" onClick={() => setPopup("kind")}>Change</button>
+                  </div>
+                  <div className="njw-more">
+                    <div>
+                      <strong>Services</strong>
+                      <span>{services.length ? services.map(x => x.name).join(", ") : "Pick the work from your price list, or add it later"}</span>
+                    </div>
+                    <button type="button" className="njw-make-change" onClick={() => setPopup("services")}>{services.length ? "Change" : <><Plus size={14} /> Add</>}</button>
+                  </div>
+                  {isRoadVehicle(jobIndustry) && (
+                    <div className="njw-more">
+                      <div>
+                        <strong>Insurance</strong>
+                        <span>{[insuranceCompany, insurancePolicyNo, insuranceCover].filter(Boolean).join(" · ") || "Only if an insurer is involved"}</span>
+                      </div>
+                      <button type="button" className="njw-make-change" onClick={() => setPopup("insurance")}>{insuranceCompany || insurancePolicyNo ? "Change" : <><Plus size={14} /> Add</>}</button>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="njw-field">
-                <label className="njw-label" htmlFor="njw-desc">CUSTOMER COMPLAINT</label>
-                <textarea id="njw-desc" className="njw-textarea" rows={4} value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  placeholder={complaintExample(jobIndustry)} />
-              </div>
+              {popup === "services" && <ServicesPopup industry={jobIndustry} chosen={services} onClose={() => setPopup(null)} onDone={list => { setServices(list); setPopup(null) }} />}
 
-              {isRoadVehicle(jobIndustry) && <>
+              {popup === "kind" && (
+                <div className="g-modal-backdrop" style={{ zIndex: 1000 }} onMouseDown={e => { if (e.target === e.currentTarget) setPopup(null) }}>
+                  <div className="g-modal njw-svc" role="dialog" aria-modal="true" aria-label="Type of work">
+                    <div className="g-modal-header">
+                      <div className="g-modal-title">Type of work</div>
+                      <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setPopup(null)} aria-label="Close"><X size={16} /></button>
+                    </div>
+                    <div className="g-modal-body">
+                      <WorkKindPicker industry={jobIndustry} kind={kind} place={place} onChange={(k, pl) => { setKind(k); setPlace(pl) }} />
+                    </div>
+                    <div className="g-modal-footer"><button type="button" className="g-btn g-btn-primary" onClick={() => setPopup(null)}>Done</button></div>
+                  </div>
+                </div>
+              )}
+
+              {popup === "insurance" && (
+                <div className="g-modal-backdrop" style={{ zIndex: 1000 }} onMouseDown={e => { if (e.target === e.currentTarget) setPopup(null) }} onKeyDown={e => { if (e.key === "Escape") setPopup(null) }}>
+                  <div className="g-modal njw-svc" role="dialog" aria-modal="true" aria-label="Insurance">
+                    <div className="g-modal-header">
+                      <div className="g-modal-title">Insurance</div>
+                      <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setPopup(null)} aria-label="Close"><X size={16} /></button>
+                    </div>
+                    <div className="g-modal-body njw-ins">
               <div className="njw-tiramis-bar">
                 <div className="njw-tiramis-info">
                   <ShieldCheck size={17} />
                   <span>AUTO-FILL INSURANCE FROM TIRAMIS</span>
                 </div>
                 <button type="button" className="njw-tiramis-btn"
-                  onClick={lookupTiramis} disabled={!plate.trim() || tiramisLoading}>
-                  {tiramisLoading ? "CHECKING…" : "VERIFY INSURANCE"}
+                  onClick={openTiramisVerifier}>
+                  VERIFY ON TIRAMIS
                 </button>
               </div>
 
@@ -1064,23 +1417,35 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
                     onChange={e => setInsExpiry(e.target.value)} />
                 </div>
               </div>
-              </>}
+                    </div>
+                    <div className="g-modal-footer"><button type="button" className="g-btn g-btn-primary" onClick={() => setPopup(null)}>Done</button></div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* ══════════════════════════════════════════════════════════
-              STEP 4 — CONDITION
+              CONDITION
           ══════════════════════════════════════════════════════════ */}
-          {step === 4 && (
+          {step === "condition" && (
             <div className="njw-step-body">
               <div className="njw-step-hdr">
-                <span className="njw-step-num">04</span>
+                <span className="njw-step-num">{stepNo}</span>
                 <div>
                   <div className="njw-step-title">CONDITION</div>
                   <div className="njw-step-sub">{hasFuelGauge(jobIndustry) ? "Record its condition, fuel level and checklist" : "Record its condition and checklist"}</div>
                 </div>
               </div>
 
+              {/* Phones show one half at a time; wider screens show both side by side. */}
+              <div className="wk-place njw-cond-switch" role="tablist" aria-label="Condition">
+                {([["photo", "Photo and damage"], ["check", "Checklist"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="tab" aria-selected={condPane === id} className={condPane === id ? "is-on" : ""} onClick={() => setCondPane(id)}>{label}</button>
+                ))}
+              </div>
+              <div className={`njw-cond is-${condPane}`}>
+              <div className="njw-cond-photo">
               <div className="njw-mode-tabs">
                 {[
                   { id: "photo" as const, label: "PHOTO / CAMERA" },
@@ -1169,6 +1534,8 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
                 )}
               </div>
 
+              </div>{/* /njw-cond-photo */}
+              <div className="njw-cond-check">
               {/* Fuel level */}
               {hasFuelGauge(jobIndustry) && <div className="njw-field">
                 <div className="njw-fuel-hdr">
@@ -1214,6 +1581,8 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
                   })}
                 </div>
               </div>
+              </div>{/* /njw-cond-check */}
+              </div>{/* /njw-cond */}
             </div>
           )}
 
@@ -1222,13 +1591,13 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
 
           {/* Navigation */}
           <div className="njw-nav">
-            {step === 1
+            {at === 0
               ? <Link href="/dashboard/jobcards" className="njw-btn-cancel">CANCEL</Link>
               : <button type="button" className="njw-btn-back" onClick={goPrev}>
                   <ChevronLeft size={18} /> BACK
                 </button>
             }
-            {step < 4
+            {at < steps.length - 1
               ? <button type="button" className="njw-btn-next" onClick={goNext}>
                   CONTINUE <ChevronRight size={18} />
                 </button>
@@ -1241,6 +1610,13 @@ export default function NewJobCardPage({ industries, startIndustry, unitId, star
 
         </section>
       </main>
+      <TiramisVerifyModal
+        open={tiramisOpen}
+        initialPlate={plate}
+        initialData={tiramisResult}
+        onClose={() => setTiramisOpen(false)}
+        onApply={applyTiramisData}
+      />
     </>
   )
 }

@@ -1104,14 +1104,95 @@ export const INDUSTRY_SERVICE_SEEDS: Record<BuiltInIndustryKey, IndustryServiceS
   ],
 };
 
+/** Compact form for the services added on 2026-12-17: code, category, name, description, price, cost, hours, line type, unit. */
+type Row = [string, string, string, string, number, number, number, ServiceLineType?, string?];
+const rows = (start: number, list: Row[]): IndustryServiceSeed[] =>
+  list.map(([service_code, category, name, description, default_price, cost_price, estimated_hours, line_type = 'labour', unit_label = 'service'], i) => ({
+    service_code, category, name, description, line_type, unit_label, default_price, cost_price, estimated_hours, is_taxable: true, sort_order: start + i * 10,
+  }));
+
+/**
+ * Work each industry takes in that its first list missed: installations, moves, tyres, callouts,
+ * inspections. Every kind of work on the New Job Card (gulax-web lib/industry-work.ts) has at
+ * least one service here. Workspaces seeded before receive them from "Load starter services"
+ * (POST /v1/gulax/services/seed), which never overwrites a workshop's own prices.
+ */
+const MORE: Record<BuiltInIndustryKey, IndustryServiceSeed[]> = {
+  cars: rows(300, [
+    ['CAR-SUS-TYRE', 'Suspension, Brakes & Alignment', 'Tyre Fitting, Balancing & Puncture Repair (per tyre)', 'Remove and refit tyre, valve, balance and pressure set; puncture plugged from inside where repairable.', 15000, 5000, 0.5, 'labour', 'tyre'],
+    ['CAR-DIAG-CALL', 'Diagnostics & Troubleshooting', 'Roadside Callout & Jump-Start / Towing Arrangement', 'Technician travels to the car, diagnoses on the spot, jump-starts or arranges towing to the workshop.', 60000, 25000, 1.5, 'labour', 'callout'],
+    ['CAR-SVC-RWI', 'Servicing & Maintenance', 'Roadworthiness Inspection & Report', 'Lights, brakes, steering, tyres, glass, emissions and safety gear checked with a written pass / fail report.', 50000, 15000, 1.0],
+  ]),
+  motorcycles: rows(300, [
+    ['MOTO-TYR-FIT', 'Tyres & Wheels', 'Tyre & Tube Fitting, Spoke Truing', 'Tube or tyre change, spoke tension and wheel trued, axle and bearings checked.', 12000, 4000, 0.5, 'labour', 'wheel'],
+    ['MOTO-BDY-ACC', 'Accident & Paint', 'Accident Repair: Handlebar, Levers, Fairings & Tank Paint', 'Straighten or replace damaged controls, refit fairings, paint the tank or panels.', 65000, 28000, 3.0],
+    ['MOTO-INS-FLT', 'Inspection & Callout', 'Fleet / Pre-Purchase Inspection Report', 'Engine, chain, brakes, lights and frame checked with a written report per motorcycle.', 15000, 4000, 0.5],
+    ['MOTO-CALL', 'Inspection & Callout', 'Roadside Callout', 'Mechanic rides out to the motorcycle; repaired on the spot or brought in.', 15000, 6000, 1.0, 'labour', 'callout'],
+  ]),
+  bajaj: rows(300, [
+    ['BJ-TYR-STR', 'Tyres & Steering', 'Tyre Change, Kingpin Grease & Steering Play Adjustment', 'Tyre swap with balance, kingpin and bearings greased, steering play taken up.', 25000, 9000, 1.0],
+    ['BJ-INS-LIC', 'Inspection & Callout', 'Licence / Fleet Inspection Report', 'Brakes, lights, canopy, seats and documents checked against the licensing list.', 20000, 6000, 0.75],
+    ['BJ-CALL', 'Inspection & Callout', 'Roadside Callout', 'Mechanic goes to the three-wheeler; repaired on the spot or towed in.', 20000, 8000, 1.0, 'labour', 'callout'],
+  ]),
+  trucks_trailers: rows(300, [
+    ['TRK-TYR-ALN', 'Tyres & Alignment', 'Truck Tyre Fitting & Axle Alignment', 'Tyre change per position, wheel nuts torqued, multi-axle alignment with printout.', 180000, 70000, 2.5],
+    ['TRK-INS-RWI', 'Inspection & Callout', 'Pre-Trip / Roadworthiness Inspection', 'Brakes, air system, steering, tyres, lights, coupling and safety gear checked with a report.', 120000, 40000, 2.0],
+    ['TRK-CALL-RD', 'Inspection & Callout', 'Roadside Breakdown Callout (per km out)', 'Service van and technician to the truck on the road; repair on the spot or recovery arranged.', 4500, 2000, 0, 'labour', 'km'],
+  ]),
+  marine: rows(300, [
+    ['MAR-SVY-PRE', 'Survey & Callout', 'Pre-Purchase / Insurance Condition Survey', 'Hull, engines, electrics and safety gear surveyed with moisture readings and a written report.', 450000, 150000, 4.0],
+    ['MAR-ENG-REP', 'Outboard & Inboard Servicing', 'Engine Repower: Remove & Fit Outboard', 'Old engine removed, new one mounted, rigged (controls, steering, fuel, gauges) and water tested.', 650000, 260000, 8.0],
+    ['MAR-CALL', 'Survey & Callout', 'On-Water / Mooring Callout', 'Technician by boat to the vessel at the mooring or on the water.', 180000, 70000, 2.0, 'labour', 'callout'],
+  ]),
+  ships: rows(300, [
+    ['SHP-INS-EQP', 'Installation & Commissioning', 'Shipboard Equipment Installation & Commissioning', 'Fit pumps, separators or navigation equipment with pipework / cabling and a commissioning report.', 2200000, 900000, 16.0],
+    ['SHP-STL-REN', 'Dry-Dock, Hull & Coating', 'Steel Renewal & Welding with Test Report (per m²)', 'Cut out wasted plate, weld in new steel, dye-penetrant or ultrasonic tested and coated.', 950000, 420000, 10.0, 'labour', 'm²'],
+    ['SHP-CALL-VYG', 'Class & Safety Compliance', 'Voyage Repair Attendance (per day)', 'Engineer attends the ship at anchor or in port for urgent machinery repairs.', 1400000, 600000, 8.0, 'labour', 'day'],
+  ]),
+  generators: rows(300, [
+    ['GEN-INS-NEW', 'Installation & Commissioning', 'New Generator Installation with Automatic Changeover', 'Plinth, cabling, changeover panel, earthing and exhaust fitted; load tested and commissioned.', 1200000, 480000, 16.0],
+    ['GEN-OVH-ENG', 'Fuel System & Governor', 'Engine Overhaul (in workshop)', 'Strip, measure, rebore or sleeve, new rings, bearings and gaskets; rebuilt and run in on load.', 2800000, 1300000, 40.0],
+  ]),
+  aviation: rows(300, [
+    ['AV-DEF-RECT', 'Scheduled Line & Base Maintenance', 'Defect Rectification (per hour)', 'Troubleshoot and rectify a tech-log defect to the approved data, with release to service.', 180000, 70000, 1.0, 'labour', 'hour'],
+    ['AV-CMP-CHG', 'Scheduled Line & Base Maintenance', 'Component Change: Propeller, Magneto or Life-Limited Part', 'Remove and fit a component with its release certificate, logbook entries and ground run.', 850000, 320000, 6.0],
+    ['AV-AOG-CALL', 'Ground Support Equipment', 'AOG Attendance Away from Base (per day)', 'Licensed engineer travels to an aircraft on ground and returns it to service.', 1200000, 450000, 8.0, 'labour', 'day'],
+  ]),
+  compressors: rows(300, [
+    ['CMP-INS-NEW', 'Installation & Commissioning', 'Compressor, Dryer & Pipework Installation', 'Compressor, dryer, receiver and ring main installed, pressure tested and commissioned.', 950000, 380000, 12.0],
+    ['CMP-LEAK-SVY', 'Dryers & Pressure Safety', 'Air Leak Survey & Pressure Vessel Inspection', 'Ultrasonic leak survey with tagged leaks, receiver inspected and safety valve tested.', 280000, 90000, 4.0],
+    ['CMP-CALL', 'Controls & Unloader', 'Emergency Breakdown Callout', 'Technician to site when the compressor stops production.', 150000, 60000, 2.0, 'labour', 'callout'],
+  ]),
+  ac: rows(300, [
+    ['AC-INS-SPL', 'Installation & Relocation', 'New Split AC Installation (up to 3 m pipe)', 'Mount indoor and outdoor units, run pipe, drain and cable, pressure test, vacuum, charge and commission.', 180000, 70000, 4.0, 'labour', 'unit'],
+    ['AC-INS-PIPE', 'Installation & Relocation', 'Extra Copper Pipe, Insulation & Trunking (per metre)', 'Additional pipe run with insulation, drain and cable in trunking.', 35000, 18000, 0.25, 'labour', 'metre'],
+    ['AC-INS-MOVE', 'Installation & Relocation', 'Take Down & Relocate Split AC', 'Pump down, remove, refit at the new position with new flares, vacuum and recommission.', 150000, 55000, 4.0, 'labour', 'unit'],
+    ['AC-SVY-LOAD', 'Installation & Relocation', 'Site Survey & Cooling Load Calculation', 'Room sizes, heat load and power checked; unit sizes and positions recommended in writing.', 60000, 15000, 1.5],
+    ['AC-CALL', 'Split & Commercial AC Service', 'Emergency Callout', 'Same-day attendance when cooling has stopped.', 50000, 20000, 1.0, 'labour', 'callout'],
+  ]),
+  mining_construction_ag: rows(300, [
+    ['PLNT-INS-HIRE', 'Heavy Plant Diagnostics', 'Pre-Hire / Lifting Equipment Inspection', 'Machine inspected against a checklist with photos, readings and a pass / fail report.', 260000, 80000, 3.0],
+    ['PLNT-CALL-FLD', 'Heavy Plant Servicing', 'Field Service Truck Callout (per km out)', 'Field service truck and technician to the machine on site or in the field.', 5000, 2200, 0, 'labour', 'km'],
+  ]),
+  ev_storage: rows(300, [
+    ['EV-INS-CHG', 'Stationary BESS & Solar Chargers', 'Home / Office EV Charger Installation', 'Wallbox mounted, dedicated circuit, protection and earthing installed and tested.', 450000, 180000, 5.0],
+    ['EV-PCK-OPEN', 'HV Battery & BMS Diagnostics', 'HV Battery Pack Opening, Module Replacement & Reseal', 'Pack isolated and opened, faulty module replaced and balanced, resealed and leak tested.', 1200000, 520000, 10.0],
+    ['EV-CALL', 'Power Electronics', 'Emergency Callout: Vehicle or Power System Down', 'High-voltage technician attends the vehicle or site.', 150000, 60000, 2.0, 'labour', 'callout'],
+  ]),
+  custom: rows(300, [
+    ['CUST-INS-NEW', 'Installation & Callout', 'Installation, Setup & Commissioning', 'Position, fix, connect and test new equipment; customer shown how to use it.', 150000, 60000, 3.0],
+    ['CUST-CALL', 'Installation & Callout', 'Site Callout', 'Technician attends the equipment where it is.', 60000, 25000, 1.0, 'labour', 'callout'],
+  ]),
+};
+
 export function getStarterServicesForIndustry(industryKey: string): IndustryServiceSeed[] {
   const key = industryKey as BuiltInIndustryKey;
   if (key in INDUSTRY_SERVICE_SEEDS) {
-    return INDUSTRY_SERVICE_SEEDS[key];
+    return [...INDUSTRY_SERVICE_SEEDS[key], ...MORE[key]];
   }
   // Custom industry keys created in workspace setup receive clean starter templates prefixed with their key
   const cleanPrefix = industryKey.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8) || 'CUSTOM';
-  return INDUSTRY_SERVICE_SEEDS.custom.map((item) => ({
+  return [...INDUSTRY_SERVICE_SEEDS.custom, ...MORE.custom].map((item) => ({
     ...item,
     service_code: item.service_code.replace(/^CUST/, cleanPrefix),
   }));

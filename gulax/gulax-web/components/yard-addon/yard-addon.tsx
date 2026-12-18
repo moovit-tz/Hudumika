@@ -13,7 +13,7 @@ import { AlertTriangle, CalendarClock, KeyRound, Link2, MapPin, Package, Receipt
 export type AddonKey = "yard" | "wash"
 type Addon = {
   on: boolean; available: boolean; free: boolean; monthly_price: number; annual_price: number; currency: string; billing_cycle: "monthly" | "annual"
-  charge_today: number; already_billed: boolean; open: number; can_manage: boolean
+  charge_today: number; period_end: string; already_billed: boolean; open: number; can_manage: boolean
 }
 const ADDONS = {
   yard: {
@@ -97,10 +97,12 @@ function AddonDialog({ addon, onClose }: { addon: AddonKey; onClose: () => void 
   }
 
   // Invoices run on UTC calendar months.
-  const now = new Date()
-  const month = now.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })
   const yearly = a?.billing_cycle === "annual"
+  const month = new Date().toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })
+  // The workspace's own period: this month, or its billing year.
+  const end = a ? new Date(`${a.period_end}T00:00:00Z`) : new Date()
+  const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC", ...(yearly ? { year: "numeric" } : {}) })
+  const next = day(new Date(end.getTime() + 86_400_000))
   const rate = a ? yearly ? `${money(a.annual_price, a.currency)} a year` : `${money(a.monthly_price, a.currency)} a month` : ""
   const openWork = a?.open ? count(a.open, k.open[0], k.open[1]) : ""
 
@@ -122,8 +124,8 @@ function AddonDialog({ addon, onClose }: { addon: AddonKey; onClose: () => void 
           {a && !a.on && <>
             <ul className="yad-list">{k.parts.map(({ Icon, text }) => <li key={text}><Icon size={15} aria-hidden="true" /> {text}</li>)}</ul>
             <dl className="yad-bill">
-              <div><dt>Today</dt><dd>{a.already_billed ? <>Nothing to pay <small>{yearly ? "this year" : month} is already billed</small></> : <>{money(a.charge_today, a.currency)} <small>for the rest of {month}</small></>}</dd></div>
-              <div><dt>{yearly ? "Next renewal" : `From ${next}`}</dt><dd>{rate}</dd></div>
+              <div><dt>Today</dt><dd>{a.already_billed ? <>Nothing to pay <small>{yearly ? "this year" : month} is already billed</small></> : <>{money(a.charge_today, a.currency)} <small>{yearly ? `until ${day(end)}` : `for the rest of ${month}`}</small></>}</dd></div>
+              <div><dt>From {next}</dt><dd>{rate}</dd></div>
             </dl>
           </>}
           {a?.on && <>

@@ -5,10 +5,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ImportButton } from "@/components/import/import-dialog"
 import { X, Wrench, Plus, ChevronLeft, ChevronRight } from "lucide-react"
-import { CAR_LOGO_MAP, BRAND_COLORS } from "@/lib/car-images"
-import { PageBanner } from "@/components/layout/header"
+import { getCarLogo } from "@/lib/car-images"
+import { Header } from "@/components/layout/header"
 import { Glyph } from "@/components/ui/glyph"
-import { IndustryTag } from "@/components/industry/industry-select"
 import { UnitArt, UnitIcon } from "@/components/industry/unit-art"
 import { useIndustry } from "@/lib/industry-context"
 import { formatMeter, isRoadVehicle } from "@/lib/units"
@@ -17,6 +16,7 @@ export type VehicleItem = {
   id: string; plate: string; make: string; model: string
   year: number | null; fuelType: string | null; color: string | null
   mileage: number | null; engineSize: string | null; vin: string | null
+  modelCode?: string | null; bodyType?: string | null; transmission?: string | null; steering?: string | null
   notes: string | null; customerId: string | null
   customerName: string | null; customerPhone: string | null
   jobCount: number; lastServiceSec: number | null; activeJobStatus: string | null
@@ -38,7 +38,7 @@ function fmtDate(sec: number | null) {
 
 export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   const router = useRouter()
-  const { words, active, industries } = useIndustry()
+  const { words, active, industries, multi, name: industryName } = useIndustry()
   const listIndustry = active ?? (industries.length === 1 ? industries[0].key : "cars")
   const addHref = isRoadVehicle(listIndustry) && listIndustry !== "trucks_trailers" ? "/dashboard/vehicles/new" : `/dashboard/assets/new?type=${listIndustry}`
   const [search, setSearch]     = useState("")
@@ -56,8 +56,8 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
       const w = el.clientWidth
       const h = el.clientHeight
       if (!w || !h) return
-      // One list row is 68px; the page holds as many rows as fit, the rest go to the next page.
-      setPageSize(Math.max(3, Math.floor((h - 8) / 68)))
+      // Reserve 34px for the aligned column header strip; each row + gap is 68px.
+      setPageSize(Math.max(3, Math.floor((h - 34) / 68)))
     }
     compute()
     const ro = new ResizeObserver(compute)
@@ -131,9 +131,8 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
 
   return (
     <div className="veh-viewport-shell">
-      <PageBanner
+      <Header
         title={`Customer ${words.many}`}
-        crumb={`Customer ${words.many}`}
         badge={`${vehicles.length} Registered`}
         actions={
           <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
@@ -199,7 +198,23 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
             </div>
           ) : (
             <div className="veh-iso-list veh-iso-list-paged">
-              {pageItems.map(v => <VehicleRow key={v.id} v={v} />)}
+              <div className="veh-list-head" aria-hidden="true">
+                <span />
+                <span className="veh-col-plate-hd">Plate</span>
+                <span>{words.one}</span>
+                <span className="veh-col-spec-hd">Year · Fuel</span>
+                <span className="veh-col-meter-hd">Meter</span>
+                <span className="veh-col-owner-hd">Owner</span>
+                <span className="veh-col-workshop-hd">Workshop</span>
+                <span className="veh-col-service-hd">Last Service</span>
+              </div>
+              {pageItems.map(v => (
+                <VehicleRow
+                  key={v.id}
+                  v={v}
+                  industryLabel={multi && !active && v.industry ? industryName(v.industry) : null}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -250,44 +265,80 @@ export function VehiclesClient({ vehicles }: { vehicles: VehicleItem[] }) {
   )
 }
 
-function VehicleRow({ v }: { v: VehicleItem }) {
-  const logo  = CAR_LOGO_MAP[v.make]
-  const color = BRAND_COLORS[v.make] ?? "#2d200d"
-  const st    = v.activeJobStatus ? STATUS_META[v.activeJobStatus] : null
+function VehicleRow({ v, industryLabel }: { v: VehicleItem; industryLabel: string | null }) {
+  const logo = getCarLogo(v.make)
+  const st   = v.activeJobStatus ? STATUS_META[v.activeJobStatus] : null
+  const title = [v.make, v.model].filter(Boolean).join(" ") || v.assetName || v.plate
+  const subParts = [
+    industryLabel,
+    v.bodyType,
+    isRoadVehicle(v.industry) ? v.transmission : v.site,
+    v.modelCode,
+  ].filter(Boolean) as string[]
+  const yearFuel = [
+    v.year ? String(v.year) : null,
+    isRoadVehicle(v.industry) ? v.fuelType : v.site,
+  ].filter(Boolean).join(" · ")
+  const meterText = v.meter != null ? formatMeter(v.meter, v.industry, v.meterType) : "—"
 
   return (
     <Link href={v.href} className="veh-iso-row veh-iso-row-compact">
       <div
         className="veh-row-emblem"
-        style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${color} 55%, #1b150c), #2b1f0e)` }}
+        style={logo ? { background: "rgba(255,255,255,0.94)", border: "1px solid rgba(15,23,42,0.1)" } : undefined}
       >
         {logo ? (
-          <img src={logo} alt={v.make} style={{ width: 24, height: 24, objectFit: "contain", filter: "brightness(0) invert(1)", opacity: 0.88 }} />
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo} alt={v.make} style={{ width: 26, height: 26, objectFit: "contain" }} />
         ) : (
-          <span className="veh-card-monogram" style={{ fontSize: 16 }}>{isRoadVehicle(v.industry) && v.make ? v.make[0] : <UnitIcon industry={v.industry} size={20} />}</span>
+          <span className="veh-card-monogram" style={{ fontSize: 16 }}>
+            {isRoadVehicle(v.industry) && v.make ? v.make[0] : <UnitIcon industry={v.industry} size={20} />}
+          </span>
         )}
       </div>
 
-      <div className="veh-row-main">
-        <div className="veh-row-top">
-          <span className="veh-plate-badge veh-plate-sm">{v.plate}</span>
-          <strong className="veh-row-title">{[v.make, v.model].filter(Boolean).join(" ") || v.assetName || v.plate}</strong>
-          <IndustryTag industry={v.industry} />
-          {v.year && <span className="veh-spec-chip">{v.year}</span>}
-          {isRoadVehicle(v.industry) && v.fuelType && <span className="veh-spec-chip">{v.fuelType}</span>}
-          {!isRoadVehicle(v.industry) && v.site && <span className="veh-spec-chip">{v.site}</span>}
-          {v.meter != null && <span className="veh-spec-chip">{formatMeter(v.meter, v.industry, v.meterType)}</span>}
-          {v.customerName && <span className="veh-spec-chip">Owner: {v.customerName}</span>}
-        </div>
+      <div className="veh-col-plate">
+        <span className="veh-plate-badge veh-plate-sm">{v.plate}</span>
       </div>
 
-      <div className="veh-row-right">
+      <div className="veh-col-identity">
+        <strong className="veh-row-title" title={title}>{title}</strong>
+        <span className={`veh-row-sub${subParts.length === 0 ? " is-empty-desktop" : ""}`} title={subParts.join(" · ") || undefined}>
+          <span className="veh-mobile-plate">{v.plate}{subParts.length > 0 ? " · " : ""}</span>
+          {subParts.join(" · ")}
+        </span>
+      </div>
+
+      <div className="veh-col-spec" title={yearFuel || undefined}>
+        {yearFuel ? <span className="veh-spec-text">{yearFuel}</span> : <span className="veh-col-muted">—</span>}
+      </div>
+
+      <div className="veh-col-meter">
+        {v.meter != null ? (
+          <span className="veh-meter-val">{meterText}</span>
+        ) : (
+          <span className="veh-col-muted">—</span>
+        )}
+      </div>
+
+      <div className="veh-col-owner" title={v.customerName ?? undefined}>
+        {v.customerName ? (
+          <span className="veh-owner-name">{v.customerName}</span>
+        ) : (
+          <span className="veh-col-muted">—</span>
+        )}
+      </div>
+
+      <div className="veh-col-workshop">
         {st ? (
           <span className={`g-badge ${st.cls}`}>{st.label}</span>
         ) : (
-          <span className="veh-foot-jobs"><Wrench size={12} /> {v.jobCount} {v.jobCount === 1 ? "job" : "jobs"}</span>
+          <span className="veh-foot-jobs"><Wrench size={11} /> {v.jobCount} {v.jobCount === 1 ? "job" : "jobs"}</span>
         )}
-        <span className="veh-foot-date">{fmtDate(v.lastServiceSec)}</span>
+      </div>
+
+      <div className="veh-col-service">
+        <span className={`veh-foot-date${!v.lastServiceSec ? " is-muted" : ""}`}>{fmtDate(v.lastServiceSec)}</span>
       </div>
     </Link>
   )

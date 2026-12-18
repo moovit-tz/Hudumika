@@ -11,7 +11,8 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Header } from "@/components/layout/header"
 import { ArrowLeft, ArrowRight, Check, Shield, ShieldCheck, ShieldHalf, ShieldOff, Sparkles, X } from "lucide-react"
-import { CAR_LOGO_MAP, getCarImage } from "@/lib/car-images"
+import { getCarLogo, getCarImage } from "@/lib/car-images"
+import { TiramisVerifyModal } from "@/components/tiramis/tiramis-verify-modal"
 import { AddonsArt, CarArt, CertificateArt, ShieldArt } from "./policy-art"
 import "../../../assets/new/asset-wizard.css"
 import "./policy-wizard.css"
@@ -130,8 +131,9 @@ function NewPolicyForm() {
   const datesBad = !!startDate && !!expiryDate && expiryDate <= startDate
   const coverLevel = COVER_LEVEL[coverType] ?? 1
   const carPhoto = vehicle ? getCarImage(vehicle.make, vehicle.model, vehicle.year ?? 2020) : null
-  const logo = vehicle ? CAR_LOGO_MAP[vehicle.make] ?? null : null
+  const logo = vehicle ? getCarLogo(vehicle.make) : null
   const [photoFailed, setPhotoFailed] = useState(false)
+  const [tiramisOpen, setTiramisOpen] = useState(false)
   useEffect(() => { setPhotoFailed(false) }, [vehicleId])
   // Policies this vehicle already has, so nobody insures it twice by mistake.
   const [onVehicle, setOnVehicle] = useState<{ id: string; no: string; insurer: string; cover: string; status: string; expiry: string | null }[] | null>(null)
@@ -204,7 +206,14 @@ function NewPolicyForm() {
 
   return (
     <>
-      <Header title="New policy" />
+      <Header
+        title="New policy"
+        actions={
+          <button type="button" className="g-btn g-btn-outline" onClick={() => setTiramisOpen(true)}>
+            Verify on TIRAMIS
+          </button>
+        }
+      />
       <main className="g-main aw-main">
         <section className="g-card aw" aria-label="New policy">
           <div className="pol-top">
@@ -451,6 +460,24 @@ function NewPolicyForm() {
           </footer>
         </section>
       </main>
+      <TiramisVerifyModal
+        open={tiramisOpen}
+        initialPlate={vehicle?.plate ?? ""}
+        onClose={() => setTiramisOpen(false)}
+        onApply={(d) => {
+          if (d.insurer) setInsurer(d.insurer)
+          if (d.coverNoteReference || d.policyNo) setPolicyNo(d.coverNoteReference ?? d.policyNo ?? "")
+          if (d.startDate) setStartDate(d.startDate)
+          if (d.expiryDate) setExpiryDate(d.expiryDate)
+          if (d.premiumPaid != null) setPremium(String(Math.round(d.premiumPaid)))
+          if (d.coverType) {
+            const low = d.coverType.toLowerCase()
+            if (low.includes("comprehensive")) setCoverType("comprehensive")
+            else if (low.includes("fire")) setCoverType("tpft")
+            else if (low.includes("tpo") || low.includes("third party")) setCoverType("tpo")
+          }
+        }}
+      />
     </>
   )
 }

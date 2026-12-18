@@ -21,8 +21,24 @@ import type { WorkspaceIndustry } from "@/lib/units"
 import { BusinessSetup } from "@/components/business-setup/business-setup"
 import { can } from "@/lib/permissions"
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: false, nocache: true },
+export async function generateMetadata(): Promise<Metadata> {
+  let faviconUrl: string | null = null
+  try {
+    const ws = await getWorkspace()
+    faviconUrl = ws.company?.faviconUrl ?? null
+  } catch { /* fall back to default app icon */ }
+  return {
+    robots: { index: false, follow: false, nocache: true },
+    ...(faviconUrl
+      ? {
+          icons: {
+            icon: [{ url: faviconUrl }],
+            shortcut: faviconUrl,
+            apple: faviconUrl,
+          },
+        }
+      : {}),
+  }
 }
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {

@@ -103,6 +103,65 @@ export const ALL_ROLES: UserRole[] = [
 
 // ── User ─────────────────────────────────────────────────────
 
+export type LockscreenBgMode = 'landscape' | 'aurora' | 'image' | 'slider' | 'video';
+export type LockscreenWeatherEffect = 'auto' | 'none' | 'rain' | 'mist' | 'snow' | 'sunbeams' | 'stars';
+export type LockscreenWidgetId = 'clock' | 'weather' | 'calendar' | 'events' | 'milestones';
+
+export interface LockscreenWidgetBox {
+  /** Left position in % of viewport/stage width (0..95) */
+  x: number;
+  /** Top position in % of viewport/stage height (0..92) */
+  y: number;
+  /** Width in % of viewport/stage width */
+  w: number;
+  /** Height in % of viewport/stage height */
+  h: number;
+}
+
+export interface LockscreenWidgetsConfig {
+  clock?: boolean;
+  weather?: boolean;
+  calendar?: boolean;
+  holidays?: boolean;
+  events?: boolean;
+  milestones?: boolean;
+}
+
+export interface LockscreenCustomMilestone {
+  title?: string;
+  date?: string; // YYYY-MM-DD
+}
+
+export interface LockscreenWidgetSettings {
+  clock_24h?: boolean;
+  clock_seconds?: boolean;
+  clock_show_location?: boolean;
+  clock_label?: string;
+  weather_unit?: 'C' | 'F';
+  weather_city_override?: string;
+  weather_detailed?: boolean;
+  calendar_monday_first?: boolean;
+  custom_event?: {
+    title?: string;
+    date?: string; // YYYY-MM-DD
+  };
+}
+
+export interface LockscreenConfig {
+  bg_mode?: LockscreenBgMode;
+  image_url?: string;
+  slider_images?: string[];
+  slider_interval_sec?: number;
+  video_url?: string;
+  water_ripples?: boolean;
+  weather_effect?: LockscreenWeatherEffect;
+  widgets?: LockscreenWidgetsConfig;
+  widget_order?: LockscreenWidgetId[];
+  widget_layouts?: Partial<Record<LockscreenWidgetId, LockscreenWidgetBox>>;
+  widget_settings?: LockscreenWidgetSettings;
+  custom_milestone?: LockscreenCustomMilestone;
+}
+
 // Optional self-service profile fields with no dedicated columns — stored as
 // one JSONB blob on users.profile rather than one column each, since none of
 // these are ever filtered/joined on.
@@ -119,6 +178,7 @@ export interface UserProfileFields {
   landing_style?: 'advanced' | 'basic'; // overrides the tenant's default at Settings > Landing Experience
   hide_presence?: boolean; // opt out of the online/clocked-in status dot being shown to colleagues (Profile > Personal Info > Privacy)
   timesheet_exempt?: boolean; // HR-admin-set (NexusHR > Staff > this person) — hides the clock-in prompt everywhere for someone genuinely not measured by a timesheet
+  lockscreen?: LockscreenConfig;
 
   // HR/Staff Fields
   employee_code?: string;

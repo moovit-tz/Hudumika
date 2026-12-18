@@ -16,14 +16,14 @@ export type Unit = {
 const PAGE = 5
 const nameOf = (u: Unit) => [u.make, u.model].filter(Boolean).join(" ") || u.assetName || u.plate
 
-/** Which kind of unit the job is for, when the workspace works in more than one industry. */
-export function IndustryPicker({ industries, value, onChange }: { industries: WorkspaceIndustry[]; value: string; onChange: (key: string) => void }) {
-  if (industries.length < 2) return null
+/** First step when the workspace works in more than one industry: one tap chooses it and moves on. */
+export function IndustryStep({ industries, value, onPick }: { industries: WorkspaceIndustry[]; value: string; onPick: (key: string) => void }) {
   return (
-    <div className="njw-kinds" role="radiogroup" aria-label="What is the job for?">
+    <div className="njw-inds" role="group" aria-label="Industry">
       {industries.map(i => (
-        <button key={i.key} type="button" role="radio" aria-checked={value === i.key} className={`njw-kind${value === i.key ? " selected" : ""}`} onClick={() => onChange(i.key)}>
-          <UnitIcon industry={i.key} size={17} /> {i.name}
+        <button key={i.key} type="button" aria-pressed={value === i.key} className={`njw-ind${value === i.key ? " selected" : ""}`} onClick={() => onPick(i.key)}>
+          <span className="njw-ind-art"><UnitArt industry={i.key} /></span>
+          <span className="njw-ind-name"><UnitIcon industry={i.key} size={17} /> {i.name}</span>
         </button>
       ))}
     </div>

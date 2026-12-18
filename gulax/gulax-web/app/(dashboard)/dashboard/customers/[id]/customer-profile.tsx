@@ -7,7 +7,7 @@ import {
 } from "lucide-react"
 import { ProfileHero, ProfileTabs, ProfileSection, ProfileField } from "@/components/ui/entity-profile"
 import { DeleteRecordButton } from "@/components/ui/delete-record-button"
-import { CAR_LOGO_MAP } from "@/lib/car-images"
+import { getCarLogo } from "@/lib/car-images"
 import { formatDate } from "@/lib/utils"
 
 type CustomerInfo = {
@@ -150,7 +150,7 @@ export function CustomerProfile({
               ) : (
                 <div className="g-prof-list">
                   {vehicles.map(v => {
-                    const logo = CAR_LOGO_MAP[v.make]
+                    const logo = getCarLogo(v.make)
                     return (
                       <Link key={v.id} href={`/dashboard/vehicles/${v.id}`} className="g-prof-list-row">
                         <div className="g-prof-list-main">
@@ -191,7 +191,7 @@ export function CustomerProfile({
           ) : (
             <div className="g-prof-list">
               {vehicles.map(v => {
-                const logo = CAR_LOGO_MAP[v.make]
+                const logo = getCarLogo(v.make)
                 return (
                   <Link key={v.id} href={`/dashboard/vehicles/${v.id}`} className="g-prof-list-row">
                     <div className="g-prof-list-main">

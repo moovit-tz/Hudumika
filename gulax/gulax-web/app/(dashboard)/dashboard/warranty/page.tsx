@@ -3,7 +3,7 @@ import { Plus } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listWarrantyClaims, WARRANTY_STATUS } from "@/lib/data/warranty"
 import { listVehicles } from "@/lib/data/vehicles"
-import { activeIndustry, workspaceIndustries } from "@/lib/data/industry"
+import { workspaceIndustries } from "@/lib/data/industry"
 import { unitWords } from "@/lib/units"
 import { IndustryTag } from "@/components/industry/industry-select"
 import { formatCurrency } from "@/lib/utils"
@@ -17,9 +17,10 @@ export const metadata = buildPageMetadata({
 const d = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
 export default async function WarrantyPage() {
-  const [industry, industries] = await Promise.all([activeIndustry(), workspaceIndustries()])
-  const [claims, vehicles] = await Promise.all([listWarrantyClaims(industry), listVehicles({ industry })])
-  const words = unitWords(industry, industries)
+  // Claims cover the whole business: the industry selector does not apply here.
+  const industries = await workspaceIndustries()
+  const [claims, vehicles] = await Promise.all([listWarrantyClaims(undefined), listVehicles({})])
+  const words = unitWords(null, industries)
   const industryOf = new Map(vehicles.map(v => [v.id, v.industry]))
   const plate = new Map(vehicles.map(v => [v.id, `${v.plate}${v.make ? ` · ${v.make} ${v.model}` : ""}`]))
   const open = claims.filter(c => !["settled", "rejected"].includes(c.status))
@@ -44,7 +45,7 @@ export default async function WarrantyPage() {
               <tbody>{claims.map(c => (
                 <tr key={c.id}>
                   <td className="g-mono"><Link href={`/dashboard/warranty/${c.id}`}>{c.claim_number}</Link><div className="g-td-sm">{d(c.created_at)}</div></td>
-                  <td className="g-td-sm">{plate.get(c.vehicle_id) ?? "—"} <IndustryTag industry={industryOf.get(c.vehicle_id)} /></td>
+                  <td className="g-td-sm">{plate.get(c.vehicle_id) ?? "—"} <IndustryTag industry={industryOf.get(c.vehicle_id)} always /></td>
                   <td>{c.description}</td>
                   <td className="g-td-sm">{c.supplier_name ?? "—"}</td>
                   <td style={{ textAlign: "right" }}>{formatCurrency(Number(c.claimed_amount), c.currency)}</td>

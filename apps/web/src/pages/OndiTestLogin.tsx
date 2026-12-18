@@ -3,6 +3,7 @@ import { BASE_URL, csrfToken } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { clearIdleLockState } from '../lib/idleLockKeys.js';
 import { Icon } from '../components/Icon.js';
+import { noteSignInMethod } from '../lib/knownAccounts.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
 import { AuthCard, AuthAlert, AuthField } from './Login.js';
 import './OndiTestLogin.css';
@@ -90,6 +91,7 @@ export const OndiTestLogin: React.FC = () => {
   async function signIn(withEmail: string, withPassword: string) {
     if (loading) return;
     setError(null); setLoading(withEmail);
+    noteSignInMethod('password');
     try {
       const csrf = csrfToken();
       const res = await fetch(`${BASE_URL}/auth/login`, {
@@ -99,6 +101,7 @@ export const OndiTestLogin: React.FC = () => {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || body.message || `Sign-in failed (${res.status}).`);
+      if (body.requires_workspace) throw new Error('This account is in several workspaces. Use the normal Ondi sign-in to choose one.');
       if (body.requires_2fa || body.requires_2fa_setup) throw new Error('This account uses two-step sign-in. Use the normal Ondi sign-in for it.');
       clearIdleLockState();
       if (!await resumeSession()) throw new Error('Signed in, but the account could not be loaded. Try again.');

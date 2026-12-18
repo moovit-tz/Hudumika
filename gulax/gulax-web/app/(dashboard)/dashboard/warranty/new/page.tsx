@@ -2,7 +2,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { listUnits } from "@/lib/data/vehicles"
-import { activeIndustry, workspaceIndustries } from "@/lib/data/industry"
+import { workspaceIndustries } from "@/lib/data/industry"
 import { unitWords, withArticle } from "@/lib/units"
 import { NewClaimForm } from "./new-claim-form"
 import { buildPageMetadata } from "@/lib/seo"
@@ -15,10 +15,9 @@ export const metadata = buildPageMetadata({
 
 export default async function NewWarrantyClaimPage({ searchParams }: { searchParams: Promise<{ vehicle?: string; job?: string }> }) {
   const { vehicle, job } = await searchParams
-  const [industry, industries] = await Promise.all([activeIndustry(), workspaceIndustries()])
-  // Opened for a particular unit: never filter it out.
-  const vehicles = await listUnits({ industry: vehicle ? undefined : industry })
-  const words = unitWords(vehicle ? null : industry, industries)
+  const industries = await workspaceIndustries()
+  const vehicles = await listUnits({})
+  const words = unitWords(null, industries)
   return (
     <>
       <Header title="New warranty claim" />

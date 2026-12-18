@@ -1,0 +1,702 @@
+/* ── Zero-Scroll Full-Viewport Add Vehicle Studio ─────────────────────────── */
+.g-layout:has(.vn2-shell) {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+.g-layout:has(.vn2-shell) > .g-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 14px;
+}
+
+.vn2-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vn2-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--g-card);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-card-radius, 18px);
+  overflow: hidden;
+}
+
+/* ── Top Step Strip ──────────────────────────────────────────────────────── */
+.vn2-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 38%, transparent);
+}
+
+.vn2-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vn2-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--g-text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.vn2-step-btn:hover {
+  color: var(--g-text);
+  background: var(--g-hover);
+}
+.vn2-step-btn.is-active {
+  background: var(--g-card);
+  border-color: var(--g-border);
+  color: var(--g-text);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.vn2-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--g-hover);
+  color: var(--g-text-muted);
+}
+.vn2-step-btn.is-active .vn2-step-num,
+.vn2-step-btn.is-done .vn2-step-num {
+  background: var(--g-brand);
+  color: #fff;
+}
+
+.vn2-kind-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vn2-kind-pill {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  color: var(--g-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vn2-kind-pill.is-on {
+  border-color: var(--g-brand);
+  color: var(--g-brand-text, var(--g-brand));
+  background: color-mix(in srgb, var(--g-brand) 10%, var(--g-card));
+}
+
+/* ── Main Two-Column Body ────────────────────────────────────────────────── */
+.vn2-body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  overflow: hidden;
+}
+
+.vn2-pane {
+  min-height: 0;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.vn2-error {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--st-red-line, rgba(220, 38, 38, 0.35));
+  background: var(--st-red-bg, rgba(220, 38, 38, 0.08));
+  color: var(--st-red, #dc2626);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ── Step 1: SBT Manufacturer Filter & Logo Grid ─────────────────────────── */
+.vn2-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.vn2-region-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.vn2-region-tab {
+  height: 30px;
+  padding: 0 8.5px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: transparent;
+  color: var(--g-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.vn2-region-tab:hover {
+  color: var(--g-text);
+  background: var(--g-hover);
+}
+.vn2-region-tab.is-on {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 12%, var(--g-card));
+  color: var(--g-text);
+}
+
+.vn2-make-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vn2-search-box {
+  position: relative;
+  width: 138px;
+}
+.vn2-search-ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--g-text-muted);
+  pointer-events: none;
+}
+html .vn2-search-input:not(#\#) {
+  width: 100%;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 26px 0 30px !important;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.vn2-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--g-hover);
+  color: var(--g-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.vn2-mini-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--g-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vn2-pager-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  color: var(--g-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.vn2-pager-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.vn2-make-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vn2-make-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 26%, var(--g-card));
+  color: var(--g-text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+.vn2-make-tile:hover {
+  border-color: color-mix(in srgb, var(--g-brand) 48%, var(--g-border));
+  background: var(--g-hover);
+}
+.vn2-make-tile.is-selected {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 10%, var(--g-card));
+  box-shadow: 0 0 0 1px var(--g-brand);
+}
+
+.vn2-logo-plate {
+  width: 40px;
+  height: 32px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 3px;
+}
+html[data-theme="dark"] .vn2-logo-plate,
+html.dark .vn2-logo-plate {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.vn2-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vn2-logo-fallback {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.vn2-make-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vn2-make-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vn2-make-count {
+  font-size: 10.5px;
+  color: var(--g-text-muted);
+}
+
+/* Bottom Model + Model Code bar inside Step 1 */
+.vn2-model-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-border);
+  align-items: end;
+}
+.vn2-model-bar.has-two {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.vn2-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.vn2-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--g-text-muted);
+}
+html .vn2-ctrl:not(#\#) {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 11px !important;
+  font-size: 12.5px;
+  border-radius: 10px;
+}
+
+/* ── Step 2: SBT Body Silhouette Grid + Powertrain Selectors ─────────────── */
+.vn2-body-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vn2-body-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 25%, var(--g-card));
+  color: var(--g-text);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.vn2-body-tile:hover {
+  background: var(--g-hover);
+}
+.vn2-body-tile.is-selected {
+  border-color: var(--g-brand);
+  background: color-mix(in srgb, var(--g-brand) 10%, var(--g-card));
+  box-shadow: 0 0 0 1px var(--g-brand);
+}
+.vn2-body-svg {
+  width: 82px;
+  height: 32px;
+  object-fit: contain;
+}
+.vn2-body-lbl {
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.vn2-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-border);
+}
+
+/* ── Step 3: Registration, Owner, Year/Month, Color Swatches ─────────────── */
+.vn2-reg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vn2-split-2 {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 6px;
+}
+
+html .vn2-plate-input:not(#\#) {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vn2-color-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 24%, transparent);
+}
+.vn2-swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.vn2-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  color: var(--g-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vn2-swatch.is-on {
+  border-color: var(--g-brand);
+  box-shadow: 0 0 0 1px var(--g-brand);
+}
+.vn2-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  flex-shrink: 0;
+}
+
+/* ── Right Live Passport Preview Rail ────────────────────────────────────── */
+.vn2-preview {
+  border-left: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 30%, var(--g-card));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vn2-prev-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.vn2-prev-logo {
+  width: 48px;
+  height: 40px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  flex-shrink: 0;
+}
+html[data-theme="dark"] .vn2-prev-logo,
+html.dark .vn2-prev-logo {
+  background: rgba(255, 255, 255, 0.93);
+}
+.vn2-prev-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vn2-prev-title {
+  min-width: 0;
+}
+.vn2-prev-make {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vn2-prev-sub {
+  font-size: 12px;
+  color: var(--g-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn2-prev-stage {
+  position: relative;
+  height: 122px;
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+  background: var(--g-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  overflow: hidden;
+}
+.vn2-prev-stage.has-photo {
+  padding: 0;
+}
+.vn2-prev-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.vn2-prev-stage.has-photo .vn2-prev-plate {
+  position: absolute;
+  bottom: 7px;
+  left: 8px;
+  background: rgba(15, 23, 42, 0.86);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.vn2-prev-body-img {
+  width: 132px;
+  height: 48px;
+  object-fit: contain;
+}
+.vn2-prev-plate {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--g-border);
+  background: var(--g-hover);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--g-brand-text, var(--g-text));
+}
+
+.vn2-prev-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 10px;
+  font-size: 11.5px;
+}
+.vn2-prev-dl div {
+  min-width: 0;
+}
+.vn2-prev-dl dt {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--g-text-muted);
+}
+.vn2-prev-dl dd {
+  margin: 1px 0 0;
+  font-weight: 650;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Bottom Footer Navigation Bar ────────────────────────────────────────── */
+.vn2-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--g-border);
+  background: color-mix(in srgb, var(--g-hover) 26%, var(--g-card));
+}
+.vn2-foot-hint {
+  font-size: 12px;
+  color: var(--g-text-muted);
+}
+.vn2-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Shared Clean Brand Logo Tile for Vehicle Lists & Job Cards ──────────── */
+.veh-brand-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  flex-shrink: 0;
+}
+html[data-theme="dark"] .veh-brand-tile,
+html.dark .veh-brand-tile {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.veh-brand-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 1080px) {
+  .vn2-body {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  .vn2-make-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+  .vn2-body-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .g-layout:has(.vn2-shell) {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .vn2-body {
+    grid-template-columns: 1fr;
+  }
+  .vn2-preview {
+    border-left: 0;
+    border-top: 1px solid var(--g-border);
+  }
+  .vn2-filter-bar {
+    flex-wrap: wrap;
+  }
+  .vn2-region-tabs {
+    flex-wrap: wrap;
+  }
+  .vn2-make-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vn2-body-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vn2-spec-grid,
+  .vn2-reg-grid,
+  .vn2-model-bar {
+    grid-template-columns: 1fr;
+  }
+}

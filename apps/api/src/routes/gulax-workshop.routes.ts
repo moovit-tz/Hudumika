@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { industryParam, jobInIndustry, workInIndustry, customerInIndustry, productInIndustry, productMarkedForIndustry } from '../lib/gulax-units.js';
 import { sql } from 'kysely';
 import { dbPlatform, withTenant } from '../db/client.js';
-import { addonBilledForToday, addonChargeToday, addonCurrenciesOf, addonPriceFor } from '../services/subscription-billing.service.js';
+import { addonBilledForToday, addonChargeToday, addonCurrenciesOf, addonPriceFor, billingCycleOf, periodBounds } from '../services/subscription-billing.service.js';
 import { hasActiveAddonGrant, requireEntitlement } from '../middleware/entitlement.js';
 import { requireRole } from '../middleware/rbac.js';
 import { defaultTaxCode } from '../services/tax-code.service.js';
@@ -211,17 +211,19 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
       const [mine, currencies, tenant, billed, open] = await Promise.all([
         trx.selectFrom('tenant_addons').select(['status', 'complimentary']).where('tenant_id', '=', tenantId).where('addon_code', '=', code).executeTakeFirst(),
         addonCurrenciesOf(trx, tenantId),
-        trx.selectFrom('tenants').select('billing_cycle').where('id', '=', tenantId).executeTakeFirst(),
+        billingCycleOf(trx, tenantId),
         addonBilledForToday(trx, tenantId, addon.name),
         key === 'yard'
           ? sql<{ n: number }>`select count(*)::int as n from gulax_visits where tenant_id = ${tenantId} and status in ('on_site', 'ready_collection')`.execute(trx)
           : sql<{ n: number }>`select count(*)::int as n from gulax_wash_bookings where tenant_id = ${tenantId} and status in ('booked', 'in_progress') and upper(slot) > now()`.execute(trx),
       ]);
       const price = addonPriceFor(addon, currencies);
+      const now = new Date();
       return {
         key, on: mine?.status === 'active' && addon.is_active, available: addon.is_active, free: mine?.status === 'active' && mine.complimentary,
-        monthly_price: price.monthly, annual_price: price.annual, currency: price.currency, billing_cycle: tenant?.billing_cycle ?? 'monthly',
-        charge_today: billed ? 0 : addonChargeToday(price), already_billed: billed,
+        monthly_price: price.monthly, annual_price: price.annual, currency: price.currency, billing_cycle: tenant?.cycle ?? 'monthly',
+        period_end: periodBounds(now, tenant?.cycle, tenant?.anniversary).end.toISOString().slice(0, 10),
+        charge_today: billed ? 0 : addonChargeToday(price, now, tenant?.cycle, tenant?.anniversary), already_billed: billed,
         /** Vehicles still in the yard, or washes still to do. */
         open: open.rows[0].n,
         can_manage: ['SUPER_ADMIN', 'ADMIN', 'TENANT_ADMIN', 'MANAGER'].includes(String(request.user.role)),
@@ -654,7 +656,9 @@ export async function gulaxWorkshopRoutes(server: FastifyInstance) {
       const equipment = await sql<any>`
         select null::uuid as id, a.id as asset_id, a.name as asset_name, a.permanent_code, a.owner_customer_id as customer_id,
                coalesce(a.registration_or_hull, a.serial_or_vin, a.permanent_code) as registration, a.make, a.model, a.model_year as year, a.serial_or_vin as vin,
-               null::int as mileage, null::text as color, null::text as notes, null::text as fuel_type, null::text as engine_size, a.industry_key,
+               null::int as mileage, null::text as color, null::text as notes, null::text as fuel_type, null::text as engine_size,
+               null::text as model_code, null::text as body_type, null::text as transmission, null::text as steering, null::text as drive_type,
+               null::smallint as manufacture_month, null::text as origin_country, a.industry_key,
                a.meter_type, a.current_meter::float8 as current_meter, a.station_name, a.specialist_meta, a.created_at, a.updated_at,
                c.name as customer_name, c.phone as customer_phone, 0 as job_count, null::timestamptz as last_visit_at
           from gulax_assets a left join customers c on c.id = a.owner_customer_id and c.tenant_id = a.tenant_id

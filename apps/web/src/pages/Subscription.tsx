@@ -1617,18 +1617,24 @@ function AddonsSection() {
   const [busyCode, setBusyCode] = useState<string | null>(null);
   useFxReady();
 
-  // There is deliberately no separate checkout step (addons.routes.ts's own
-  // comment: "instant activation, no separate checkout step") — activating
-  // here folds the cost into the next generated subscription invoice
-  // (Billing tab), paid from your on-file default payment method, the same
-  // as the base plan itself. That's easy to miss with no confirmation
-  // saying so, which is exactly what prompted this.
-  async function purchase(code: string, name: string) {
+  // There is deliberately no separate checkout step (addons.routes.ts): buying
+  // one invoices the days left in the current month or year straight away, so
+  // the customer sees that amount before confirming.
+  async function purchase(addon: Addon) {
+    const { code, name } = addon;
+    const currency = addon.currency ?? 'USD';
+    const yearly = addon.billingCycle === 'annual';
+    const rate = `${fmtPlanPrice((yearly ? addon.priceAnnual : addon.price) ?? addon.monthlyPrice, currency)} a ${yearly ? 'year' : 'month'}`;
+    const today = addon.chargeToday ?? 0;
+    const message = today > 0
+      ? `Add ${name}? ${fmtPlanPrice(today, currency)} is invoiced today for the rest of this ${yearly ? 'billing year' : 'month'}, then ${rate}.`
+      : `Add ${name}? Nothing to pay today, then ${rate} from the next ${yearly ? 'billing year' : 'month'}.`;
+    if (!(await showConfirm(message, { variant: 'info', confirmLabel: 'Add to plan' }))) return;
     setBusyCode(code);
     try {
-      await apiFetch(`/v1/addons/${code}/purchase`, { method: 'POST' });
+      const { proration_invoice: invoice } = await apiFetch<{ proration_invoice?: { invoice_number: string } | null }>(`/v1/addons/${code}/purchase`, { method: 'POST' });
       await reload();
-      showAlert(`${name} added. There's no separate checkout — its cost is included on your next Billing invoice, charged from your default payment method there.`, { variant: 'success', title: 'Add-on activated' });
+      showAlert(invoice ? `${name} added. Invoice ${invoice.invoice_number} is in your Billing tab.` : `${name} added.`, { variant: 'success', title: 'Add-on activated' });
     } catch (err: any) {
       showAlert(`Failed to add: ${err.message}`);
     } finally {
@@ -1653,7 +1659,7 @@ function AddonsSection() {
 
   return (
     <Card style={{ marginTop: 20 }}>
-      <CardHead title="Get more with add-ons" sub="Purchasable on top of your plan — not a separate tier. Adding one activates it immediately; there's no checkout, its cost is simply included on your next Billing invoice." />
+      <CardHead title="Get more with add-ons" sub="Purchasable on top of your plan — not a separate tier. Adding one turns it on straight away and invoices the days left in your current month or year; after that it joins your regular invoice." />
       <div style={{ padding: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
         {addons.map(addon => (
           <div key={addon.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1667,16 +1673,16 @@ function AddonsSection() {
                   {addon.purchased && <span style={{ padding: '1px 8px', borderRadius: 'var(--badge-radius)', background: 'var(--green-l)', color: 'var(--green)', fontSize: 10, fontWeight: 700 }}>Active</span>}
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: addon.color ?? 'var(--ink)', marginTop: 2 }}>
-                  {fmtPlanPrice(addon.price ?? addon.monthlyPrice, addon.currency ?? 'USD')}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>/mo</span>
+                  {fmtPlanPrice((addon.billingCycle === 'annual' ? addon.priceAnnual : addon.price) ?? addon.monthlyPrice, addon.currency ?? 'USD')}<span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>{addon.billingCycle === 'annual' ? '/yr' : '/mo'}</span>
                 </div>
-                {(addon.currency ?? 'USD') === 'USD' && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>≈ {tzsEquivalent(addon.monthlyPrice)}/mo</div>}
+                {(addon.currency ?? 'USD') === 'USD' && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink3)' }}>≈ {tzsEquivalent((addon.billingCycle === 'annual' ? addon.priceAnnual : addon.price) ?? addon.monthlyPrice)}{addon.billingCycle === 'annual' ? '/yr' : '/mo'}</div>}
               </div>
             </div>
             <p style={{ fontSize: 12, color: 'var(--ink2)', margin: 0, lineHeight: 1.5, flex: 1 }}>{addon.description}</p>
             {addon.purchased ? (
               <Btn label={busyCode === addon.code ? 'Removing…' : 'Remove'} variant="danger" onClick={() => cancel(addon.code, addon.name)} disabled={busyCode === addon.code} />
             ) : (
-              <Btn label={busyCode === addon.code ? 'Adding…' : 'Add to Plan'} icon="plus" variant="primary" onClick={() => purchase(addon.code, addon.name)} disabled={busyCode === addon.code} />
+              <Btn label={busyCode === addon.code ? 'Adding…' : 'Add to Plan'} icon="plus" variant="primary" onClick={() => purchase(addon)} disabled={busyCode === addon.code} />
             )}
           </div>
         ))}
@@ -1713,19 +1719,36 @@ function PlansTab({ tenant, onReload }: { tenant: any; onReload: () => Promise<v
     const name = plans[k]?.name ?? k;
     const cycle = billing === 'yearly' ? 'annual' : 'monthly';
     const switchesCurrency = !!currentCurrency && plans[k]?.currency !== currentCurrency;
+    type PlanCost = { charge_today: number; currency: string; next_invoice: number; period_start: string; period_end: string };
+    let cost: PlanCost | null = null;
+    if (!switchesCurrency) {
+      setChangingPlan(true);
+      try {
+        cost = (await apiFetch<{ data: PlanCost }>(`/v1/billing/plan-change/preview?plan=${encodeURIComponent(k)}&billing_cycle=${cycle}`)).data;
+      } catch (err) {
+        showAlert(`Could not work out the cost: ${err instanceof Error ? err.message : 'try again'}`);
+        return;
+      } finally {
+        setChangingPlan(false);
+      }
+    }
+    const charge = !cost ? ''
+      : cost.charge_today > 0 ? ` ${fmtPlanPrice(cost.charge_today, cost.currency)} is invoiced today for the difference until ${cost.period_end}. The full price applies from your next renewal.`
+      : cost.next_invoice > 0 ? ` You'll get an invoice for ${fmtPlanPrice(cost.next_invoice, cost.currency)}, covering ${cost.period_start} to ${cost.period_end}.`
+      : ' Nothing to pay today and no refund for the days left. The new price applies from your next renewal.';
     const message = switchesCurrency
       ? `Schedule ${name} in ${plans[k]?.currency} for your next renewal? Existing invoices stay payable in their original currency. No mid-period charge or credit applies.`
-      : `Change your plan to ${name} (${cycle})? The plan changes immediately and the new rate applies on your next renewal invoice.`;
+      : `Change your plan to ${name} (${billing})? It changes straight away.${charge}`;
     if (!(await showConfirm(message, { variant: 'warning', confirmLabel: switchesCurrency ? 'Schedule change' : 'Change Plan' }))) return;
     setChangingPlan(true);
     try {
-      const result = await apiFetch<{ scheduledFor?: string }>('/v1/billing/plan-change', {
+      const result = await apiFetch<{ scheduledFor?: string; invoice?: { invoice_number: string } | null }>('/v1/billing/plan-change', {
         method: 'POST',
         body: JSON.stringify({ plan: k, billing_cycle: cycle })
       });
       await onReload();
       await loadCurrencyChange().catch(() => {});
-      showAlert(result.scheduledFor ? `${name} is scheduled for ${result.scheduledFor.slice(0, 10)} UTC.` : `You're now on ${name}.`,
+      showAlert(result.scheduledFor ? `${name} is scheduled for ${result.scheduledFor.slice(0, 10)} UTC.` : `You're now on ${name}.${result.invoice ? ` Invoice ${result.invoice.invoice_number} is in your Billing tab.` : ''}`,
         { variant: 'success', title: result.scheduledFor ? 'Change scheduled' : 'Plan changed' });
     } catch (err: any) {
       showAlert(`Failed to update plan: ${err.message}`);

@@ -1,7 +1,8 @@
 "use client"
 
 /**
- * "This step": what has to be done before the job can leave its current stage.
+ * "This step": what has to be done before the job can leave its current stage. The checks come
+ * from lib/job-plan.ts, which follows the unit's industry, the kind of work and where it is done.
  *
  * Some checks are read from the job itself (diagnosis written, work quoted, invoice raised, an
  * OBD report attached…), the rest are ticked by staff. Ticks, notes and proof live in the job's
@@ -10,124 +11,20 @@
  * required check is done the job moves to the next stage after a short, cancellable countdown.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowRight, Check, ChevronLeft, ChevronRight, CircleDashed, Info, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
+import { ArrowRight, Check, ChevronLeft, ChevronRight, CircleDashed, Info, MessageSquarePlus, Sparkles, Undo2, Wrench, X } from "lucide-react"
 import { STAGE_LABEL, type HudumikaStage } from "@/lib/data/job-status"
-import { evidenceFor, type Workflow } from "@/lib/job-workflow"
+import { evidenceFor } from "@/lib/job-workflow"
+import { planFor, type StepAction, type StepCheck, type StepFacts } from "@/lib/job-plan"
+import { workKind, workPlace, type WorkPlace } from "@/lib/industry-work"
+import { WorkKindPicker } from "@/components/jobs/work-kind"
 import type { JobWorkflow } from "./use-job-workflow"
 import { ProofButton, ProofModal } from "./job-proof"
 
-export type StepAction = "item" | "part" | "invoice" | "actions" | "edit"
-
-type Check = {
-  id: string
-  label: string
-  hint?: string
-  kind: "auto" | "manual" | "choice"
-  done: boolean
-  /** Shown but not needed to move on. */
-  optional?: boolean
-  action?: { label: string; run: StepAction }
-  /** Proof can be attached to this check (photo/video/report). */
-  proof?: boolean
-}
-
-export type StepFacts = {
-  hasVehicle: boolean
-  hasCustomer: boolean
-  isEquipment: boolean
-  /** "Aircon unit", "Vehicle"… */
-  unitName: string
-  fuelGauge: boolean
-  description: string | null
-  diagnosis: string | null
-  hasInspection: boolean
-  items: { id: string; description: string }[]
-  liveParts: number
-  invoiced: boolean
-}
-
-export const LIFECYCLE: HudumikaStage[] = ["received", "diagnosing", "awaiting_parts", "in_progress", "quality_check", "ready", "delivered"]
+const LIFECYCLE: HudumikaStage[] = ["received", "diagnosing", "awaiting_parts", "in_progress", "quality_check", "ready", "delivered"]
 const COUNTDOWN = 4
 const TILE_H = 64
 const GAP = 10
 const MIN_W = 300
-
-/** The checks for a stage, and where the job goes once they are done. Exported for the report. */
-export function planFor(stage: HudumikaStage, f: StepFacts, wf: Workflow): { checks: Check[]; next: HudumikaStage | null; goal: string } {
-  const ticked = (id: string) => Boolean(wf.checks?.[stage]?.[id])
-  const manual = (id: string, label: string, hint?: string, proof = true): Check => ({ id, label, hint, kind: "manual", done: ticked(id), proof })
-  switch (stage) {
-    case "received":
-      return {
-        goal: "Book the job in properly before anyone starts on it.",
-        next: "diagnosing",
-        checks: [
-          { id: "who", label: `${f.unitName} and customer recorded`, kind: "auto", done: f.hasVehicle && f.hasCustomer, action: { label: "Edit job card", run: "edit" } },
-          { id: "complaint", label: "Customer's complaint written down", kind: "auto", done: Boolean(f.description?.trim()), action: { label: "Edit job card", run: "edit" } },
-          { id: "inspection", label: "Check-in inspection done", hint: f.fuelGauge ? "Checklist, fuel level and damage map" : "Checklist and damage map", kind: "auto", done: f.hasInspection, action: { label: "Do inspection", run: "edit" }, proof: true },
-          manual("handover", f.isEquipment ? "Access, keys and contact person confirmed" : "Keys and belongings logged with the customer"),
-        ],
-      }
-    case "diagnosing": {
-      const scan = (wf.evidence ?? []).some(e => e.stage === "diagnosing" && e.target === "scan")
-      return {
-        goal: "Find the fault, price the work and get the customer's go-ahead.",
-        next: wf.parts_on_order === undefined ? null : wf.parts_on_order ? "awaiting_parts" : "in_progress",
-        checks: [
-          { id: "diagnosis", label: "Diagnosis written", kind: "auto", done: Boolean(f.diagnosis?.trim()), action: { label: "Write diagnosis", run: "edit" } },
-          { id: "scan", label: f.isEquipment ? "Diagnostic or test report attached" : "OBD scan report attached", hint: f.isEquipment ? "Attach the readings (PDF, CSV) or a photo of the display" : "Attach the scan tool's report (PDF, CSV) or a photo of the codes", kind: "auto", done: scan, optional: true, proof: true },
-          { id: "quoted", label: "Work and parts added to the job", kind: "auto", done: f.items.length > 0, action: { label: "Add item", run: "item" } },
-          manual("approved", "Customer approved the work and price", "Send a supplementary estimate from Actions if they need it in writing", false),
-          { id: "parts", label: "Waiting for parts from a supplier?", hint: "Decides the next step: Awaiting parts, or straight to In progress", kind: "choice", done: wf.parts_on_order !== undefined },
-        ],
-      }
-    }
-    case "awaiting_parts":
-      return {
-        goal: "Hold the job until everything ordered is in the workshop.",
-        next: "in_progress",
-        checks: [
-          manual("arrived", "All ordered parts have arrived", "Attach the delivery note or a photo if you have one"),
-          { id: "issued", label: "Parts issued from stock to this job", hint: "Not needed for parts bought outside stock", kind: "auto", done: f.liveParts > 0, optional: true, action: { label: "Issue part", run: "part" } },
-        ],
-      }
-    case "in_progress":
-      return {
-        goal: "Tick each line as the work is finished. Lines that need proof take a photo, video or report first.",
-        next: "quality_check",
-        checks: f.items.length === 0
-          ? [{ id: "none", label: "Add the work being done", kind: "auto", done: false, action: { label: "Add item", run: "item" } }]
-          : f.items.map(it => {
-              const id = `line:${it.id}`
-              const needs = Boolean(wf.proof_required?.[id])
-              return { ...manual(id, `Done: ${it.description}`, needs ? "Needs proof before it can be ticked" : undefined), done: Boolean(wf.checks?.in_progress?.[id]) }
-            }),
-      }
-    case "quality_check":
-      return {
-        goal: "Check the work before the customer sees it.",
-        next: "ready",
-        checks: [
-          manual("test", f.isEquipment ? "Function test passed: runs to spec under load" : "Road test passed", "A short video is good proof"),
-          manual("leaks", "No leaks, warning lights or loose fittings"),
-          manual("levels", "Fasteners torqued and fluid levels topped up", undefined, false),
-          manual("clean", "Cleaned, and old parts bagged for the customer"),
-        ],
-      }
-    case "ready":
-      return {
-        goal: "Bill it, tell the customer, and hand it over.",
-        next: "delivered",
-        checks: [
-          { id: "invoice", label: "Invoice created", kind: "auto", done: f.invoiced, action: { label: "Create invoice", run: "invoice" } },
-          manual("notified", "Customer told it's ready to collect", undefined, false),
-          manual("handed", "Handed over to the customer", "A photo at handover protects both sides"),
-        ],
-      }
-    default:
-      return { goal: "", next: null, checks: [] }
-  }
-}
 
 export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, onMove, onAction }: {
   jobId: string
@@ -147,10 +44,12 @@ export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, on
   const [proofFor, setProofFor] = useState<{ target: string; title: string; line: boolean } | null>(null)
   const [noteOpen, setNoteOpen] = useState(false)
   const [note, setNote] = useState("")
+  const [work, setWork] = useState<{ kind: string; place: WorkPlace } | null>(null)
+  const kind = workKind(facts.industry, wf.kind), place = workPlace(facts.industry, wf.kind, wf.place)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
   useEffect(() => { setArmed(false); setCountdown(null) }, [stage])
 
-  const { checks, next: planned, goal } = useMemo(() => planFor(stage, facts, wf), [stage, facts, wf])
+  const { checks, next: planned, title, goal } = useMemo(() => planFor(stage, facts, wf), [stage, facts, wf])
   // Only a stage the job is actually allowed to move to.
   const next = planned && forward.some(f => f === planned) ? planned : null
   const required = checks.filter(c => !c.optional)
@@ -159,7 +58,7 @@ export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, on
   const closed = stage === "delivered" || stage === "cancelled"
   const saving = flow.saving
 
-  async function toggle(c: Check) {
+  async function toggle(c: StepCheck) {
     const proofCount = evidenceFor(wf, c.id).length
     if (!c.done && wf.proof_required?.[c.id] && proofCount === 0) {
       flow.setError("This needs proof first: attach a photo, video or report.")
@@ -249,8 +148,8 @@ export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, on
     <div className="jst">
       <div className="jst-head">
         <div className="jst-title">
-          <span className="jst-eyebrow">Step {stepNo} of {LIFECYCLE.length}</span>
-          <strong>{STAGE_LABEL[stage]}</strong>
+          <span className="jst-eyebrow">Step {stepNo} of {LIFECYCLE.length} · {STAGE_LABEL[stage]}</span>
+          <strong>{title ?? STAGE_LABEL[stage]}</strong>
           <span className="g-td-muted">{goal}</span>
         </div>
         <div className="jst-progress" aria-label={`${doneCount} of ${required.length} done`}>
@@ -319,6 +218,9 @@ export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, on
               <MessageSquarePlus size={14} /> Note{stageNotes ? ` (${stageNotes})` : ""}
             </button>
           )}
+          <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setWork({ kind: kind.key, place })} disabled={!canEdit} title="Type of work and place">
+            <Wrench size={14} /> {kind.label}<span className="jst-place"> · {place === "site" ? "On site" : "Workshop"}</span>
+          </button>
         </div>
         {countdown !== null && next ? (
           <div className="jst-advance" role="status">
@@ -338,6 +240,26 @@ export function JobSteps({ jobId, stage, facts, flow, forward, busy, canEdit, on
       {proofFor && (
         <ProofModal jobId={jobId} flow={flow} stage={proofFor.line ? "in_progress" : stage} target={proofFor.target} title={proofFor.title}
           canEdit={canEdit} canRequire={canEdit && proofFor.line} onClose={() => { setProofFor(null); flow.setError("") }} />
+      )}
+
+      {work && (
+        <div className="g-modal-backdrop jcx-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setWork(null) }}>
+          <div className="g-modal jcx-modal is-wide" role="dialog" aria-modal="true" aria-label="Type of work">
+            <div className="g-modal-header jcx-modal-head">
+              <div className="g-modal-title jcx-modal-title"><Wrench size={17} /> Type of work</div>
+              <button type="button" className="jcx-icon-btn" onClick={() => setWork(null)} aria-label="Close"><X size={16} /></button>
+            </div>
+            <div className="g-modal-body jcx-modal-body">
+              <WorkKindPicker industry={facts.industry} kind={work.kind} place={work.place} onChange={(k, pl) => setWork({ kind: k, place: pl })} disabled={saving} />
+              <p className="g-td-sm" style={{ margin: "12px 0 0" }}>This changes the checks in every step. What is already ticked stays in the job&apos;s history.</p>
+            </div>
+            <div className="g-modal-footer jcx-modal-foot">
+              <button type="button" className="g-btn g-btn-outline g-btn-sm" onClick={() => setWork(null)}>Cancel</button>
+              <button type="button" className="g-btn g-btn-primary g-btn-sm" disabled={saving}
+                onClick={async () => { setArmed(false); if (await flow.apply({ op: "work", ...work })) setWork(null) }}>{saving ? "Saving…" : "Save"}</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {noteOpen && (

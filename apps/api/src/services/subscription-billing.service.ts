@@ -18,9 +18,11 @@ import { offerInvoiceLines } from './gulax-offers.service.js';
  *    invoice for the days remaining (inclusive of today), and joins the
  *    period invoice from the next month. So nothing is ever billed twice or
  *    skipped, whichever order the purchase and the month's invoice happen in.
- *  - An invoice holds one currency. Add-ons priced in the workspace's own
- *    currency when its plan is in another go on a separate 'addons' invoice
- *    for the same period (migration 1043).
+ *  - An invoice holds one currency. Add-ons and products priced in another
+ *    currency than the plan go on a separate 'addons' invoice for the same
+ *    period (migration 1043).
+ *  - Moving to a dearer plan mid-period is billed on its own 'proration'
+ *    invoice, for the difference over the days left (quotePlanChange).
  *  - Cancelling an add-on stops future invoices; it does not refund the
  *    month already billed.
  *  - Invoice numbers are MAX-based, not COUNT-based, so a deleted or
@@ -88,8 +90,8 @@ export function computePlanAmount(
   // New flat-price model (TZS packages from migration 635)
   if (pkg.price_flat_monthly != null || pkg.price_flat_annual != null) {
     const base = cycle === 'annual'
-      ? (pkg.price_flat_annual ?? (pkg.price_flat_monthly ?? 0) * 12)
-      : (pkg.price_flat_monthly ?? 0);
+      ? Number(pkg.price_flat_annual ?? Number(pkg.price_flat_monthly ?? 0) * 12)
+      : Number(pkg.price_flat_monthly ?? 0);
     const included = pkg.included_seats ?? 0;
     if (seats <= included || pkg.extra_seat_price == null) return base;
     const overageSeats = seats - included;
@@ -170,14 +172,29 @@ export function buildPriceSnapshot(pkg: any, cycle: BillingCycle): PriceSnapshot
   };
 }
 
+/** How a workspace is billed: its plan, its cycle and, when yearly, the month its year starts in. */
+export async function billingCycleOf(trx: Trx, tenantId: string) {
+  const t = await trx.selectFrom('tenants').select(['plan', 'billing_cycle', 'created_at']).where('id', '=', tenantId).executeTakeFirst();
+  if (!t) return null;
+  const cycle = (t.billing_cycle ?? 'monthly') as BillingCycle;
+  return { plan: t.plan, cycle, anniversary: cycle === 'annual' && t.created_at ? new Date(t.created_at as any).getUTCMonth() : undefined };
+}
+
+/** Shillings have no cents. */
+const money = (n: number, currency: string) => (currency === 'USD' ? round2(n) : Math.round(n));
+
+const daysLeftIn = (now: Date, end: Date) =>
+  Math.round((end.getTime() - Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) / 86_400_000) + 1;
+
 /** An add-on's price in the first of these currencies it is priced in, else its US dollar price. */
 export function addonPriceFor(addon: { monthly_price: number; annual_price: number; local_prices?: unknown }, currencies: string | string[]) {
   const local = (typeof addon.local_prices === 'string' ? JSON.parse(addon.local_prices) : addon.local_prices ?? {}) as Record<string, { monthly: number; annual: number }>;
   for (const currency of [currencies].flat()) {
     const p = currency === 'USD' ? undefined : local[currency];
-    if (p) return { monthly: Number(p.monthly), annual: Number(p.annual), currency };
+    if (p) return { monthly: Number(p.monthly), annual: Number(p.annual) || Number(p.monthly) * 12, currency };
   }
-  return { monthly: Number(addon.monthly_price), annual: Number(addon.annual_price ?? 0), currency: 'USD' };
+  // An add-on with no yearly price set costs twelve months, never nothing.
+  return { monthly: Number(addon.monthly_price), annual: Number(addon.annual_price) || Number(addon.monthly_price) * 12, currency: 'USD' };
 }
 
 const COUNTRY_CURRENCY: Record<string, string> = { TZ: 'TZS', KE: 'KES', UG: 'UGX', RW: 'RWF' };
@@ -193,10 +210,9 @@ export async function addonCurrenciesOf(trx: Trx, tenantId: string): Promise<str
   return [...(local ? [local] : []), r?.currency ?? 'USD'];
 }
 
-/** What one unit of an add-on costs for the rest of this month. Shillings have no cents. */
-export function addonChargeToday(price: { monthly: number; currency: string }, now = new Date()): number {
-  const n = price.monthly * prorationFactor(now);
-  return price.currency === 'USD' ? round2(n) : Math.round(n);
+/** What one unit of an add-on costs for the rest of the workspace's own period: this month, or its year. */
+export function addonChargeToday(price: { monthly: number; annual: number; currency: string }, now = new Date(), cycle: BillingCycle = 'monthly', anniversaryMonth?: number): number {
+  return money((cycle === 'annual' ? price.annual : price.monthly) * prorationFactor(now, cycle, anniversaryMonth), price.currency);
 }
 
 /** Is this add-on already on an invoice covering today? Then switching it back on must not charge again. */
@@ -260,26 +276,23 @@ export async function generatePeriodInvoice(trx: Trx, tenantId: string, now = ne
     ? 'Hudumika Workspace — included'
     : `${plan} plan — ${seats} seat${seats === 1 ? '' : 's'} / ${periodLabel}`;
   const lines: InvoiceLine[] = [{ description: planLabel, quantity: 1, unit_price: planAmount, amount: planAmount, kind: 'plan' }];
-  // Add-ons priced in the workspace's own currency when the plan is in another: they get their own invoice below.
+  // Anything priced in another currency than the plan gets its own invoice below: $10 is never TZS 10.
   const otherCurrency = new Map<string, InvoiceLine[]>();
+  const linesIn = (cur: string) => {
+    if (cur === currency) return lines;
+    if (!otherCurrency.has(cur)) otherCurrency.set(cur, []);
+    return otherCurrency.get(cur)!;
+  };
   const currencies = await addonCurrenciesOf(trx, tenantId);
   for (const a of addonRows) {
     const price = addonPriceFor(a, currencies);
     const unit = cycle === 'annual' ? price.annual : price.monthly;
-    let target = lines;
-    if (price.currency !== currency && price.currency !== 'USD') {
-      target = otherCurrency.get(price.currency) ?? [];
-      otherCurrency.set(price.currency, target);
-    }
-    target.push({ description: `${a.name}${a.quantity > 1 ? ` × ${a.quantity}` : ''}`, quantity: a.quantity, unit_price: unit, amount: round2(unit * a.quantity), kind: 'addon' });
+    linesIn(price.currency).push({ description: `${a.name}${a.quantity > 1 ? ` × ${a.quantity}` : ''}`, quantity: a.quantity, unit_price: unit, amount: round2(unit * a.quantity), kind: 'addon' });
   }
 
   // Gulax bundles: only a workspace in the billing sandbox has any (migration 1047).
   const offers = await offerInvoiceLines(trx, tenantId, { start, key }, cycle);
-  for (const [cur, { lines: offerLines }] of offers.byCurrency) {
-    if (cur === currency) lines.push(...offerLines);
-    else otherCurrency.set(cur, [...(otherCurrency.get(cur) ?? []), ...offerLines]);
-  }
+  for (const [cur, { lines: offerLines }] of offers.byCurrency) linesIn(cur).push(...offerLines);
 
   // Additional product subscriptions (migration 683) beyond the tenant's
   // base hudumika_business plan above. 'package_code IS NOT NULL' excludes
@@ -305,7 +318,7 @@ export async function generatePeriodInvoice(trx: Trx, tenantId: string, now = ne
     if (!subPkgLike) continue; // no pricing configured for this product's tier at all — skip rather than fail the whole invoice
     const pkgName = (await trx.selectFrom('packages').select('name').where('code', '=', sub.package_code!).executeTakeFirst())?.name ?? sub.package_code;
     const subAmount = round2(computePlanAmount(subPkgLike, seats, cycle));
-    if (subAmount > 0) lines.push({ description: `${sub.product_name} — ${pkgName}`, quantity: 1, unit_price: subAmount, amount: subAmount, kind: 'plan' });
+    if (subAmount > 0) linesIn(subPkgLike.currency ?? 'USD').push({ description: `${sub.product_name} — ${pkgName}`, quantity: 1, unit_price: subAmount, amount: subAmount, kind: 'plan' });
   }
 
   const addonsAmount = round2(lines.filter(l => l.kind === 'addon').reduce((s, l) => s + l.amount, 0));
@@ -340,16 +353,15 @@ export async function generatePeriodInvoice(trx: Trx, tenantId: string, now = ne
 export async function createProrationInvoice(trx: Trx, tenantId: string, addonCode: string, quantity: number, now = new Date()) {
   const addon = await trx.selectFrom('package_addons').select(['code', 'name', 'monthly_price', 'annual_price', 'local_prices']).where('code', '=', addonCode).executeTakeFirst();
   if (!addon || Number(addon.monthly_price) <= 0 || quantity < 1) return null;
-  const tenant = await trx.selectFrom('tenants').select('plan').where('id', '=', tenantId).executeTakeFirst();
+  const tenant = await billingCycleOf(trx, tenantId);
   if (!tenant) return null;
 
   const price = addonPriceFor(addon, await addonCurrenciesOf(trx, tenantId));
-  const { start, end, key } = periodBounds(now);
-  const factor = prorationFactor(now);
-  const unit = addonChargeToday(price, now);
+  const { start, end, key } = periodBounds(now, tenant.cycle, tenant.anniversary);
+  const unit = addonChargeToday(price, now, tenant.cycle, tenant.anniversary);
   const amount = round2(unit * quantity);
   if (amount <= 0) return null;
-  const daysLeft = Math.round(factor * end.getUTCDate());
+  const daysLeft = daysLeftIn(now, end);
   const line: InvoiceLine = {
     description: `${addon.name}${quantity > 1 ? ` × ${quantity}` : ''} — prorated ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${iso(now)} to ${iso(end)})`,
     quantity, unit_price: unit, amount, kind: 'proration',
@@ -360,8 +372,58 @@ export async function createProrationInvoice(trx: Trx, tenantId: string, addonCo
   return trx.insertInto('subscription_invoices').values({
     tenant_id: tenantId, invoice_number: await nextInvoiceNumber(trx, tenantId, key), plan_code: tenant.plan,
     seats: Number(seatRow?.c ?? 1), currency: price.currency, amount, addons_amount: amount,
-    period_start: iso(start), period_end: iso(end), due_date: iso(now),
+    period_start: iso(start), period_end: iso(end), due_date: iso(now), billing_cycle: tenant.cycle,
     status: 'due', kind: 'proration', line_items: JSON.stringify([line]),
+  } as any).returningAll().executeTakeFirstOrThrow();
+}
+
+/**
+ * What moving to another plan costs today. Nothing is written.
+ *
+ *  - This period's invoice isn't made yet: nothing today, it will carry the new plan's full price (`next_invoice`).
+ *  - It is made: the difference over the days left. The comparison is with the dearest plan already invoiced for
+ *    this period, so going down and up again is not charged twice. A cheaper plan costs nothing and refunds nothing.
+ *  - Monthly to yearly in the month the year starts: the yearly price less the month already billed.
+ */
+export async function quotePlanChange(trx: Trx, tenantId: string, from: { pkg?: any; cycle: BillingCycle }, to: { pkg: any; cycle: BillingCycle }, now = new Date()) {
+  const tenant = await trx.selectFrom('tenants').select('created_at').where('id', '=', tenantId).executeTakeFirstOrThrow();
+  const anniversary = to.cycle === 'annual' && tenant.created_at ? new Date(tenant.created_at as any).getUTCMonth() : undefined;
+  const { start, end, key } = periodBounds(now, to.cycle, anniversary);
+  const currency: string = to.pkg.currency ?? 'USD';
+  const seats = await billableSeats(trx, tenantId);
+  const full = money(computePlanAmount(to.pkg, seats, to.cycle), currency);
+  const quote = { currency, seats, key, full, period_start: iso(start), period_end: iso(end) };
+
+  const billed = await trx.selectFrom('subscription_invoices').select(['kind', 'status', 'currency', 'price_snapshot' as any])
+    .where('tenant_id', '=', tenantId).where('period_start', '=', iso(start) as any).where('kind', 'in', ['period', 'proration'] as any)
+    .execute() as { kind: string; status: string; currency: string; price_snapshot: unknown }[];
+  if (!billed.some(i => i.kind === 'period')) return { ...quote, amount: 0, next_invoice: full };
+
+  const covered = [from.pkg ? computePlanAmount(from.pkg, seats, from.cycle) : 0];
+  for (const i of billed) {
+    // Only plan invoices carry a price snapshot.
+    if (!i.price_snapshot || i.status === 'cancelled' || i.currency !== currency) continue;
+    const snap = (typeof i.price_snapshot === 'string' ? JSON.parse(i.price_snapshot) : i.price_snapshot) as PriceSnapshot;
+    covered.push(computePlanAmount(snap, seats, snap.billing_cycle));
+  }
+  const share = from.cycle === to.cycle ? prorationFactor(now, to.cycle, anniversary) : 1;
+  return { ...quote, amount: Math.max(0, money((full - Math.max(...covered)) * share, currency)), next_invoice: 0 };
+}
+
+/** The invoice for a plan change, due today like an add-on. Null when there is nothing to charge. */
+export async function createPlanChangeInvoice(trx: Trx, tenantId: string, quote: Awaited<ReturnType<typeof quotePlanChange>>, from: { pkg?: any }, to: { pkg: any; cycle: BillingCycle }, now = new Date()) {
+  if (quote.amount <= 0) return null;
+  const days = daysLeftIn(now, new Date(`${quote.period_end}T00:00:00Z`));
+  const line: InvoiceLine = {
+    description: `Upgrade${from.pkg && from.pkg.code !== to.pkg.code ? ` from ${from.pkg.name}` : ''} to ${to.pkg.name} — difference for ${days} day${days === 1 ? '' : 's'} (${iso(now)} to ${quote.period_end})`,
+    quantity: 1, unit_price: quote.amount, amount: quote.amount, kind: 'proration',
+  };
+  return trx.insertInto('subscription_invoices').values({
+    tenant_id: tenantId, invoice_number: await nextInvoiceNumber(trx, tenantId, quote.key), plan_code: to.pkg.code,
+    seats: quote.seats, currency: quote.currency, amount: quote.amount, addons_amount: 0,
+    period_start: quote.period_start, period_end: quote.period_end, due_date: iso(now),
+    status: 'due', kind: 'proration', line_items: JSON.stringify([line]),
+    billing_cycle: to.cycle, price_snapshot: JSON.stringify(buildPriceSnapshot(to.pkg, to.cycle)),
   } as any).returningAll().executeTakeFirstOrThrow();
 }
 

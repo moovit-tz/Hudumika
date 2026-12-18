@@ -45,10 +45,12 @@ const GOOGLE_G_ICON = `
  * Google's real element, the pixels the user sees are ours. Ported from the
  * same technique already used in apps/web/ondi's prototype login page.
  */
-export function GoogleSignInButton({ onCredential, onError, variant = 'default' }: {
+export function GoogleSignInButton({ onCredential, onError, variant = 'default', loginHint }: {
   onCredential: (credential: string) => void;
   onError: (message: string) => void;
   variant?: 'default' | 'pill' | 'choice';
+  /** An email to suggest in Google's account list (an account picked on "Choose an account"). */
+  loginHint?: string;
 }) {
   const [clientId, setClientId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -67,6 +69,7 @@ export function GoogleSignInButton({ onCredential, onError, variant = 'default' 
       window.google.accounts.id.initialize({
         client_id: clientId,
         callback: (resp: { credential: string }) => onCredential(resp.credential),
+        ...(loginHint ? { login_hint: loginHint } : {}),
       });
 
       if (variant !== 'default') {
@@ -94,7 +97,7 @@ export function GoogleSignInButton({ onCredential, onError, variant = 'default' 
     }).catch(() => onError('Could not load Google Sign-In.'));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId, variant]);
+  }, [clientId, variant, loginHint]);
 
   if (!clientId) return null;
   if (variant !== 'default') {
