@@ -772,21 +772,21 @@
   box-sizing: border-box;
   pointer-events: auto;
   user-select: none;
-  touch-action: none;
-  cursor: grab;
+  cursor: default;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.ls-wcard.is-active {
-  cursor: grabbing;
-}
-
-.ls-wcard:hover,
 .ls-wcanvas.is-editing .ls-wcard {
+  touch-action: none;
+  cursor: grab;
   border-color: color-mix(in srgb, var(--teal) 45%, var(--ls-glass-border));
 }
 
-.ls-wcard.is-selected {
+.ls-wcanvas.is-editing .ls-wcard.is-active {
+  cursor: grabbing;
+}
+
+.ls-wcanvas.is-editing .ls-wcard.is-selected {
   border-color: var(--teal);
   box-shadow: 0 0 0 1.5px var(--teal), 0 8px 24px rgba(15, 23, 42, 0.14);
 }
@@ -906,9 +906,8 @@
   bottom: -25px;
 }
 
-.ls-wcard:hover .ls-wcard-toolbar,
-.ls-wcard.is-selected .ls-wcard-toolbar,
-.ls-wcanvas.is-editing .ls-wcard .ls-wcard-toolbar {
+.ls-wcanvas:not(.is-preview).is-editing .ls-wcard .ls-wcard-toolbar,
+.ls-wcanvas.is-preview.is-editing .ls-wcard.is-selected .ls-wcard-toolbar {
   opacity: 1;
   pointer-events: auto;
 }
@@ -962,9 +961,8 @@
   transition: opacity 0.12s ease;
 }
 
-.ls-wcard:hover .ls-resize-handle,
-.ls-wcard.is-selected .ls-resize-handle,
-.ls-wcanvas.is-editing .ls-resize-handle {
+.ls-wcanvas:not(.is-preview).is-editing .ls-resize-handle,
+.ls-wcanvas.is-preview.is-editing .ls-wcard.is-selected .ls-resize-handle {
   opacity: 1;
 }
 

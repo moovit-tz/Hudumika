@@ -286,7 +286,7 @@ export const LockWidgetsCanvas: React.FC<LockWidgetsCanvasProps> = ({
     mode: 'drag' | 'resize',
     dir?: ResizeDir,
   ) => {
-    if (e.button !== 0) return;
+    if (!editMode || e.button !== 0) return;
     // Ignore clicks originating from toolbar buttons or form controls inside the widget
     const target = e.target as HTMLElement | null;
     if (mode === 'drag' && target?.closest('button, input, select, textarea, a, [data-no-drag]')) {
@@ -698,7 +698,7 @@ export const LockWidgetsCanvas: React.FC<LockWidgetsCanvasProps> = ({
 
       {visibleWidgets.map((id, orderIdx) => {
         const box = config.widget_layouts[id] ?? DEFAULT_WIDGET_LAYOUTS[id];
-        const isSelected = selectedWidget === id || activeId === id;
+        const isSelected = editMode && (selectedWidget === id || activeId === id);
         return (
           <section
             key={id}
@@ -712,78 +712,81 @@ export const LockWidgetsCanvas: React.FC<LockWidgetsCanvasProps> = ({
               height: `${box.h}%`,
               zIndex: isSelected ? 12 : 4 + orderIdx,
             }}
-            onPointerDown={e => beginDragOrResize(e, id, 'drag')}
-            onPointerMove={moveDragOrResize}
-            onPointerUp={endDragOrResize}
-            onPointerCancel={endDragOrResize}
+            onPointerDown={editMode ? e => beginDragOrResize(e, id, 'drag') : undefined}
+            onPointerMove={editMode ? moveDragOrResize : undefined}
+            onPointerUp={editMode ? endDragOrResize : undefined}
+            onPointerCancel={editMode ? endDragOrResize : undefined}
           >
-            {/* Hover / Edit Mode Widget Action Pill (sits cleanly outside the card; flips below when near top edge) */}
-            <div className={`ls-wcard-toolbar${box.y < 4.5 ? ' is-below' : ''}`} data-no-drag="">
-              <span className="ls-wcard-grip" title="Drag to move widget">
-                <Icon name="menu" size={10} />
-                <span>{WIDGET_META[id].shortLabel}</span>
-              </span>
-              <div className="ls-wcard-actions">
-                <button
-                  type="button"
-                  className="ls-wcard-btn"
-                  title={`Edit ${WIDGET_META[id].label}`}
-                  aria-label={`Edit ${WIDGET_META[id].label}`}
-                  onClick={e => {
-                    e.stopPropagation();
-                    onSelectWidget(id);
-                    onEditWidget(editingWidget === id ? null : id);
-                  }}
-                  data-ui-native-button=""
-                >
-                  <Icon name="sliders" size={11} />
-                </button>
-                <button
-                  type="button"
-                  className="ls-wcard-btn"
-                  title="Reset widget size & position"
-                  aria-label={`Reset ${WIDGET_META[id].label} position`}
-                  onClick={e => {
-                    e.stopPropagation();
-                    onInteractionStart?.();
-                    resetSingleWidget(id);
-                  }}
-                  data-ui-native-button=""
-                >
-                  <Icon name="refresh" size={11} />
-                </button>
-                <button
-                  type="button"
-                  className="ls-wcard-btn is-danger"
-                  title={`Hide ${WIDGET_META[id].label}`}
-                  aria-label={`Hide ${WIDGET_META[id].label}`}
-                  onClick={e => {
-                    e.stopPropagation();
-                    onInteractionStart?.();
-                    hideWidget(id);
-                  }}
-                  data-ui-native-button=""
-                >
-                  <Icon name="eyeOff" size={11} />
-                </button>
+            {/* Widget Action Pill — rendered ONLY once triple-click editMode is active */}
+            {editMode && (
+              <div className={`ls-wcard-toolbar${box.y < 4.5 ? ' is-below' : ''}`} data-no-drag="">
+                <span className="ls-wcard-grip" title="Drag to move widget">
+                  <Icon name="menu" size={10} />
+                  <span>{WIDGET_META[id].shortLabel}</span>
+                </span>
+                <div className="ls-wcard-actions">
+                  <button
+                    type="button"
+                    className="ls-wcard-btn"
+                    title={`Edit ${WIDGET_META[id].label}`}
+                    aria-label={`Edit ${WIDGET_META[id].label}`}
+                    onClick={e => {
+                      e.stopPropagation();
+                      onSelectWidget(id);
+                      onEditWidget(editingWidget === id ? null : id);
+                    }}
+                    data-ui-native-button=""
+                  >
+                    <Icon name="sliders" size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ls-wcard-btn"
+                    title="Reset widget size & position"
+                    aria-label={`Reset ${WIDGET_META[id].label} position`}
+                    onClick={e => {
+                      e.stopPropagation();
+                      onInteractionStart?.();
+                      resetSingleWidget(id);
+                    }}
+                    data-ui-native-button=""
+                  >
+                    <Icon name="refresh" size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ls-wcard-btn is-danger"
+                    title={`Hide ${WIDGET_META[id].label}`}
+                    aria-label={`Hide ${WIDGET_META[id].label}`}
+                    onClick={e => {
+                      e.stopPropagation();
+                      onInteractionStart?.();
+                      hideWidget(id);
+                    }}
+                    data-ui-native-button=""
+                  >
+                    <Icon name="eyeOff" size={11} />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="ls-wcard-inner">{renderWidgetContent(id)}</div>
 
-            {/* 8-way resize handles when editing/selected, plus SE corner handle always ready on hover */}
-            {(editMode || isSelected ? RESIZE_DIRS : (['se'] as ResizeDir[])).map(dir => (
-              <span
-                key={dir}
-                data-no-drag=""
-                data-resize-dir={dir}
-                className={`ls-resize-handle is-${dir}`}
-                onPointerDown={e => beginDragOrResize(e, id, 'resize', dir)}
-                onPointerMove={moveDragOrResize}
-                onPointerUp={endDragOrResize}
-                onPointerCancel={endDragOrResize}
-              />
-            ))}
+            {/* 8-way resize handles — rendered ONLY once triple-click editMode is active */}
+            {editMode &&
+              RESIZE_DIRS.map(dir => (
+                <span
+                  key={dir}
+                  data-no-drag=""
+                  data-resize-dir={dir}
+                  className={`ls-resize-handle is-${dir}`}
+                  onPointerDown={e => beginDragOrResize(e, id, 'resize', dir)}
+                  onPointerMove={moveDragOrResize}
+                  onPointerUp={endDragOrResize}
+                  onPointerCancel={endDragOrResize}
+                />
+              ))}
           </section>
         );
       })}

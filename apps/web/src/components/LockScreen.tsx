@@ -112,6 +112,43 @@ export function LockScreen() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [selectedWidget, setSelectedWidget] = useState<LockscreenWidgetId | null>(null);
   const [editingWidget, setEditingWidget] = useState<LockscreenWidgetId | null>(null);
+  const tripleClickRef = useRef<{ count: number; lastTs: number; x: number; y: number }>({
+    count: 0,
+    lastTs: 0,
+    x: 0,
+    y: 0,
+  });
+
+  const handleOverlayPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (view !== 'welcome' || e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, select, textarea, a, .ls-studio-bar, .ls-wedit-backdrop')) {
+      tripleClickRef.current = { count: 0, lastTs: 0, x: 0, y: 0 };
+      return;
+    }
+    const ts = performance.now();
+    const prev = tripleClickRef.current;
+    const closeInTime = ts - prev.lastTs <= 550;
+    const closeInSpace = Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= 36;
+    const count = closeInTime && closeInSpace ? prev.count + 1 : 1;
+    tripleClickRef.current = { count, lastTs: ts, x: e.clientX, y: e.clientY };
+
+    if (count >= 3) {
+      tripleClickRef.current = { count: 0, lastTs: 0, x: 0, y: 0 };
+      const widgetEl = target?.closest<HTMLElement>('[data-widget-id]');
+      const widgetId = widgetEl?.getAttribute('data-widget-id') as LockscreenWidgetId | null;
+      if (!editMode) {
+        setEditMode(true);
+        if (widgetId && ALL_LOCKSCREEN_WIDGET_IDS.includes(widgetId)) {
+          setSelectedWidget(widgetId);
+        }
+      } else if (!dirty && !widgetEl) {
+        setEditMode(false);
+        setSelectedWidget(null);
+        setEditingWidget(null);
+      }
+    }
+  };
 
   useEffect(() => {
     if (!dirty) {
@@ -297,7 +334,11 @@ export function LockScreen() {
     : `ls-sky-${sky}`;
 
   return (
-    <div className={`ls-overlay ${overlayToneClass}${isDark ? ' ls-dark' : ''}`} data-view={view}>
+    <div
+      className={`ls-overlay ${overlayToneClass}${isDark ? ' ls-dark' : ''}`}
+      data-view={view}
+      onPointerDownCapture={handleOverlayPointerDownCapture}
+    >
       <LockBackdrop
         config={lsConfig}
         sky={sky}
@@ -305,7 +346,7 @@ export function LockScreen() {
         autoWeatherEffect={weather?.autoEffect ?? 'none'}
       />
 
-      {/* Top-Right Compact Controls: Toggle Edit Mode + Theme Switcher */}
+      {/* Top-Right Compact Controls: Edit indicator ONLY visible once triple-clicked + Theme Switcher */}
       <div className="ls-top-controls">
         {view === 'welcome' && (
           <>
@@ -315,24 +356,18 @@ export function LockScreen() {
                 <span>Layout saved</span>
               </span>
             )}
-            <button
-              type="button"
-              className={`ls-customize-btn${editMode ? ' is-active' : ''}`}
-              onClick={() => {
-                if (editMode && !dirty) {
-                  setEditMode(false);
-                  setSelectedWidget(null);
-                  setEditingWidget(null);
-                } else {
-                  setEditMode(true);
-                }
-              }}
-              title="Drag, resize, edit, and rearrange lockscreen widgets"
-              data-ui-native-button=""
-            >
-              <Icon name="sliders" size={13} />
-              <span>{editMode ? 'Editing widgets' : 'Edit widgets'}</span>
-            </button>
+            {editMode && (
+              <button
+                type="button"
+                className="ls-customize-btn is-active"
+                onClick={handleCancelLayout}
+                title="Exit widget editing"
+                data-ui-native-button=""
+              >
+                <Icon name="sliders" size={13} />
+                <span>{dirty ? 'Exit editing' : 'Done editing'}</span>
+              </button>
+            )}
           </>
         )}
 
