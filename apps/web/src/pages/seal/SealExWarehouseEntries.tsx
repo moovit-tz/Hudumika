@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from '../../lib/router.js';
 import { SEAL_DECLARATION_STATUS_LABELS, SEAL_DECLARATION_PROCEDURE_LABELS, type SealDeclarationStatus } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
-import { MetricsRow } from '../../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../../components/fleetora/FleetoraKit.js';
 import { Button } from '../../components/ui/button.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Banner } from '../../components/ui/alert.js';

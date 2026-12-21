@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/api.js';
 import { showAlert } from '../lib/alert.js';
 import { useCurrency } from '../hooks/useCurrency.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { Combobox, type ComboboxOption } from '../components/ui/combobox.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { useFinanceReadOnly } from '../components/FinanceCapabilityGate.js';

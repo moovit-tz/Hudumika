@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Banner } from '../components/ui/alert.js';

@@ -5,7 +5,7 @@ import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js'
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from '../lib/router.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { useCurrency } from '../hooks/useCurrency.js';

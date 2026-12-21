@@ -10,7 +10,7 @@ import { showAlert } from '../lib/alert.js';
 import { showPrompt } from '../lib/prompt.js';
 import { useCurrency } from '../hooks/useCurrency.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { FormPage, FormPageActions } from '../components/FormPage.js';
 import { EntityPicker, type PickerItem } from '../components/EntityPicker.js';
 import { Badge } from '../components/ui/badge.js';

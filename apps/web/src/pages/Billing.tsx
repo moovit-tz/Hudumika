@@ -19,7 +19,7 @@ import { PickerItem } from '../components/EntityPicker.js';
 import { showAlert } from '../lib/alert.js';
 import { showConfirm } from '../lib/confirm.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { CompanyAvatar } from '../components/PersonAvatar.js';
 import { PaginationBar } from '../components/PaginationBar.js';

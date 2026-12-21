@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon.js';
 import { showConfirm } from '../lib/confirm.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { Button } from '../components/ui/button.js';
 

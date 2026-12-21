@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/api.js';
 import { useCompany } from '../data/companyStore.js';
 import type { AgedReport, AgedRow } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';

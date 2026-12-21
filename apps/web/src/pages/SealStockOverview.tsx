@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '../lib/router.js';
 import { CUSTOMS_STATUS_LABELS, type SealStockRow } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltKpiCard, FltInlineBar } from '../components/fleetora/FleetoraKit.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
 import { Banner } from '../components/ui/alert.js';
@@ -30,6 +30,9 @@ export function SealStockOverview() {
     && (!putaway || (putaway === 'needed' ? !r.locationCode : !!r.locationCode))), [rows, search, availability, putaway]);
 
   const onHand = rows.filter(r => r.onHand > 0);
+  const needPutaway = onHand.filter(r => !r.locationCode).length;
+  const fullyAllocated = onHand.filter(r => r.available <= 0).length;
+  const aged = onHand.filter(r => r.daysStored >= 90).length;
   const columns: TableColumn<SealStockRow>[] = [
     { key: 'lot', header: 'Lot', sortable: true, sortValue: r => r.description, render: r => (
       <span className="sk-stack"><Link className="sk-link" to={`/seal/lots/${r.id}`} onClick={e => e.stopPropagation()}>{r.description}</Link><span className="sk-sub">{r.batch ? `Batch ${r.batch}` : 'No batch'}</span></span>
@@ -39,6 +42,7 @@ export function SealStockOverview() {
     { key: 'onHand', header: 'On hand', align: 'right', sortable: true, sortValue: r => r.onHand, render: r => <SealQty value={r.onHand} uom={r.uom} /> },
     { key: 'allocated', header: 'Allocated', align: 'right', hideAt: 'sm', sortable: true, sortValue: r => r.allocated, render: r => <SealQty value={r.allocated} /> },
     { key: 'available', header: 'Available', align: 'right', sortable: true, sortValue: r => r.available, render: r => <SealQty value={r.available} uom={r.uom} strong /> },
+    { key: 'free', header: 'Free share', hideAt: 'md', sortable: true, sortValue: r => (r.onHand ? r.available / r.onHand : 0), render: r => <FltInlineBar pct={r.onHand ? (r.available / r.onHand) * 100 : 0} invertWarn /> },
     ...(caps.customs ? [{ key: 'status', header: 'Customs', hideAt: 'md' as const, render: (r: SealStockRow) => <Badge variant={CUSTOMS_STATUS_VARIANT[r.customsStatus] ?? 'gray'}>{CUSTOMS_STATUS_LABELS[r.customsStatus]}</Badge> }] : []),
   ];
 
@@ -52,12 +56,17 @@ export function SealStockOverview() {
           <Button onClick={() => navigate('/seal/lots/new')}><Icon name="plus" size={14} /><span>Receive stock</span></Button>
         </>} />
       {error && <Banner variant="error"><span>{error}</span><Button variant="outline" size="sm" onClick={refresh}>Retry</Button></Banner>}
-      <MetricsRow cards={[
-        { title: 'Lots with stock', value: String(onHand.length), icon: 'package', emphasis: 'primary' },
-        { title: 'Awaiting putaway', value: String(onHand.filter(r => !r.locationCode).length), icon: 'layers', onClick: () => setPutaway('needed') },
-        { title: 'Fully allocated', value: String(onHand.filter(r => r.available <= 0).length), icon: 'truck', onClick: () => setAvailability('empty') },
-        { title: 'Stored 90+ days', value: String(onHand.filter(r => r.daysStored >= 90).length), icon: 'clock', onClick: () => navigate('/seal/billing/aged-storage') },
-      ]} />
+      <div className="flt-kpi-grid" style={{ marginBottom: 14 }}>
+        <FltKpiCard variant="hero" label="Lots with stock" value={loading ? '—' : onHand.length.toLocaleString()} icon="package"
+          onClick={() => { setAvailability(null); setPutaway(null); }} subText={`${onHand.reduce((s, r) => s + r.onHand, 0).toLocaleString()} units on hand`} />
+        <FltKpiCard label="Awaiting putaway" value={loading ? '—' : needPutaway} icon="layers"
+          ringPct={onHand.length ? ((onHand.length - needPutaway) / onHand.length) * 100 : 0} ringTone={needPutaway ? 'warning' : 'success'}
+          onClick={() => setPutaway('needed')} active={putaway === 'needed'} subText="Ring: share already located" />
+        <FltKpiCard label="Fully allocated" value={loading ? '—' : fullyAllocated} icon="truck"
+          onClick={() => setAvailability('empty')} active={availability === 'empty'} subText="No free quantity left" />
+        <FltKpiCard variant="accent" label="Stored 90+ days" value={loading ? '—' : aged} icon="clock" to="/seal/billing/aged-storage"
+          deltaText={aged > 0 ? 'Review slow stock' : 'No aged stock'} deltaTone={aged > 0 ? 'warn' : 'pos'} />
+      </div>
       <SealSection flush>
         <div className="sk-section-body">
           <SealToolbar>

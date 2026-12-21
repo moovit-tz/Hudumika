@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { Icon } from '../components/Icon.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltKpiCard } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { PaginationBar } from '../components/PaginationBar.js';
 
@@ -361,37 +361,27 @@ export const TrackingShipments: React.FC = () => {
         }
       />
 
-      <MetricsRow cards={[
-        {
-          title: 'In transit',
-          value: String(stats.inProgress),
-          icon: 'truck',
-          updatedLabel: 'Trips on the road',
-          loading,
-          emphasis: 'primary',
-        },
-        {
-          title: 'Scheduled',
-          value: String(stats.planned),
-          icon: 'clock',
-          updatedLabel: 'Planned departures',
-          loading,
-        },
-        {
-          title: 'Delivered',
-          value: String(stats.completed),
-          icon: 'checkCircle',
-          updatedLabel: 'Completed trips',
-          loading,
-        },
-        {
-          title: 'Total trips',
-          value: String(stats.total),
-          icon: 'box2',
-          updatedLabel: 'All registered trips',
-          loading,
-        },
-      ]} />
+      <div className="flt-kpi-grid" style={{ marginBottom: 14 }}>
+        <FltKpiCard variant="hero" label="In transit" value={loading ? '—' : stats.inProgress} icon="truck"
+          onClick={() => setStatusFilter('IN_PROGRESS')} active={statusFilter === 'IN_PROGRESS'}
+          deltaText={`${stats.delayed} delayed`} deltaTone={stats.delayed > 0 ? 'neg' : 'pos'} subText="Trips on the road" />
+        <FltKpiCard label="Scheduled" value={loading ? '—' : stats.planned} icon="clock"
+          onClick={() => setStatusFilter('PLANNED')} active={statusFilter === 'PLANNED'} subText="Planned departures" />
+        <FltKpiCard label="Delivered" value={loading ? '—' : stats.completed} icon="checkCircle"
+          ringPct={stats.total ? (stats.completed / stats.total) * 100 : 0} ringTone="success"
+          onClick={() => setStatusFilter('COMPLETED')} active={statusFilter === 'COMPLETED'} subText="Share of all trips" />
+        <FltKpiCard variant="accent" label="Total trips" value={loading ? '—' : stats.total} icon="box2"
+          onClick={() => setStatusFilter('ALL')} active={statusFilter === 'ALL'}
+          deltaText={stats.totalWeight > 0 ? `${Math.round(stats.totalWeight).toLocaleString()} kg cargo` : 'No weights recorded'} deltaTone="neutral" />
+      </div>
+
+      <div className="flt-pill-tabs" role="tablist" aria-label="Trip status" style={{ marginBottom: 12 }}>
+        {([['ALL', 'All', stats.total], ['IN_PROGRESS', 'In transit', stats.inProgress], ['PLANNED', 'Scheduled', stats.planned], ['DELAYED', 'Delayed', stats.delayed], ['COMPLETED', 'Delivered', stats.completed], ['CANCELLED', 'Cancelled', stats.cancelled]] as const).map(([value, label, count]) => (
+          <button key={value} type="button" role="tab" aria-selected={statusFilter === value} className={`flt-pill-tab ${statusFilter === value ? 'is-active' : ''}`} onClick={() => setStatusFilter(value)}>
+            <span>{label}</span><span className="flt-pill-count">{count}</span>
+          </button>
+        ))}
+      </div>
 
       {view && (
         <div className="trk-view-filter" role="status" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>

@@ -6,7 +6,7 @@ import { Badge } from '../components/ui/badge.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { SearchToolbar } from '../components/ui/filter-dropdown.js';
 import { Button } from '../components/ui/button.js';

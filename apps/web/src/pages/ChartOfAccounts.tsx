@@ -12,7 +12,7 @@ import { showAlert } from '../lib/alert.js';
 import { showConfirm } from '../lib/confirm.js';
 import { Tip } from '../components/ui/tooltip.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { useFinanceCapabilities } from '../hooks/useFinanceCapabilities.js';
 import { Button } from '../components/ui/button.js';

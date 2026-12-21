@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useParams, Link } from '../lib/router.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { Icon } from '../components/Icon.js';
 import { PaginationBar } from '../components/PaginationBar.js';
 import { apiFetch } from '../lib/api.js';

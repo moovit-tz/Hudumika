@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from '../lib/router.js';
 import { sealFacilityInfo, SEAL_FACILITY_FUNCTION_INFO, CUSTOMS_STATUS_LABELS, type CustomsStatus } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { Badge } from '../components/ui/badge.js';
 import { Banner } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';

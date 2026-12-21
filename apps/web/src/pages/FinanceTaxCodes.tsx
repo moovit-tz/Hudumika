@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { FormPage, FormPageActions } from '../components/FormPage.js';
 import { Icon } from '../components/Icon.js';

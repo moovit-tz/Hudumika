@@ -7,7 +7,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { Badge } from '../components/ui/badge.js';
 import { Banner } from '../components/ui/alert.js';
 import { TAX_CODE_KIND_VARIANT, TAX_CODE_KIND_LABEL, type TaxCodeKind } from '../data/taxCodeData.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { Button } from '../components/ui/button.js';
 import { SectionLoading } from '../components/ui/spinner.js';

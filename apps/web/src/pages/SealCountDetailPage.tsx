@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from '../lib/router.js';
 import type { SealCountDetail } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
 import { Input } from '../components/ui/input.js';

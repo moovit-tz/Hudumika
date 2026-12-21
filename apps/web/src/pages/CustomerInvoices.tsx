@@ -16,7 +16,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
 import { Textarea } from '../components/ui/textarea.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 
 /* ── helpers ── */
 function fmtDate(str?: string | null) {

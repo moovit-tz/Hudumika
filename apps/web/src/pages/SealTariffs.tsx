@@ -15,7 +15,7 @@ import { showConfirm } from '../lib/confirm.js';
 import { useSealCompartmentId } from '../hooks/useSealCompartment.js';
 import { Switch } from '../components/ui/switch.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SealPage, SealSection, SealField, SealFormGrid, SealFormActions, SealEmpty, SealToolbar } from './seal/SealKit.js';
 
 interface Band { from_day: number; to_day: number; daily_rate: number; daily_rate_40?: number }

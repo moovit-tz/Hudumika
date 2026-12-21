@@ -1,18 +1,13 @@
-import { useChartColors } from '../hooks/useChartColors.js';
 import React, { useState, useEffect } from 'react';
-import { Line, Bar, Doughnut } from 'react-chartjs-2';
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend,
-} from 'chart.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SectionCard } from '../components/SectionCard.js';
-import { MetricsRow } from '../components/MetricCard.js';
 import { PageLoading } from '../components/ui/spinner.js';
 import { Button } from '../components/ui/button.js';
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend);
+import { Badge } from '../components/ui/badge.js';
+import {
+  FltKpiCard, FltChartCard, FltBarChart, FltAreaChart, FltDonutChart, FltSegmentBar, FltHorizontalBars,
+} from '../components/fleetora/FleetoraKit.js';
 
 interface VehicleScore { vehicle_id: string; name: string; score: number }
 interface Analytics {
@@ -36,31 +31,16 @@ interface Analytics {
   };
 }
 
-const cardStyle: React.CSSProperties = { background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: 20 };
-
-
-function HealthGauge({ score }: { score: number }) {
-  const colors = useChartColors();
-  const radius = 70, stroke = 14;
-  const circumference = Math.PI * radius; // half circle
-  const pct = Math.max(0, Math.min(100, score)) / 100;
-  const color = score >= 80 ? colors.success : score >= 60 ? colors.brand : score >= 40 ? colors.warning : colors.error;
-  const label = score >= 80 ? 'Excellent' : score >= 60 ? 'Good' : score >= 40 ? 'Fair' : score >= 20 ? 'Poor' : 'Critical';
-  return (
-    <svg width={180} height={100} viewBox="0 0 180 100">
-      <path d="M 20 90 A 70 70 0 0 1 160 90" fill="none" stroke="var(--bg)" strokeWidth={stroke} strokeLinecap="round" />
-      <path d="M 20 90 A 70 70 0 0 1 160 90" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
-        strokeDasharray={circumference} strokeDashoffset={circumference * (1 - pct)} />
-      <text x="90" y="70" textAnchor="middle" fontSize="28" fontWeight="800" fill="var(--ink)">{score}</text>
-      <text x="90" y="90" textAnchor="middle" fontSize="11" fill={color} fontWeight="700">{label}</text>
-    </svg>
-  );
-}
+const BUCKET_COLORS: Record<string, string> = {
+  Excellent: 'var(--green, #16a34a)', Good: 'var(--teal)', Fair: 'var(--gold, #d97706)',
+  Poor: 'color-mix(in srgb, var(--red, #dc2626) 70%, var(--gold, #d97706))', Critical: 'var(--red, #dc2626)',
+};
+const n0 = (n: number) => Math.round(n).toLocaleString();
 
 function UpgradeEmptyState({ feature }: { feature: string }) {
   return (
-    <div style={{ padding: '0 0 24px'}}>
-      <div style={{ background: 'var(--white)', border: '1px dashed var(--border)', borderRadius: 'var(--r)', padding: '60px 20px', textAlign: 'center' }}>
+    <div style={{ padding: '0 0 24px' }}>
+      <div style={{ background: 'var(--card-bg, var(--white))', border: '1px dashed var(--border)', borderRadius: 'var(--r)', padding: '60px 20px', textAlign: 'center' }}>
         <Icon name="lock" size={28} color="var(--ink3)" />
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)', marginTop: 12 }}>{feature} is an Enterprise feature</div>
         <div style={{ fontSize: 13, color: 'var(--ink3)', marginTop: 6 }}>Upgrade your plan to unlock this tool.</div>
@@ -70,18 +50,25 @@ function UpgradeEmptyState({ feature }: { feature: string }) {
   );
 }
 
+function StatRow({ label, value, tone }: { label: string; value: React.ReactNode; tone?: 'error' }) {
+  return (
+    <div className="flt-donut-row" style={{ padding: '8px 0', borderTop: '1px solid var(--border)' }}>
+      <span className="flt-donut-lbl">{label}</span>
+      <span className="flt-donut-val" style={tone === 'error' ? { color: 'var(--red)' } : undefined}>{value}</span>
+    </div>
+  );
+}
+
 export const TrackingAnalytics: React.FC = () => {
-  const colors = useChartColors();
-  const BUCKET_COLORS: Record<string,string> = {Excellent:colors.success,Good:colors.brand,Fair:colors.warning,Poor:colors.error,Critical:colors.error};
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    apiFetch('/v1/tracking/analytics')
+    apiFetch<Analytics>('/v1/tracking/analytics')
       .then(setData)
-      .catch((e: any) => { if (e.message?.includes('plan')) setLocked(true); else setError(e.message || 'Unable to load analytics.'); })
+      .catch((e: Error) => { if (e.message?.includes('plan')) setLocked(true); else setError(e.message || 'Unable to load analytics.'); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -89,206 +76,119 @@ export const TrackingAnalytics: React.FC = () => {
   if (locked) return <UpgradeEmptyState feature="Fleet Analytics" />;
   if (!data) return <div role="alert"><p>{error || 'No analytics available.'}</p><Button onClick={() => window.location.reload()}>Retry</Button></div>;
 
-  const breakdownData = {
-    labels: Object.keys(data.health_breakdown),
-    datasets: [{ data: Object.values(data.health_breakdown), backgroundColor: Object.keys(data.health_breakdown).map(k => BUCKET_COLORS[k]), borderWidth: 0 }],
-  };
-
-  const trendData = {
-    labels: data.vehicle_scores.map(v => v.name),
-    datasets: [{ label: 'Health score', data: data.vehicle_scores.map(v => v.score), borderColor: colors.brand, backgroundColor: colors.brand, tension: 0.25, pointRadius: 3 }],
-  };
-
-  const fuelTrendData = {
-    labels: data.fuel_by_month.map(f => f.month),
-    datasets: [{ label: 'Fuel cost', data: data.fuel_by_month.map(f => f.cost), backgroundColor: colors.brand }],
-  };
-
-  const costData = {
-    labels: ['Fuel', 'Maintenance'],
-    datasets: [{ data: [data.cost_breakdown.fuel, data.cost_breakdown.maintenance], backgroundColor: [colors.brand, colors.warning], borderWidth: 0 }],
-  };
-
-  const totalCostData = {
-    labels: data.total_cost_by_month.map(c => c.month),
-    datasets: [{ label: 'Total cost', data: data.total_cost_by_month.map(c => c.total), backgroundColor: colors.purple }],
-  };
-
-  const serviceCostData = {
-    labels: data.total_cost_by_month.map(c => c.month),
-    datasets: [{ label: 'Service cost', data: data.total_cost_by_month.map(c => c.service), backgroundColor: colors.warning }],
-  };
-
-  const costPerKmData = {
-    labels: data.cost_per_km_by_month.map(c => c.month),
-    datasets: [{ label: 'Cost / km', data: data.cost_per_km_by_month.map(c => c.cost_per_km), borderColor: colors.brand, backgroundColor: colors.brand, tension: 0.25, pointRadius: 3 }],
-  };
-
-  const vehicleStatusItems: { label: string; value: number; color: string }[] = [
-    { label: 'Active', value: data.vehicle_status_breakdown.active, color: colors.purple },
-    { label: 'Out of Service', value: data.vehicle_status_breakdown.out_of_service, color: 'var(--gold)' },
-    { label: 'Rented', value: data.vehicle_status_breakdown.rented, color: 'var(--green)' },
-  ];
+  const score = data.fleet_health_score;
+  const totalSpend = data.cost_breakdown.fuel + data.cost_breakdown.maintenance;
+  const spendSpark = data.total_cost_by_month.map(c => c.total);
+  const statusTotal = data.vehicle_status_breakdown.active + data.vehicle_status_breakdown.out_of_service + data.vehicle_status_breakdown.rented;
+  const healthSlices = Object.entries(data.health_breakdown).map(([k, v]) => ({ label: k, value: v, color: BUCKET_COLORS[k] ?? 'var(--ink3)' }));
+  const healthCount = healthSlices.reduce((a, b) => a + b.value, 0);
 
   return (
-    <div style={{ padding: 0 }}>
-      <div style={{ marginBottom: 20 }}>
-        <PageHeader
-          crumbs={['HuduFreight', 'Analytics']}
-          titlePlain="Fleet"
-          titleEm="analytics"
-          subtitle="Fleet health, cost &amp; on-time performance"
-        />
+    <div className="flt-page">
+      <PageHeader
+        crumbs={['HuduFreight', 'Analytics']}
+        titlePlain="Fleet"
+        titleEm="analytics"
+        subtitle="Fleet health, operating cost, service compliance and on-time performance"
+      />
+
+      <div className="flt-kpi-grid">
+        <FltKpiCard variant="hero" label="Fleet health score" icon="activity"
+          value={score == null ? '—' : score} ringPct={score ?? 0}
+          ringTone={score == null ? 'brand' : score >= 80 ? 'success' : score >= 60 ? 'brand' : 'warning'}
+          subText="Rule-based; not mechanical diagnostics" />
+        <FltKpiCard label="On-time trips" icon="clock"
+          value={data.on_time_trip_pct != null ? `${data.on_time_trip_pct}%` : '—'}
+          ringPct={data.on_time_trip_pct ?? undefined}
+          subText={data.on_time_trip_pct != null ? 'Completed on schedule' : 'No completed-trip timing data'} />
+        <FltKpiCard label="Service compliance (30d)" icon="checkCircle"
+          value={data.on_time_service_compliance.last_30d_pct != null ? `${data.on_time_service_compliance.last_30d_pct}%` : '—'}
+          deltaText={`${data.overdue_service_count} overdue`} deltaTone={data.overdue_service_count > 0 ? 'neg' : 'pos'}
+          subText={data.on_time_service_compliance.all_time_pct != null ? `${data.on_time_service_compliance.all_time_pct}% all time` : undefined} />
+        <FltKpiCard variant="accent" label="Fuel & maintenance (90d)" icon="wallet"
+          value={n0(totalSpend)} spark={spendSpark.length > 1 ? spendSpark : undefined}
+          deltaText={`${data.documents_expiring_30d} docs expiring`} deltaTone={data.documents_expiring_30d > 0 ? 'warn' : 'neutral'} />
       </div>
 
-      <MetricsRow cards={[
-        { title: 'Fleet health', value: data.fleet_health_score == null ? 'No fleet data' : String(data.fleet_health_score), comparisonLabel: 'Rule-based score; not mechanical diagnostics', progress: data.fleet_health_score ?? undefined, progressLabel: 'Fleet health score', barHighlight: (data.fleet_health_score ?? 0) >= 80 ? 'var(--green)' : (data.fleet_health_score ?? 0) >= 60 ? 'var(--gold)' : 'var(--red)' },
-        { title: 'On-time trips', value: data.on_time_trip_pct != null ? `${data.on_time_trip_pct}%` : '—', comparisonLabel: data.on_time_trip_pct != null ? 'Completed on schedule' : 'No completed-trip timing data', barHighlight: 'var(--teal)' },
-        { title: 'Documents expiring', value: String(data.documents_expiring_30d), comparisonLabel: 'Due within 30 days', barHighlight: data.documents_expiring_30d > 0 ? 'var(--gold)' : 'var(--green)' },
-        { title: 'Overdue service', value: String(data.overdue_service_count), comparisonLabel: 'Vehicles past service due date', barHighlight: data.overdue_service_count > 0 ? 'var(--red)' : 'var(--green)' },
-      ]} />
+      <FltChartCard title="Health score by vehicle" subtitle="Each vehicle's rule-based score; dashed line is the 80-point target"
+        tableColumns={[{ key: 'v', header: 'Vehicle' }, { key: 's', header: 'Score', align: 'right' }]}
+        tableRows={data.vehicle_scores.map(v => ({ v: v.name, s: v.score }))}>
+        {data.vehicle_scores.length === 0 ? <p className="flt-card-sub">No vehicles to score.</p> : (
+          <FltBarChart
+            data={data.vehicle_scores.map(v => ({ label: v.name, primary: v.score, primaryTone: v.score >= 80 ? 'success' : v.score >= 60 ? 'brand' : v.score >= 40 ? 'warning' : 'error', tooltip: `${v.name}: ${v.score}` }))}
+            targetValue={80} targetLabel="Target 80" formatY={n => String(Math.round(n))} />
+        )}
+      </FltChartCard>
 
-      <div className="mb-5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <SectionCard title="Fleet Health Score">
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            {data.fleet_health_score == null ? <p>No vehicles to score.</p> : <HealthGauge score={data.fleet_health_score} />}
-          </div>
-        </SectionCard>
-        <SectionCard title="Health Score Breakdown">
-          <div style={{ height: 150 }}>
-            <Doughnut data={breakdownData} options={{ plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } }, cutout: '60%' }} />
-          </div>
-        </SectionCard>
+      <div className="flt-grid-main-side">
+        <FltChartCard title="Operating cost by month" subtitle="Fuel and service spend, stacked"
+          tableColumns={[{ key: 'm', header: 'Month' }, { key: 'f', header: 'Fuel', align: 'right' }, { key: 's', header: 'Service', align: 'right' }, { key: 't', header: 'Total', align: 'right' }]}
+          tableRows={data.total_cost_by_month.map(c => ({ m: c.month, f: n0(c.fuel), s: n0(c.service), t: <strong>{n0(c.total)}</strong> }))}>
+          {data.total_cost_by_month.length === 0 ? <p className="flt-card-sub">No cost data yet.</p> : (
+            <FltBarChart mode="stacked" primaryLabel="Fuel" secondaryLabel="Service"
+              secondaryColor="var(--gold, #d97706)"
+              data={data.total_cost_by_month.map(c => ({ label: c.month, primary: c.fuel, secondary: c.service, tooltip: `${c.month}: fuel ${n0(c.fuel)}, service ${n0(c.service)}` }))} />
+          )}
+        </FltChartCard>
+
+        <FltChartCard title="Health breakdown" subtitle="Vehicles by score band"
+          tableColumns={[{ key: 'b', header: 'Band' }, { key: 'n', header: 'Vehicles', align: 'right' }]}
+          tableRows={healthSlices.map(h => ({ b: h.label, n: h.value }))}>
+          {healthCount === 0 ? <p className="flt-card-sub">No vehicles to score.</p> : (
+            <FltDonutChart slices={healthSlices} centerValue={healthCount} centerLabel="vehicles" size={150} />
+          )}
+        </FltChartCard>
       </div>
 
-      <div className="mb-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <SectionCard title="Health Score by Vehicle">
-          <div style={{ height: 230 }}>
-            <Line data={trendData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } }} />
-          </div>
-        </SectionCard>
-        <SectionCard title="Fuel Consumption Trend">
-          <div style={{ height: 230 }}>
-            <Bar data={fuelTrendData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-          </div>
-        </SectionCard>
+      <div className="flt-grid-2">
+        <FltChartCard title="Fuel consumption trend" subtitle="Monthly fuel cost and litres"
+          tableColumns={[{ key: 'm', header: 'Month' }, { key: 'c', header: 'Cost', align: 'right' }, { key: 'l', header: 'Litres', align: 'right' }]}
+          tableRows={data.fuel_by_month.map(f => ({ m: f.month, c: n0(f.cost), l: n0(f.liters) }))}>
+          {data.fuel_by_month.length === 0 ? <p className="flt-card-sub">No fuel fills logged yet.</p> : (
+            <FltAreaChart labels={data.fuel_by_month.map(f => f.month)}
+              series={[{ name: 'Fuel cost', values: data.fuel_by_month.map(f => f.cost), color: 'var(--teal)' }]} height={180} />
+          )}
+        </FltChartCard>
+        <FltChartCard title="Cost per km" subtitle="Total operating cost divided by trip distance"
+          tableColumns={[{ key: 'm', header: 'Month' }, { key: 'c', header: 'Cost / km', align: 'right' }]}
+          tableRows={data.cost_per_km_by_month.map(c => ({ m: c.month, c: c.cost_per_km.toFixed(2) }))}>
+          {data.cost_per_km_by_month.length === 0 ? <p className="flt-card-sub">Not enough trip distance data yet.</p> : (
+            <FltAreaChart labels={data.cost_per_km_by_month.map(c => c.month)} formatY={n => n.toFixed(1)}
+              series={[{ name: 'Cost / km', values: data.cost_per_km_by_month.map(c => c.cost_per_km), color: 'var(--gold, #d97706)' }]} height={180} />
+          )}
+        </FltChartCard>
       </div>
 
-      <div style={{ maxWidth: 400, marginBottom: 20 }}>
-      <SectionCard title="Cost Performance (90d)">
-        <div style={{ height: 180 }}>
-          <Doughnut data={costData} options={{ plugins: { legend: { position: 'bottom' } }, cutout: '55%' }} />
-        </div>
-      </SectionCard>
-      </div>
-
-      {/* ── Fleet operations widgets ── */}
-      <div style={{ marginBottom: 14 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)' }}>Fleet Operations</div>
-        <div style={{ fontSize: 12.5, color: 'var(--ink3)', marginTop: 2 }}>Costs, compliance &amp; work orders across the fleet</div>
-      </div>
-
-      <div className="mb-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-3">
-        <SectionCard title="Vehicle Status">
-          {vehicleStatusItems.map(it => (
-            <div key={it.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 13 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ink2)' }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: it.color, display: 'inline-block' }} /> {it.label}
-              </span>
-              <span style={{ fontWeight: 800, color: 'var(--ink)' }}>{it.value}</span>
-            </div>
-          ))}
-        </SectionCard>
-
-        <SectionCard title="On-Time Service Compliance">
-          <div style={{ display: 'flex', gap: 20 }}>
-            <div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--green)' }}>{data.on_time_service_compliance.all_time_pct != null ? `${data.on_time_service_compliance.all_time_pct}%` : '—'}</div>
-              <div style={statBlock}>All Time</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--green)' }}>{data.on_time_service_compliance.last_30d_pct != null ? `${data.on_time_service_compliance.last_30d_pct}%` : '—'}</div>
-              <div style={statBlock}>Last 30 Days</div>
-            </div>
+      <div className="flt-grid-3">
+        <FltChartCard title="Vehicle status" subtitle={`${statusTotal} vehicles`}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <FltSegmentBar pct={statusTotal ? (data.vehicle_status_breakdown.active / statusTotal) * 100 : 0} label="Active" valueText={String(data.vehicle_status_breakdown.active)} warnAbove={101} critAbove={101} />
+            <FltSegmentBar pct={statusTotal ? (data.vehicle_status_breakdown.rented / statusTotal) * 100 : 0} label="Rented" valueText={String(data.vehicle_status_breakdown.rented)} warnAbove={101} critAbove={101} />
+            <FltSegmentBar pct={statusTotal ? (data.vehicle_status_breakdown.out_of_service / statusTotal) * 100 : 0} label="Out of service" valueText={String(data.vehicle_status_breakdown.out_of_service)} warnAbove={0.01} critAbove={30} />
+            <StatRow label="Work orders scheduled" value={data.work_orders.scheduled} />
+            <StatRow label="Work orders overdue" value={data.work_orders.overdue} tone={data.work_orders.overdue > 0 ? 'error' : undefined} />
           </div>
-        </SectionCard>
+        </FltChartCard>
 
-        <SectionCard title="Active Work Orders">
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 13 }}>
-            <span style={{ color: 'var(--ink2)' }}>Scheduled</span><span style={{ fontWeight: 800, color: 'var(--ink)' }}>{data.work_orders.scheduled}</span>
+        <FltChartCard title="Issues & resolution" subtitle={`${data.issues_summary.total} issues logged`}
+          badge={data.issues_summary.overdue > 0 ? <Badge variant="error">{data.issues_summary.overdue} overdue</Badge> : undefined}>
+          {Object.keys(data.issues_summary.by_status).length === 0 ? <p className="flt-card-sub">No issues logged.</p> : (
+            <FltHorizontalBars items={Object.entries(data.issues_summary.by_status).map(([k, v]) => ({ id: k, label: k.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()), value: v, valueText: v }))} />
+          )}
+          <div style={{ marginTop: 12 }}>
+            <StatRow label="Avg. resolution time" value={data.issues_summary.avg_resolution_hours != null ? `${data.issues_summary.avg_resolution_hours} h` : '—'} />
+            {Object.entries(data.issues_summary.by_severity).map(([k, v]) => <StatRow key={k} label={`${k.charAt(0)}${k.slice(1).toLowerCase()} priority`} value={v} />)}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 13 }}>
-            <span style={{ color: 'var(--ink2)' }}>Overdue</span><span style={{ fontWeight: 800, color: data.work_orders.overdue > 0 ? 'var(--red)' : 'var(--ink)' }}>{data.work_orders.overdue}</span>
-          </div>
-        </SectionCard>
+        </FltChartCard>
 
-      </div>
-
-      <div className="mb-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-3">
-        <SectionCard title="Issues by Status">
-          {Object.entries(data.issues_summary.by_status).map(([status, count]) => (
-            <div key={status} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 13 }}>
-              <span style={{ color: 'var(--ink2)' }}>{status.replace('_', ' ')}</span>
-              <span style={{ fontWeight: 800, color: 'var(--ink)' }}>{count}</span>
-            </div>
-          ))}
-        </SectionCard>
-        <SectionCard title="Issues by Priority">
-          {Object.entries(data.issues_summary.by_severity).map(([sev, count]) => (
-            <div key={sev} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 13 }}>
-              <span style={{ color: 'var(--ink2)' }}>{sev.charAt(0) + sev.slice(1).toLowerCase()}</span>
-              <span style={{ fontWeight: 800, color: 'var(--ink)' }}>{count}</span>
-            </div>
-          ))}
-        </SectionCard>
-        <SectionCard title="Issue Resolution">
-          <div style={statBlock}>Avg. resolution time</div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink)', marginBottom: 12 }}>{data.issues_summary.avg_resolution_hours != null ? `${data.issues_summary.avg_resolution_hours} hrs` : '—'}</div>
-          <div style={statBlock}>Overdue issues</div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: data.issues_summary.overdue > 0 ? 'var(--red)' : 'var(--ink)' }}>{data.issues_summary.overdue}</div>
-        </SectionCard>
-      </div>
-
-      <div className="mb-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <SectionCard title="Total Costs">
-          <div style={{ height: 190 }}>
-            {data.total_cost_by_month.length > 0
-              ? <Bar data={totalCostData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-              : <div style={{ color: 'var(--ink3)', fontSize: 12, textAlign: 'center', paddingTop: 60 }}>No cost data yet.</div>}
-          </div>
-        </SectionCard>
-        <SectionCard title="Service Costs">
-          <div style={{ height: 190 }}>
-            {data.total_cost_by_month.length > 0
-              ? <Bar data={serviceCostData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-              : <div style={{ color: 'var(--ink3)', fontSize: 12, textAlign: 'center', paddingTop: 60 }}>No service cost data yet.</div>}
-          </div>
-        </SectionCard>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <SectionCard title="Cost Per Km">
-          <div style={{ height: 190 }}>
-            {data.cost_per_km_by_month.length > 0
-              ? <Line data={costPerKmData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-              : <div style={{ color: 'var(--ink3)', fontSize: 12, textAlign: 'center', paddingTop: 60 }}>Not enough trip distance data yet.</div>}
-          </div>
-        </SectionCard>
-        <SectionCard title="Latest Meter Readings">
-          <div style={{ maxHeight: 190, overflowY: 'auto' }}>
-          {data.latest_meter_readings.length === 0 && <div style={{ color: 'var(--ink3)', fontSize: 12 }}>No meter readings logged yet.</div>}
-          {data.latest_meter_readings.map((r, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 12.5 }}>
-              <span style={{ color: 'var(--ink2)' }}>{r.vehicle_name}</span>
-              <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{r.reading_km.toLocaleString()} km</span>
-              <span style={{ color: 'var(--ink3)' }}>{new Date(r.recorded_at).toLocaleDateString()}</span>
-            </div>
-          ))}
-          </div>
-        </SectionCard>
+        <FltChartCard title="Latest meter readings" subtitle="Most recent odometer per vehicle"
+          tableColumns={[{ key: 'v', header: 'Vehicle' }, { key: 'k', header: 'Km', align: 'right' }, { key: 'd', header: 'Date', align: 'right' }]}
+          tableRows={data.latest_meter_readings.map(r => ({ v: r.vehicle_name, k: n0(r.reading_km), d: new Date(r.recorded_at).toLocaleDateString() }))}>
+          {data.latest_meter_readings.length === 0 ? <p className="flt-card-sub">No meter readings logged yet.</p> : (
+            <FltHorizontalBars items={data.latest_meter_readings.slice(0, 6).map((r, i) => ({ id: `${r.vehicle_name}-${i}`, label: r.vehicle_name, value: r.reading_km, valueText: `${n0(r.reading_km)} km` }))} />
+          )}
+        </FltChartCard>
       </div>
     </div>
   );
 };
-
-const statBlock: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '.04em' };

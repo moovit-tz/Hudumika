@@ -8,7 +8,7 @@ import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js'
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Icon } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';

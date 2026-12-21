@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from '../lib/router.js';
 import { apiFetch } from '../lib/api.js';
-import { Icon, IconName } from '../components/Icon.js';
+import { Icon } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SectionCard } from '../components/SectionCard.js';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet.js';
 import { Button } from '../components/ui/button.js';
-import { FeaturedIcon } from '../components/ui/featured-icon.js';
+import { Banner } from '../components/ui/alert.js';
+import { FltKpiCard, FltChartCard, FltBarChart, FltDonutChart, FltHorizontalBars, FltMetricStrip } from '../components/fleetora/FleetoraKit.js';
 import './HuduBI.css';
 
 interface Dashboard {
@@ -25,29 +25,8 @@ const usd = (v: number) => v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(2)}M` : 
 const tzs = (v: number) => v >= 1_000_000 ? `TZS ${(v / 1_000_000).toFixed(1)}M` : `TZS ${Math.round(v).toLocaleString()}`;
 const monthLabel = (m: string) => { const [y, mo] = m.split('-'); return new Date(Number(y), Number(mo) - 1, 1).toLocaleDateString('en-US', { month: 'short' }); };
 
-const cardSub: React.CSSProperties = { fontSize: 12, color: 'var(--ink3)', marginTop: 2 };
-
-// A labelled horizontal bar list, shares of a total. Colour comes from the
-// per-app accent (var(--teal) = HuduBI's own colour), never a hardcoded hue.
-function BarList({ rows }: { rows: { label: string; value: number }[] }) {
-  const max = Math.max(1, ...rows.map(r => r.value));
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {rows.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--ink3)' }}>No data yet.</div>}
-      {rows.map(r => (
-        <div key={r.label}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
-            <span style={{ color: 'var(--ink2)' }}>{r.label}</span>
-            <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{r.value}</span>
-          </div>
-          <div style={{ height: 7, borderRadius: 'var(--r-sm)', background: 'var(--bg)', overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${Math.round((r.value / max) * 100)}%`, background: 'var(--teal)', borderRadius: 'var(--r-sm)', transition: 'width 0.5s' }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+const MIX_COLORS = ['var(--teal)', 'var(--gold)', 'var(--blue)', 'var(--purple)', 'var(--ink3)'];
+const titleCase = (v: string) => v === 'unset' ? 'No category' : v.charAt(0).toUpperCase() + v.slice(1);
 
 export function HuduBIDashboard() {
   const navigate = useNavigate();
@@ -56,9 +35,11 @@ export function HuduBIDashboard() {
   const [explain, setExplain] = useState<any | null>(null);
   const [showExplain, setShowExplain] = useState(false);
 
+  const [error, setError] = useState('');
   const load = useCallback(async () => {
+    setLoading(true); setError('');
     try { const res = await apiFetch('/v1/hudubi/dashboard'); if (res) setData(res); }
-    catch (e) { console.error('HuduBI dashboard load failed', e); }
+    catch (e) { setError(e instanceof Error ? e.message : 'The figures could not be loaded.'); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -69,14 +50,9 @@ export function HuduBIDashboard() {
   };
 
   const k = data?.kpis;
-  const kpis: { label: string; value: string; icon: IconName }[] = k ? [
-    { label: 'Consignment value (CIF)', value: usd(k.consignmentValueUsd), icon: 'package' },
-    { label: 'Active shipment cases', value: String(k.activeCases), icon: 'truck' },
-    { label: 'Customers', value: String(k.customers), icon: 'users' },
-    { label: 'Declarations', value: String(k.declarations), icon: 'fileText' },
-    { label: 'Invoiced revenue', value: tzs(k.revenueTzs), icon: 'dollarSign' },
-    { label: 'Recorded expenses', value: tzs(k.expensesTzs), icon: 'trendingDown' },
-  ] : [];
+  const list = (items: { label: string; count: number }[], none: string) => items.length === 0
+    ? <p className="flt-card-sub">{none}</p>
+    : <FltHorizontalBars items={items.slice(0, 7).map(i => ({ id: i.label, label: i.label, value: i.count, valueText: i.count.toLocaleString() }))} />;
 
   return (
     <div className="hbi-page">
@@ -84,7 +60,7 @@ export function HuduBIDashboard() {
         crumbs={['HuduBI', 'Overview']}
         titlePlain="Executive"
         titleEm="overview"
-        subtitle="Live figures aggregated directly from your operational and finance data — no forecasts, no invented numbers."
+        subtitle="Live figures aggregated directly from your operational and finance data."
         actions={
           <>
             <Button type="button" variant="outline" size="sm" onClick={openExplain}>
@@ -97,78 +73,50 @@ export function HuduBIDashboard() {
         }
       />
 
-      {loading && <SectionCard><div style={{ textAlign: 'center', color: 'var(--ink3)', fontSize: 13 }}>Loading your data…</div></SectionCard>}
+      {loading && <SectionLoading label="Loading your data…" />}
+      {error && !loading && (
+        <Banner variant="error" title="Overview unavailable">{error} <Button type="button" variant="outline" size="sm" onClick={load}>Try again</Button></Banner>
+      )}
 
-      {data && (
+      {data && k && !loading && (
         <>
-          {/* Data-layer strip */}
-          <SectionCard>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <div style={{ width: 38, height: 38, borderRadius: 'var(--r)', background: 'var(--teal-l)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Icon name="layers" size={18} color="var(--teal)" />
-            </div>
-            <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>
-                {data.dataLayer.totalRecords.toLocaleString()} records across {data.dataLayer.tables} core tables
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--ink3)' }}>{data.period} · scoped to this workspace · every figure below is a live count or sum of these rows</div>
-            </div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: 'var(--green)', background: 'var(--green-l)', padding: '4px 10px', borderRadius: 'var(--badge-radius)' }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--green)' }} /> Live
-            </span>
-            </div>
-          </SectionCard>
-
-          {/* KPI grid */}
-          <div className="hbi-kpi-grid">
-            {kpis.map(kpi => (
-              <div key={kpi.label} className="hbi-kpi-card">
-                <div className="hbi-kpi-icon">
-                  <FeaturedIcon variant="brand" size="sm"><Icon name={kpi.icon} size={16} /></FeaturedIcon>
-                </div>
-                <div className="hbi-kpi-value">{kpi.value}</div>
-                <div className="hbi-kpi-label">{kpi.label}</div>
-              </div>
-            ))}
+          <div className="flt-kpi-grid">
+            <FltKpiCard variant="hero" label="Invoiced revenue" value={tzs(k.revenueTzs)} icon="dollarSign" subText="All invoices, tax included" />
+            <FltKpiCard label="Recorded expenses" value={tzs(k.expensesTzs)} icon="trendingDown" subText="Shipment and finance expenses" />
+            <FltKpiCard label="Consignment value (CIF)" value={usd(k.consignmentValueUsd)} icon="package" subText="All shipment cases" />
+            <FltKpiCard variant="accent" label="Shipment cases" value={k.activeCases.toLocaleString()} icon="truck" subText="Open and closed"
+              spark={data.monthlyVolume.map(m => m.count)} />
           </div>
 
-          {/* Pipeline + mode */}
-          <div className="hbi-panel-grid hbi-panel-grid--two">
-            <div className="hbi-equal-card"><SectionCard title="Clearance pipeline" collapsible={false}>
-              <div style={{ ...cardSub, marginBottom: 16 }}>Active shipment cases by clearance stage</div>
-              <BarList rows={data.shipmentPipeline.map(s => ({ label: s.label, value: s.count }))} />
-            </SectionCard></div>
-            <div className="hbi-equal-card"><SectionCard title="Shipment mix" collapsible={false}>
-              <div style={{ ...cardSub, marginBottom: 16 }}>Cases by transport mode</div>
-              <BarList rows={data.shipmentsByMode.map(m => ({ label: m.label, value: m.count }))} />
-            </SectionCard></div>
+          <FltMetricStrip items={[
+            { label: 'Customers', value: k.customers.toLocaleString(), icon: 'users' },
+            { label: 'Declarations', value: k.declarations.toLocaleString(), icon: 'fileText' },
+            { label: 'Records read', value: data.dataLayer.totalRecords.toLocaleString(), icon: 'layers' },
+            { label: 'Tables read', value: data.dataLayer.tables, icon: 'table' },
+          ]} />
+
+          <div className="flt-grid-main-side">
+            <FltChartCard title="New shipment cases" subtitle="Opened in each of the latest active months"
+              tableColumns={[{ key: 'm', header: 'Month' }, { key: 'n', header: 'Cases', align: 'right' }]}
+              tableRows={data.monthlyVolume.map(m => ({ m: monthLabel(m.month), n: m.count }))}>
+              {data.monthlyVolume.length === 0 ? <p className="flt-card-sub">No cases yet.</p>
+                : <FltBarChart data={data.monthlyVolume.map(m => ({ label: monthLabel(m.month), primary: m.count, tooltip: `${monthLabel(m.month)}: ${m.count} cases` }))} />}
+            </FltChartCard>
+            <FltChartCard title="Transport modes" subtitle="Share of shipment cases">
+              {data.shipmentsByMode.length === 0 ? <p className="flt-card-sub">No cases yet.</p> : (
+                <FltDonutChart singleColLegend size={150} centerValue={k.activeCases.toLocaleString()} centerLabel="cases"
+                  slices={data.shipmentsByMode.map((m, i) => ({ label: m.label, value: m.count, color: MIX_COLORS[Math.min(i, MIX_COLORS.length - 1)] }))} />
+              )}
+            </FltChartCard>
           </div>
 
-          {/* Segments + monthly volume */}
-          <div className="hbi-panel-grid hbi-panel-grid--two">
-            <div className="hbi-equal-card"><SectionCard title="Customer segments" collapsible={false}>
-              <div style={{ ...cardSub, marginBottom: 16 }}>Customers by category</div>
-              <BarList rows={data.customersBySegment.map(s => ({ label: s.segment.charAt(0).toUpperCase() + s.segment.slice(1), value: s.count }))} />
-            </SectionCard></div>
-            <div className="hbi-equal-card"><SectionCard title="Shipment volume" collapsible={false}>
-              <div style={{ ...cardSub, marginBottom: 16 }}>New cases per month</div>
-              {data.monthlyVolume.length === 0 ? (
-                <div style={{ fontSize: 12.5, color: 'var(--ink3)' }}>No cases yet.</div>
-              ) : (() => {
-                const max = Math.max(1, ...data.monthlyVolume.map(m => m.count));
-                return (
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, height: 140, paddingTop: 8 }}>
-                    {data.monthlyVolume.map(m => (
-                      <div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{m.count}</span>
-                        <div style={{ width: '100%', maxWidth: 46, height: `${Math.max(4, (m.count / max) * 100)}%`, background: 'var(--teal)', borderRadius: `var(--r-sm) var(--r-sm) 0 0`, transition: 'height 0.5s' }} />
-                        <span style={{ fontSize: 11, color: 'var(--ink3)' }}>{monthLabel(m.month)}</span>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </SectionCard></div>
+          <div className="flt-grid-2">
+            <FltChartCard title="Cases by stage" subtitle={data.shipmentPipeline.length > 7 ? `Seven fullest of ${data.shipmentPipeline.length} stages` : 'Where each case stands'}>
+              {list(data.shipmentPipeline, 'No cases yet.')}
+            </FltChartCard>
+            <FltChartCard title="Customers by category" subtitle="From the customer register">
+              {list(data.customersBySegment.map(s => ({ label: titleCase(s.segment), count: s.count })), 'No customers yet.')}
+            </FltChartCard>
           </div>
         </>
       )}

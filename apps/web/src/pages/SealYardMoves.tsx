@@ -8,7 +8,7 @@ import { SectionLoading } from '../components/ui/spinner.js';
 import { Combobox } from '../components/ui/combobox.js';
 import { Switch } from '../components/ui/switch.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SealPage, SealSection, SealEmpty, SealToolbar } from './seal/SealKit.js';
 import { PersonAvatar } from '../components/PersonAvatar.js';
 import { Icon } from '../components/Icon.js';

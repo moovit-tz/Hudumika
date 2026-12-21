@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from '../../lib/router.js';
 import type { SealAppointment } from '@hudumika/types';
 import { PageHeader } from '../../components/PageHeader.js';
-import { MetricsRow } from '../../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../../components/fleetora/FleetoraKit.js';
 import { KanbanBoard, type KanbanColumn } from '../../components/ui/kanban-board.js';
 import { Card } from '../../components/ui/card.js';
 import { Button } from '../../components/ui/button.js';

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from '../lib/router.js';
 import type { SealStockRow, SealStorageInvoice } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { Button } from '../components/ui/button.js';
 import { Banner } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';

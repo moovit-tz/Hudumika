@@ -3,7 +3,7 @@ import { FormPage } from '../components/FormPage.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { Icon } from '../components/Icon.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { apiFetch } from '../lib/api.js';
 import { formatAmount } from '../lib/currency.js';
 import { Input } from '../components/ui/input.js';

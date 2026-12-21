@@ -142,9 +142,9 @@ export async function hudubiRoutes(fastify: FastifyInstance) {
     const tenantId = user.tenant_id;
     return withTenant(tenantId, async (trx) => {
       const topCustomers: any = await sql`
-        SELECT c.name, count(*)::int AS cases, coalesce(sum(s.cif_value_usd),0)::float AS cif
+        SELECT c.id, c.name, count(*)::int AS cases, coalesce(sum(s.cif_value_usd),0)::float AS cif
         FROM shipment_cases s JOIN customers c ON c.id = s.customer_id
-        WHERE s.tenant_id = ${tenantId} GROUP BY c.name ORDER BY cases DESC, cif DESC LIMIT 6`.execute(trx);
+        WHERE s.tenant_id = ${tenantId} GROUP BY c.id, c.name ORDER BY cases DESC, cif DESC LIMIT 6`.execute(trx);
       const cifByMode: any = await sql`
         SELECT type, coalesce(sum(cif_value_usd),0)::float AS cif, count(*)::int AS cases
         FROM shipment_cases WHERE tenant_id = ${tenantId} GROUP BY type ORDER BY cif DESC`.execute(trx);
@@ -152,7 +152,7 @@ export async function hudubiRoutes(fastify: FastifyInstance) {
         SELECT coalesce(nullif(origin_port,''),'Unspecified') AS port, count(*)::int AS n
         FROM shipment_cases WHERE tenant_id = ${tenantId} GROUP BY 1 ORDER BY n DESC LIMIT 6`.execute(trx);
       return {
-        topCustomers: (topCustomers.rows || []).map((r: any) => ({ name: r.name, cases: Number(r.cases), cifUsd: Number(r.cif) })),
+        topCustomers: (topCustomers.rows || []).map((r: any) => ({ id: r.id, name: r.name, cases: Number(r.cases), cifUsd: Number(r.cif) })),
         cifByMode: (cifByMode.rows || []).map((r: any) => ({ mode: r.type, cifUsd: Number(r.cif), cases: Number(r.cases) })),
         byOriginPort: (byOrigin.rows || []).map((r: any) => ({ port: r.port, count: Number(r.n) })),
       };

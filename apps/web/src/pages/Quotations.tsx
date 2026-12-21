@@ -7,7 +7,7 @@ import { csvText } from '../lib/financeDocuments.js';
 import { FinanceDocumentActions } from '../components/FinanceDocumentActions.js';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Icon } from '../components/Icon.js';
 import { Badge } from '../components/ui/badge.js';

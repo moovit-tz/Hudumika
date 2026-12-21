@@ -6,7 +6,7 @@ import { Badge } from '../components/ui/badge.js';
 import { Banner } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { DatePicker, toDateOnlyString } from '../components/ui/date-picker.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { useCurrency } from '../hooks/useCurrency.js';
 import { useFinanceReadOnly } from '../components/FinanceCapabilityGate.js';

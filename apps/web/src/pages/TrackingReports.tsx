@@ -1,21 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Bar, Line } from 'react-chartjs-2';
 import { showAlert } from '../lib/alert.js';
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend,
-} from 'chart.js';
 import { apiFetch } from '../lib/api.js';
 import { Icon } from '../components/Icon.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { DatePicker, parseDateOnly, toDateOnlyString } from '../components/ui/date-picker.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { FltMetricsRow as MetricsRow, FltChartCard, FltAreaChart, FltHorizontalBars } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { Button } from '../components/ui/button.js';
 import { Banner } from '../components/ui/alert.js';
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend);
 
 interface Vehicle { id: string; name: string; plate_number: string | null }
 interface FuelLog { vehicle_id: string; liters: number; cost: number | null; logged_at: string }
@@ -92,6 +86,9 @@ export const TrackingReports: React.FC = () => {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [maintenance, setMaintenance] = useState<Maintenance[]>([]);
   const [locked, setLocked] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [revision, setRevision] = useState(0);
 
   const [reportType, setReportType] = useState('fleet-summary');
   const [from, setFrom] = useState(new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10));
@@ -100,23 +97,32 @@ export const TrackingReports: React.FC = () => {
   const [loadingPreview, setLoadingPreview] = useState(false);
 
   useEffect(() => {
-    apiFetch('/v1/tracking/vehicles').then(setVehicles).catch(() => setVehicles([]));
-    apiFetch('/v1/tracking/fuel').then(setFuel).catch(() => setFuel([]));
-    apiFetch('/v1/tracking/trips').then(setTrips).catch(() => setTrips([]));
-    apiFetch('/v1/tracking/maintenance').then(setMaintenance).catch(() => setMaintenance([]));
-  }, []);
+    let live = true;
+    setLoading(true); setLoadError('');
+    Promise.all([
+      apiFetch('/v1/tracking/vehicles'), apiFetch('/v1/tracking/fuel'),
+      apiFetch('/v1/tracking/trips'), apiFetch('/v1/tracking/maintenance'),
+    ])
+      .then(([v, f, t, m]) => { if (live) { setVehicles(v); setFuel(f); setTrips(t); setMaintenance(m); } })
+      .catch((e: unknown) => { if (live) setLoadError(e instanceof Error ? e.message : 'Could not load.'); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [revision]);
 
   const vehicleName = (id: string) => vehicles.find(v => v.id === id)?.name ?? id.slice(0, 6);
 
   const fuelByMonth = new Map<string, number>();
-  for (const f of fuel) fuelByMonth.set(monthKey(f.logged_at), (fuelByMonth.get(monthKey(f.logged_at)) ?? 0) + (f.cost ?? 0));
+  for (const f of fuel) fuelByMonth.set(monthKey(f.logged_at), (fuelByMonth.get(monthKey(f.logged_at)) ?? 0) + Number(f.cost ?? 0));
   const months = [...fuelByMonth.keys()].sort();
+  const monthLabel = (key: string) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
 
   const tripsByVehicle = new Map<string, number>();
   for (const t of trips) tripsByVehicle.set(t.vehicle_id, (tripsByVehicle.get(t.vehicle_id) ?? 0) + 1);
 
-  const totalFuelCost = fuel.reduce((s, f) => s + (f.cost ?? 0), 0);
-  const totalMaintenanceCost = maintenance.reduce((s, m) => s + (m.cost ?? 0), 0);
+  const busiest = [...tripsByVehicle.entries()].sort((a, b) => b[1] - a[1]);
+
+  const totalFuelCost = fuel.reduce((s, f) => s + Number(f.cost ?? 0), 0);
+  const totalMaintenanceCost = maintenance.reduce((s, m) => s + Number(m.cost ?? 0), 0);
   const completedTrips = trips.filter(t => t.status === 'COMPLETED').length;
   const previewRows: PreviewRow[] = (preview?.vehicles ?? preview?.records ?? preview?.logs ?? preview?.trips ?? preview?.issues ?? []).slice(0, 15).map((row: any, index: number) => ({
     id: row.id ?? `${reportType}-${index}`,
@@ -188,31 +194,29 @@ export const TrackingReports: React.FC = () => {
         </div>
       )}
 
-      <MetricsRow cards={[
-        { title: 'Vehicles', value: String(vehicles.length), comparisonLabel: 'Fleet records', barHighlight: 'var(--teal)' },
-        { title: 'Completed trips', value: String(completedTrips), comparisonLabel: `${trips.length} total trips`, barHighlight: 'var(--green)' },
-        { title: 'Total fuel cost', value: totalFuelCost.toLocaleString(), comparisonLabel: `${fuel.length} fuel entries`, barHighlight: 'var(--gold)' },
-        { title: 'Maintenance cost', value: totalMaintenanceCost.toLocaleString(), comparisonLabel: `${maintenance.length} service records`, barHighlight: 'var(--blue)' },
-      ]} />
+      {loadError && (
+        <div className="mb-5"><Banner variant="error" title="Fleet figures unavailable">{loadError} <Button type="button" variant="outline" size="sm" onClick={() => setRevision(r => r + 1)}>Try again</Button></Banner></div>
+      )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-        <SectionCard title="Fuel cost by month">
-          <div style={{ height: 230 }}>
-            <Line
-              data={{ labels: months, datasets: [{ label: 'Fuel cost', data: months.map(m => fuelByMonth.get(m) ?? 0), borderColor: '#0891b2', backgroundColor: '#0891b2', tension: 0.25 }] }}
-              options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }}
-            />
-          </div>
-        </SectionCard>
-        <SectionCard title="Trips per vehicle">
-          <div style={{ height: 230 }}>
-            <Bar
-              data={{ labels: [...tripsByVehicle.keys()].map(vehicleName), datasets: [{ label: 'Trips', data: [...tripsByVehicle.values()], backgroundColor: '#0891b2' }] }}
-              options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }}
-            />
-          </div>
-        </SectionCard>
-      </div>
+      {!loadError && <MetricsRow cards={[
+        { title: 'Vehicles', value: String(vehicles.length), comparisonLabel: 'Fleet records', loading },
+        { title: 'Completed trips', value: String(completedTrips), comparisonLabel: `${trips.length} total trips`, loading },
+        { title: 'Total fuel cost', value: totalFuelCost.toLocaleString(), comparisonLabel: `${fuel.length} fuel entries`, loading },
+        { title: 'Maintenance cost', value: totalMaintenanceCost.toLocaleString(), comparisonLabel: `${maintenance.length} service record${maintenance.length === 1 ? '' : 's'}`, loading },
+      ]} />}
+
+      {!loading && !loadError && <div className="flt-grid-2">
+        <FltChartCard title="Fuel cost by month" subtitle="From recorded fuel entries"
+          tableColumns={[{ key: 'm', header: 'Month' }, { key: 'c', header: 'Fuel cost', align: 'right' }]}
+          tableRows={months.map(m => ({ m: monthLabel(m), c: (fuelByMonth.get(m) ?? 0).toLocaleString() }))}>
+          {months.length === 0 ? <p className="flt-card-sub">No fuel entries recorded yet.</p>
+            : <FltAreaChart labels={months.map(monthLabel)} series={[{ name: 'Fuel cost', values: months.map(m => fuelByMonth.get(m) ?? 0), color: 'var(--teal)' }]} />}
+        </FltChartCard>
+        <FltChartCard title="Trips per vehicle" subtitle={busiest.length > 6 ? `Six busiest of ${busiest.length} vehicles` : 'All recorded trips'}>
+          {busiest.length === 0 ? <p className="flt-card-sub">No trips recorded yet.</p>
+            : <FltHorizontalBars items={busiest.slice(0, 6).map(([id, count]) => ({ id, label: vehicleName(id), value: count, valueText: String(count) }))} />}
+        </FltChartCard>
+      </div>}
     </div>
   );
 };

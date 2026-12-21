@@ -1,12 +1,14 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from '../lib/router.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Icon, type IconName } from '../components/Icon.js';
-import { FeaturedIcon } from '../components/ui/featured-icon.js';
 import { Badge } from '../components/ui/badge.js';
+import { FltChartCard } from '../components/fleetora/FleetoraKit.js';
+import { apiFetch } from '../lib/api.js';
+import { formatAmount } from '../lib/currency.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useFinanceCapabilities } from '../hooks/useFinanceCapabilities.js';
-import type { FinanceCapabilityKey } from '@hudumika/types';
+import type { FinanceCapabilityKey, FinanceDashboardSnapshot } from '@hudumika/types';
 
 /**
  * The index for /finance/reports.
@@ -94,52 +96,46 @@ const CROSS_APP: ReportLink[] = [
 
 function Section({ title, hint, items }: { title: string; hint: string; items: ReportLink[] }) {
   return (
-    <section style={{ marginBottom: 32 }}>
-      <div style={{ marginBottom: 14 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>{title}</h2>
-        <p style={{ fontSize: 12.5, color: 'var(--ink3)', margin: '3px 0 0' }}>{hint}</p>
-      </div>
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-        gap: 'var(--content-gap, 16px)',
-      }}>
+    <FltChartCard title={title} subtitle={hint}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 10 }}>
         {items.map(r => (
-          <Link
-            key={r.to}
-            to={r.to}
-            className="card card-interactive"
-            style={{ display: 'flex', gap: 12, alignItems: 'flex-start', textDecoration: 'none' }}
-          >
-            <FeaturedIcon variant="gray" size="sm" shape="square">
-              <Icon name={r.icon} size={15} strokeWidth={1.75} />
-            </FeaturedIcon>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)' }}>{r.label}</span>
-                {r.source && <Badge variant="gray">{r.source}</Badge>}
-                {r.capability && <Badge variant="gray">Advanced</Badge>}
-              </div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink3)', marginTop: 4, lineHeight: 1.5 }}>
-                {r.blurb}
-              </div>
-            </div>
-            <Icon name="chevronRight" size={14} color="var(--ink3)" />
+          <Link key={r.to} to={r.to} className="flt-alert-item" style={{ alignItems: 'flex-start' }}>
+            <span className="flt-alert-left" style={{ alignItems: 'flex-start' }}>
+              <span className="flt-alert-ic"><Icon name={r.icon} size={15} /></span>
+              <span className="flt-alert-text" style={{ whiteSpace: 'normal' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="flt-alert-title">{r.label}</span>
+                  {r.source && <Badge variant="gray">{r.source}</Badge>}
+                  {r.capability && <Badge variant="gray">Advanced</Badge>}
+                </span>
+                <span className="flt-alert-sub" style={{ whiteSpace: 'normal' }}>{r.blurb}</span>
+              </span>
+            </span>
+            <Icon name="arrowRight" size={13} />
           </Link>
         ))}
       </div>
-    </section>
+    </FltChartCard>
   );
 }
 
 export const FinanceReportsHub: React.FC = () => {
   const { user } = useAuth();
   const { isEnabled } = useFinanceCapabilities();
+  const [snap, setSnap] = useState<FinanceDashboardSnapshot | null>(null);
+  const [snapFailed, setSnapFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    apiFetch<FinanceDashboardSnapshot>('/v1/finance/dashboard-snapshot').then(r => { if (live) setSnap(r); }).catch(() => { if (live) setSnapFailed(true); });
+    return () => { live = false; };
+  }, []);
   const crossApp = CROSS_APP.filter(r => !r.superAdminOnly || user?.role === 'SUPER_ADMIN');
   const statements = STATEMENTS.filter(report => !report.capability || isEnabled(report.capability));
+  const cur = snap?.currency || 'TZS';
+  const m = (v: number) => formatAmount(v, cur);
 
   return (
-  <div>
+  <div className="flt-page">
     <PageHeader
       crumbs={['Finance', 'Reports']}
       titlePlain="Financial"
@@ -147,32 +143,61 @@ export const FinanceReportsHub: React.FC = () => {
       subtitle="Statements from the ledger, activity over a period, and the operational reports that live in other apps."
     />
 
-    <Section
-      title="Statements"
-      hint="Straight from the general ledger — every one reads /v1/finance/* against posted journal entries."
-      items={statements}
-    />
-    <Section
-      title="Activity"
-      hint="What happened across a chosen period, rather than a position at a date."
-      items={ACTIVITY}
-    />
-    <Section
-      title="Across the platform"
-      hint="Operational reports owned by another app. The badge names which one, so it is clear whose records you are reading."
-      items={crossApp}
-    />
-
-    <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-      <FeaturedIcon variant="warning" size="sm" shape="square">
-        <Icon name="alertTriangle" size={15} strokeWidth={1.75} />
-      </FeaturedIcon>
-      <div style={{ fontSize: 12.5, color: 'var(--ink2)', lineHeight: 1.6 }}>
-        <strong style={{ color: 'var(--ink)' }}>Not yet reportable: landed cost and demurrage.</strong>{' '}
-        Both have live APIs and real records, but nothing posts them to the ledger, so they cannot
-        appear in a statement or a period report yet. They are named here rather than linked, because
-        a card that opened an empty report would be worse than an acknowledged gap.
+    <div className="flt-grid-main-side" style={{ alignItems: 'start' }}>
+      <div className="flt-page">
+        <Section
+          title="Statements"
+          hint="Straight from the general ledger — posted journal entries only."
+          items={statements}
+        />
+        <Section
+          title="Activity"
+          hint="What happened across a chosen period, rather than a position at a date."
+          items={ACTIVITY}
+        />
+        <Section
+          title="Across the platform"
+          hint="Operational reports owned by another app. The badge names which one."
+          items={crossApp}
+        />
       </div>
+
+      <FltChartCard title="Period summary" subtitle={snap ? `Posted records as of ${snap.asOf}, in ${snap.currency}` : 'Posted ledger figures'}
+        actionLabel="Dashboard" actionTo="/finance">
+        {snapFailed ? <p className="flt-card-sub">The summary couldn&apos;t load. The reports still open normally.</p>
+          : !snap ? <p className="flt-card-sub">Loading…</p>
+          : (
+            <div style={{ display: 'grid', gap: 2 }}>
+              {([
+                ['Revenue this month', snap.profitLoss.month.revenue],
+                ['Expenses this month', snap.profitLoss.month.expenses],
+                ['Net this month', snap.profitLoss.month.net],
+                ['Revenue this year', snap.profitLoss.ytd.revenue],
+                ['Net this year', snap.profitLoss.ytd.net],
+                ['Customers owe us', snap.receivables.total],
+                ['We owe suppliers', snap.payables.total],
+                ['Cash available', snap.cash.total],
+              ] as const).map(([label, v]) => (
+                <div key={label} className="flt-donut-row" style={{ padding: '9px 0', borderTop: '1px solid var(--border)' }}>
+                  <span className="flt-donut-lbl">{label}</span>
+                  <span className="flt-donut-val" style={v < 0 ? { color: 'var(--red)' } : undefined}>{m(v)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+      </FltChartCard>
+    </div>
+
+    <div className="flt-alert-item is-warn" style={{ alignItems: 'flex-start' }}>
+      <span className="flt-alert-left" style={{ alignItems: 'flex-start' }}>
+        <span className="flt-alert-ic"><Icon name="alertTriangle" size={15} /></span>
+        <span className="flt-alert-text" style={{ whiteSpace: 'normal' }}>
+          <span className="flt-alert-title" style={{ whiteSpace: 'normal' }}>Not yet reportable: landed cost and demurrage.</span>
+          <span className="flt-alert-sub" style={{ whiteSpace: 'normal' }}>
+            Both have live APIs and real records, but nothing posts them to the ledger, so they cannot appear in a statement or a period report yet. They are named here rather than linked, because a card that opened an empty report would be worse than an acknowledged gap.
+          </span>
+        </span>
+      </span>
     </div>
   </div>
   );

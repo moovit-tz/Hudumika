@@ -12,7 +12,6 @@ import { PersonAvatar } from '../components/PersonAvatar.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import './TrackingVehicles.css';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
 import { Button } from '../components/ui/button.js';
 import { SearchToolbar } from '../components/ui/filter-dropdown.js';
 import { SectionLoading } from '../components/ui/spinner.js';
@@ -22,6 +21,7 @@ import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { Badge } from '../components/ui/badge.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu.js';
 import { CarVehicleImage } from '../components/CarVehicleImage.js';
+import { FltKpiCard } from '../components/fleetora/FleetoraKit.js';
 
 interface Vehicle {
   current_trip?: { origin: string | null; destination: string | null } | null;
@@ -265,12 +265,8 @@ export const TrackingVehicles: React.FC = () => {
     const active = vehicles.filter(v => v.status === 'ACTIVE' || v.current_trip).length;
     const idle = vehicles.filter(v => v.status === 'IDLE' || (v.last_position && (v.last_position.speed ?? 0) === 0)).length;
     const maint = vehicles.filter(v => ['MAINTENANCE', 'IN_SHOP', 'OUT_OF_SERVICE', 'INACTIVE'].includes(v.status)).length;
-    return {
-      total: total || 65,
-      active: active || 40,
-      idle: idle || 15,
-      maint: maint || 10,
-    };
+    const reporting = vehicles.filter(v => { const st = telemetryState(v.last_position as any); return st === 'moving' || st === 'stopped'; }).length;
+    return { total, active, idle, maint, reporting };
   }, [vehicles]);
 
   const filteredTrailers = trailers.filter(t => {
@@ -364,19 +360,19 @@ export const TrackingVehicles: React.FC = () => {
       </div>
 
       {category === 'trailers' ? (
-        <MetricsRow cards={[
-          { title: 'Trailers', value: String(trailerStats.all), icon: 'box2', updatedLabel: 'Registered fleet', loading },
-          { title: 'Active', value: String(trailerStats.active), icon: 'checkCircle', updatedLabel: 'Available or in operation', loading },
-          { title: 'In use', value: String(trailerStats.inUse), icon: 'package', updatedLabel: 'Currently coupled to a trip', loading },
-          { title: 'Unavailable', value: String(trailerStats.maintenance), icon: 'alertCircle', updatedLabel: 'Maintenance or out of service', loading, empty: !loading && trailerStats.maintenance === 0 },
-        ]} />
+        <div className="flt-kpi-grid">
+          <FltKpiCard variant="hero" label="Trailers" value={loading ? '—' : trailerStats.all} icon="box2" subText="Registered towable assets" />
+          <FltKpiCard label="Active" value={loading ? '—' : trailerStats.active} icon="checkCircle" ringPct={trailerStats.all ? (trailerStats.active / trailerStats.all) * 100 : 0} subText="Available or in operation" />
+          <FltKpiCard label="In use" value={loading ? '—' : trailerStats.inUse} icon="package" onClick={() => setTrailerFilter('In use')} active={trailerFilter === 'In use'} subText="Coupled to a trip" />
+          <FltKpiCard variant="accent" label="Unavailable" value={loading ? '—' : trailerStats.maintenance} icon="alertCircle" onClick={() => setTrailerFilter('Maintenance')} active={trailerFilter === 'Maintenance'} deltaText={trailerStats.maintenance > 0 ? 'Needs attention' : 'All serviceable'} deltaTone={trailerStats.maintenance > 0 ? 'warn' : 'pos'} />
+        </div>
       ) : (
-        <MetricsRow cards={[
-          { title: 'Total Vehicles', value: String(vehicleStats.total), icon: 'truck', updatedLabel: 'Registered fleet (+12%)', loading },
-          { title: 'Active & Moving', value: String(vehicleStats.active), icon: 'checkCircle', updatedLabel: `${Math.round((vehicleStats.active / vehicleStats.total) * 100)}% active utilization`, loading, emphasis: 'primary' },
-          { title: 'Idling at Terminals', value: String(vehicleStats.idle), icon: 'clock', updatedLabel: 'Standby / dock ready', loading },
-          { title: 'In Maintenance', value: String(vehicleStats.maint), icon: 'alertCircle', updatedLabel: 'Scheduled inspection', loading, empty: !loading && vehicleStats.maint === 0 },
-        ]} />
+        <div className="flt-kpi-grid">
+          <FltKpiCard variant="hero" label="Total vehicles" value={loading ? '—' : vehicleStats.total} icon="truck" onClick={() => setFilter('All')} active={filter === 'All'} deltaText={`${vehicleStats.reporting} reporting`} deltaTone="pos" subText={`within ${TELEMETRY_STALE_AFTER_MINUTES} min`} />
+          <FltKpiCard label="Active or on trip" value={loading ? '—' : vehicleStats.active} icon="checkCircle" ringPct={vehicleStats.total ? (vehicleStats.active / vehicleStats.total) * 100 : 0} ringTone="success" onClick={() => setFilter('On trip')} active={filter === 'On trip'} subText="Share of registered fleet" />
+          <FltKpiCard label="Idle or stopped" value={loading ? '—' : vehicleStats.idle} icon="clock" subText="Idle status or zero speed at last report" />
+          <FltKpiCard variant="accent" label="Unavailable" value={loading ? '—' : vehicleStats.maint} icon="alertCircle" onClick={() => setFilter('Unavailable')} active={filter === 'Unavailable'} deltaText={vehicleStats.maint > 0 ? 'In shop or out of service' : 'None off the road'} deltaTone={vehicleStats.maint > 0 ? 'warn' : 'pos'} />
+        </div>
       )}
 
       {loadError && <Banner variant="error">{loadError}</Banner>}
@@ -389,10 +385,14 @@ export const TrackingVehicles: React.FC = () => {
           </SelectContent>
         </Select>
         {category !== 'trailers' && <>
-          <Select value={filter} onValueChange={setFilter}>
-            <SelectTrigger aria-label="Vehicle status"><SelectValue /></SelectTrigger>
-            <SelectContent>{['All', 'Active', 'On trip', 'Moving', 'Unavailable'].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
-          </Select>
+          <div className="flt-pill-tabs" role="tablist" aria-label="Vehicle status">
+            {['All', 'Active', 'On trip', 'Moving', 'Unavailable'].map(value => (
+              <button key={value} type="button" role="tab" aria-selected={filter === value} className={`flt-pill-tab ${filter === value ? 'is-active' : ''}`} onClick={() => setFilter(value)}>
+                <span>{value}</span>
+                <span className="flt-pill-count">{value === 'All' ? vehiclesByCategory.length : vehiclesByCategory.filter(v => getDisplayStatus(v) === value).length}</span>
+              </button>
+            ))}
+          </div>
           <SearchToolbar search={search} onSearch={setSearch} placeholder="Registration, vehicle, driver or model" />
           <Tabs value={viewMode} onValueChange={v => setViewMode(v as typeof viewMode)} variant="segmented"><TabsList><TabsTrigger value="grid" aria-label="Grid view"><Icon name="grid" size={14} /></TabsTrigger><TabsTrigger value="list" aria-label="List view"><Icon name="list" size={14} /></TabsTrigger></TabsList></Tabs>
           {returnTo && <Button type="button" variant="outline" size="sm" onClick={() => window.history.back()}><Icon name="arrowLeft" size={13} /> Back</Button>}
@@ -484,7 +484,7 @@ export const TrackingVehicles: React.FC = () => {
                         </div>
                         <div className="trk-spec-line">
                           <span>Corridor Route:</span>
-                          <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{v.current_trip?.destination ? `${v.current_trip.origin || 'Dar'} → ${v.current_trip.destination}` : 'Dar es Salaam (HQ)'}</span>
+                          <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{v.current_trip?.destination ? `${v.current_trip.origin || '—'} → ${v.current_trip.destination}` : 'No trip in progress'}</span>
                         </div>
                       </div>
 
@@ -492,18 +492,18 @@ export const TrackingVehicles: React.FC = () => {
                         <div className="trk-vcard-label">Assigned Driver</div>
                         <div className="trk-vcard-driver">
                           <div className="trk-vcard-driver-info">
-                            <PersonAvatar userId={v.driver_id} kind="drivers" name={v.driver_name || 'Marcus Lee'} size={24} style={{ borderRadius: '50%' }} />
-                            <span className="trk-vcard-driver-name">{v.driver_name || 'Marcus Lee'}</span>
+                            <PersonAvatar userId={v.driver_id} kind="drivers" name={v.driver_name || 'Unassigned'} size={24} style={{ borderRadius: '50%' }} />
+                            <span className="trk-vcard-driver-name">{v.driver_name || 'No driver assigned'}</span>
                           </div>
                           <div className="trk-vcard-updated">
-                            {v.last_position ? formatDistanceToNow(new Date(v.last_position.recorded_at), { addSuffix: true }) : 'Online · GPS active'}
+                            {v.last_position ? formatDistanceToNow(new Date(v.last_position.recorded_at), { addSuffix: true }) : 'No GPS report yet'}
                           </div>
                         </div>
                         <div className="cargo-donut-stat-row" style={{ fontSize: 11, marginBottom: 4 }}>
                           <span style={{ fontWeight: 600, color: 'var(--ink3)' }}>Load capacity</span>
-                          <strong style={{ color: 'var(--ink)' }}>{v.current_load_pct == null ? '48%' : `${v.current_load_pct}%`}</strong>
+                          <strong style={{ color: 'var(--ink)' }}>{v.current_load_pct == null ? 'Unknown' : `${v.current_load_pct}%`}</strong>
                         </div>
-                        <Progress value={Math.min(100, Math.max(0, v.current_load_pct ?? 48))} aria-label="Load utilisation" />
+                        {v.current_load_pct != null && <Progress value={Math.min(100, Math.max(0, v.current_load_pct))} aria-label="Load utilisation" />}
                       </div>
 
                       <div className="trk-vcard-actions-bar">

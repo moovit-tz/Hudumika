@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Icon } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
-import type { IconName } from '../components/Icon.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { apiFetch } from '../lib/api.js';
 import { mapApiInvoice, invoiceTotals, STATUS_STYLE } from './Billing.js';
@@ -9,42 +8,12 @@ import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
-import { FeaturedIcon } from '../components/ui/featured-icon.js';
+import { CompanyAvatar } from '../components/PersonAvatar.js';
+import { fltMoney, FltMetricsRow, FltChartCard, FltAreaChart, FltDonutChart, FltHorizontalBars } from '../components/fleetora/FleetoraKit.js';
 import './FinanceSalesReport.css';
 
-const fmtM = (n: number) => `TZS ${(n / 1_000_000).toFixed(1)}M`;
+const fmtM = (n: number) => fltMoney(n);
 const fmtFull = (n: number) => `TZS ${Math.round(n).toLocaleString()}`;
-
-function SalesTrendChart({ labels, values }: { labels: string[]; values: number[] }) {
-  const max = Math.max(...values, 1);
-  const width = 760;
-  const height = 220;
-  const points = values.map((value, index) => {
-    const x = values.length === 1 ? width / 2 : (index / (values.length - 1)) * width;
-    const y = height - (value / max) * 170 - 20;
-    return { x, y, value };
-  });
-  const line = points.map(point => `${point.x},${point.y}`).join(' ');
-  const area = points.length ? `0,${height} ${line} ${width},${height}` : '';
-  return (
-    <div className="fsr-trend" aria-label="Monthly sales trend">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img">
-        {[45, 90, 135, 180].map(y => <line key={y} x1="0" x2={width} y1={y} y2={y} className="fsr-chart-grid" />)}
-        <polygon points={area} className="fsr-chart-area" />
-        <polyline points={line} className="fsr-chart-line" />
-        {points.map((point, index) => (
-          <g key={labels[index]}>
-            <circle cx={point.x} cy={point.y} r="4" className="fsr-chart-point" />
-            {point.value > 0 && <text x={point.x} y={Math.max(12, point.y - 10)} textAnchor="middle" className="fsr-chart-value">{fmtM(point.value)}</text>}
-          </g>
-        ))}
-      </svg>
-      <div className="fsr-chart-labels">
-        {labels.map(label => <span key={label}>{label}</span>)}
-      </div>
-    </div>
-  );
-}
 
 const PERIODS = ['This Month', 'Last Month', 'This Quarter', 'This Year', 'Last Year'] as const;
 type Period = typeof PERIODS[number];
@@ -90,7 +59,7 @@ export const FinanceSalesReport: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const { invoices, monthLabels, monthlyTotals, totalSales, paid, unpaid, overdue, paidCount, topClients } = useMemo(() => {
+  const { invoices, monthLabels, monthlyTotals, totalSales, paid, notDue, overdue, openCount, salesCount, topClients } = useMemo(() => {
     const { from, to } = periodRange(period);
     const invoiceRows = rawInvoices.map(d => {
       const mapped = mapApiInvoice(d);
@@ -110,6 +79,9 @@ export const FinanceSalesReport: React.FC = () => {
     const invoices = all.filter(i => i.date && i.date >= from && i.date < to)
       .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
 
+    // Drafts and voided invoices are listed below but are not sales (normalizeStatus reads 'Void' as Draft).
+    const sales = invoices.filter(i => i.mapped.status !== 'Draft');
+
     const monthCount = period === 'This Quarter' ? 3 : (period === 'This Month' || period === 'Last Month') ? 1 : 12;
     const monthLabels: string[] = [];
     const monthlyTotals: number[] = [];
@@ -117,31 +89,34 @@ export const FinanceSalesReport: React.FC = () => {
       const d = new Date(from.getFullYear(), from.getMonth() + i, 1);
       monthLabels.push(d.toLocaleDateString('en-GB', { month: 'short' }));
       const bucketEnd = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-      monthlyTotals.push(invoices.filter(i => i.date && i.date >= d && i.date < bucketEnd).reduce((s, i) => s + i.total, 0));
+      monthlyTotals.push(sales.filter(i => i.date && i.date >= d && i.date < bucketEnd).reduce((s, i) => s + i.total, 0));
     }
 
-    const totalSales = invoices.reduce((s, i) => s + i.total, 0);
-    const paid = invoices.filter(i => i.mapped.status === 'Paid').reduce((s, i) => s + i.total, 0);
-    const unpaid = invoices.filter(i => i.mapped.status === 'Unpaid').reduce((s, i) => s + i.dueAmt, 0);
-    const overdue = invoices.filter(i => i.mapped.status === 'Overdue').reduce((s, i) => s + i.dueAmt, 0);
-    const paidCount = invoices.filter(i => i.mapped.status === 'Paid').length;
-    const clientTotals = new Map<string, { total: number; invoices: number }>();
-    invoices.forEach(invoice => {
+    const totalSales = sales.reduce((s, i) => s + i.total, 0);
+    // Part payments count as collected, and the rest of a part-paid invoice as outstanding.
+    const isOpen = (status: string) => status === 'Unpaid' || status === 'Partial' || status === 'Overdue';
+    const paid = sales.reduce((s, i) => s + (i.mapped.status === 'Paid' ? i.total : isOpen(i.mapped.status) ? i.total - i.dueAmt : 0), 0);
+    const overdue = sales.filter(i => i.mapped.status === 'Overdue').reduce((s, i) => s + i.dueAmt, 0);
+    const notDue = sales.filter(i => isOpen(i.mapped.status) && i.mapped.status !== 'Overdue').reduce((s, i) => s + i.dueAmt, 0);
+    const openCount = sales.filter(i => isOpen(i.mapped.status)).length;
+    const clientTotals = new Map<string, { id?: string; total: number; invoices: number }>();
+    sales.forEach(invoice => {
       const name = invoice.mapped.client || 'Unassigned customer';
-      const current = clientTotals.get(name) || { total: 0, invoices: 0 };
-      clientTotals.set(name, { total: current.total + invoice.total, invoices: current.invoices + 1 });
+      const current = clientTotals.get(name) || { id: undefined, total: 0, invoices: 0 };
+      clientTotals.set(name, { id: current.id ?? ('customerId' in invoice.mapped ? invoice.mapped.customerId : undefined), total: current.total + invoice.total, invoices: current.invoices + 1 });
     });
     const topClients = [...clientTotals.entries()]
       .map(([name, data]) => ({ name, ...data }))
       .sort((a, b) => b.total - a.total)
       .slice(0, 5);
 
-    return { invoices, monthLabels, monthlyTotals, totalSales, paid, unpaid, overdue, paidCount, topClients };
+    return { invoices, monthLabels, monthlyTotals, totalSales, paid, notDue, overdue, openCount, salesCount: sales.length, topClients };
   }, [rawInvoices, rawPosSales, period]);
 
-  const collectionRate = totalSales > 0 ? (paid / totalSales) * 100 : 0;
-  const averageInvoice = invoices.length ? totalSales / invoices.length : 0;
-  const outstanding = unpaid + overdue;
+  const outstanding = notDue + overdue;
+  const collectionRate = paid + outstanding > 0 ? (paid / (paid + outstanding)) * 100 : 0;
+  const averageInvoice = salesCount ? totalSales / salesCount : 0;
+  const cardState = { loading, error: loadError || undefined };
 
   const [page, setPage] = useState(1);
 
@@ -191,61 +166,42 @@ export const FinanceSalesReport: React.FC = () => {
         }
       />
 
-      <div className="fsr-body">
+      <div className="fsr-body flt-page">
 
-        <section className="fsr-kpis" aria-label="Sales summary">
-          {[
-            { label: 'Gross sales', value: fmtM(totalSales), icon: 'trendingUp', variant: 'gray' as const, detail: `${invoices.length} sales documents`, accent: true },
-            { label: 'Collected', value: fmtM(paid), icon: 'checkCircle', variant: 'gray' as const, detail: `${collectionRate.toFixed(1)}% collection rate`, accent: false },
-            { label: 'Outstanding', value: fmtM(outstanding), icon: 'clock', variant: 'gray' as const, detail: `${invoices.length - paidCount} open invoices`, accent: false },
-            { label: 'Overdue', value: fmtM(overdue), icon: 'alertTriangle', variant: overdue > 0 ? 'error' as const : 'gray' as const, detail: overdue > 0 ? 'Requires follow-up' : 'No overdue balance', accent: false },
-          ].map(s => (
-            <article key={s.label} className="fsr-kpi" data-finops-accent={s.accent ? '' : undefined}>
-              <FeaturedIcon variant={s.variant} size="md"><Icon name={s.icon as IconName} size={18} /></FeaturedIcon>
-              <div className="fsr-kpi-copy">
-                <span>{s.label}</span>
-                <strong>{s.value}</strong>
-                <small>{s.detail}</small>
-              </div>
-            </article>
-          ))}
-        </section>
+        <FltMetricsRow cards={[
+          { title: 'Gross sales', value: fmtM(totalSales), icon: 'trendingUp', comparisonLabel: `${salesCount} sale${salesCount === 1 ? '' : 's'}, drafts and voids left out`, emphasis: 'primary', ...cardState },
+          { title: 'Collected', value: fmtM(paid), icon: 'checkCircle', comparisonLabel: `${collectionRate.toFixed(1)}% of what is owed`, ...cardState },
+          { title: 'Average sale', value: fmtM(averageInvoice), icon: 'receipt', comparisonLabel: 'Per sale', ...cardState },
+          { title: 'Outstanding', value: fmtM(outstanding), icon: 'clock', comparisonLabel: `${openCount} open invoice${openCount === 1 ? '' : 's'}`, ...cardState },
+        ]} />
 
-        <div className="fsr-insights-grid">
-          <SectionCard title="Revenue trend" collapsible={false} action={<Badge variant="gray">{period}</Badge>}>
-            <div className="fsr-chart-summary">
-              <div><span>Period revenue</span><strong>{fmtFull(totalSales)}</strong></div>
-              <div><span>Average invoice</span><strong>{fmtFull(averageInvoice)}</strong></div>
-            </div>
-            <SalesTrendChart labels={monthLabels} values={monthlyTotals} />
-          </SectionCard>
+        {!loading && !loadError && (
+          <div className="flt-grid-3 fsr-insights">
+            <FltChartCard title="Sales by month" subtitle={period}
+              tableColumns={[{ key: 'm', header: 'Month' }, { key: 's', header: 'Sales', align: 'right' }]}
+              tableRows={monthLabels.map((m, i) => ({ m, s: fmtFull(monthlyTotals[i]) }))}>
+              {totalSales === 0 ? <p className="flt-card-sub">No sales in this period.</p>
+                : <FltAreaChart height={250} labels={monthLabels} series={[{ name: 'Sales', values: monthlyTotals, color: 'var(--teal)' }]} />}
+            </FltChartCard>
 
-          <SectionCard title="Collection health" collapsible={false}>
-            <div className="fsr-collection">
-              <div className="fsr-donut" style={{ '--collection': `${Math.min(100, collectionRate)}%` } as React.CSSProperties}>
-                <div><strong>{collectionRate.toFixed(0)}%</strong><span>collected</span></div>
-              </div>
-              <div className="fsr-collection-list">
-                <div><span><i className="is-paid" />Paid</span><strong>{fmtM(paid)}</strong></div>
-                <div><span><i className="is-open" />Unpaid</span><strong>{fmtM(unpaid)}</strong></div>
-                <div><span><i className="is-overdue" />Overdue</span><strong>{fmtM(overdue)}</strong></div>
-              </div>
-            </div>
-          </SectionCard>
-        </div>
+            <FltChartCard title="Collection" subtitle="What has been paid, and what hasn't">
+              <FltDonutChart singleColLegend size={150} centerValue={`${collectionRate.toFixed(0)}%`} centerLabel="collected" slices={[
+                { label: 'Paid', value: paid, displayValue: fmtM(paid), color: 'var(--teal)' },
+                { label: 'Not yet due', value: notDue, displayValue: fmtM(notDue), color: 'var(--gold)' },
+                { label: 'Overdue', value: overdue, displayValue: fmtM(overdue), color: 'var(--red)' },
+              ]} />
+            </FltChartCard>
 
-        <SectionCard title="Top customers by invoiced revenue" collapsible={false}>
-          <div className="fsr-clients">
-            {topClients.length === 0 ? <div className="fsr-empty">No customer revenue in this period.</div> : topClients.map((client, index) => (
-              <div className="fsr-client" key={client.name}>
-                <span className="fsr-client-rank">{index + 1}</span>
-                <div className="fsr-client-name"><strong>{client.name}</strong><span>{client.invoices} sale{client.invoices === 1 ? '' : 's'}</span></div>
-                <div className="fsr-client-bar"><span style={{ width: `${topClients[0].total ? (client.total / topClients[0].total) * 100 : 0}%` }} /></div>
-                <strong className="fsr-client-total">{fmtM(client.total)}</strong>
-              </div>
-            ))}
+            <FltChartCard title="Top customers" subtitle="By sales in this period">
+              {topClients.length === 0 ? <p className="flt-card-sub">No customer sales in this period.</p> : (
+                <FltHorizontalBars items={topClients.map(c => ({
+                  id: c.name, value: c.total, valueText: fmtM(c.total),
+                  label: <span className="fsr-client"><CompanyAvatar id={c.id} name={c.name} size={22} /><span className="fsr-client-name">{c.name}</span></span>,
+                }))} />
+              )}
+            </FltChartCard>
           </div>
-        </SectionCard>
+        )}
 
         {/* Table */}
         <SectionCard padded={false} collapsible={false} title={`Sales ledger (${invoices.length})`}>
@@ -272,7 +228,7 @@ export const FinanceSalesReport: React.FC = () => {
                     <td style={{ padding: '10px 16px' }}><Badge variant={i.source === 'POS' ? 'brand' : 'gray'}>{i.source}</Badge></td>
                     <td style={{ padding: '10px 16px', color: 'var(--ink2)', whiteSpace: 'nowrap' }}>{i.mapped.billDate || '—'}</td>
                     <td style={{ padding: '10px 16px', color: 'var(--ink)', fontWeight: 600, fontFamily: 'var(--font)', whiteSpace: 'nowrap' }}>{fmtFull(i.total)}</td>
-                    <td style={{ padding: '10px 16px', color: i.dueAmt > 0 ? 'var(--red)' : 'var(--ink3)', fontWeight: i.dueAmt > 0 ? 600 : 400, fontFamily: 'var(--font)', whiteSpace: 'nowrap' }}>{fmtFull(i.dueAmt)}</td>
+                    <td style={{ padding: '10px 16px', color: i.dueAmt > 0 && i.mapped.status !== 'Draft' ? 'var(--red)' : 'var(--ink3)', fontWeight: i.dueAmt > 0 ? 600 : 400, fontFamily: 'var(--font)', whiteSpace: 'nowrap' }}>{fmtFull(i.dueAmt)}</td>
                     <td style={{ padding: '10px 16px' }}>
                       <Badge variant={invoiceStatusVariant(i.mapped.status)}>{STATUS_STYLE[i.mapped.status as keyof typeof STATUS_STYLE]?.label ?? i.mapped.status}</Badge>
                     </td>

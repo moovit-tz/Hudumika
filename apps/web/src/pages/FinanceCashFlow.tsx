@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Icon } from '../components/Icon.js';
 import { apiFetch } from '../lib/api.js';
 import { useCompany } from '../data/companyStore.js';
@@ -6,7 +6,7 @@ import type { CashFlowReport } from '@hudumika/types';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
-import { MetricsRow } from '../components/MetricCard.js';
+import { fltMoney, FltMetricsRow as MetricsRow, FltChartCard, FltBarChart, FltAreaChart } from '../components/fleetora/FleetoraKit.js';
 import { DataTable, type TableColumn } from '../components/ui/DataTable.js';
 import { Button } from '../components/ui/button.js';
 import { SectionLoading } from '../components/ui/spinner.js';
@@ -29,7 +29,7 @@ export const FinanceCashFlow: React.FC = () => {
   const co = useCompany();
   const cur = co.currency ?? 'TZS';
   const fmtFull = (n: number) => `${cur} ${n.toLocaleString()}`;
-  const fmtM = (n: number) => `${cur} ${(n / 1_000_000).toFixed(1)}M`;
+  const fmtM = (n: number) => fltMoney(n, cur);
 
   const [year, setYear] = useState('2026');
   const [rows, setRows] = useState<MonthRow[]>([]);
@@ -46,7 +46,7 @@ export const FinanceCashFlow: React.FC = () => {
         const { from, to } = monthRangeInYear(y, i);
         return apiFetch(`/v1/finance/cash-flow?from=${from}&to=${to}`).then((res: CashFlowReport) => {
           const cashIn = res.items.filter(it => it.amount > 0).reduce((s, it) => s + it.amount, 0);
-          const cashOut = -res.items.filter(it => it.amount < 0).reduce((s, it) => s + it.amount, 0);
+          const cashOut = res.items.filter(it => it.amount < 0).reduce((s, it) => s - it.amount, 0);
           return {
             month: MONTH_NAMES[i],
             open: res.opening_cash,
@@ -69,13 +69,9 @@ export const FinanceCashFlow: React.FC = () => {
   const totalNet = rows.reduce((a, b) => a + b.net, 0);
   const closing = rows.length ? rows[rows.length - 1].close : 0;
 
-  const sourceBreakdown = useMemo(() => {
-    const total = totalIn + totalOut || 1;
-    return [
-      { label: 'Cash Receipts from Customers', pct: Math.round((totalIn / total) * 100), color: 'var(--teal)' },
-      { label: 'Cash Paid to Suppliers & Expenses', pct: Math.round((totalOut / total) * 100), color: 'var(--red)' },
-    ];
-  }, [totalIn, totalOut]);
+  // Months that have not started yet have no balance to draw.
+  const now = new Date();
+  const pastRows = rows.filter((_, i) => new Date(Number(year), i, 1) <= now);
 
   const columns: TableColumn<MonthRow>[] = [
     { key: 'month', header: 'Month', accessor: 'month', render: row => <span className="font-semibold text-foreground">{row.month} {year}</span> },
@@ -127,7 +123,7 @@ export const FinanceCashFlow: React.FC = () => {
       ) : error ? (
         <Banner variant="error" title="Cash flow unavailable">{error}</Banner>
       ) : (
-      <div style={{ flex: 1, overflowY: 'auto', padding: '0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="flt-page">
 
         <MetricsRow cards={[
           { title: 'Total cash in', value: fmtM(totalIn), comparisonLabel: `${year} customer and other receipts`, barHighlight: 'var(--teal)' },
@@ -135,6 +131,19 @@ export const FinanceCashFlow: React.FC = () => {
           { title: 'Net cash flow', value: fmtM(totalNet), comparisonLabel: 'Inflows less outflows', barHighlight: totalNet >= 0 ? 'var(--green)' : 'var(--red)' },
           { emphasis: 'primary', title: 'Closing balance', value: fmtM(closing), comparisonLabel: `End of ${year}`, barHighlight: 'var(--blue)' },
         ]} />
+
+        <div className="flt-grid-2">
+          <FltChartCard title="Cash in and out" subtitle={`Each month of ${year}`}>
+            {totalIn === 0 && totalOut === 0 ? <p className="flt-card-sub">No cash moved in {year}.</p> : (
+              <FltBarChart mode="grouped" primaryLabel="Cash in" secondaryLabel="Cash out"
+                data={rows.map(r => ({ label: r.month.slice(0, 3), primary: r.cashIn, secondary: r.cashOut, tooltip: `${r.month}: in ${fmtFull(r.cashIn)}, out ${fmtFull(r.cashOut)}` }))} />
+            )}
+          </FltChartCard>
+          <FltChartCard title="Closing balance" subtitle="Cash held at the end of each month">
+            {pastRows.length === 0 ? <p className="flt-card-sub">{year} has not started.</p>
+              : <FltAreaChart labels={pastRows.map(r => r.month.slice(0, 3))} series={[{ name: 'Closing balance', values: pastRows.map(r => r.close), color: 'var(--teal)' }]} />}
+          </FltChartCard>
+        </div>
 
         {/* Cash Flow table */}
         <SectionCard padded={false} title={`Monthly Cash Flow — ${year}`}>
@@ -149,22 +158,6 @@ export const FinanceCashFlow: React.FC = () => {
           />
         </SectionCard>
 
-        {/* Breakdown note */}
-        <SectionCard title={`Cash Movement Breakdown — ${year}`}>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            {sourceBreakdown.map(s => (
-              <div key={s.label} style={{ flex: 1, minWidth: 140 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontSize: 11, color: 'var(--ink2)' }}>{s.label}</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)' }}>{s.pct}%</span>
-                </div>
-                <div style={{ height: 6, borderRadius: 'var(--r-sm)', background: 'var(--border)', overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${s.pct}%`, background: s.color, borderRadius: 'var(--r-sm)' }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
       </div>
       )}
     </div>

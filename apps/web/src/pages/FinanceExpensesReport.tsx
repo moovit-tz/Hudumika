@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Icon } from '../components/Icon.js';
 import { SectionLoading } from '../components/ui/spinner.js';
-import type { IconName } from '../components/Icon.js';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select.js';
 import { apiFetch } from '../lib/api.js';
 import type { ExpenseListItem } from './Expenses.js';
@@ -9,45 +8,30 @@ import { PageHeader } from '../components/PageHeader.js';
 import { SectionCard } from '../components/SectionCard.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
+import { fltMoney, FltMetricsRow, FltChartCard, FltBarChart, FltHorizontalBars } from '../components/fleetora/FleetoraKit.js';
 import { Tip } from '../components/ui/tooltip.js';
 
-const fmtM = (n: number) => `TZS ${(n / 1_000_000).toFixed(1)}M`;
+const fmtM = (n: number) => fltMoney(n);
 const fmtFull = (n: number) => `TZS ${Math.round(n).toLocaleString()}`;
 
 // Same real category taxonomy Expenses.tsx uses (finance_expenses.category +
 // the two synthetic fleet-sourced categories, FUEL/MAINTENANCE).
-const CATS: Record<string, { label: string; color: string }> = {
-  PORT_CHARGES:    { label: 'Port Charges',    color: 'var(--blue)' },
-  CUSTOMS_DUTY:    { label: 'Customs Duty',    color: 'var(--red)' },
-  FREIGHT:         { label: 'Freight',         color: 'var(--teal)' },
-  HANDLING:        { label: 'Handling',        color: 'var(--gold)' },
-  TRANSPORT:       { label: 'Transport',       color: 'var(--purple)' },
-  INSPECTION_FEE:  { label: 'Inspection Fee',  color: 'var(--green)' },
-  AGENT_FEE:       { label: 'Agent Fee',       color: 'var(--red)' },
-  MISCELLANEOUS:   { label: 'Miscellaneous',   color: 'var(--ink3)' },
-  FUEL:            { label: 'Fuel',            color: 'var(--teal)' },
-  MAINTENANCE:     { label: 'Maintenance',     color: 'var(--purple)' },
+const CATS: Record<string, { label: string }> = {
+  PORT_CHARGES:    { label: 'Port Charges' },
+  CUSTOMS_DUTY:    { label: 'Customs Duty' },
+  FREIGHT:         { label: 'Freight' },
+  HANDLING:        { label: 'Handling' },
+  TRANSPORT:       { label: 'Transport' },
+  INSPECTION_FEE:  { label: 'Inspection Fee' },
+  AGENT_FEE:       { label: 'Agent Fee' },
+  MISCELLANEOUS:   { label: 'Miscellaneous' },
+  FUEL:            { label: 'Fuel' },
+  MAINTENANCE:     { label: 'Maintenance' },
 };
 const PAGE_SIZE = 15;
 
 
 function catLabel(cat: string) { return CATS[cat]?.label ?? cat; }
-function catColor(cat: string) { return CATS[cat]?.color ?? 'var(--ink3)'; }
-
-function BarChart({ labels, values, color }: { labels: string[]; values: number[]; color: string }) {
-  const max = Math.max(...values, 1);
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 200, paddingTop: 20 }}>
-      {values.map((v, i) => (
-        <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
-          <div style={{ fontSize: 9, color: 'var(--ink3)', marginBottom: 4, whiteSpace: 'nowrap' }}>{fmtM(v)}</div>
-          <div style={{ width: '65%', height: `${Math.max(4, (v / max) * 140)}px`, background: color, borderRadius: `var(--r-sm) var(--r-sm) 0 0` }} />
-          <div style={{ fontSize: 10, color: 'var(--ink3)', marginTop: 6 }}>{labels[i]}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const PERIODS = ['This Month', 'Last Month', 'This Quarter', 'This Year', 'Last Year'] as const;
 type Period = typeof PERIODS[number];
@@ -164,61 +148,30 @@ export const FinanceExpensesReport: React.FC = () => {
         }
       />
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="flt-page">
 
-        {/* Summary cards */}
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          {[
-            { label: `Total Expenses (${period})`, value: fmtM(totalExpenses),      icon: 'receipt' },
-            { label: 'Largest Category',            value: largestCategory,          icon: 'package' },
-            { label: 'This Month',                  value: fmtM(thisMonthTotal),      icon: 'calendar' },
-          ].map(s => (
-            <div key={s.label} style={{ flex: 1, minWidth: 200, background: 'var(--white)', borderRadius: 'var(--r)', border: '1px solid var(--border)', padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-              <div style={{ width: 42, height: 42, borderRadius: 'var(--r)', background: 'var(--bg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Icon name={s.icon as IconName} size={18} color="var(--ink2)" />
-              </div>
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-0.02em' }}>{s.value}</div>
-                <div style={{ fontSize: 11, color: 'var(--ink3)', marginTop: 1 }}>{s.label}</div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <FltMetricsRow cards={[
+          { title: 'Total expenses', value: fmtM(totalExpenses), comparisonLabel: period, icon: 'receipt', emphasis: 'primary', loading, error: loadError || undefined },
+          { title: 'Largest category', value: largestCategory, comparisonLabel: categoryBreakdown[0] ? fmtFull(categoryBreakdown[0][1]) : undefined, icon: 'package', loading, error: loadError || undefined },
+          { title: 'This month', value: fmtM(thisMonthTotal), icon: 'calendar', loading, error: loadError || undefined },
+        ]} />
 
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          {/* Monthly chart */}
-          <div style={{ flex: 2, minWidth: 280 }}>
-          <SectionCard title="Monthly Expenses">
-            <div style={{ fontSize: 11, color: 'var(--ink3)', marginBottom: 16 }}>{period}</div>
-            <BarChart labels={monthLabels} values={monthlyTotals} color="var(--red)" />
-          </SectionCard>
+        {!loading && !loadError && (
+          <div className="flt-grid-main-side">
+            <FltChartCard title="Expenses by month" subtitle={`${period}, all categories`}
+              tableColumns={[{ key: 'm', header: 'Month' }, { key: 'a', header: 'Expenses', align: 'right' }]}
+              tableRows={monthLabels.map((m, i) => ({ m, a: fmtFull(monthlyTotals[i]) }))}>
+              {totalExpenses === 0 ? <p className="flt-card-sub">No expenses in this period.</p>
+                : <FltBarChart data={monthLabels.map((label, i) => ({ label, primary: monthlyTotals[i], tooltip: `${label}: ${fmtFull(monthlyTotals[i])}` }))} />}
+            </FltChartCard>
+            <FltChartCard title="By category" subtitle={categoryBreakdown.length > 6 ? `Six largest of ${categoryBreakdown.length}` : 'Share of the total'}
+              tableColumns={[{ key: 'c', header: 'Category' }, { key: 'a', header: 'Expenses', align: 'right' }]}
+              tableRows={categoryBreakdown.map(([cat, amt]) => ({ c: catLabel(cat), a: fmtFull(amt) }))}>
+              {categoryBreakdown.length === 0 ? <p className="flt-card-sub">No expenses in this period.</p>
+                : <FltHorizontalBars items={categoryBreakdown.slice(0, 6).map(([cat, amt]) => ({ id: cat, label: catLabel(cat), value: amt, valueText: totalExpenses > 0 ? `${Math.round((amt / totalExpenses) * 100)}%` : '—' }))} />}
+            </FltChartCard>
           </div>
-
-          {/* Category breakdown */}
-          <div style={{ flex: 1, minWidth: 240 }}>
-          <SectionCard padded={false} title="By Category">
-            <div style={{ padding: '4px 0' }}>
-              {categoryBreakdown.length === 0 ? (
-                <div style={{ padding: '20px 18px', textAlign: 'center', color: 'var(--ink3)', fontSize: 12 }}>No expenses in this period</div>
-              ) : categoryBreakdown.map(([cat, amt]) => {
-                const pct = totalExpenses > 0 ? Math.round((amt / totalExpenses) * 100) : 0;
-                const color = catColor(cat);
-                return (
-                  <div key={cat} style={{ padding: '9px 18px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span style={{ fontSize: 11, color: 'var(--ink2)', fontWeight: 500 }}>{catLabel(cat)}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)', fontFamily: 'var(--font)' }}>{pct}%</span>
-                    </div>
-                    <div style={{ height: 4, borderRadius: 'var(--r-sm)', background: 'var(--border)', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 'var(--r-sm)' }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </SectionCard>
-          </div>
-        </div>
+        )}
 
         {/* Table Container Card */}
         <SectionCard padded={false} title={`Expense Details (${expenses.length})`}>

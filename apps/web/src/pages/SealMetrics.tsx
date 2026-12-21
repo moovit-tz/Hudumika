@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from '../lib/router.js';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Link } from '../lib/router.js';
 import { CUSTOMS_STATUS_LABELS, type CustomsStatus } from '@hudumika/types';
 import { PageHeader } from '../components/PageHeader.js';
-import { MetricsRow } from '../components/MetricCard.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { Banner } from '../components/ui/alert.js';
-import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
-import { Progress } from '../components/ui/progress.js';
 import { SectionLoading } from '../components/ui/spinner.js';
 import { apiFetch } from '../lib/api.js';
-import { CUSTOMS_STATUS_VARIANT } from '../lib/sealStatus.js';
 import { SealPage, SealSection, SealEmpty, SealNote } from './seal/SealKit.js';
+import { FltKpiCard, FltChartCard, FltBarChart, FltDonutChart } from '../components/fleetora/FleetoraKit.js';
+
+const PALETTE = ['var(--teal)', 'var(--blue, #2563eb)', 'var(--gold, #d97706)', 'var(--green, #16a34a)', 'var(--red, #dc2626)', 'var(--ink3)'];
 
 interface Metrics {
   totals: { lots: number; consignments: number; pendingExams: number; activeTransfers: number; expiredLots: number; nearExpiryLots: number };
@@ -23,7 +21,6 @@ const dayLabel = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleD
 
 /** Workspace-wide warehouse activity: movements over 30 days, what needs attention, and stock by customs status. */
 export function SealMetrics() {
-  const navigate = useNavigate();
   const [m, setM] = useState<Metrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,59 +65,47 @@ export function SealMetrics() {
       {error && <Banner variant="error">{error}{m ? ' Showing the last snapshot.' : ''}</Banner>}
       {loading && !m ? <SectionLoading label="Loading reports…" /> : !m ? (
         <SealSection><SealEmpty icon="barChart" title="Reports are unavailable" message="Refresh to try again." action={<Button variant="outline" onClick={() => void load()}>Try again</Button>} /></SealSection>
-      ) : <>
-        <MetricsRow cards={[
-          { title: 'Lots', value: m.totals.lots.toLocaleString(), icon: 'package', onClick: () => navigate('/seal/lots') },
-          { title: 'Shipments', value: m.totals.consignments.toLocaleString(), icon: 'truck', onClick: () => navigate('/seal/gate-receiving?view=shipments') },
-          { title: 'Transfers under way', value: m.totals.activeTransfers.toLocaleString(), icon: 'arrowRight', onClick: () => navigate('/seal/stock-transfers') },
-          { title: 'Movements, 30 days', value: total.toLocaleString(), icon: 'activity', emphasis: 'primary', comparisonLabel: peak.date ? `Busiest: ${dayLabel(peak.date)} (${peak.count})` : undefined },
-        ]} />
-        <div className="sk-grid-2 sk-grid-wide">
-          <SealSection title="Movements per day" description="Receipts, putaway, picks, moves, releases and adjustments over the last 30 days."
-            actions={<Link className="sk-link" to="/seal/movements">Movement history</Link>}>
-            {total > 0 ? (
-              <div className="sk-chart" role="img" aria-label={`${total} movements in 30 days. Busiest day ${dayLabel(peak.date)} with ${peak.count}.`}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={activity} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
-                    <CartesianGrid vertical={false} stroke="var(--border)" />
-                    <XAxis dataKey="date" tickFormatter={dayLabel} tick={{ fill: 'var(--ink3)', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={32} />
-                    <YAxis allowDecimals={false} tick={{ fill: 'var(--ink3)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <Tooltip labelFormatter={l => dayLabel(String(l))} cursor={{ fill: 'var(--teal-l)' }} contentStyle={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)', color: 'var(--ink)' }} />
-                    <Bar dataKey="count" name="Movements" fill="var(--teal)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : <SealEmpty icon="activity" title="No movements yet" message="Activity appears as stock is received, moved or released." compact />}
-          </SealSection>
-          <SealSection title="Needs attention" flush>
-            <ul className="sk-list">
-              {attention.map(a => (
-                <li key={a.label}>
-                  <span className="sk-row"><Icon name={a.icon} size={16} color="var(--ink3)" /><span className="sk-stack"><strong>{a.label}</strong><span className="sk-sub">{a.detail}</span></span></span>
-                  <Link className="sk-link sk-qty" to={a.path}>{a.value.toLocaleString()}</Link>
-                </li>
-              ))}
-            </ul>
-            <div className="sk-section-body"><SealNote>Examinations and expiry are separate checks and can include the same lot.</SealNote></div>
-          </SealSection>
+      ) : <div className="flt-page">
+        <div className="flt-kpi-grid">
+          <FltKpiCard variant="hero" label="Movements, 30 days" value={total.toLocaleString()} icon="activity"
+            spark={activity.length > 1 ? activity.map(r => r.count) : undefined}
+            subText={peak.date ? `Busiest: ${dayLabel(peak.date)} (${peak.count})` : 'No movements yet'} to="/seal/movements" />
+          <FltKpiCard label="Lots" value={m.totals.lots.toLocaleString()} icon="package" to="/seal/lots" subText={`${m.totals.activeTransfers.toLocaleString()} transfers under way`} />
+          <FltKpiCard label="Shipments" value={m.totals.consignments.toLocaleString()} icon="truck" to="/seal/gate-receiving?view=shipments" subText="Consignments recorded" />
+          <FltKpiCard variant="accent" label="Pending examinations" value={m.totals.pendingExams.toLocaleString()} icon="search" to="/seal/examinations"
+            deltaText={`${m.totals.expiredLots} expired · ${m.totals.nearExpiryLots} near expiry`} deltaTone={m.totals.expiredLots > 0 ? 'neg' : m.totals.nearExpiryLots > 0 ? 'warn' : 'pos'} />
         </div>
-        <SealSection title="Stock by customs status" actions={<Badge variant="gray">{statusTotal.toLocaleString()} lots</Badge>}>
-          {m.statusBreakdown.length ? (
-            <div className="sk-status-grid">
-              {m.statusBreakdown.map(r => {
-                const n = Number(r.count); const pct = statusTotal ? (n / statusTotal) * 100 : 0; const s = r.customs_status as CustomsStatus;
-                return (
-                  <div key={s} className="sk-status-tile">
-                    <div className="sk-row sk-between"><Badge variant={CUSTOMS_STATUS_VARIANT[s] ?? 'gray'}>{CUSTOMS_STATUS_LABELS[s] ?? s}</Badge><span className="sk-sub">{pct.toFixed(pct > 0 && pct < 1 ? 1 : 0)}%</span></div>
-                    <strong className="sk-amount">{n.toLocaleString()} <span className="sk-unit">lots</span></strong>
-                    <Progress value={pct} aria-label={`${CUSTOMS_STATUS_LABELS[s] ?? s}: ${pct.toFixed(0)}% of lots`} />
-                  </div>
-                );
-              })}
+        <div className="flt-grid-main-side">
+          <FltChartCard title="Movements per day" subtitle="Receipts, putaway, picks, moves, releases and adjustments over 30 days"
+            actionLabel="Movement history" actionTo="/seal/movements"
+            tableColumns={[{ key: 'd', header: 'Date' }, { key: 'n', header: 'Movements', align: 'right' }]}
+            tableRows={activity.map(r => ({ d: dayLabel(r.date), n: r.count }))}>
+            {total > 0
+              ? <FltBarChart data={activity.map(r => ({ label: dayLabel(r.date), primary: r.count, primaryTone: r.date === peak.date ? 'warning' : 'brand', tooltip: `${dayLabel(r.date)}: ${r.count}` }))} formatY={v => String(Math.round(v))} />
+              : <SealEmpty icon="activity" title="No movements yet" message="Activity appears as stock is received, moved or released." compact />}
+          </FltChartCard>
+          <FltChartCard title="Needs attention" subtitle="Examinations and expiry are separate checks and can include the same lot">
+            <div className="flt-alert-list">
+              {attention.map(a => (
+                <Link key={a.label} to={a.path} className={`flt-alert-item ${a.value > 0 ? (a.icon === 'alertTriangle' ? 'is-crit' : 'is-warn') : ''}`}>
+                  <span className="flt-alert-left"><span className="flt-alert-ic"><Icon name={a.icon} size={15} /></span>
+                    <span className="flt-alert-text"><span className="flt-alert-title">{a.label}</span><span className="flt-alert-sub">{a.detail}</span></span></span>
+                  <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{a.value.toLocaleString()}</strong>
+                </Link>
+              ))}
             </div>
+          </FltChartCard>
+        </div>
+        <FltChartCard title="Stock by customs status" subtitle={`${statusTotal.toLocaleString()} lots across all facilities`}
+          tableColumns={[{ key: 's', header: 'Status' }, { key: 'n', header: 'Lots', align: 'right' }, { key: 'p', header: 'Share', align: 'right' }]}
+          tableRows={m.statusBreakdown.map(r => ({ s: CUSTOMS_STATUS_LABELS[r.customs_status as CustomsStatus] ?? r.customs_status, n: Number(r.count).toLocaleString(), p: `${statusTotal ? Math.round((Number(r.count) / statusTotal) * 100) : 0}%` }))}>
+          {m.statusBreakdown.length ? (
+            <FltDonutChart size={160} centerValue={statusTotal.toLocaleString()} centerLabel="lots"
+              slices={m.statusBreakdown.map((r, i) => ({ label: CUSTOMS_STATUS_LABELS[r.customs_status as CustomsStatus] ?? r.customs_status, value: Number(r.count), color: PALETTE[i % PALETTE.length] }))} />
           ) : <p className="sk-sub">The breakdown appears once lots are recorded.</p>}
-        </SealSection>
-      </>}
+        </FltChartCard>
+        <SealNote>Figures are workspace-wide and refresh on demand.</SealNote>
+      </div>}
     </SealPage>
   );
 }
